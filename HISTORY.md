@@ -1,5 +1,9 @@
 # noui Release History
 
+## v0.1.2
+
+- fix(release): repair PATH override that broke macOS asset build step
+
 ## v0.1.1
 
 - feat(release): attach darwin/arm64 shim static libs and demo binary as release assets
