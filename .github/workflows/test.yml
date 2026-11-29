@@ -15,7 +15,10 @@ permissions:
 jobs:
   noui-test:
     runs-on: macos-latest
-    timeout-minutes: 20
+    # 143 个测试各自真编真跑 clang，墙钟主要花在编译上；本机 JOBS=3 实测 12m57s，
+    # GitHub macos-latest（3 核）更慢，首次实跑 19 分钟仍未结束。留足余量避免
+    # 被 job 硬超时截断（截断时日志只剩 banner，无法判断卡在哪个测试）。
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
 
@@ -37,6 +40,9 @@ jobs:
           no version
 
       - name: Build shims + headless suite
+        # 用验收时验证过的并行度 4，不用 runner 的 hw.ncpu（macos-latest 只报 3）。
+        env:
+          JOBS: 4
         run: |
           cd noui
           ./build-shims.sh

@@ -47,14 +47,16 @@ export SDL_AUDIODRIVER=dummy
 export NOUI_MAX_FRAMES="${NOUI_MAX_FRAMES:-120}"
 
 RUN_TIMEOUT="${RUN_TIMEOUT:-180}"   # 单个测试的墙钟上限（秒）
+# -k 10：TERM 后 10 秒仍未退出就 KILL。编译器/子进程可能不响应 TERM，
+# 没有 -k 时 timeout 自己会一直等，表现为「整个 suite 静默挂住」。
 if [ "$(uname -s)" = "Darwin" ]; then
   if command -v gtimeout >/dev/null 2>&1; then
-    TIMEOUT_CMD=gtimeout
+    TIMEOUT_CMD="gtimeout -k 10"
   else
     TIMEOUT_CMD=""   # 没有 coreutils 就退化为不封顶（依赖测试自身退出）
   fi
 else
-  TIMEOUT_CMD=timeout
+  TIMEOUT_CMD="timeout -k 10"
 fi
 export RUN_TIMEOUT TIMEOUT_CMD
 
@@ -84,7 +86,8 @@ log="$OUTDIR/$name.log"
 res="$OUTDIR/$name.result"
 start=$(date +%s)
 if [ -n "$TIMEOUT_CMD" ]; then
-  "$TIMEOUT_CMD" "$RUN_TIMEOUT" "$NO" run -cc "$CCWRAP" "$t" >"$log" 2>&1
+  # TIMEOUT_CMD 故意不引号：形如 "gtimeout -k 10"，需要按词拆开。
+  $TIMEOUT_CMD "$RUN_TIMEOUT" "$NO" run -cc "$CCWRAP" "$t" >"$log" 2>&1
 else
   "$NO" run -cc "$CCWRAP" "$t" >"$log" 2>&1
 fi
@@ -104,6 +107,8 @@ else
   verdict=FAIL
 fi
 printf '%s\t%s\t%s\n' "$verdict" "$rc" "$secs" >"$res"
+# 逐条打到 stdout：CI 日志此前只在最后汇总，19 分钟静默无法定位卡点。
+printf '[noui-tests] %-30s %s (%ss)\n' "$name" "$verdict" "$secs"
 EOS
 chmod +x "$OUTDIR/run-one.sh"
 export OUTDIR NO CCWRAP
