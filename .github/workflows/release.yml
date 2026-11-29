@@ -1,0 +1,31 @@
+name: Release
+
+# Tag push (vX.Y.Z) creates a GitHub Release whose body is the matching
+# HISTORY.md section, extracted by history.sh (first "## " paragraph when no
+# argument is passed). See .workbuddy/skills/nolang-core references for the
+# release pipeline contract.
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Extract release notes from HISTORY.md
+        run: |
+          chmod +x history.sh
+          ./history.sh > history.md
+          cat history.md
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          body_path: history.md
+          generate_release_notes: false

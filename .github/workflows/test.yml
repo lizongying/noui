@@ -1,0 +1,43 @@
+name: Test
+
+# noui 全量无头测试：setup-nolang 下载编译器（自带 LLVM 后端，无需 Go/opt/llc），
+# C shim 依赖 SDL3 + SDL3_ttf + homebrew clang，故用 macOS runner。
+# 测试在 dummy 视频 / 音频驱动下跑，不需要真实窗口；帧闸 NOUI_MAX_FRAMES 收尾。
+# 运行器脚本：noui/scripts/run-noui-tests.sh（帧闸 + 并行 + 退出码与 FAILED 双判定）。
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  noui-test:
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: ./.github/actions/setup-nolang
+        with:
+          version: latest
+
+      - name: Install LLVM + SDL3 + TTF (brew)
+        run: |
+          brew install llvm sdl3 sdl3_ttf
+          # 单测墙钟上限用 gtimeout；没有就退化为不封顶（测试自身会退出）
+          brew install coreutils || true
+
+      - name: Verify toolchain paths
+        run: |
+          /opt/homebrew/opt/llvm/bin/clang --version
+          ls /opt/homebrew/opt/sdl3/include/SDL3/SDL.h
+          ls /opt/homebrew/opt/sdl3_ttf/include/SDL3_ttf/SDL_ttf.h
+          no version
+
+      - name: Build shims + headless suite
+        run: |
+          cd noui
+          ./build-shims.sh
+          ./scripts/run-noui-tests.sh
