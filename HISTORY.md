@@ -1,5 +1,10 @@
 # noui Release History
 
+## v0.1.1
+
+- feat(release): attach darwin/arm64 shim static libs and demo binary as release assets
+- ci(release): build shim + demo on macOS runner with sha256 checksums
+
 ## v0.1.0
 
 - feat(noui): migrate 88-stage GPUI-style UI kernel from nolang into standalone repo
