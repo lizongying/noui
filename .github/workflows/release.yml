@@ -58,10 +58,9 @@ jobs:
 
       - name: Build shims + demo (macOS arm64)
         shell: bash
-        env:
-          PATH: /opt/homebrew/bin:/opt/homebrew/opt/llvm/bin:${{ env.PATH }}
         run: |
           set -e
+          export PATH="/opt/homebrew/bin:/opt/homebrew/opt/llvm/bin:$PATH"
           cd noui
           chmod +x build-shims.sh ccwrap.sh
           ./build-shims.sh
