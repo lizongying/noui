@@ -1,5 +1,9 @@
 # noui Release History
 
+## v0.1.7
+
+- fix(ci): copy SDL3 runtime DLLs with correct mingw path for Windows demo
+
 ## v0.1.6
 
 - fix(ci): resolve Windows cross-build SDL3/zlib library paths, publish runtime DLLs

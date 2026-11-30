@@ -7,6 +7,10 @@ sidebar_position: 2
 This page collects Nolang release records for each version, kept consistent with the root `HISTORY.md`.
 
 
+## v0.1.7
+
+- fix(ci): copy SDL3 runtime DLLs with correct mingw path for Windows demo
+
 ## v0.1.6
 
 - fix(ci): resolve Windows cross-build SDL3/zlib library paths, publish runtime DLLs
