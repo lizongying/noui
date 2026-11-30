@@ -211,12 +211,17 @@ build_windows() {
     mkdir -p "$B/sdl3" "$B/ttf" "$B/zlib" "$B/libs"
 
     say "下载 SDL3 / SDL3_ttf mingw 预编译包 + zlib 源码"
-    curl -fsSL -o "$B/sdl3.tar.gz" \
-        "https://github.com/libsdl-org/SDL/releases/download/$SDL3_TAG/SDL3-devel-${SDL3_TAG#release-}-mingw.tar.gz"
-    curl -fsSL -o "$B/ttf.tar.gz" \
-        "https://github.com/libsdl-org/SDL_ttf/releases/download/$SDLTTF_TAG/SDL3_ttf-devel-${SDLTTF_TAG#release-}-mingw.tar.gz"
-    tar xzf "$B/sdl3.tar.gz" -C "$B/sdl3" --strip-components=1
-    tar xzf "$B/ttf.tar.gz" -C "$B/ttf" --strip-components=1
+    # 已解压过则跳过下载（本地复跑/CI 缓存友好）
+    if [ ! -f "$B/sdl3/x86_64-w64-mingw32/include/SDL3/SDL.h" ]; then
+        curl -fsSL -o "$B/sdl3.tar.gz" \
+            "https://github.com/libsdl-org/SDL/releases/download/$SDL3_TAG/SDL3-devel-${SDL3_TAG#release-}-mingw.tar.gz"
+        tar xzf "$B/sdl3.tar.gz" -C "$B/sdl3" --strip-components=1
+    fi
+    if [ ! -f "$B/ttf/x86_64-w64-mingw32/include/SDL3_ttf/SDL_ttf.h" ]; then
+        curl -fsSL -o "$B/ttf.tar.gz" \
+            "https://github.com/libsdl-org/SDL_ttf/releases/download/$SDLTTF_TAG/SDL3_ttf-devel-${SDLTTF_TAG#release-}-mingw.tar.gz"
+        tar xzf "$B/ttf.tar.gz" -C "$B/ttf" --strip-components=1
+    fi
 
     fetch_zlib_src
     say "交叉编 zlib (Windows，只构建静态库)"
@@ -227,23 +232,37 @@ build_windows() {
         -DCMAKE_TOOLCHAIN_FILE="$TC" -DBUILD_SHARED_LIBS=OFF \
         -DCMAKE_BUILD_TYPE=RelWithDebInfo >/dev/null
     cmake --build "$B/zlib-build" --target zlibstatic -j4 >/dev/null
+    # Windows 下 zlibstatic target 产出 libzlibstatic.a（UNIX 分支才会设 OUTPUT_NAME z），
+    # 但 -lz 需要 libz.a，复制一份别名。
+    [ -f "$B/zlib-build/libzlibstatic.a" ] && cp "$B/zlib-build/libzlibstatic.a" "$B/zlib-build/libz.a"
 
-    # mingw 包内头/库目录名含架构，自动探测。
+    # mingw 包同时含 i686 / x86_64 两套头与库，必须选 x86_64（与交叉 target 一致），
+    # 否则 find | head -1 会取到排序在前的 i686，链接 64 位目标时找不到库。
     # SDL.h 位于 <pkg>/<arch>/include/SDL3/SDL.h；源码写 #include <SDL3/SDL.h>，
-    # 因此 -I 要指向 include/ 那一层（SDL.h 所在目录的父目录），不是 SDL3/ 本身。
-    local SDL3_INC SDL3_LIB TTF_INC TTF_LIB SDL3_H TTF_H
-    SDL3_H=$(find "$B/sdl3" -name SDL.h -path '*SDL3*' | head -1)
-    TTF_H=$(find "$B/ttf" -name SDL_ttf.h -path '*SDL3_ttf*' | head -1)
-    [ -n "$SDL3_H" ] && [ -n "$TTF_H" ] \
-        || { echo "[cross] 未找到 mingw 包的头文件" >&2; exit 1; }
+    # 因此 -I 指向 include/ 那一层（SDL.h 所在目录的父目录），不是 SDL3/ 本身。
+    # 注意：mingw 包只有 libSDL3.dll.a（DLL 导入库），没有 libSDL3.a 静态库；
+    # zig 交叉下需把它复制成 libSDL3.a 别名才能被 -lSDL3 找到（见下），
+    # 运行时需把 SDL3.dll 一起放到 exe 旁。
+    local SDL3_INC SDL3_LIB TTF_INC TTF_LIB SDL3_H TTF_H SDL3_A TTF_A
+    SDL3_H=$(find "$B/sdl3" -type f -name SDL.h -path '*x86_64*' | head -1)
+    TTF_H=$(find "$B/ttf" -type f -name SDL_ttf.h -path '*x86_64*' | head -1)
+    SDL3_A=$(find "$B/sdl3" -type f -name 'libSDL3.dll.a' -path '*x86_64*' | head -1)
+    TTF_A=$(find "$B/ttf" -type f -name 'libSDL3_ttf.dll.a' -path '*x86_64*' | head -1)
+    [ -n "$SDL3_H" ] && [ -n "$TTF_H" ] && [ -n "$SDL3_A" ] && [ -n "$TTF_A" ] \
+        || { echo "[cross] 未找到 mingw 包 x86_64 的头/库（找到: H=$SDL3_H TTF=$TTF_H A=$SDL3_A TTF_A=$TTF_A）" >&2; exit 1; }
     SDL3_INC=$(dirname "$(dirname "$SDL3_H")")
     TTF_INC=$(dirname "$(dirname "$TTF_H")")
-    SDL3_LIB=$(dirname "$(find "$B/sdl3" -name 'libSDL3.a' | head -1)")
-    TTF_LIB=$(dirname "$(find "$B/ttf" -name 'libSDL3_ttf.a' | head -1)")
-    [ -n "$SDL3_LIB" ] && [ -n "$TTF_LIB" ] \
-        || { echo "[cross] 未找到 mingw 包的静态库" >&2; exit 1; }
+    SDL3_LIB=$(dirname "$SDL3_A")
+    TTF_LIB=$(dirname "$TTF_A")
     say "SDL3 include=$SDL3_INC lib=$SDL3_LIB"
     say "SDL_ttf include=$TTF_INC lib=$TTF_LIB"
+    # zig 在 windows target 下 -lSDL3 只认 libSDL3.a / SDL3.lib，不认 libSDL3.dll.a，
+    # 因此把 mingw 的 DLL 导入库复制成 libSDL3.a 别名放入 $B/libs（wrapper 的 -L 首位）。
+    cp "$SDL3_A" "$B/libs/libSDL3.a"
+    cp "$TTF_A" "$B/libs/libSDL3_ttf.a"
+    # 运行时 DLL 放到 demo 同目录（stage 步骤会把它们一起发布）
+    cp "$(dirname "$SDL3_LIB")/../bin/SDL3.dll" "$DIST/SDL3.dll" 2>/dev/null || true
+    cp "$(dirname "$TTF_LIB")/../bin/SDL3_ttf.dll" "$DIST/SDL3_ttf.dll" 2>/dev/null || true
 
     say "交叉编 noui shim (Windows)"
     "$ZIG" cc --target="$target" -c -O1 \

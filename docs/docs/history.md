@@ -7,6 +7,10 @@ sidebar_position: 2
 本頁面收錄 Nolang 各版本的發布紀錄，與倉庫根目錄的 `HISTORY.md` 保持一致。
 
 
+## v0.1.6
+
+- fix(ci): resolve Windows cross-build SDL3/zlib library paths, publish runtime DLLs
+
 ## v0.1.5
 
 - fix(ci): build only zlibstatic on Windows to avoid missing windres

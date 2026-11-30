@@ -7,6 +7,10 @@ sidebar_position: 2
 This page collects Nolang release records for each version, kept consistent with the root `HISTORY.md`.
 
 
+## v0.1.6
+
+- fix(ci): resolve Windows cross-build SDL3/zlib library paths, publish runtime DLLs
+
 ## v0.1.5
 
 - fix(ci): build only zlibstatic on Windows to avoid missing windres

@@ -98,6 +98,8 @@ jobs:
           cp noui/dist/libnoui-gpu-shim.a  "dist-release/libnoui-gpu-shim-${VER}.a"
           # AST 包不带版本后缀（no add 按 tag 取），原样复制
           cp "noui/dist/noui-ast.zip"      "dist-release/noui-ast.zip"
+          # Windows demo 动态链接 SDL3/SDL3_ttf，附带运行时 DLL（否则 exe 无法启动）
+          cp noui/dist/SDL3.dll noui/dist/SDL3_ttf.dll "dist-release/" 2>/dev/null || true
           cd dist-release
           shasum -a 256 * > checksums-sha256.txt
           cat checksums-sha256.txt
