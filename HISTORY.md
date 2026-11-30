@@ -1,5 +1,9 @@
 # noui Release History
 
+## v0.1.5
+
+- fix(ci): build only zlibstatic on Windows to avoid missing windres
+
 ## v0.1.4
 
 - feat(ci): cross-build darwin/linux/windows demos via zig, publish 6 assets
