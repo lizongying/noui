@@ -1,5 +1,11 @@
 # noui Release History
 
+## v0.1.8
+
+- feat(ci): expand demo matrix to 6 platforms (darwin/linux/windows × amd64/arm64)
+- feat(build): cross-build darwin/amd64 via Apple clang and windows/arm64 via SDL3 VC.zip
+- docs(readme): update release assets to 6-platform matrix with per-arch runtime DLLs
+
 ## v0.1.7
 
 - fix(ci): copy SDL3 runtime DLLs with correct mingw path for Windows demo

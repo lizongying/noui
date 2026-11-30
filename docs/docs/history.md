@@ -7,6 +7,12 @@ sidebar_position: 2
 本頁面收錄 Nolang 各版本的發布紀錄，與倉庫根目錄的 `HISTORY.md` 保持一致。
 
 
+## v0.1.8
+
+- feat(ci): expand demo matrix to 6 platforms (darwin/linux/windows × amd64/arm64)
+- feat(build): cross-build darwin/amd64 via Apple clang and windows/arm64 via SDL3 VC.zip
+- docs(readme): update release assets to 6-platform matrix with per-arch runtime DLLs
+
 ## v0.1.7
 
 - fix(ci): copy SDL3 runtime DLLs with correct mingw path for Windows demo
