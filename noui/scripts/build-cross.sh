@@ -260,9 +260,10 @@ build_windows() {
     # 因此把 mingw 的 DLL 导入库复制成 libSDL3.a 别名放入 $B/libs（wrapper 的 -L 首位）。
     cp "$SDL3_A" "$B/libs/libSDL3.a"
     cp "$TTF_A" "$B/libs/libSDL3_ttf.a"
-    # 运行时 DLL 放到 demo 同目录（stage 步骤会把它们一起发布）
-    cp "$(dirname "$SDL3_LIB")/../bin/SDL3.dll" "$DIST/SDL3.dll" 2>/dev/null || true
-    cp "$(dirname "$TTF_LIB")/../bin/SDL3_ttf.dll" "$DIST/SDL3_ttf.dll" 2>/dev/null || true
+    # 运行时 DLL 放到 demo 同目录（stage 步骤会把它们一起发布）。
+    # SDL3_LIB/TTF_LIB 已是 <arch>/lib，bin 是其同级目录（lib/../bin）。
+    cp "$SDL3_LIB/../bin/SDL3.dll" "$DIST/SDL3.dll"
+    cp "$TTF_LIB/../bin/SDL3_ttf.dll" "$DIST/SDL3_ttf.dll"
 
     say "交叉编 noui shim (Windows)"
     "$ZIG" cc --target="$target" -c -O1 \
