@@ -5,7 +5,32 @@
 
 Nolang 词条库 glossary 也可在 nohub 线上查看：[glossary on nohub](https://lizongying.github.io/nohub/?package=glossary:latest@github.com/lizongying/nolang)
 
-noui 包在 nohub 上的页面：[noui on nohub](https://lizongying.github.io/nohub/?package=noui:latest@github.com/lizongying/nolang)
+noui 包在 nohub 上的页面：[noui on nohub](https://lizongying.github.io/nohub/?package=noui:latest@github.com/lizongying/noui)
+
+## 作为 Nolang 依赖导入（`no add`）
+
+每个 Release 都附带与平台无关的预编 AST 包 `noui-ast.zip`（需 Nolang v0.4.43+，
+逐模块 gob 格式），无需本地 LLVM/SDL 即可让编译器解析 noui 的源码模块。
+在自己的工程里按 tag 引入：
+
+```bash
+no add noui:v0.1.2@github.com/lizongying/noui
+```
+
+（把 `v0.1.2` 换成你要用的 Release tag；`:<version>` 省略时取最新。）
+
+之后即可在源码里按模块导入：
+
+```no
+# noui/src/app
+# noui/src/cmp-scene
+# noui/src/components
+# noui/src/dv
+```
+
+> 注意：`noui` 依赖 SDL3/SDL3_ttf 与 C shim（`noui-shim` / `noui-gpu-shim`），
+> 仅在**运行**窗口 demo 时才需要；`no add` 拿到的 AST 包只含源码的预编 AST，
+> 不含这些原生库，因此引入几何 / 组件池 / 声明式调和等纯逻辑模块不会带来 UI 运行时依赖。
 
 > 进度与下一步看 [NEXT.md](NEXT.md)；验收明细见文末「验收记录」；架构决策见
 > [ARCHITECTURE.md](ARCHITECTURE.md) §5.1–§5.2 与

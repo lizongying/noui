@@ -1,6 +1,8 @@
 # Build output
 dist/
+dist-release/
 bin/
+tmp/
 *.ll
 *.wasm
 
@@ -28,3 +30,4 @@ Thumbs.db
 # Local agent notes
 .agents/plans/
 .agents/specs/
+.agents/.sync-agents-remote-manifest

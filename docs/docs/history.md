@@ -1,0 +1,17 @@
+---
+sidebar_position: 2
+---
+
+# 更新日誌
+
+本頁面收錄 Nolang 各版本的發布紀錄，與倉庫根目錄的 `HISTORY.md` 保持一致。
+
+
+## v0.1.3
+
+- feat(release): publish platform-independent noui-ast.zip for `no add` consumers
+- docs(readme): document importing noui as a Nolang dependency via `no add`
+- chore(package): fill in repository metadata and pin compiler to v0.4.44
+- feat(sync-agents): add Makefile target and remote sync script for agents
+- docs(skills): refresh nolang app/core skills with std and syntax notes
+- chore(gitignore): ignore dist-release, tmp and sync manifest files

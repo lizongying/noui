@@ -58,4 +58,12 @@ cd noui
 ```sh
 sh scripts/sync-agents.sh        # 创建/修复软链接
 sh scripts/sync-agents.sh --check # 只检查
+make sync-agents                 # 从 nolang 仓库同步 skills/rules（保留本地独有文件，plans/specs 不动）
+make sync-agents NO_LANG_BRANCH=dev  # 指定分支（默认 main）
+make sync-agents SYNC_ARGS=--dry-run # 预览变更，不写目标文件
 ```
+
+`make sync-agents` 的实现是 `scripts/sync-agents-remote.sh`，也可单独执行
+（支持 `--repo` / `--branch` / `--agents-dir` / `--force` / `--dry-run` / `--prune`）。
+默认在 `.agents/{skills,rules}` 存在未提交改动时拒绝覆盖；确认需要覆盖时使用
+`make sync-agents SYNC_ARGS=--force`。`--prune` 只会清理上次同步记录、但上游已删除的文件。
