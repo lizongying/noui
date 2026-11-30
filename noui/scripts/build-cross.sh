@@ -219,11 +219,14 @@ build_windows() {
     tar xzf "$B/ttf.tar.gz" -C "$B/ttf" --strip-components=1
 
     fetch_zlib_src
-    say "交叉编 zlib (Windows)"
+    say "交叉编 zlib (Windows，只构建静态库)"
+    # zlib 的 CMakeLists 无视 BUILD_SHARED_LIBS，总会定义一个 SHARED target，
+    # 并在 MINGW 下给它加 windres 生成 zlib1rc.obj —— macOS runner 没有 windres。
+    # 我们只需要静态库 libz.a，所以只构建 zlibstatic target，绕开 SHARED/RC。
     cmake -S "$WORK/zlib-src" -B "$B/zlib-build" \
         -DCMAKE_TOOLCHAIN_FILE="$TC" -DBUILD_SHARED_LIBS=OFF \
         -DCMAKE_BUILD_TYPE=RelWithDebInfo >/dev/null
-    cmake --build "$B/zlib-build" -j4 >/dev/null
+    cmake --build "$B/zlib-build" --target zlibstatic -j4 >/dev/null
 
     # mingw 包内头/库目录名含架构，自动探测。
     # SDL.h 位于 <pkg>/<arch>/include/SDL3/SDL.h；源码写 #include <SDL3/SDL.h>，
