@@ -1,5 +1,11 @@
 # noui Release History
 
+## v0.1.4
+
+- feat(ci): cross-build darwin/linux/windows demos via zig, publish 6 assets
+- feat(build): add build-cross.sh for SDL3/ttf/zlib source cross-compilation
+- docs(readme): document 3-platform demo assets and backend limitations
+
 ## v0.1.3
 
 - feat(release): publish platform-independent noui-ast.zip for `no add` consumers

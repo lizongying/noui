@@ -2,12 +2,16 @@ name: Release
 
 # Tag push (vX.Y.Z) 或手动触发时发布 GitHub Release：
 #   - body 取 HISTORY.md 首个 "## " 段落（history.sh）
-#   - assets 为 macOS arm64 的 shim 静态库 + demo 可执行程序 + checksums
-#   - 另发布平台无关的 noui-ast.zip（不带版本后缀），供 `no add` 预编依赖消费
+#   - 6 个生成物：3 平台 demo（darwin/arm64 + linux/amd64 + windows/amd64，Render 后端）
+#     + macOS 的 2 个 shim 静态库（Render/GPU）+ 平台无关的 noui-ast.zip
+#   - checksums-sha256.txt 覆盖上述全部资产
 #
-# noui 是 UI 框架：核心产物是 C shim（依赖 homebrew SDL3/SDL3_ttf，
-# 路径写死 /opt/homebrew），无法像纯 Nolang CLI 用 build-nolang 交叉编译，
-# 故 release job 用 macos-latest，只产 darwin/arm64 生成物。
+# noui 是 UI 框架：核心产物是 C shim（依赖 SDL3/SDL3_ttf），不是纯 Nolang 程序，
+# 无法直接用 build-nolang 交叉编译。noui/scripts/build-cross.sh 用 zig 交叉：
+#   - macOS 原生编两个 shim（GPU 后端是 MSL 专属，仅 macOS）+ Render demo
+#   - Linux 从源码交叉编 SDL3/ttf/zlib + shim + demo（dummy/offscreen，无 X11）
+#   - Windows 用 SDL3/ttf 的 mingw 预编译包 + shim + demo
+# 故 release job 固定在 macos-latest（需要 brew SDL3 + 作为交叉宿主机）。
 #
 # 手动触发用途：给已存在的 tag 补发/补传 assets（如 v0.1.0 首次只发了
 # Release 页没有产物）。tag_name 显式取 GITHUB_REF_NAME（dispatch 时由
@@ -38,8 +42,8 @@ jobs:
         with:
           version: latest
 
-      - name: Install LLVM + SDL3 + TTF (brew)
-        run: brew install llvm sdl3 sdl3_ttf
+      - name: Install LLVM + SDL3 + TTF + zig + cmake (brew)
+        run: brew install llvm sdl3 sdl3_ttf zig cmake
 
       - name: Resolve tag and version
         id: ver
@@ -57,30 +61,41 @@ jobs:
           ./history.sh > history.md
           cat history.md
 
-      - name: Build shims + demo (macOS arm64)
+      - name: Pack AST ( noui-ast.zip, for `no add` )
         shell: bash
+        run: |
+          set -e
+          cd noui
+          # 平台无关、只需词法/语法分析，不带版本后缀，供 `no add` 按 tag 取。
+          no pack -o dist/noui-ast.zip .
+          ls -lh dist/noui-ast.zip
+
+      - name: Build 3-platform demos + shims (zig cross)
+        shell: bash
+        env:
+          VER: ${{ steps.ver.outputs.version }}
         run: |
           set -e
           export PATH="/opt/homebrew/bin:/opt/homebrew/opt/llvm/bin:$PATH"
           cd noui
-          chmod +x build-shims.sh ccwrap.sh
-          ./build-shims.sh
-          no build -cc "$PWD/ccwrap.sh" -o "dist/noui-demo-${{ steps.ver.outputs.version }}" .
-          # 平台无关的预编 AST 包，供 `no add noui:<version>@github.com/lizongying/noui` 消费。
-          # 只需词法/语法分析，不依赖 LLVM/SDL，也不带版本后缀。
-          no pack -o dist/noui-ast.zip .
+          chmod +x build-shims.sh ccwrap.sh scripts/build-cross.sh
+          ./scripts/build-cross.sh "$VER" all
           ls -lh dist
 
-      - name: Stage assets with versioned names
+      - name: Stage 6 release assets + checksums
         shell: bash
         env:
           VER: ${{ steps.ver.outputs.version }}
         run: |
           set -euo pipefail
           mkdir -p dist-release
+          # 3 个平台 demo（文件名已含平台与版本）
+          cp "noui/dist/noui-demo-darwin-arm64-${VER}"  "dist-release/"
+          cp "noui/dist/noui-demo-linux-amd64-${VER}"   "dist-release/"
+          cp "noui/dist/noui-demo-windows-amd64-${VER}.exe" "dist-release/"
+          # macOS 的 2 个 shim 静态库（Render / GPU）
           cp noui/dist/libnoui-shim.a      "dist-release/libnoui-shim-${VER}.a"
           cp noui/dist/libnoui-gpu-shim.a  "dist-release/libnoui-gpu-shim-${VER}.a"
-          cp "noui/dist/noui-demo-${VER}"  "dist-release/noui-demo-darwin-arm64-${VER}"
           # AST 包不带版本后缀（no add 按 tag 取），原样复制
           cp "noui/dist/noui-ast.zip"      "dist-release/noui-ast.zip"
           cd dist-release

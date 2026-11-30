@@ -7,6 +7,12 @@ sidebar_position: 2
 本頁面收錄 Nolang 各版本的發布紀錄，與倉庫根目錄的 `HISTORY.md` 保持一致。
 
 
+## v0.1.4
+
+- feat(ci): cross-build darwin/linux/windows demos via zig, publish 6 assets
+- feat(build): add build-cross.sh for SDL3/ttf/zlib source cross-compilation
+- docs(readme): document 3-platform demo assets and backend limitations
+
 ## v0.1.3
 
 - feat(release): publish platform-independent noui-ast.zip for `no add` consumers

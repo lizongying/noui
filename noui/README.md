@@ -32,6 +32,25 @@ no add noui:v0.1.2@github.com/lizongying/noui
 > 仅在**运行**窗口 demo 时才需要；`no add` 拿到的 AST 包只含源码的预编 AST，
 > 不含这些原生库，因此引入几何 / 组件池 / 声明式调和等纯逻辑模块不会带来 UI 运行时依赖。
 
+## Release 生成物（6 个）
+
+每个 Release 发布 6 个生成物（另有 `checksums-sha256.txt`）：
+
+| 生成物 | 平台 | 说明 |
+|---|---|---|
+| `noui-demo-darwin-arm64-<ver>` | macOS arm64 | Render 后端，原生编译，含 GPU 后端（MSL/Metal） |
+| `noui-demo-linux-amd64-<ver>` | Linux x86_64 | Render 后端，zig 交叉；SDL 走 dummy/offscreen 驱动（无 X11/Wayland） |
+| `noui-demo-windows-amd64-<ver>.exe` | Windows x86_64 | Render 后端，zig 交叉（SDL3 mingw 预编译库） |
+| `libnoui-shim-<ver>.a` | macOS（通用） | SDL_Render + SDL_ttf + PNG 解码 shim 静态库 |
+| `libnoui-gpu-shim-<ver>.a` | macOS（通用） | SDL_GPU 后端静态库（MSL shader，**仅 macOS**） |
+| `noui-ast.zip` | 平台无关 | 预编 AST 包，供 `no add` 消费（不带版本后缀） |
+
+三平台 demo 均为 **SDL_Render 回退后端**；GPU 后端（SDL_GPU）依赖 Metal/MSL shader，
+目前仅在 macOS 可用。交叉编译脚本见
+[`scripts/build-cross.sh`](scripts/build-cross.sh)：Linux 用 zig 从源码交叉编
+SDL3 / SDL_ttf(vendored freetype + harfbuzz) / zlib，Windows 用 SDL3 官方 mingw 包。
+demo 只做编译验证（cross-build），未在 CI 中真机运行。
+
 > 进度与下一步看 [NEXT.md](NEXT.md)；验收明细见文末「验收记录」；架构决策见
 > [ARCHITECTURE.md](ARCHITECTURE.md) §5.1–§5.2 与
 > [ARCHITECTURE-NOTES.md](ARCHITECTURE-NOTES.md)（原 §5.3–§5.78，编号保留：
