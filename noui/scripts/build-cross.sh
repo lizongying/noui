@@ -394,7 +394,10 @@ EOF
     say "编 darwin/amd64 demo（临时去掉 GPU shim 链接）"
     local pkg="$B/pkg"
     make_pkg_no_gpu "$W" "$pkg"
-    ( cd "$pkg" && no build -cc "$B/ccwrap" -o "$DIST/noui-demo-darwin-amd64-$VER" . )
+    # 必须显式 -target x86_64-macos-gnu：CI runner 是 arm64，不传时 no build
+    # 按宿主生成 arm64 的 noui.o，ccwrap 却用 -arch x86_64 链接 -> _main 未定义。
+    ( cd "$pkg" && no build -cc "$B/ccwrap" -target x86_64-macos-gnu \
+        -o "$DIST/noui-demo-darwin-amd64-$VER" . )
     file "$DIST/noui-demo-darwin-amd64-$VER"
 }
 
