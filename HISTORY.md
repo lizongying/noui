@@ -1,5 +1,9 @@
 # noui Release History
 
+## v0.1.9
+
+- chore(package): bump pinned Nolang compiler to v0.4.49
+
 ## v0.1.8
 
 - feat(ci): expand demo matrix to 6 platforms (darwin/linux/windows × amd64/arm64)
