@@ -25,6 +25,8 @@ This page collects Nolang release records for each version, kept consistent with
 - fix(ci): run tests on branches only so tag pushes don't starve the release runner
 - fix(ci): write release notes to `release-notes.md`; `history.md` collided with
   `HISTORY.md` on case-insensitive macOS runners and truncated the body to empty
+- fix(ci): apply release notes with `gh release edit` — action-gh-release skips
+  `body_path` when it reuses an existing release for the tag
 - test: add 8 regression suites covering the fixes above (151 total)
 
 ## v0.1.9

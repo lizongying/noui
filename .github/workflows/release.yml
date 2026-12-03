@@ -130,3 +130,18 @@ jobs:
           generate_release_notes: false
           files: |
             dist-release/*
+
+      # action-gh-release 在「tag 已有 release」的复用分支里不会应用 body_path
+      # （v0.1.10 实测：文件有内容、body 仍为空）。这里用 gh 显式再写一次，
+      # 并把「body 非空」作为发布成功的硬断言。
+      - name: Ensure release notes are applied
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.ver.outputs.tag }}
+        run: |
+          set -euo pipefail
+          test -s release-notes.md
+          gh release edit "$TAG" --notes-file release-notes.md
+          len=$(gh release view "$TAG" --json body --jq '.body|length')
+          echo "release body length: $len"
+          test "$len" -gt 0
