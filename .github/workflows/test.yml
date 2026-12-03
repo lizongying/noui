@@ -4,8 +4,12 @@ name: Test
 # C shim 依赖 SDL3 + SDL3_ttf + homebrew clang，故用 macOS runner。
 # 测试在 dummy 视频 / 音频驱动下跑，不需要真实窗口；帧闸 NOUI_MAX_FRAMES 收尾。
 # 运行器脚本：noui/scripts/run-noui-tests.sh（帧闸 + 并行 + 退出码与 FAILED 双判定）。
+# 只在分支 / PR 上跑：tag push 交给 Release。macOS runner 容量紧张，同一提交
+# 同时排两个 macOS job 时，后到的那个会排到 15 分钟后被取消（v0.1.10 实测），
+# 而 tag 那次的测试与 main 上跑的是同一棵树，本来就冗余。
 on:
   push:
+    branches: ['**']
   pull_request:
   workflow_dispatch:
 
