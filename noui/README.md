@@ -9,15 +9,15 @@ noui 包在 nohub 上的页面：[noui on nohub](https://lizongying.github.io/no
 
 ## 作为 Nolang 依赖导入（`no add`）
 
-每个 Release 都附带与平台无关的预编 AST 包 `noui-ast.zip`（需 Nolang v0.4.43+，
+每个 Release 都附带与平台无关的预编 AST 包 `noui-ast.zip`（需 Nolang v0.4.51+，
 逐模块 gob 格式），无需本地 LLVM/SDL 即可让编译器解析 noui 的源码模块。
 在自己的工程里按 tag 引入：
 
 ```bash
-no add noui:v0.1.2@github.com/lizongying/noui
+no add noui:v0.1.10@github.com/lizongying/noui
 ```
 
-（把 `v0.1.2` 换成你要用的 Release tag；`:<version>` 省略时取最新。）
+（把 `v0.1.10` 换成你要用的 Release tag；`:<version>` 省略时取最新。）
 
 之后即可在源码里按模块导入：
 
@@ -5140,8 +5140,9 @@ UTF-8 字符。
    `/opt/homebrew/opt/sdl3*` 前缀一致）。用 Ruby 解析校验 YAML：job 键为
    `runs-on` / `timeout-minutes` / `steps`，无残留 `if`。
 2. **超时按实测放宽**：本机 `JOBS=4 ./scripts/run-noui-tests.sh`（模拟 4 核 runner）
-   全程 9 分 59 秒，**143/143 通过、0 超时**——远超 GitHub 默认 360s，所以显式
-   设 `timeout-minutes: 20`。编译是主要开销（143 个测试各自调 clang），不是测试卡死。
+   全程 9 分 59 秒，**143/143 通过、0 超时**；但 GitHub `macos-latest`（3 核）更慢，
+   首次实跑 19 分钟仍未结束，故 job 显式设 `timeout-minutes: 45`。编译是主要开销
+   （每个测试各自调 clang），不是测试卡死。
 3. **加一步工具链自检**：brew 装完打印 clang 版本并 `ls` SDL3 / SDL3_ttf 头文件，
    避免「brew 包名或安装布局变化」表现为下游编译错误。zlib 头文件由 macOS SDK 提供，
    链接期 `-lz`，无需额外 brew 包。
@@ -5170,3 +5171,85 @@ UTF-8 字符。
    抽干事件队列——一旦误接就会和软件 poll 抢事件。从 .c/.h 一并移除。
 4. **遗留边界（非缺陷）**：指针 / 悬停状态仍是全局单份（DVA-PX/PY/MOUSE），
    多窗口是「同一份 Scene 镜像」模型下的已知取舍；已在 §5.82 记录。
+
+## 验收记录（阶段89：全面审查优化）
+
+第二轮全量审查（内核 / 组件 / C shim / 工程脚本 / 文档五域）后的批量修复，新增
+3 个回归测试档，全量套件 **146/146**。
+
+1. **PNG 像素通道序**：`noui_img_load` 建表面用的像素格式在小端机上内存序与
+   RGBA 相反，读回像素整体错位；改用 `ABGR8888`。新增 `noui_img_pixel` 读回口
+   （打包 r<<24|g<<16|b<<8|a），`tests/app-img-pixel.no` 用带已知颜色的 fixture
+   逐通道钉死（蓝 / 红 / 绿 + 坏路径与越界一律返回 0）。
+2. **GPU 后端裁剪接线**：`app-draw-scene` 的 CS-CLIP 此前只走软件 `_noui-clip`，
+   GPU 后端完全不裁剪。补 `_noui-gpu-clip`（`SDL_SetGPUScissor`，clear=1 传
+   NULL），op 入队时快照、绘制时按 op 下发，与软件后端逐指令设置对齐。
+3. **关闭 dialog 吞点击**：`cs-hit-inner` 的 F-OVERLAY 分支不区分 F-OPEN，关闭的
+   dialog 仍被当成模态屏障，吞掉盖在它下面的兄弟组件点击。加「关闭 dialog 整棵
+   退出命中」+ overlay 循环内 F-OPEN 守卫；`tests/cmp-scene-dialog-hit.no` 钉住
+   关闭穿透 / 开启模态 / 再次关闭恢复 / CHILD-IDX 挂子顺序自检。
+4. **编辑器 UTF-8 切片**：`cmp-editor-set-text` 逐字节切再 `to-str()`，中文 /
+   emoji 被切成半个 UTF-8 序列、文本直接毁掉；改按码点迭代（`str.len` /
+   `str.slice`）。`tests/cmp-editor-utf8.no` 断言行内容、往返一致与码点数。
+5. **可见窗口下界取整**：`dv-win-range` / `cmp-win-range` 的 `i0` 公式用了向零
+   截断的有符号除法，偏移为负且非整除时顶部少挂一行；改为通用 floor 语义
+   （截断商 + 负余数补 1），不依赖 CS-PAD / CS-GAP 常数。
+6. **声明式 Enter 路由**：`dva-run` 里 Enter 先走 `dva-default-submit`，但编辑器
+   聚焦时 Enter 应是换行。老逻辑先判默认提交导致 Enter 永远到不了
+   `dva-edit-keyboard(13)`；改为先判组件焦点再决定去向（无焦点才走默认提交 /
+   快捷键）。
+7. **flow grow 负值**：`cs-layout-flow` 在容器剩余空间为负时把负宽度均分给 grow
+   子节点，布局出负矩形；`(ngrow > 0)` 内先把 avail 夹到 0 再均分。
+8. **字体候选回退**：`app-font-try-all` 只在候选清单为空时回退内置默认表；清单
+   非空但全部打开失败时拿到空字体。改为按「有没有成功打开」判断（`ok == 0`）；
+   `font_open_one` 失败保持旧字体不变，回退安全。
+9. **GPU init 清理**：`app-init` 的 `_noui-gpu-init()` 失败时打印后直接沿成功路径
+   往下走，补 `_noui_gpu_quit()` 再置失败返回。
+10. **多窗口 SDL 镜像守卫**：`app-frame` 的 SDL 镜像段无条件遍历窗口，GPU 后端
+    没有对应的 SDL 窗口镜像概念；整段包 `(gpu == 0)`。
+11. **运行器加固**：编译前先跑最小程序探针（工具链 / std 源码不匹配时所有测试
+    都在编译期失败、整片全红且极易误判为代码回归）；汇总后断言「结果数 == 待跑
+    数」（worker 被信号杀死时不能算通过）。
+12. **文档同步**：CI job 超时 20 → 45（GitHub 3 核 runner 首次实跑 19 分钟未完）、
+    `no add` 示例 v0.1.2 → v0.1.9、根 README 的阶段数 / 测试档数 / 体积数字。
+13. **当时留作低优先级**：文字每帧重复光栅化、CLOSE_REQUESTED 被吞、entity 无退订、
+    DV-PAL-SRC / CP-SRC 只增、`cs-measure` O(N·深度)、缺 `app-img-free`、CI 用 latest
+    与 package pin 不一致、ccwrap 硬编码前缀 —— 已在阶段90 全部处理。
+
+## 验收记录（阶段90：清掉上一轮的低优先级遗留）
+
+上一轮审查留下的八项低优先级问题逐条落地，新增 5 个回归档（文字纹理缓存 / 关窗请求 /
+实体退订 / 测量缓存 / 图片释放），全量套件 **151/151**。
+
+1. **文字纹理缓存**：软件后端 `noui_font_draw` 每次调用都 RenderText → CreateTexture
+   → Draw → Destroy，满屏文本每帧光栅化上百次。改为按「窗口槽位 + 颜色 + 串」缓存
+   （纹理属于 renderer，槽位必须进 key），LRU 容量 256；字体重开 / 关闭窗口 / 退出时
+   按维度清理，不会留下指向已销毁 renderer 的纹理。`tests/app-text-cache.no` 用新增的
+   诊断口 `app-text-cache-count()` 钉住「同串画 20 帧只占 1 条」、颜色与窗口是 key 的
+   一部分、关窗与字体重开清表。
+2. **CLOSE_REQUESTED 透传**：以前点窗口红叉的事件落进 `default: return 0` 被丢弃，
+   多窗口时次窗永远关不掉。现在只剩一个窗口时仍发类型 1（单窗应用语义不变），多窗时
+   发类型 25；新增 `app-handle-close()` 关掉**事件来源窗**，关完一扇不剩才返回「该退出」，
+   `dva-run` 接上这条分支。`tests/app-close-request.no` 覆盖两窗 / 最后一窗 / 迟到请求。
+3. **entity 退订与销毁**：订阅表原来只 append，observer 生命周期结束后对应行仍永远
+   active。新增 `entity-unobserve`（精确退订，返回停用条数）、`entity-destroy`
+   （kind 置 0 让句柄失效，并停用它作为目标或观察者的全部订阅）、`entity-sub-count` /
+   `entity-sub-rows` 诊断口；`entity-valid` 同时检查 kind，销毁后的句柄读写全部空操作。
+   `tests/entity-sub.no` 覆盖退订幂等、销毁目标 / 观察者、死后写载荷无效。
+4. **命中表区段复用**：`DV-PAL-SRC` / `CP-SRC` 旧版每次 sync 都追加一份，查询串每敲
+   一个字符池就长 m 格。改为每面板记 `base + 容量`，区段够长原地覆写、不够才追加；
+   `dva-palette` / `cmp-command` 各加一条「同查询重建不增长」断言。
+5. **测量缓存**：`cs-measure` 递归，而布局反复询问同一子树，整体 O(N·深度)。改为顶层
+   `cs-layout` 递增代次、布局期内按句柄记忆（布局期间只写几何，不改测量输入）；布局外
+   既不读也不写，因此没有「改了文本还量到旧尺寸」的风险。`cs-measure-calls/hits` 是
+   新增的诊断口，`tests/cmp-measure-cache.no` 实测确有命中，并验证布局外改文本后立即
+   读到新尺寸、再布局也不回退。
+6. **app-img-free**：图片池只有 64 个槽位，长会话反复换图最终 load 恒返回 0。新增
+   `noui_img_release` + `app-img-free`：软件后端立即销毁 surface 与各窗缓存纹理，GPU
+   后端走帧末延迟释放（避开本帧已入队的绘制 op）。`tests/app-img-free.no` 覆盖清零 /
+   重复释放 / 非法 id / 槽位复用 / 100 轮加载释放不耗尽。
+7. **CI 固定编译器**：`version: latest` → `v0.4.51`，与 `package.noml` 的
+   `compiler.version` 对齐（latest 会让同一份提交在不同时间跑出不同结果）。
+8. **ccwrap 前缀可覆盖**：`NOUI_LLVM_PREFIX` / `NOUI_SDL3_PREFIX` /
+   `NOUI_SDL3_TTF_PREFIX` 三个环境变量，默认仍是 `/opt/homebrew`；Linux CI 与自编译
+   SDL 不再需要改文件。

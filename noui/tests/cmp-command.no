@@ -190,6 +190,10 @@ d1 = cmp-children(p) == 2 && m6 == 10
 d2 = cmp-command-input(p) == inp && cmp-command-scroll(p) == scr
 d3 = cmp-text(inp) == ''
 d4 = cmp-children(scr) == 8
+; 阶段90：命中表区段复用 —— 同查询再次 sync，扁平池不得增长
+cp-len1 = CP-SRC.len()
+m6b = cmp-command-sync(p, VIEWH, ROWH, FG, ACC, SELB)
+d5 = m6b == 10 && CP-SRC.len() == cp-len1
 
 ; ---- 13. 两个面板：命令表共享，查询 / 游标 / 偏移各自独立 ----
 p2 = cmp-command()
@@ -209,12 +213,12 @@ cmp-command-sync(p2, VIEWH, ROWH, FG, ACC, SELB)
 t7 = cmp-command-off(p) == 0 && cmp-command-off(p2) == 8000
 t8 = cmp-command-scroll(p) != cmp-command-scroll(p2) && cmp-command-input(p) != cmp-command-input(p2)
 
-all-ok = k1 && k2 && k3 && k4 && m0 && q1 && q2 && q3 && q4 && q5 && s1 && s2 && s3 && s4 && s5 && s6 && s7 && s8 && s9 && s10 && s11 && s12 && s13 && s14 && s15 && s16 && s17 && h1 && h2 && h3 && h4 && s18 && n1 && n2 && n3 && n4 && n5 && f1 && f2 && f3 && f4 && f5 && f6 && f7 && f8 && f9 && f10 && f11 && f12 && f13 && e1 && e2 && e3 && e4 && e5 && e6 && e7 && e8 && c1 && c2 && o1 && o2 && o3 && o4 && o5 && o6 && o7 && d1 && d2 && d3 && d4 && t1 && t2 && t3 && t4 && t5 && t6 && t7 && t8
+all-ok = k1 && k2 && k3 && k4 && m0 && q1 && q2 && q3 && q4 && q5 && s1 && s2 && s3 && s4 && s5 && s6 && s7 && s8 && s9 && s10 && s11 && s12 && s13 && s14 && s15 && s16 && s17 && h1 && h2 && h3 && h4 && s18 && n1 && n2 && n3 && n4 && n5 && f1 && f2 && f3 && f4 && f5 && f6 && f7 && f8 && f9 && f10 && f11 && f12 && f13 && e1 && e2 && e3 && e4 && e5 && e6 && e7 && e8 && c1 && c2 && o1 && o2 && o3 && o4 && o5 && o6 && o7 && d1 && d2 && d3 && d4 && d5 && t1 && t2 && t3 && t4 && t5 && t6 && t7 && t8
 print('ctor={k1}{k2}{k3}{k4} table={m0} query={q1}{q2}{q3}{q4}{q5}')
 print('sync={s1}{s2}{s3}{s4}{s5}{s6}{s7}{s8}{s9}{s10}{s11}{s12}{s13}{s14}{s15}{s16}{s17}')
 print('hit={h1}{h2}{h3}{h4} cur={s18} move={n1}{n2}{n3}{n4}{n5}')
 print('filter={f1}{f2}{f3}{f4}{f5}{f6}{f7}{f8}{f9}{f10}{f11}{f12}{f13}')
 print('empty={e1}{e2}{e3}{e4}{e5}{e6}{e7}{e8} clamp={c1}{c2}')
-print('off={o1}{o2}{o3}{o4}{o5}{o6}{o7} resync={d1}{d2}{d3}{d4}')
+print('off={o1}{o2}{o3}{o4}{o5}{o6}{o7} resync={d1}{d2}{d3}{d4}{d5}')
 print('two={t1}{t2}{t3}{t4}{t5}{t6}{t7}{t8}')
 print('ALL={all-ok}')

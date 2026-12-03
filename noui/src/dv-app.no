@@ -985,15 +985,19 @@ dva-run = (S []i64, title str, max-frames i64) () {
                     }
                 }
                 (kk != 9) -> {
-                    ; 阶段81：Enter = 激活当前焦点的默认按钮（提交），优先于喂字符
-                    (kk == 13) -> { dva-default-submit(S, root) }
-                    (kk != 13) -> {
+                    ; 阶段81：Enter = 激活当前焦点的默认按钮（提交），优先于喂字符。
+                    ; 但编辑器聚焦时 Enter 是换行 —— 必须先判焦点再决定去向：
+                    ; dva-default-submit 在无组件焦点时首行就 return，老代码里
+                    ; Enter 永远到不了 dva-edit-keyboard(13)。
                     fh = DVA-FOCUS[0]: {
                         ok -> it
 
                         -> -1
                     }
-                    (fh >= 0) -> { dva-keyboard(kk) }
+                    (fh >= 0) -> {
+                        (kk == 13) -> { dva-default-submit(S, root) }
+                        (kk != 13) -> { dva-keyboard(kk) }
+                    }
                     (fh < 0) -> {
                         ek = DVA-EDIT-FOCUS[0]: {
                             ok -> it
@@ -1011,9 +1015,13 @@ dva-run = (S []i64, title str, max-frames i64) () {
                             }
                         }
                     }
-                    }
                 }
             }
+        }
+
+        ; ---- 关窗请求（阶段90）：多窗口时关事件来源窗，关完一个不剩才退出 ----
+        (t == 25) -> {
+            (app-handle-close() == 1) -> { APP-QUIT[0] = 1 }
         }
 
         ; ---- 退出 ----

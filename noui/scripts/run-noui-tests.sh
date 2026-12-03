@@ -76,6 +76,26 @@ fi
 JOBS="${JOBS:-$(sysctl -n hw.ncpu 2>/dev/null || nproc 2>/dev/null || echo 4)}"
 OUTDIR=$(mktemp -d "${TMPDIR:-/tmp}/noui-tests.XXXXXX") || exit 2
 
+# ---- 工具链预检 -------------------------------------------------------------
+# 编译器与 std 源码不匹配时（典型：NOLANG_STD_SRC 指向正在改动的 nolang 开发树），
+# 所有测试都会在编译阶段失败，整片全红且极易误判为代码回归。先跑最小程序探针，
+# 失败即退出并给出修复方向，避免浪费整轮墙钟（本套件墙钟以十分钟计）。
+printf "g []str = with-len(0)\ng.push('ok')\nprint(g[0])\n" > "$OUTDIR/preflight.no"
+echo "[noui-tests] 工具链预检：$NO -> $("$NO" version 2>&1 | head -1)"
+if [ -n "$TIMEOUT_CMD" ]; then
+  # TIMEOUT_CMD 故意不引号：形如 "gtimeout -k 10"，需要按词拆开。
+  $TIMEOUT_CMD "$RUN_TIMEOUT" "$NO" run -cc "$CCWRAP" "$OUTDIR/preflight.no" >/dev/null 2>&1
+else
+  "$NO" run -cc "$CCWRAP" "$OUTDIR/preflight.no" >/dev/null 2>&1
+fi
+rc=$?
+if [ "$rc" -ne 0 ]; then
+  echo "[noui-tests] 工具链预检失败：编译器无法编译运行最小程序（rc=${rc}）。" >&2
+  echo "  常见原因：NOLANG_STD_SRC 指向不兼容或改动中的 std 源码树；" >&2
+  echo "  可尝试 unset NOLANG_STD_SRC（或指向与 \$NO 匹配的 std 目录）后重跑。" >&2
+  exit 2
+fi
+
 # 单测工作器：每个测试独立写 <name>.log / <name>.result，避免并行写同一文件交错。
 cat >"$OUTDIR/run-one.sh" <<'EOS'
 #!/bin/sh
@@ -116,7 +136,17 @@ export OUTDIR NO CCWRAP
 echo "[noui-tests] 测试数：$(echo $TESTS | wc -w | tr -d ' ')　并行度：${JOBS}　帧闸：${NOUI_MAX_FRAMES}"
 echo "[noui-tests] 日志目录：$OUTDIR"
 
-printf '%s\n' $TESTS | xargs -P "$JOBS" -I{} "$OUTDIR/run-one.sh" {}
+expected=0
+for t in $TESTS; do expected=$((expected + 1)); done
+if [ "$expected" -eq 0 ]; then
+  echo "[noui-tests] 错误：没有可运行的测试（tests/*.no 为空或全被跳过）" >&2
+  exit 2
+fi
+
+# worker 被信号杀死时可能不写 .result；只汇总已存在的结果会把「丢失」算成通过，
+# 因此记录 xargs 退出码，并在汇总后断言结果数 == 待跑数。
+xargs_rc=0
+printf '%s\n' $TESTS | xargs -P "$JOBS" -I{} "$OUTDIR/run-one.sh" {} || xargs_rc=$?
 
 pass=0; fail=0; to=0
 for res in "$OUTDIR"/*.result; do
@@ -140,6 +170,11 @@ done
 total=$((pass + fail))
 echo "======== [noui-tests] 汇总 ========"
 echo "通过 ${pass} / ${total}　（超时 ${to}）"
+if [ "$total" -ne "$expected" ] || [ "$xargs_rc" -ne 0 ]; then
+  echo "[noui-tests] 错误：应有 ${expected} 个结果、实收 ${total} 个（xargs rc=${xargs_rc}）。" >&2
+  echo "  有 worker 可能被信号杀死或未写出 .result，不能判定为全绿。" >&2
+  fail=1
+fi
 if [ "$fail" -ne 0 ]; then
   echo "失败清单："
   for res in "$OUTDIR"/*.result; do

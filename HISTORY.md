@@ -1,5 +1,22 @@
 # noui Release History
 
+## v0.1.10
+
+- feat(app): add `app-img-free`, `app-img-pixel`, `app-text-cache-count`, `app-handle-close`
+- feat(entity): add `entity-unobserve` / `entity-destroy`, destroy-aware `entity-valid`
+- fix(shim): decode PNG as ABGR8888 so software readback matches RGBA byte order
+- fix(shim): stop swallowing `SDL_EVENT_WINDOW_CLOSE_REQUESTED` (multi-window close)
+- fix(shim): guard Uint32 texture sizes and release LRU textures at frame end
+- fix(shim): clear GPU op queue on early-return paths (no duplicate draw next frame)
+- fix(scene): closed dialogs no longer swallow clicks; flow grow clamps negative space
+- fix(editor): slice text by code point so CJK / emoji survive `set-text`
+- fix(dv): route Enter to the focused editor, floor window-range start index
+- perf(shim): cache software text textures per window/color/string (LRU 256)
+- perf(scene): memoize `cs-measure` within each layout pass
+- perf(dv): reuse palette / command hit-table regions instead of appending per sync
+- feat(ci): pin Nolang to v0.4.51, allow ccwrap prefix overrides, preflight toolchain
+- test: add 8 regression suites covering the fixes above (151 total)
+
 ## v0.1.9
 
 - chore(package): bump pinned Nolang compiler to v0.4.49

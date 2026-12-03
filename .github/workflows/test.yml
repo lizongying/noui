@@ -15,16 +15,18 @@ permissions:
 jobs:
   noui-test:
     runs-on: macos-latest
-    # 143 个测试各自真编真跑 clang，墙钟主要花在编译上；本机 JOBS=3 实测 12m57s，
+    # 151 个测试各自真编真跑 clang，墙钟主要花在编译上；本机 JOBS=3 实测 12m57s，
     # GitHub macos-latest（3 核）更慢，首次实跑 19 分钟仍未结束。留足余量避免
     # 被 job 硬超时截断（截断时日志只剩 banner，无法判断卡在哪个测试）。
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
 
+      # 固定编译器版本：latest 会让同一份提交在不同时间跑出不同结果
+      # （语言后端还在演进），也与 package.noml 的 compiler.version 对齐。
       - uses: ./.github/actions/setup-nolang
         with:
-          version: latest
+          version: v0.4.51
 
       - name: Install LLVM + SDL3 + TTF (brew)
         run: |

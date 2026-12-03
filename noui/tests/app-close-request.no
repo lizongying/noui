@@ -1,0 +1,49 @@
+; ============================================================================
+; 关窗请求回归（阶段90）—— shim 事件 25 + app-handle-close
+;
+; 钉住：多窗口时点窗口红叉不再被丢弃（旧代码落进 default 直接 return 0），
+; 应用能按 app-event-window() 关掉**那一扇**窗；关完还有窗就不退出，关到
+; 一扇不剩才返回「该退出」。单窗口语义不变（shim 仍发类型 1 的 QUIT）。
+;
+; 事件用 app-event-push 注入（dummy 驱动不会自己产生关窗事件）；
+; 注入事件的归属窗按「当前 attach 的窗口」算，正好模拟真实事件路由。
+;
+;   ../bin/no run -cc ./ccwrap.sh tests/app-close-request.no
+; ============================================================================
+# noui/src/app
+
+print('=== app-close-request tests ===')
+
+ok = app-init('close-req')
+r0 = ok == 0 && app-window-count() == 1
+
+w2 = app-window-create-extra('second', 320, 240)
+r1 = w2 > 0 && app-window-count() == 2
+
+; 类型 25 的关窗请求：注入 -> 轮询应原样取出，来源窗 = 最后 attach 的次窗
+app-event-push(25)
+t1, x1, y1 = app-poll()
+r2 = t1 == 25 && app-event-window() == w2
+
+; 关掉这一扇：还剩一窗，不该退出
+q1 = app-handle-close()
+r3 = q1 == 0 && app-window-count() == 1
+
+; 最后一扇再请求关闭：应为退出
+app-event-push(25)
+t2, x2, y2 = app-poll()
+r4 = t2 == 25
+q2 = app-handle-close()
+r5 = q2 == 1 && app-window-count() == 0
+
+; 没有窗口时的迟到请求：直接按「该退出」处理，不再误关别人的窗
+q3 = app-handle-close()
+r6 = q3 == 1
+
+app-shutdown()
+
+all-ok = r0 && r1 && r2 && r3 && r4 && r5 && r6
+print('init={r0} extra={r1} event={r2} close-one={r3} last-event={r4} last-close={r5} late={r6}')
+print('all-ok={all-ok}')
+(all-ok) -> { print('ALL APP-CLOSE-REQUEST TESTS PASSED') }
+(!all-ok) -> { print('APP-CLOSE-REQUEST TESTS FAILED'); exit(1) }

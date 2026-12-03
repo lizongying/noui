@@ -1,12 +1,13 @@
 # noui 下一步
 
-> 状态：**代码与流程均已完成**（截至阶段 88：审查报告全部条目收尾；全量套件
-> 143/143，含新增的字体比例回归断言）。「尚未做」为空，已知边界见
-> `ARCHITECTURE-NOTES.md` §5.81 / §5.82。
+> 状态：**代码与流程均已完成**（截至阶段 90：上一轮审查的低优先级遗留全部清零；
+> 全量套件 151/151，含新增的文字纹理缓存 / 关窗请求 / 实体退订 / 测量缓存 /
+> 图片释放五个回归档）。「尚未做」为空，已知边界见 `ARCHITECTURE-NOTES.md`
+> §5.81 / §5.82 / §5.83 / §5.84。
 >
-> 最近更新：阶段88 收尾审查剩余项——字体重开改按当前字号缩放（不再是硬编码
-> 16pt）、输入焦点跟随事件源窗口、删除会抽干事件队列的死代码
-> `noui_gpu_should_quit`；架构笔记同步到 §5.82。
+> 最近更新：阶段90 清遗留——软件后端文字纹理缓存、CLOSE_REQUESTED 透传（多窗口）、
+> entity 退订与销毁、命中表区段复用、cs-measure 布局期缓存、app-img-free、
+> CI 固定编译器 v0.4.51、ccwrap 前缀可覆盖；架构笔记同步到 §5.84。
 > 进度明细见 `README.md` 的「验收记录」、`ARCHITECTURE-NOTES.md`；验证入口是
 > `scripts/run-noui-tests.sh`（无头全量，dummy 驱动 + 帧闸，CI 同路）。
 
@@ -26,11 +27,25 @@ GPU 纹理管线；阶段 83 统一鼠标 / 手指 / 压感笔的主指针语义
 
 ## 已做完（近期）
 
+- [x] **阶段90：清掉上一轮的低优先级遗留**：文字纹理缓存（同窗同色同串复用，
+  LRU 256，字体重开 / 关窗清表）、CLOSE_REQUESTED 透传（多窗口发事件 25 +
+  `app-handle-close`）、entity 退订 / 销毁（`entity-unobserve` / `entity-destroy`）、
+  DV-PAL-SRC / CP-SRC 区段复用、`cs-measure` 布局期记忆化、`app-img-free`（GPU 走
+  延迟释放）、CI 固定 nolang v0.4.51 并与 package.noml 对齐、ccwrap 前缀可用
+  环境变量覆盖。新增 5 个回归档，全量 **151/151**；架构笔记同步到 §5.84。
+- [x] **阶段89：第二轮全面审查优化**：内核 / 组件 / C shim / 脚本 / 文档五域
+  交叉审查后的批量修复——PNG 像素读回通道序（ABGR8888 + 新增 `noui_img_pixel`
+  读回口）、GPU 后端裁剪接线（`_noui-gpu-clip`）、关闭 dialog 不再吞点击、
+  editor 按码点切片（中文 / emoji 不再毁文本）、可见窗口 `i0` 改通用 floor、
+  声明式 Enter 先判焦点再路由、flow grow 负值夹紧、字体候选全失败时回退内置表、
+  GPU init 失败清理、多窗口镜像守卫。新增 3 个回归档，全量 **146/146**；
+  文档同步到 §5.83。
 - [x] **阶段87：启用 CI 的 `noui-test` job**：移除 `if: false`，`runs-on:
   macos-latest`（arm64 与 shim 默认 `/opt/homebrew` 前缀一致）；新增
   「Verify toolchain paths」步骤先确认 clang / SDL3 / SDL3_ttf 头文件存在；
   YAML 用 Ruby 解析校验无残留 `if`。本地等价复验：`JOBS=4` 下 143/143、
-  0 超时（9:59），因此 job 显式设 `timeout-minutes: 20`。
+  0 超时（9:59）。job 超时初设 20，CI 首次实跑（3 核 runner）19 分钟未结束后
+  放宽到 45（阶段89 同步）。
 - [x] **阶段88：剩余审查项收尾**：`*_font_reopen` 以 `g_font_pts` 为基准缩放
   （旧版硬编码 16pt），`dva-run` 按 `app-event-window()` 对齐输入焦点与窗口尺寸，
   删除从未接线却会抽干事件队列的 `noui_gpu_should_quit`；`app-font-list.no`

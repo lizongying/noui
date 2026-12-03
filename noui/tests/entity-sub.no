@@ -1,0 +1,65 @@
+; ============================================================================
+; 实体退订 / 销毁回归（阶段90）—— src/entity.no
+;
+; 缺口：订阅表原来只 append，没有退订也没有销毁。observer 生命周期结束
+; （视图销毁 / 面板关闭）后那行仍永远 active，emit 会持续写死实体的 i0，
+; 表也只增不减。阶段90 补：
+;   entity-unobserve(target, observer, event)  精确退订，返回停用条数
+;   entity-destroy(h)                          销毁实体（kind 置 0）并失效它
+;                                              相关的全部订阅
+;   entity-sub-count() / entity-sub-rows()     诊断计数
+;
+;   ../bin/no run -cc ./ccwrap.sh tests/entity-sub.no
+; ============================================================================
+# noui/src/entity
+
+print('=== entity-sub tests ===')
+
+t = entity-new(ENTITY-COUNTER)
+o = entity-new(ENTITY-BUTTON)
+r0 = entity-valid(t) && entity-valid(o) && t != o
+
+; 订阅 -> 派发写载荷
+entity-observe(t, o, EVENT-CHANGED)
+r1 = entity-sub-count() == 1
+n1 = entity-emit(t, EVENT-CHANGED)
+r2 = n1 == 1 && entity-i0(o) == EVENT-CHANGED
+
+; 只对匹配的 event 派发
+n2 = entity-emit(t, EVENT-CLICK)
+r3 = n2 == 0 && entity-i0(o) == EVENT-CHANGED
+
+; 精确退订 -> 不再派发
+u1 = entity-unobserve(t, o, EVENT-CHANGED)
+r4 = u1 == 1 && entity-sub-count() == 0
+n3 = entity-emit(t, EVENT-CHANGED)
+r5 = n3 == 0
+
+; 退订不存在的订阅返回 0（幂等，不误停别人的行）
+r6 = entity-unobserve(t, o, EVENT-CLICK) == 0
+
+; 销毁目标：订阅失效、句柄不再有效、载荷不可写
+entity-observe(t, o, EVENT-CHANGED)
+d1 = entity-destroy(t)
+r7 = d1 == 1 && entity-sub-count() == 0 && entity-valid(t) == false
+r8 = entity-emit(t, EVENT-CHANGED) == 0
+entity-set-i0(t, 99)
+r9 = entity-i0(t) == 0
+
+; 销毁观察者：它挂的订阅一并失效
+t2 = entity-new(ENTITY-COUNTER)
+entity-observe(t2, o, EVENT-CLICK)
+d2 = entity-destroy(o)
+r10 = d2 == 1 && entity-sub-count() == 0 && entity-valid(o) == false
+r11 = entity-emit(t2, EVENT-CLICK) == 0
+
+; 重复销毁返回 0；订阅表行数只增（物理行不复用，逻辑条数归零）
+r12 = entity-destroy(t) == 0 && entity-destroy(o) == 0
+r13 = entity-sub-rows() >= 3
+
+all-ok = r0 && r1 && r2 && r3 && r4 && r5 && r6 && r7 && r8 && r9 && r10 && r11 && r12 && r13
+print('ctor={r0} observe={r1}{r2}{r3} unobserve={r4}{r5}{r6}')
+print('destroy-target={r7}{r8}{r9} destroy-obs={r10}{r11} idem={r12}{r13}')
+print('all-ok={all-ok}')
+(all-ok) -> { print('ALL ENTITY-SUB TESTS PASSED') }
+(!all-ok) -> { print('ENTITY-SUB TESTS FAILED'); exit(1) }

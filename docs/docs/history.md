@@ -7,6 +7,23 @@ sidebar_position: 2
 本頁面收錄 Nolang 各版本的發布紀錄，與倉庫根目錄的 `HISTORY.md` 保持一致。
 
 
+## v0.1.10
+
+- feat(app): add `app-img-free`, `app-img-pixel`, `app-text-cache-count`, `app-handle-close`
+- feat(entity): add `entity-unobserve` / `entity-destroy`, destroy-aware `entity-valid`
+- fix(shim): decode PNG as ABGR8888 so software readback matches RGBA byte order
+- fix(shim): stop swallowing `SDL_EVENT_WINDOW_CLOSE_REQUESTED` (multi-window close)
+- fix(shim): guard Uint32 texture sizes and release LRU textures at frame end
+- fix(shim): clear GPU op queue on early-return paths (no duplicate draw next frame)
+- fix(scene): closed dialogs no longer swallow clicks; flow grow clamps negative space
+- fix(editor): slice text by code point so CJK / emoji survive `set-text`
+- fix(dv): route Enter to the focused editor, floor window-range start index
+- perf(shim): cache software text textures per window/color/string (LRU 256)
+- perf(scene): memoize `cs-measure` within each layout pass
+- perf(dv): reuse palette / command hit-table regions instead of appending per sync
+- feat(ci): pin Nolang to v0.4.51, allow ccwrap prefix overrides, preflight toolchain
+- test: add 8 regression suites covering the fixes above (151 total)
+
 ## v0.1.9
 
 - chore(package): bump pinned Nolang compiler to v0.4.49
@@ -43,3 +60,19 @@ sidebar_position: 2
 - feat(sync-agents): add Makefile target and remote sync script for agents
 - docs(skills): refresh nolang app/core skills with std and syntax notes
 - chore(gitignore): ignore dist-release, tmp and sync manifest files
+
+## v0.1.2
+
+- fix(release): repair PATH override that broke macOS asset build step
+
+## v0.1.1
+
+- feat(release): attach darwin/arm64 shim static libs and demo binary as release assets
+- ci(release): build shim + demo on macOS runner with sha256 checksums
+
+## v0.1.0
+
+- feat(noui): migrate 88-stage GPUI-style UI kernel from nolang into standalone repo
+- feat(ui): add component library, declarative view layer and SDL3 shim backends
+- test(noui): add ~150 headless tests with frame-gate runner
+- ci: add setup-nolang action and macOS headless test workflow

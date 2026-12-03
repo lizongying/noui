@@ -130,9 +130,13 @@ DV-PAL-CUR []i64 = with-len(0)
 DV-PAL-M []i64 = with-len(0)
 DV-PAL-WAS []i64 = with-len(0)
 DV-PAL-KEY0 []i64 = with-len(0)
-; 命中表（源行号）的**扁平只增副本**：DV-PAL-SB[面板 key] = 该面板在 DV-PAL-SRC
-; 里的基址。游标移动不重建视图，dv-pal-cur-key 靠它即时算出「游标 -> 行 key」。
+; 命中表（源行号）的**扁平副本**：DV-PAL-SB[面板 key] = 该面板在 DV-PAL-SRC
+; 里的基址，DV-PAL-CAP = 该面板分到的区段长度（阶段90）。游标移动不重建视图，
+; dv-pal-cur-key 靠它即时算出「游标 -> 行 key」。
+; 区段按「容量够就原地覆写，不够才追加新区段」复用：旧版每次 sync 都往后追加
+; 一份，长会话里每敲一个字符就长 m 格，池只增不减。
 DV-PAL-SB []i64 = with-len(0)
+DV-PAL-CAP []i64 = with-len(0)
 DV-PAL-SRC []i64 = with-len(0)
 
 ; 空的 flags 平行数组：给「不关心每项 flags」的原语当默认值用（阶段 20）。
@@ -1327,7 +1331,14 @@ dv-win-range = (off i64, viewh i64, rowh i64, n i64, out []i64) () {
     i1 = 0
     st = cs-add(rowh, CS-GAP)
     (n > 0) -> {
-        i0 = cs-add(cs-div(cs-sub(cs-sub(off, CS-PAD), rowh), st), 1)
+        ; 行 i 内容底 = PAD + i*st + rowh > y 才可见（y = 容器屏幕顶、off = 滚动量）：
+        ; i_min = floor((off-PAD-rowh)/st) + 1。有符号除法是向零截断，负数非整除时
+        ; 会多算 1（顶部少挂一行），所以先按截断商求余数，负数补回 floor 语义。
+        d0 = cs-sub(cs-sub(off, CS-PAD), rowh)
+        q0 = cs-div(d0, st)
+        r0 = cs-sub(d0, cs-mul(q0, st))
+        ((r0 != 0) && (d0 < 0)) -> { q0 = cs-sub(q0, 1) }
+        i0 = cs-add(q0, 1)
         (i0 < 0) -> { i0 = 0 }
         (i0 >= n) -> { i0 = cs-sub(n, 1) }
         i1 = cs-div(cs-add(cs-sub(off, CS-PAD), cs-add(viewh, cs-sub(st, 1))), st)
@@ -3803,14 +3814,26 @@ dv-command-palette = (S []i64, key i64, openslot i64, qslot i64, offslot i64, cm
         }
         dv-arr-set(DV-PAL-CUR, key, cur)
         dv-arr-set(DV-PAL-M, key, m)
-        ; 命中表抄一份**只增不减**的扁平副本（DV-PAL-SRC + 每面板基址 DV-PAL-SB）：
+        ; 命中表抄到扁平副本（DV-PAL-SRC + 每面板 base / 区段容量）：
         ; 游标移动不重建视图，dv-pal-cur-key 得能立刻把「游标 -> 行 key」算出来。
-        base = DV-PAL-SRC.len()
+        ; 阶段90：区段够长就**原地覆写**，不够才在末尾追加。旧版无条件追加，
+        ; 每帧 sync 都让池长 m 格 —— 查询串每敲一个字符就多一份。
+        base = dv-arr-get(DV-PAL-SB, key)
+        cap = dv-arr-get(DV-PAL-CAP, key)
+        reuse = 0
+        ((base >= 0) && (cap >= m)) -> {
+            (dv-add(base, m) <= DV-PAL-SRC.len()) -> { reuse = 1 }
+        }
+        (reuse == 0) -> {
+            base = DV-PAL-SRC.len()
+            cap = m
+        }
         dv-arr-set(DV-PAL-SB, key, base)
+        dv-arr-set(DV-PAL-CAP, key, cap)
         j = 0
         !! {
             (j >= m) -> { ** }
-            DV-PAL-SRC.push(dv-arr-get(idxs, j))
+            dv-arr-set(DV-PAL-SRC, dv-add(base, j), dv-arr-get(idxs, j))
             j = dv-inc(j)
         }
         i = 0

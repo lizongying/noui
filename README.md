@@ -4,7 +4,7 @@
 生成的骨架迁入完整实现而来（原位于 `nolang` 仓库根 `noui/`，2026-11-29 迁出）。
 
 noui 是一个 GPUI 风格 UI 框架的可运行纵切面，用 Nolang 实现内核，C shim 摊平 SDL3
-（底层 Metal/Vulkan），FFI 只传标量 / str。共 88 个实现阶段，~150 个测试档。
+（底层 Metal/Vulkan），FFI 只传标量 / str。共 90 个实现阶段，151 个测试档。
 
 ## 结构
 
@@ -16,10 +16,10 @@ noui/
 │   ├── package.noml        # 包清单（link-libs: SDL3 / TTF / shim）
 │   ├── src/                # 内核 / 组件 / 声明式视图
 │   │   └── shim/           # C shim（SDL_Render+TTF / SDL_GPU）
-│   ├── tests/              # 全量测试档（~150）
+│   ├── tests/              # 全量测试档（151）
 │   ├── scripts/run-noui-tests.sh  # 无头全量测试运行器
 │   ├── build-shims.sh ccwrap.sh   # shim 构建 / clang 包装器
-│   ├── README.md           # 完整阶段进度与验收记录（483KB）
+│   ├── README.md           # 完整阶段进度与验收记录（482KiB）
 │   ├── ARCHITECTURE.md ARCHITECTURE-NOTES.md HISTORY.md NEXT.md
 │   └── dist/               # 本地 shim 构建产物（gitignore）
 ├── .github/                # CI：setup-nolang action + 无头测试工作流

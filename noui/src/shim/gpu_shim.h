@@ -30,6 +30,8 @@ const char *noui_gpu_font_path(void);
 double noui_gpu_font_size(void);
 int  noui_gpu_font_reopen(double scale1000);
 long long noui_gpu_img_load(const char *path);
+/* 阶段90：释放图片纹理（帧末延迟回收，避开本帧已入队的 op 引用）。 */
+int noui_gpu_img_release(long long id);
 long long noui_gpu_text_load(const char *text);
 long long noui_gpu_tex_size(long long id);
 void noui_gpu_draw_tex(double x, double y, double w, double h, long long id,
@@ -43,6 +45,9 @@ void noui_gpu_draw_shadow(double x, double y, double w, double h, double rad,
 long long noui_gpu_display_scale1000(void);
 
 void noui_gpu_frame(void);
+/* 裁剪：clear=1 清除；否则设置当前裁剪矩形（像素坐标）。op 入队时快照，
+ * 帧绘制按 op 的裁剪分组下发 SDL_SetGPUScissor。与软件后端 noui_clip 对齐。 */
+void noui_gpu_clip(int clear, int x, int y, int w, int h);
 void noui_gpu_delay(int ms);
 void noui_gpu_quit(void);
 

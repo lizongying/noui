@@ -5013,7 +5013,13 @@ cmp-win-range = (off i64, viewh i64, rowh i64, n i64, out []i64) () {
     st = ct-add(rowh, 800)
     (n > 0) -> {
         (st > 0) -> {
-            i0 = ct-add(ct-div(ct-sub(ct-sub(off, 1200), rowh), st), 1)
+            ; i_min = floor((off-1200-rowh)/st) + 1。有符号除法向零截断，负数非整除
+            ; 会多算 1（顶部少挂一行）：按截断商求余数，负数补回 floor 语义。
+            d0 = ct-sub(ct-sub(off, 1200), rowh)
+            q0 = ct-div(d0, st)
+            r0 = ct-sub(d0, ct-mul(q0, st))
+            ((r0 != 0) && (d0 < 0)) -> { q0 = ct-sub(q0, 1) }
+            i0 = ct-add(q0, 1)
             (i0 < 0) -> { i0 = 0 }
             (i0 >= n) -> { i0 = ct-sub(n, 1) }
             i1 = ct-div(ct-add(ct-sub(off, 1200), ct-add(viewh, ct-sub(st, 1))), st)
@@ -5052,24 +5058,17 @@ cmp-editor-set-text = (h i64, t str) (n i64) {
     ED-LINES.truncate(0)
     cur = ''
     i = 0
-    nb = t.len-bytes()
+    ; 按**码点**切片（str.slice 是码点索引）：老实现逐字节切，中文 / emoji
+    ; 会被切成半个 UTF-8 序列再 to-str()，文本直接毁掉。
+    ncp = t.len()
     !! {
-        (i >= nb) -> { ** }
-        b = ed-byte-at(t, i)
-        (b == 10) -> {
+        (i >= ncp) -> { ** }
+        ch = t.slice(i, ct-inc(i))
+        (ch == '\n') -> {
             ED-LINES.push(cur)
             cur = ''
         }
-        (b != 10) -> {
-            ch-o = t.slice-bytes(i, ct-inc(i)).to-str()
-            ch str = ''
-            ch-o: {
-                ok -> ch = it
-
-                -> _
-            }
-            cur.push-str(ch)
-        }
+        (ch != '\n') -> { cur.push-str(ch) }
         i = ct-inc(i)
     }
     ED-LINES.push(cur)
@@ -5671,7 +5670,8 @@ CP-Q []str = with-len(0)        ; 每面板查询串（随 cmp-alloc 长）
 CP-CUR []i64 = with-len(0)      ; 每面板游标 = 命中表下标（-1 = 无）
 CP-OFF []i64 = with-len(0)      ; 每面板滚动偏移（真源，和 TB-OFF 同构）
 CP-SB []i64 = with-len(0)       ; 每面板命中表在 CP-SRC 里的基址
-CP-SRC []i64 = with-len(0)      ; 命中源行号扁平表（只增，和 DV-PAL-SRC 同构）
+CP-CAP []i64 = with-len(0)      ; 每面板分到的区段长度（阶段90：原地覆写复用）
+CP-SRC []i64 = with-len(0)      ; 命中源行号扁平表（区段复用，和 DV-PAL-SRC 同构）
 CP-INP-H []i64 = with-len(0)    ; 每面板输入框句柄（-1 = 没有）
 CP-SCR-H []i64 = with-len(0)    ; 每面板滚动体句柄（-1 = 没有）
 CP-ROW-SRC []i64 = with-len(0)  ; 行句柄 -> 源行号（-1 = 不是面板行）
@@ -6456,15 +6456,27 @@ cmp-command-sync = (h i64, viewh i64, rowh i64, fg i64, accent i64, selbg i64) (
     cmp-set-pad(scr, 1200)
     cmp-set-gap(scr, 800)
     cmp-set-text(inp, ed-arr-get-s(CP-Q, h))
-    ; 命中表：抄一份只增的扁平副本（CP-SRC + 每面板基址 CP-SB）
+    ; 命中表：抄到扁平副本（CP-SRC + 每面板 base / 区段容量）
+    ; 阶段90：区段够长原地覆写，不够才追加 —— 旧版每帧追加一份，查询串每敲
+    ; 一个字符池就长 m 格（和 DV-PAL-SRC 同一个问题）。
     idxs []i64 = with-len(0)
     m = cp-filter(h, idxs)
-    base = CP-SRC.len()
+    base = ct-get(CP-SB, h)
+    cap = ct-get(CP-CAP, h)
+    reuse = 0
+    ((base >= 0) && (cap >= m)) -> {
+        (ct-add(base, m) <= CP-SRC.len()) -> { reuse = 1 }
+    }
+    (reuse == 0) -> {
+        base = CP-SRC.len()
+        cap = m
+    }
     ct-set(CP-SB, h, base)
+    ct-set(CP-CAP, h, cap)
     j = 0
     !! {
         (j >= m) -> { ** }
-        CP-SRC.push(ct-get(idxs, j))
+        ct-set(CP-SRC, ct-add(base, j), ct-get(idxs, j))
         j = ct-inc(j)
     }
     ; 游标夹到命中区间内（查询一变，旧的游标可能就越界了）

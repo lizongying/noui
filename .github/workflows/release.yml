@@ -39,9 +39,11 @@ jobs:
         with:
           ref: ${{ inputs.tag || github.ref_name }}
 
+      # 与 test.yml / package.noml 固定同一个编译器版本：发布产物必须可复现，
+      # latest 会让同一 tag 在不同时间重跑得到不同二进制。
       - uses: ./.github/actions/setup-nolang
         with:
-          version: latest
+          version: v0.4.51
 
       - name: Install LLVM + SDL3 + TTF + zig + cmake (brew)
         run: brew install llvm sdl3 sdl3_ttf zig cmake

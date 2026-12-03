@@ -65,6 +65,9 @@ static int g_inj_head = 0, g_inj_tail = 0;
 #define NOUI_EV_DROP_COMPLETE   22
 #define NOUI_EV_PEN_AXIS        23
 #define NOUI_EV_DROP_TEXT       24
+/* 阶段90：多窗口下的关窗请求（SDL_EVENT_WINDOW_CLOSE_REQUESTED）。
+ * 只有一个窗口时仍发 QUIT（保持单窗应用「点红叉就退出」的既有语义）。 */
+#define NOUI_EV_CLOSE_REQ       25
 
 /* 修饰键位（aux 字节 bit0..3）。 */
 #define NOUI_MOD_SHIFT 1
@@ -133,9 +136,105 @@ static void win_tex_purge_slot(int slot);
 static void win_tex_purge_all(void);
 static SDL_Texture *win_img_tex(long long id);
 
+/* ==========================================================================
+ * 阶段90：软件后端文字纹理缓存。
+ *
+ * 之前 noui_font_draw 每调一次就 TTF_RenderText_Blended -> CreateTexture
+ * -> RenderTexture -> DestroyTexture；一个满屏文本的界面每帧要光栅化上百次
+ * （文字内容通常整帧不变，属于纯浪费）。这里按「窗口槽位 + 颜色 + 串」缓存
+ * 纹理：纹理属于创建它的 renderer，所以槽位必须进 key；LRU 淘汰，容量 256。
+ * 字体重开 / 关闭窗口 / 退出时按维度清理 —— 绝不能留下指向已销毁 renderer
+ * 的纹理。
+ * ========================================================================== */
+#define NOUI_TCACHE_MAX 256
+typedef struct {
+    int slot;                 /* -1 = 空槽 */
+    unsigned int color;       /* r<<24|g<<16|b<<8|a */
+    char *text;               /* malloc 副本（同串不同指针也能命中） */
+    SDL_Texture *tex;
+    float w, h;
+    unsigned long long tick;  /* LRU 时间戳 */
+} noui_tcache_t;
+static noui_tcache_t g_tc[NOUI_TCACHE_MAX];
+static unsigned long long g_tc_tick = 0;
+static int g_tc_inited = 0;
+
+static void tcache_drop(noui_tcache_t *e) {
+    if (!e) return;
+    if (e->tex) SDL_DestroyTexture(e->tex);
+    free(e->text);
+    e->tex = NULL; e->text = NULL; e->slot = -1;
+    e->w = 0.0f; e->h = 0.0f; e->color = 0; e->tick = 0;
+}
+
+static void tcache_clear(void) {
+    int i;
+    for (i = 0; i < NOUI_TCACHE_MAX; i++) tcache_drop(&g_tc[i]);
+}
+
+static void tcache_purge_slot(int slot) {
+    int i;
+    for (i = 0; i < NOUI_TCACHE_MAX; i++) {
+        if (g_tc[i].slot == slot) tcache_drop(&g_tc[i]);
+    }
+}
+
+/* 取（或渲染并缓存）一段文字的纹理。失败返回 NULL，调用方跳过这次绘制。 */
+static SDL_Texture *tcache_render(int slot, SDL_Color fg, const char *text,
+                                  float *out_w, float *out_h) {
+    int i, victim = -1;
+    unsigned int color = ((unsigned int)fg.r << 24) | ((unsigned int)fg.g << 16) |
+                         ((unsigned int)fg.b << 8) | (unsigned int)fg.a;
+    unsigned long long oldest = 0;
+    for (i = 0; i < NOUI_TCACHE_MAX; i++) {
+        noui_tcache_t *e = &g_tc[i];
+        if (e->slot != slot || e->color != color || !e->text) continue;
+        if (strcmp(e->text, text) != 0) continue;
+        e->tick = ++g_tc_tick;
+        *out_w = e->w;
+        *out_h = e->h;
+        return e->tex;
+    }
+    SDL_Surface *surf = TTF_RenderText_Blended(g_font, text, 0, fg);
+    if (!surf) return NULL;
+    SDL_Texture *tex = SDL_CreateTextureFromSurface(g_renderer, surf);
+    SDL_DestroySurface(surf);
+    if (!tex) return NULL;
+    /* 找空槽，没有就淘汰最久未用的 */
+    for (i = 0; i < NOUI_TCACHE_MAX; i++) {
+        if (g_tc[i].slot < 0) { victim = i; break; }
+        if (victim < 0 || g_tc[i].tick < oldest) { oldest = g_tc[i].tick; victim = i; }
+    }
+    if (victim < 0) { SDL_DestroyTexture(tex); return NULL; }
+    tcache_drop(&g_tc[victim]);
+    size_t n = strlen(text);
+    char *copy = (char *)malloc(n + 1);
+    if (!copy) { SDL_DestroyTexture(tex); return NULL; }
+    memcpy(copy, text, n + 1);
+    float tw = 0.0f, th = 0.0f;
+    SDL_GetTextureSize(tex, &tw, &th);
+    g_tc[victim].slot = slot;
+    g_tc[victim].color = color;
+    g_tc[victim].text = copy;
+    g_tc[victim].tex = tex;
+    g_tc[victim].w = tw;
+    g_tc[victim].h = th;
+    g_tc[victim].tick = ++g_tc_tick;
+    *out_w = tw;
+    *out_h = th;
+    return tex;
+}
+
 int noui_init(void) {
     g_quit = 0;
     g_frames = 0;
+    /* 静态零初始化时 slot == 0，会被误认成「窗口 0 的条目」。
+     * 只在第一次 init 时统一置 -1（重复 init 不能清空已有纹理）。 */
+    if (!g_tc_inited) {
+        int i;
+        for (i = 0; i < NOUI_TCACHE_MAX; i++) g_tc[i].slot = -1;
+        g_tc_inited = 1;
+    }
     g_text_buf[0] = '\0';
     g_drop_buf[0] = '\0';   /* 上一轮拖放载荷不能漏到新会话 */
     const char *mf = getenv("NOUI_MAX_FRAMES");
@@ -310,6 +409,8 @@ static int font_open_one(const char *path, double ptsize) {
     g_font = f;
     snprintf(g_font_path, sizeof(g_font_path), "%s", path ? path : "");
     g_font_pts = ptsize;
+    /* 字体换了，旧缓存纹理的 shaping 结果作废（字号 / 字形都可能变） */
+    tcache_clear();
     return 1;
 }
 
@@ -366,22 +467,28 @@ int noui_font_reopen(double scale1000) {
 }
 
 void noui_font_close(void) {
+    tcache_clear();
     if (g_font) { TTF_CloseFont(g_font); g_font = NULL; }
 }
 
 void noui_font_draw(double x, double y, int r, int g, int b, int a, const char *text) {
-    if (!g_renderer || !g_font || !text) return;
+    if (!g_renderer || !g_font || !text || !text[0]) return;
+    if (g_attached < 0) return;
     SDL_Color fg = { (Uint8)r, (Uint8)g, (Uint8)b, (Uint8)a };
-    SDL_Surface *surf = TTF_RenderText_Blended(g_font, text, 0, fg);
-    if (!surf) return;
-    SDL_Texture *tex = SDL_CreateTextureFromSurface(g_renderer, surf);
-    SDL_DestroySurface(surf);
-    if (!tex) return;
     float tw = 0.0f, th = 0.0f;
-    SDL_GetTextureSize(tex, &tw, &th);
+    SDL_Texture *tex = tcache_render(g_attached, fg, text, &tw, &th);
+    if (!tex) return;
     SDL_FRect dst = { (float)x, (float)y, tw, th };
     SDL_RenderTexture(g_renderer, tex, NULL, &dst);
-    SDL_DestroyTexture(tex);
+}
+
+/* 诊断 / 回归：当前缓存了多少条文字纹理（按窗口 + 颜色 + 串去重）。
+ * 测试用它钉住「同一串不会每帧新建纹理」。 */
+long long noui_text_cache_count(void) {
+    long long n = 0;
+    int i;
+    for (i = 0; i < NOUI_TCACHE_MAX; i++) if (g_tc[i].slot >= 0) n++;
+    return n;
 }
 
 void noui_set_color(int r, int g, int b, int a) {
@@ -555,6 +662,19 @@ long long noui_poll(void) {
             g_quit = 1;
             type = NOUI_EV_QUIT;
             break;
+        /* 阶段90：点窗口红叉。SDL3 先发 CLOSE_REQUESTED，QUIT 只在「最后一个
+         * 窗口」场景由 hint 补发；以前这个事件落进 default 被直接丢掉，结果
+         * 多窗口时次窗永远关不掉。只剩一个窗口时仍发 QUIT（单窗应用语义不变），
+         * 多窗时发 25 号事件，由应用决定关哪个窗。 */
+        case SDL_EVENT_WINDOW_CLOSE_REQUESTED: {
+            if (noui_window_count() > 1) {
+                type = NOUI_EV_CLOSE_REQ;
+            } else {
+                type = NOUI_EV_QUIT;
+                g_quit = 1;
+            }
+            break;
+        }
         /* 阶段81：左 / 右 / 中键的按下与抬起统一编码；修饰键走 aux 字节。 */
         case SDL_EVENT_MOUSE_BUTTON_DOWN:
         case SDL_EVENT_MOUSE_BUTTON_UP: {
@@ -682,7 +802,7 @@ long long noui_poll(void) {
 }
 
 int noui_should_quit(void) { return g_quit; }
-void noui_delay(int ms) { SDL_Delay((Uint32)ms); }
+void noui_delay(int ms) { if (ms < 0) ms = 0; SDL_Delay((Uint32)ms); }
 
 /* 取走最近一次文本输入事件的 UTF-8。返回内部静态缓冲，**读完即清空**
  * （下一次调用返回 ""），所以调用方要在收到 type=7 的同一轮里取。
@@ -745,6 +865,8 @@ static void win_tex_purge_slot(int slot) {
     for (i = 0; i < NOUI_IMG_MAX; i++) {
         if (g_img_tex[slot][i]) { SDL_DestroyTexture(g_img_tex[slot][i]); g_img_tex[slot][i] = NULL; }
     }
+    /* 文字缓存纹理同属这个 renderer，销毁 renderer 前必须一起清掉 */
+    tcache_purge_slot(slot);
 }
 
 static void win_tex_purge_all(void) {
@@ -760,7 +882,10 @@ long long noui_img_load(const char *path) {
     noui_img_t im;
     if (noui_png_decode(data, len, &im) != 0) { free(data); return 0; }
     free(data);
-    SDL_Surface *sf = SDL_CreateSurface(im.w, im.h, SDL_PIXELFORMAT_RGBA8888);
+    /* img_png.h 输出内存序 R,G,B,A；小端机上 SDL_PIXELFORMAT_ABGR8888 的内存
+     * 字节序恰为 R,G,B,A（RGBA8888 在小端是 A,B,G,R，直接用会整体错位）。
+     * 与 GPU 后端 SDL_ConvertSurface(..., ABGR8888) 保持一致（§5.75 坑）。 */
+    SDL_Surface *sf = SDL_CreateSurface(im.w, im.h, SDL_PIXELFORMAT_ABGR8888);
     if (!sf) { noui_img_free(&im); return 0; }
     if (SDL_MUSTLOCK(sf)) SDL_LockSurface(sf);
     memcpy(sf->pixels, im.rgba, (size_t)im.w * (size_t)im.h * 4);
@@ -784,6 +909,32 @@ long long noui_img_size(long long id) {
     int i = (int)id - 1;
     if (i < 0 || i >= NOUI_IMG_MAX || !g_imgs[i]) return 0;
     return ((long long)g_img_w[i] << 32) | (unsigned int)g_img_h[i];
+}
+
+/* 按 SDL 像素格式读回表面像素（r<<24|g<<16|b<<8|a）；无效 id / 越界返回 0。
+ * 存在的意义：回归测试要能暴露「PNG 解码字节序对但 surface 像素格式选错」
+ * 这类只有经 SDL 解释才会现形的缺陷（见 noui_img_load 的 ABGR8888 注释）。 */
+long long noui_img_pixel(long long id, int x, int y) {
+    int i = (int)id - 1;
+    if (i < 0 || i >= NOUI_IMG_MAX || !g_imgs[i]) return 0;
+    if (x < 0 || y < 0 || x >= g_img_w[i] || y >= g_img_h[i]) return 0;
+    Uint8 r = 0, g = 0, b = 0, a = 0;
+    if (!SDL_ReadSurfacePixel(g_imgs[i], x, y, &r, &g, &b, &a)) return 0;
+    return ((long long)r << 24) | ((long long)g << 16) | ((long long)b << 8) | (long long)a;
+}
+
+int noui_img_release(long long id) {
+    int i = (int)id - 1;
+    int s;
+    if (i < 0 || i >= NOUI_IMG_MAX || !g_imgs[i]) return 0;
+    for (s = 0; s < NOUI_WIN_MAX; s++) {
+        if (g_img_tex[s][i]) { SDL_DestroyTexture(g_img_tex[s][i]); g_img_tex[s][i] = NULL; }
+    }
+    SDL_DestroySurface(g_imgs[i]);
+    g_imgs[i] = NULL;
+    g_img_w[i] = 0;
+    g_img_h[i] = 0;
+    return 1;
 }
 
 void noui_draw_image(double x, double y, double w, double h, long long id) {

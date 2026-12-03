@@ -1,0 +1,60 @@
+; ============================================================================
+; 关闭 dialog 的命中回归（阶段86）—— cmp-scene cs-hit-inner 可见性过滤
+;
+; 钉住：关闭（F-OPEN 未置位）的 dialog 整棵退出命中测试，不再吞掉盖在它
+; 下面的兄弟组件的点击；开启时模态屏障仍在（罩住下层按钮返回 -2）。
+;
+; 复现坑：挂子顺序。CHILD-IDX 是扁平追加数组，cmp-child(parent,i) 按
+; [CMP-HEAD[parent], +CMP-COUNT) 连续区间读；必须先把 root 的所有儿子
+; （dlg、btn）挂完，再挂孙子（db），否则 cmp-child(root,1) 会读到别人的孩子。
+;
+;   ../bin/no run -cc ./ccwrap.sh tests/cmp-scene-dialog-hit.no
+; ============================================================================
+# noui/src/cmp-scene
+
+print('=== cmp-scene dialog hit tests ===')
+
+root = cmp-root()
+dlg = cmp-dialog('d')
+btn = cmp-button('under')
+cmp-add-child(root, dlg)
+cmp-add-child(root, btn)
+db = cmp-button('ok')
+cmp-add-child(dlg, db)
+cmp-flag-set(dlg, F-OVERLAY)
+
+cs-layout(root, 0, 0, 56000, 42000)
+bx, by, bw, bh = cs-rect(btn)
+dx, dy, dw, dh = cs-rect(dlg)
+
+; 关闭态：按钮可命中，dialog 区域穿透到 root
+h-btn-closed = cs-hit(root, bx + 100, by + 100)
+h-dlg-closed = cs-hit(root, dx + 100, dy + 100)
+r1 = h-btn-closed == btn && h-dlg-closed == root
+
+; 挂子顺序自检：root 的两个儿子必须正好是 dlg / btn
+r2 = cmp-child(root, 0) == dlg && cmp-child(root, 1) == btn
+
+; 开启态：模态屏障吞掉下层按钮（-2），dialog 自身可命中
+dialog-open(dlg)
+cs-layout(root, 0, 0, 56000, 42000)
+dx2, dy2, _, _ = cs-rect(dlg)
+h-btn-open = cs-hit(root, bx + 100, by + 100)
+h-dlg-open = cs-hit(root, dx2 + 100, dy2 + 100)
+r3 = h-btn-open == -2 && h-dlg-open == dlg
+
+; 再次关闭恢复穿透
+dialog-close(dlg)
+cs-layout(root, 0, 0, 56000, 42000)
+h-btn-again = cs-hit(root, bx + 100, by + 100)
+r4 = h-btn-again == btn
+
+; 场景外的远角落不命中任何组件（root 矩形内则落到 root）
+hf = cs-hit(root, 50000, 40000)
+r5 = hf == root
+
+all-ok = r1 && r2 && r3 && r4 && r5
+print('closed-passthrough={r1} child-order={r2} open-modal={r3} reopen={r4} far={r5}')
+print('all-ok={all-ok}')
+(all-ok) -> { print('ALL CMP-SCENE DIALOG HIT TESTS PASSED') }
+(!all-ok) -> { print('CMP-SCENE DIALOG HIT TESTS FAILED'); exit(1) }

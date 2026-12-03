@@ -12,7 +12,7 @@
 | 路径 | 职责 |
 | --- | --- |
 | `workspace.noml` | 工作区根定义，登记同名包 `noui` |
-| `noui/` | 同名 Nolang 包：`main.no` 入口、`src/`（内核/组件/声明式视图 + `shim/` C 层）、`tests/`（~150 档） |
+| `noui/` | 同名 Nolang 包：`main.no` 入口、`src/`（内核/组件/声明式视图 + `shim/` C 层）、`tests/`（151 档） |
 | `noui/README.md` | **完整阶段进度与验收记录**（权威）；`ARCHITECTURE*.md` / `HISTORY.md` / `NEXT.md` 为架构与流水 |
 | `.github/` | CI：`setup-nolang` action + 无头测试工作流 |
 | `.agents/rules/` | 项目红线与通用规则 |

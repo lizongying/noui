@@ -22,6 +22,8 @@ void noui_draw_text(double x, double y, const char *text);
 int  noui_font_init(const char *path, double ptsize);
 void noui_font_close(void);
 void noui_font_draw(double x, double y, int r, int g, int b, int a, const char *text);
+/* 阶段90：文字纹理缓存条数（诊断 / 回归；同窗同色同串只占一条）。 */
+long long noui_text_cache_count(void);
 /* 阶段85：字体候选清单。清单逐条 strdup、动态扩容（无条数 / 单条长度上限）；
  * 成功打开才记录 path/size；reopen 用 16pt×scale1000/1000 重开。 */
 void noui_font_cands_clear(void);
@@ -39,6 +41,9 @@ void noui_end_frame(void);
 void noui_clip(int x, int y, int w, int h);
 void noui_clip_clear(void);
 
+/* 阶段83：事件注入队列（供测试预置输入）。满时丢弃最新。 */
+void noui_event_push(long long e);
+
 long long noui_poll(void);
 int noui_should_quit(void);
 void noui_delay(int ms);
@@ -53,9 +58,15 @@ const char *noui_clipboard_paste(void);
  * 返回 id（>0；0=失败）；img_size 返回 w<<32|h；draw_image 拉伸到 (x,y,w,h) 像素矩形。 */
 long long noui_img_load(const char *path);
 long long noui_img_size(long long id);
+/* 按 SDL 像素格式读回表面像素（r<<24|g<<16|b<<8|a），供回归测试验证通道序。 */
+long long noui_img_pixel(long long id, int x, int y);
+/* 阶段90：释放一张已加载图片（surface + 各窗缓存纹理）。1=已释放，0=无效 id。
+ * 不释放会一直占池位（池 64 个），长会话反复换图最终 load 返回 0。 */
+int noui_img_release(long long id);
 void noui_draw_image(double x, double y, double w, double h, long long id);
 
-/* 阶段81：事件面扩展。类型码 1..24 见 shim.c 顶部常量表；鼠标/键盘 aux 字节带
+/* 阶段81：事件面扩展。类型码 1..25 见 shim.c 顶部常量表（25 = 多窗口下的
+ * 关窗请求，最后一个窗口仍走类型 1）；鼠标/键盘 aux 字节带
  * 修饰键位（bit0 Shift / bit1 Ctrl / bit2 Alt / bit3 Meta），触摸 aux 带压力
  * （0..255）。drop_take 取走最近一次 DROP_FILE / DROP_TEXT 的路径或文本
  * （读完即空，配合类型 19 / 24）；display_scale1000 返回窗口 DPI 缩放 x1000。 */

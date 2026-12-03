@@ -2697,8 +2697,9 @@ dummy 驱动下 GPU init 失败仍优雅返回 -1（不算失败）。
 - **平台选择**：macOS arm64（`macos-latest`）。`build-shims.sh` 与 `ccwrap.sh`
   默认前缀 `/opt/homebrew/opt/{llvm,sdl3,sdl3_ttf}`，正是 arm64 runner 的布局；
   测试跑在 `SDL_VIDEODRIVER=dummy` / `SDL_AUDIODRIVER=dummy` 下，不需要窗口服务器。
-- **超时实测**：本机按 CI 的并行度模拟（`JOBS=4`）全程约 10 分钟，故 job 显式
-  `timeout-minutes: 20`。开销来自 143 个测试各自的 clang 编译，不是测试挂死；
+- **超时实测**：本机按 CI 的并行度模拟（`JOBS=4`）全程约 10 分钟；但 GitHub
+  `macos-latest`（3 核）更慢，首次实跑 19 分钟仍未结束，故 job 显式
+  `timeout-minutes: 45`。开销来自每个测试各自的 clang 编译，不是测试挂死；
   单测自身仍有 180s 墙钟闸。
 - **工具链自检步骤**：brew 安装后先打印 clang 版本并确认 SDL3 / SDL3_ttf 头文件
   存在，把「包名或安装布局变化」挡在上游，而不是混进后续编译错误里。
@@ -2748,3 +2749,96 @@ dummy 驱动下 GPU init 失败仍优雅返回 -1（不算失败）。
 - **已知取舍**：指针 / 悬停 / 焦点状态（DVA-PX/PY/MOUSE、APP-HOVER）仍是全局单份。
   多窗口是「同一份 Scene 镜像到所有窗」模型，输入只按当前事件源窗解释几何；
   若将来各窗呈现不同内容，需要把 per-window scene + 指针状态一起下沉或分区。
+
+### §5.83 阶段 89：全面审查优化（2026-12-03）
+
+第二轮五域交叉审查（内核运行时 / 组件与场景池 / C shim / 脚本与 CI / 文档一致性）
+后的批量修复。全量套件从 143 增至 146（新增三个回归档），**146/146**。
+
+- **像素通道序**：`noui_img_load` 建表面改用 `ABGR8888`。小端机上
+  `SDL_PIXELFORMAT_RGBA8888` 的内存字节序是 A,B,G,R，此前读回 / 采样会整体错位。
+  新增 `noui_img_pixel(id,x,y)` 读回口（打包 r<<24|g<<16|b<<8|a；非法 id / 越界
+  返回 0），`tests/app-img-pixel.no` 用 dot.png 的蓝 / 红 / 绿已知色逐通道钉死。
+- **GPU 裁剪接线**：`app-draw-scene` 的 CS-CLIP 分软件 / GPU 两条出口。软件侧
+  逐指令 `_noui-clip` / `_noui-clip-clear`；GPU 侧新增 `_noui-gpu-clip`
+  （`SDL_SetGPUScissor`，clear=1 传 NULL 矩形），op 入队时快照、绘制时按 op
+  下发，指令顺序即 z 序，两个后端一致。
+- **dialog 命中**：`cs-hit-inner` 先做「关闭 dialog 整棵退出」，再在 overlay 循环
+  里加 F-OPEN 守卫。此前关闭的 dialog 仍被当模态屏障，吞掉下层兄弟组件点击；
+  开启时模态语义不变（罩住下层返回 -2）。`tests/cmp-scene-dialog-hit.no` 覆盖
+  关闭穿透 / 开启模态 / 再关闭恢复，并自检 CHILD-IDX 扁平追加数组的挂子顺序
+  （同一父的子节点必须连续入队，否则 `cmp-child` 按 `[head, head+count)` 会读到
+  别人的孩子）。
+- **editor 码点切片**：`cmp-editor-set-text` 改按码点迭代（`str.len` /
+  `str.slice`）。老实现逐字节切再 `to-str()`，中文 / emoji 被切成半个 UTF-8 序列。
+  回归断言行内容、`cmp-editor-text` 往返一致与 `len()` 码点数。
+- **可见窗口 floor**：`dv-win-range` / `cmp-win-range` 的 `i0` 统一改为通用
+  floor 语义——有符号 `/` 向零截断，负偏移非整除时 `trunc((off-pad-rowh)/st)+1`
+  会少算一行；现在用「截断商 q0 + 余数 r0，r0 != 0 && d0 < 0 则 q0--」再 +1。
+  不依赖 CS-PAD / CS-GAP 的具体常数。
+- **Enter 路由**：`dva-run` 先取组件焦点；有焦点时 Enter 走默认提交、其余键喂
+  `dva-keyboard`；无组件焦点再看编辑焦点（喂 `dva-edit-keyboard`）；都没有才走
+  F12 退出 + 全局快捷键。老逻辑先判默认提交，导致编辑器聚焦时 Enter 永远到不了
+  换行分支。
+- **flow grow 夹紧**：`cs-layout-flow` 横 / 纵两处 `(ngrow > 0)` 内先把 avail
+  夹到 ≥0 再均分，避免容器剩余空间为负时给 grow 子节点分配负宽 / 负高。
+- **字体候选回退**：`app-font-try-all` 的兜底条件由「候选清单为空」改为「没有
+  成功打开任何字体」（`ok == 0`）。`font_open_one` 成功才替换字体、失败保持旧值，
+  所以清单非空但全部失败时也能安全回退到内置平台默认表。
+- **GPU init 清理**：`app-init` 的 GPU 分支在 `_noui-gpu-init()` 失败时补
+  `_noui_gpu_quit()` 再置失败返回，不再沿成功路径遗留半初始化状态。
+- **镜像守卫**：`app-frame` 的 SDL 窗口镜像遍历整段包 `(gpu == 0)`；GPU 后端
+  没有 SDL 窗口镜像概念，无条件遍历会读到不存在 / 已失效的 SDL 窗口。
+- **运行器预检与计数断言**：`scripts/run-noui-tests.sh` 先跑最小程序探针，
+  工具链 / std 源码不匹配时直接退出并给修复方向（否则 143+ 测试整片编译失败、
+  极易误判为代码回归）；末尾断言「收到的 .result 数 == 待跑数」，worker 被信号
+  杀死时不算通过。
+- **当时留作低优先级**：软件后端文字每帧重复光栅化；`CLOSE_REQUESTED` 被 shim 吞；
+  entity 订阅无退订；`DV-PAL-SRC` / `CP-SRC` 扁平池只增；`cs-measure` O(N·深度)；
+  缺 `app-img-free`；CI `version: latest` 与 package pin 不一致；`ccwrap.sh` 硬编码
+  `/opt/homebrew` 前缀。以上已在 §5.84（阶段90）全部处理。
+
+### §5.84 阶段 90：清理低优先级遗留（2026-12-03）
+
+八项遗留逐条落地，新增 5 个回归档，全量套件 **151/151**。
+
+- **文字纹理缓存**（`shim.c`）：`noui_font_draw` 现在走 `tcache_*`。key =
+  「窗口槽位 + 颜色 + 串」——纹理属于创建它的 renderer，多窗口镜像时同一串必须
+  各自一份；LRU 容量 256，淘汰时 `SDL_DestroyTexture` 并 `free` 串副本。失效点：
+  `font_open_one` 成功换字体、`noui_font_close`、`win_tex_purge_slot`（关窗，
+  必须在 `SDL_DestroyRenderer` 之前）、`win_tex_purge_all`（退出）。诊断口
+  `noui_text_cache_count` / `app-text-cache-count()` 让「同串 20 帧只占 1 条」
+  可被测试钉住（`tests/app-text-cache.no` 还验证颜色 / 窗口入 key、关窗与字体
+  重开清表）。注意：GPU 后端有独立的 `g_texts` 缓存，此计数不适用（返回 0）。
+- **关窗请求**（`shim.c` + `app.no` + `dv-app.no`）：`SDL_EVENT_WINDOW_CLOSE_REQUESTED`
+  以前落进 `default` 被丢弃。现在只剩一个窗口时仍发类型 1（`g_quit` 置位，
+  单窗应用语义不变），多窗时发类型 25，来源窗从 `app-event-window()` 取。
+  新 API `app-handle-close()` 关掉来源窗；关完 `app-window-count() == 0` 才返回 1，
+  `dva-run` 据此置 `APP-QUIT`。注意 SDL 在「最后一个窗口」场景还会补发 QUIT，
+  两条路径都收敛到退出，不会重复关窗。
+- **entity 退订 / 销毁**（`entity.no`）：`entity-unobserve` 只把 `G-SUB-ACTIVE`
+  置 0（同一次 emit 正在遍历，不能原地压缩）；`entity-destroy` 把 `G-KIND` 置 0
+  并停用该句柄作为 target 或 observer 的全部订阅；`entity-valid` 同时检查 kind
+  —— 销毁后的句柄对 `i0/s0/notify` 全部空操作。订阅行物理上只增（有界于曾经
+  observe 过的次数），逻辑条数可用 `entity-sub-count()` 观察。
+- **命中表区段复用**（`dv.no` / `components.no`）：面板状态新增「区段容量」
+  （`DV-PAL-CAP` / `CP-CAP`）。sync 时若 `cap >= m` 且区段未越界就原地覆写，
+  否则在 `SRC.len()` 处追加新区段并把 base/cap 记回面板；区段永不重叠、永不缩短。
+  游标行的读取路径（`dv-pal-cur-key` / `cp-row-body`）不需要改。
+- **测量缓存**（`cmp-scene.no`）：`cs-measure` 拆成入口 + `cs-measure-calc`。
+  入口先查 `CS-MW/MH/MSN`（按句柄），命中直接返回；未命中现算、只在布局期内回填。
+  `CS-DEPTH`（`cs-layout` 进入 +1、退出 -1）决定「在不在布局里」，`CS-GEN` 只在
+  顶层布局 +1。因为布局期只写几何（`CMP-X/Y/W/H`），不改文本 / 显式尺寸 / flag，
+  同一次布局内每个节点的内在尺寸是常量 —— 这是不引入全树版本号也能安全的原因；
+  布局外既不读也不写，单测与适配层的现算永远不会读到旧值。`cs-measure-calls/hits`
+  是诊断计数（只统计布局期内），`tests/cmp-measure-cache.no` 用它证明命中确实发生，
+  并验证改文本后重新测量 / 重新布局都读到新尺寸。
+- **app-img-free**（`shim.c` + `gpu_shim.c` + `app.no`）：`noui_img_release` 清
+  surface、`g_img_w/h` 以及**每个窗口**的缓存纹理；GPU 侧 `noui_gpu_img_release`
+  走 `drop_texture_deferred`（本帧 op 可能仍引用该 id），并顺手失效可能引用它的
+  文字缓存条目。返回 1/0（0 = 无效或已释放），池位随即可被 `img_load` 复用。
+- **CI / 构建**：`setup-nolang` 的 `version: latest` 改为 `v0.4.51`，与
+  `package.noml` 的 `compiler.version` 对齐；`ccwrap.sh` 的 LLVM / SDL3 / TTF
+  三个前缀接受 `NOUI_LLVM_PREFIX` / `NOUI_SDL3_PREFIX` / `NOUI_SDL3_TTF_PREFIX`
+  覆盖，默认仍是 `/opt/homebrew`（`build-shims.sh` 早就支持 `CLANG` / `SDL_I` 等，
+  现在两者口径一致）。

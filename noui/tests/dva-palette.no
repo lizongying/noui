@@ -127,6 +127,11 @@ r11 = dv-arr-get(DV-PAL-M, P-KEY) == P-N && dv-arr-get(DV-PAL-CUR, P-KEY) == 0 &
 r12 = dv-pal-open-key(ST) == P-KEY && dv-pal-cur-key(P-KEY) == P-KEY0
 ; 输入框是占位显示：它自己不收键盘（装配层把面板内点击拦掉了）
 r13 = dv-kind(inp) == C-INPUT && dv-pal-of(box) == P-KEY
+; 阶段90：命中表区段复用 —— 同一查询重建视图，扁平池不得增长
+src-len1 = DV-PAL-SRC.len()
+dv-clear()
+pz1 = p-page()
+r13b = pz1 >= 0 && DV-PAL-SRC.len() == src-len1
 ; 关面板：整棵子树消失
 dv-pal-close(ST, P-KEY)
 dv-clear()
@@ -263,11 +268,11 @@ cs-layout(root-e, 0, 0, 80000, 60000)
 li = dv-live-deep(root-e, dv-add(P-KEY, 1))
 r34 = li >= 0 && dva-pal-find(li) == P-KEY
 
-print('Z mark={r1}{r2}{r3}{r4}{r5}{r6}{r7}{r8}{r9}{r10}{r11}{r12}{r13}{r14}')
+print('Z mark={r1}{r2}{r3}{r4}{r5}{r6}{r7}{r8}{r9}{r10}{r11}{r12}{r13}{r13b}{r14}')
 print('Y live={r15}{r16}{r17}{r18}{r19}{r20}')
 print('D disp={r21}{r22}{r23}{r24}{r25}{r26}{r27}')
 print('E e2e={r28}{r29}{r30}{r31}{r32}{r33}{r34}')
-all-ok = r1 && r2 && r3 && r4 && r5 && r6 && r7 && r8 && r9 && r10 && r11 && r12 && r13 && r14 && r15 && r16 && r17 && r18 && r19 && r20 && r21 && r22 && r23 && r24 && r25 && r26 && r27 && r28 && r29 && r30 && r31 && r32 && r33 && r34
+all-ok = r1 && r2 && r3 && r4 && r5 && r6 && r7 && r8 && r9 && r10 && r11 && r12 && r13 && r13b && r14 && r15 && r16 && r17 && r18 && r19 && r20 && r21 && r22 && r23 && r24 && r25 && r26 && r27 && r28 && r29 && r30 && r31 && r32 && r33 && r34
 print('all-ok={all-ok}')
 (all-ok) -> {
     print('ALL DVA-PALETTE TESTS PASSED')

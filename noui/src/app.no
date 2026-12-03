@@ -18,7 +18,8 @@
 ;   app-frame()                     begin_frame + draw_scene + end_frame
 ;   app-poll() (t, x, y)            取一个事件（t=0 无；1 退出 2/8/10 左/右/中按下
 ;                                   3 移动 4 按键 5 滚轮 6/9/11 左/右/中抬起 7 文本输入
-;                                   12 key-up 13..15 触摸 16..18/23 笔 19..22/24 拖放）
+;                                   12 key-up 13..15 触摸 16..18/23 笔 19..22/24 拖放
+;                                   25 关窗请求（多窗口；单窗口仍发 1））
 ;                                   t==4/12 时 x = 完整 SDL 键码，修饰键见 app-mods()
 ;                                   aux：鼠标 / 键盘事件是修饰键位图；触摸 / 笔是压力量化（0..255）
 ;   app-event-decode(e) (t,x,y,aux)   纯解码（供合成事件单测，不碰平台）
@@ -28,6 +29,8 @@
 ;   app-drop() (s str)                取最近一次拖放的路径 / 文本（读完即空，配合 t==19/24）
 ;   app-display-scale()/scale1000()   窗口 DPI 缩放
 ;   app-draw-round-rect/-shadow/-image-rot  圆角矩形 / 投影 / 旋转翻转图片
+;   app-img-load/-wh/-w/-h/-pixel/-free      图片加载 / 尺寸 / 像素读回 / 释放
+;   app-handle-close()              处理关窗请求（t==25）；返回 1 表示该退出
 ;   app-font-open(path,size) / app-font-ready()  字体初始化（后端无关）/ 是否可用
 ;   阶段85：app-font-add/clear-cands/cand/cand-count  候选清单（空则内置默认；
 ;           状态存在 C shim，Nolang 只按序尝试）
@@ -82,6 +85,9 @@ _noui-font-defaults-at = (i i64) (p str)
 #{c}
 _noui-font-draw = (x f64, y f64, r i32, g i32, b i32, a i32, text str) ()
 #{c}
+; 阶段90：文字纹理缓存条数（诊断 / 回归）
+_noui-text-cache-count = () (n i64)
+#{c}
 _noui-end-frame = () ()
 #{c}
 _noui-poll = () (e i64)
@@ -108,6 +114,13 @@ _noui-clipboard-paste = () (s str)
 _noui-img-load = (path str) (id i64)
 #{c}
 _noui-img-size = (id i64) (wh i64)
+#{c}
+; 阶段86：像素读回（r<<24|g<<16|b<<8|a），供回归测试验证 PNG 通道序
+_noui-img-pixel = (id i64, x i32, y i32) (rgba i64)
+#{c}
+; 阶段90：释放图片（surface + 各窗缓存纹理）。1=已释放，0=无效 id。
+; 池只有 64 个槽位，长会话反复换图不释放最终 load 会返回 0。
+_noui-img-release = (id i64) (ok i32)
 #{c}
 _noui-draw-image = (x f64, y f64, w f64, h f64, id i64) ()
 #{c}
@@ -162,6 +175,8 @@ _noui-gpu-font-active = () (yes i32)
 #{c}
 _noui-gpu-img-load = (path str) (id i64)
 #{c}
+_noui-gpu-img-release = (id i64) (ok i32)
+#{c}
 _noui-gpu-text-load = (text str) (id i64)
 #{c}
 _noui-gpu-tex-size = (id i64) (wh i64)
@@ -188,6 +203,10 @@ _noui-version = () (v str)
 _noui-clip = (x i32, y i32, w i32, h i32) ()
 #{c}
 _noui-clip-clear = () ()
+#{c}
+; 阶段86：GPU 后端裁剪（SDL_SetGPUScissor；clear=1 传 NULL 清除），
+; op 入队时快照、绘制时按 op 下发，与软件后端逐指令设置对齐。
+_noui-gpu-clip = (clear i32, x i32, y i32, w i32, h i32) ()
 #{c}
 ; 阶段52：窗口选项（C-WINDOW-EXT 的真窗口出口）
 _noui-window-set-title = (t str) ()
@@ -353,7 +372,8 @@ app-font-open = (path str, size f64) (ok i64) {
     (gpu == 0) -> { ok = _noui-font-init(path, size) }
 }
 
-; 按候选清单逐个尝试，成功即停。清单为空时用内置平台默认。
+; 按候选清单逐个尝试，成功即停。清单为空、或清单里全部打开失败时，
+; 回退到内置平台默认表（font_open_one 失败保持旧字体不变，回退安全）。
 ; 路径 / 字号由 C 在 font_init 成功时记录（Nolang 存不住字符串状态）。
 app-font-try-all = (fs f64) (ok i64) {
     ok = 0
@@ -367,7 +387,7 @@ app-font-try-all = (fs f64) (ok i64) {
             }
         }
     }
-    (ncand == 0) -> {
+    (ok == 0) -> {
         ndef = app-font-defaults-count()
         i <- [0..ndef): {
             (ok == 0) -> {
@@ -398,6 +418,18 @@ app-font-size = () (s f64) {
     }
     (gpu != 0) -> { s = _noui-gpu-font-size() }
     (gpu == 0) -> { s = _noui-font-size() }
+}
+
+; 阶段90：软件后端文字纹理缓存条数（诊断 / 回归用）。GPU 后端有自己的
+; 文字缓存，这里返回 0（不假装有同一个计数器）。
+app-text-cache-count = () (n i64) {
+    gpu = APP-GPU[0]: {
+        ok -> it
+
+        -> 0
+    }
+    n = 0
+    (gpu == 0) -> { n = _noui-text-cache-count() }
 }
 
 ; DPI 变化后重开：同一路径、新字号（窗口换了显示器 / 缩放改了）。
@@ -474,6 +506,20 @@ app-window-close = (id i64) (ok i64) {
             APP-WIN-ID[0] = fa
         }
     }
+}
+
+; 阶段90：处理一个关窗请求（事件类型 25）。关掉事件来源窗口；关完一个不剩
+; 才返回 1（= 应置 APP-QUIT）。抽成函数而不是写死在主循环里，是为了这条
+; 纯逻辑能被单测直接调（不必真去点窗口红叉）。
+app-handle-close = () (quit i64) {
+    quit = 0
+    id = app-event-window()
+    (id > 0) -> {
+        ok = app-window-close(id)
+        (ok == 0) -> { quit = 1 }
+    }
+    (id <= 0) -> { quit = 1 }
+    (app-window-count() <= 0) -> { quit = 1 }
 }
 
 ; 把后续窗口操作切到指定窗（1 基 id）。返回 1=成功。
@@ -598,6 +644,8 @@ app-init = (title str) (ok i64) {
         r = _noui-gpu-init()
         (r == 0) -> {
             print('GPU init failed')
+            ; SDL/TTF 可能已初始化，走统一清理避免半初始化状态残留
+            _noui-gpu-quit()
             ok = -1
             return
         }
@@ -868,6 +916,34 @@ app-img-h = (id i64) (h i64) {
     h = wh & 0xFFFFFFFF
 }
 
+; 读回图片某像素（r<<24|g<<16|b<<8|a）。仅软件后端支持；GPU 纹理没有读回口。
+; 失败（GPU 后端 / 越界 / 无效 id）统一返回 0，与 img-load / img-w 的失败约定一致
+; （shim 侧 noui_img_pixel 对非法输入返回 0）。
+app-img-pixel = (id i64, x i32, y i32) (rgba i64) {
+    gpu = APP-GPU[0]: {
+        ok -> it
+
+        -> 0
+    }
+    rgba = 0
+    (gpu == 0) -> { rgba = _noui-img-pixel(id, x, y) }
+}
+
+; 阶段90：释放图片（1=成功，0=无效 id）。图片池只有 64 个槽位，长会话反复
+; 换图（相册 / 图标轮换）不释放，最终 img-load 会一直返回 0。
+; 软件后端立即销毁 surface + 各窗缓存纹理；GPU 后端走帧末延迟释放——
+; 本帧已入队的绘制 op 仍持有该 id，立即释放会让那条绘制静默消失。
+app-img-free = (id i64) (ok i64) {
+    gpu = APP-GPU[0]: {
+        ok -> it
+
+        -> 0
+    }
+    ok = 0
+    (gpu != 0) -> { ok = _noui-gpu-img-release(id) }
+    (gpu == 0) -> { ok = _noui-img-release(id) }
+}
+
 ; ============================================================================
 ; 阶段52：窗口选项（C-WINDOW-EXT 的真窗口出口）
 ;
@@ -964,8 +1040,8 @@ app-hover = (root i64, px i64, py i64) (h i64) {
 ; ============================================================================
 app-draw-scene = () {
     n = cs-scene-count()
-    ; 阶段82：GPU 后端的四边形 / 纹理 / 圆角 / 投影都有对应出口，只有裁剪
-    ; （SDL_Render 概念）仍跳过 —— 指令顺序即 z 序，两个后端一致。
+    ; 阶段82：GPU 后端的四边形 / 纹理 / 圆角 / 投影 / 裁剪（阶段86）都有对应出口，
+    ; 指令顺序即 z 序，两个后端一致。
     gpu = APP-GPU[0]: {
         ok -> it
 
@@ -978,7 +1054,8 @@ app-draw-scene = () {
         c = cs-scene-c(i)
         xf = x.to-f64() / 100.0
         yf = y.to-f64() / 100.0
-        ; 阶段23：每条指令自带裁剪矩形（滚动视口），按指令逐个设置
+        ; 阶段23：每条指令自带裁剪矩形（滚动视口），按指令逐个设置。
+        ; 阶段86：两个后端都要设 —— 软件走 SDL_RenderSetClipRect，GPU 走 SetGPUScissor。
         cf = cs-scene-cf(i)
         (cf == 1) -> {
             (gpu == 0) -> {
@@ -989,8 +1066,20 @@ app-draw-scene = () {
                     pxi(cs-scene-ch(i))
                 )
             }
+            (gpu != 0) -> {
+                _noui-gpu-clip(
+                    0,
+                    pxi(cs-scene-cx(i)),
+                    pxi(cs-scene-cy(i)),
+                    pxi(cs-scene-cw(i)),
+                    pxi(cs-scene-ch(i))
+                )
+            }
         }
-        (cf == 0) -> { (gpu == 0) -> { _noui-clip-clear() } }
+        (cf == 0) -> {
+            (gpu == 0) -> { _noui-clip-clear() }
+            (gpu != 0) -> { _noui-gpu-clip(1, 0, 0, 0, 0) }
+        }
         (k == CS-TEXT) -> {
             (gpu != 0) -> {
                 ; 阶段82：文字渲染成白底 alpha 蒙版纹理（按串缓存），绘制时顶点色染色
@@ -1188,16 +1277,18 @@ app-frame = () {
     ; 每窗先对齐自己的真实尺寸（布局常量跟随该窗），再逐窗绘制。
     ; 稀疏槽位：id 可能不连续（关掉 1、留下 2 和 3），所以扫描到最大存活
     ; id，并用 alive 跳过空洞；按 count 遍历会漏画、甚至在死槽位上重画上一窗。
-    mx = _noui-window-max-id()
-    i <- [0..mx): {
-        wid = i + 1
-        a = _noui-window-alive(wid)
-        (a == 1) -> {
-            _noui-window-attach(wid)
-            app-sync-window-size()
-            _noui-begin-frame(col-r(c), col-g(c), col-b(c), 255)
-            app-draw-scene()
-            _noui-end-frame()
+    (gpu == 0) -> {
+        mx = _noui-window-max-id()
+        i <- [0..mx): {
+            wid = i + 1
+            a = _noui-window-alive(wid)
+            (a == 1) -> {
+                _noui-window-attach(wid)
+                app-sync-window-size()
+                _noui-begin-frame(col-r(c), col-g(c), col-b(c), 255)
+                app-draw-scene()
+                _noui-end-frame()
+            }
         }
     }
     ; 回主窗，保持「当前窗 = 主窗」的既有语义；补一次尺寸对齐，

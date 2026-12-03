@@ -35,9 +35,18 @@ entity-new = (kind i64) (h i64) {
     h = G-KIND.len() - 1
 }
 
-; 句柄是否有效
-entity-valid = (h i64) (ok bool) {
-    ok = h >= 0 && h < G-KIND.len()
+; 句柄是否有效。阶段90：销毁过的实体把 kind 置 0（0 不是任何合法种类），
+; 门禁要一起看 —— 只看下标会让 destroy 之后的句柄继续读写载荷。
+entity-valid = (h i64) (valid bool) {
+    valid = false
+    (h >= 0 && h < G-KIND.len()) -> {
+        k = G-KIND[h]: {
+            ok -> it
+
+            -> 0
+        }
+        valid = k != 0
+    }
 }
 
 ; 读取 i0 载荷
@@ -144,4 +153,65 @@ entity-emit = (target i64, event i64) (n i64) {
             }
         }
     }
+}
+
+; ============================================================================
+; 阶段90：退订与销毁。
+;
+; 之前订阅表只有 append，observer 的生命周期一结束（视图销毁 / 面板关闭），
+; 对应行仍永远 active —— emit 会持续写死实体的 i0，表也只增不减。补两个原语：
+;   entity-unobserve(target, observer, event)  精确退订，返回停用条数
+;   entity-destroy(h)                          销毁实体并失效它相关的全部订阅
+; 订阅表没有物理压缩：退订只把 ACTIVE 置 0（同一次 emit 里别的行还在遍历，
+; 原地删除会让下标错位）。行数有界于「曾经 open 过的订阅数」，而订阅通常在
+; 视图重建时按同一批 key 复用，不会无界增长。
+; ============================================================================
+
+; 精确退订：observer 不再接收 target 的 event。返回停用条数（正常 0/1）。
+entity-unobserve = (target i64, observer i64, event i64) (n i64) {
+    n = 0
+    i <- [0..G-SUB-TARGET.len()): {
+        (G-SUB-ACTIVE[i] == 1 && G-SUB-TARGET[i] == target && G-SUB-OBSERVER[i] == observer && G-SUB-EVENT[i] == event) -> {
+            G-SUB-ACTIVE[i] = 0
+            n = n + 1: {
+                ok -> it
+
+                -> n
+            }
+        }
+    }
+}
+
+; 销毁实体：kind 置 0（entity-valid 随即为 false），并停用所有「它当目标」
+; 或「它当观察者」的订阅。返回 1=已销毁，0=句柄无效 / 早已销毁。
+entity-destroy = (h i64) (ok i64) {
+    ok = 0
+    entity-valid(h) -> {
+        G-KIND[h] = 0
+        G-DIRTY[h] = 0
+        i <- [0..G-SUB-TARGET.len()): {
+            ((G-SUB-TARGET[i] == h) || (G-SUB-OBSERVER[i] == h)) -> {
+                G-SUB-ACTIVE[i] = 0
+            }
+        }
+        ok = 1
+    }
+}
+
+; 当前 active 订阅条数（诊断 / 测试用；表总行数见 entity-sub-rows）
+entity-sub-count = () (n i64) {
+    n = 0
+    i <- [0..G-SUB-ACTIVE.len()): {
+        (G-SUB-ACTIVE[i] == 1) -> {
+            n = n + 1: {
+                ok -> it
+
+                -> n
+            }
+        }
+    }
+}
+
+entity-sub-rows = () (n i64) {
+    n = G-SUB-TARGET.len()
 }

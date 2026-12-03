@@ -31,7 +31,14 @@ typedef struct {
     int kind;
     int start;          /* 在各自顶点数组里的起始下标（顶点序号） */
     long long tex;      /* OP_TEX：纹理 id */
+    /* 入队时的裁剪快照（像素坐标；con=0 表示不裁剪）。op 在帧提交时才绘制，
+     * 所以裁剪必须随 op 走，而不是靠绘制时的全局状态。 */
+    int con, cx, cy, cw, ch;
 } Op;
+
+/* 当前裁剪矩形（由 noui_gpu_clip 设置，ops_push 时快照进 op） */
+static int g_clip_con = 0;
+static int g_clip_x = 0, g_clip_y = 0, g_clip_w = 0, g_clip_h = 0;
 
 #define NOUI_GPU_TEX_MAX 256
 #define NOUI_GPU_TEXT_MAX 128
@@ -367,6 +374,9 @@ int noui_gpu_font_reopen(double scale1000) {
 
 static SDL_GPUTexture *create_texture(const unsigned char *rgba, int w, int h) {
     if (!g_dev || !rgba || w <= 0 || h <= 0) return NULL;
+    /* tci.size / upload 区域长度都是 Uint32：超过 4GiB 时截断会让缓冲建小、
+     * memcpy 按原始 size_t 写越界。入口直接拒绝（实际图片远小于该量级）。 */
+    if ((size_t)w * (size_t)h * 4 > 0xFFFFFFFFULL) return NULL;
     SDL_GPUTextureCreateInfo ti;
     SDL_zero(ti);
     ti.type = SDL_GPU_TEXTURETYPE_2D;
@@ -437,6 +447,27 @@ static void drop_texture_at(int i) {
     g_tex_src[i] = 0;
 }
 
+/* 延迟释放：文字 LRU 淘汰时，旧纹理可能仍被本帧已入队的 op 引用（op 的 tex id
+ * 要到帧提交绘制时才解引用），当帧立即释放会让那条文字静默不显示。改为标记槽位、
+ * 帧末统一释放；槽位在释放前保持占用，顺带避免同帧被 reg_texture 复用而绑错。 */
+static int g_drop_slots[NOUI_GPU_TEX_MAX];
+static int g_drop_n = 0;
+
+static void drop_texture_deferred(int i) {
+    if (i < 0 || i >= NOUI_GPU_TEX_MAX || !g_tex[i]) return;
+    if (g_drop_n < (int)(sizeof(g_drop_slots) / sizeof(g_drop_slots[0]))) {
+        g_drop_slots[g_drop_n++] = i;
+        return;
+    }
+    drop_texture_at(i);   /* 极端兜底：队列满时立即释放 */
+}
+
+static void flush_pending_drops(void) {
+    int k;
+    for (k = 0; k < g_drop_n; k++) drop_texture_at(g_drop_slots[k]);
+    g_drop_n = 0;
+}
+
 static unsigned char *read_file_all(const char *path, long *out_len) {
     FILE *f = fopen(path, "rb");
     if (!f) return NULL;
@@ -476,6 +507,24 @@ long long noui_gpu_tex_size(long long id) {
     return ((long long)g_tex_w[i] << 32) | (unsigned int)g_tex_h[i];
 }
 
+/* 阶段90：释放图片纹理。走了帧内指令队列，纹理可能还被本帧 op 引用，
+ * 所以与文字 LRU 淘汰同样走延迟释放；槽位在帧末 flush 时才真正回收。
+ * 1=已安排释放，0=无效 id。 */
+int noui_gpu_img_release(long long id) {
+    int i = (int)id - 1;
+    int k;
+    if (i < 0 || i >= NOUI_GPU_TEX_MAX || !g_tex[i]) return 0;
+    for (k = 0; k < NOUI_GPU_TEXT_MAX; k++) {
+        if (g_texts[k].key && g_texts[k].id == id) {
+            free(g_texts[k].key);
+            g_texts[k].key = NULL;
+            g_texts[k].id = 0;
+        }
+    }
+    drop_texture_deferred(i);
+    return 1;
+}
+
 static void text_cache_put(const char *text, long long id) {
     int i, victim = -1;
     for (i = 0; i < NOUI_GPU_TEXT_MAX; i++) {
@@ -484,10 +533,12 @@ static void text_cache_put(const char *text, long long id) {
     }
     if (victim < 0) return;
     if (g_texts[victim].key) {
-        /* 淘汰：释放旧纹理（旧 id 若仍被本帧 op 引用也无妨，op 只在本帧内有效） */
+        /* 淘汰：清掉缓存条目，但纹理延迟到帧末释放（见 drop_texture_deferred）。 */
         long long old = g_texts[victim].id;
         free(g_texts[victim].key);
-        drop_texture_at((int)old - 1);
+        g_texts[victim].key = NULL;
+        g_texts[victim].id = 0;
+        drop_texture_deferred((int)old - 1);
     }
     g_texts[victim].key = strdup(text);
     g_texts[victim].id = id;
@@ -551,7 +602,20 @@ static void ops_push(int kind, int start, long long tex) {
     g_ops[g_on].kind = kind;
     g_ops[g_on].start = start;
     g_ops[g_on].tex = tex;
+    g_ops[g_on].con = g_clip_con;
+    g_ops[g_on].cx = g_clip_x;
+    g_ops[g_on].cy = g_clip_y;
+    g_ops[g_on].cw = g_clip_w;
+    g_ops[g_on].ch = g_clip_h;
     g_on++;
+}
+
+/* 设置 / 清除当前裁剪矩形（像素坐标，原点在窗口左上角）。
+ * 与软件后端 noui_clip 对齐：场景在裁剪栈变化时调用，op 入队时快照。 */
+void noui_gpu_clip(int clear, int x, int y, int w, int h) {
+    if (clear) { g_clip_con = 0; return; }
+    g_clip_con = 1;
+    g_clip_x = x; g_clip_y = y; g_clip_w = w; g_clip_h = h;
 }
 
 static void quad_push(const double px[4], const double py[4], double w, double h,
@@ -673,6 +737,8 @@ void noui_gpu_draw_shadow(double x, double y, double w, double h, double rad,
  * ============================================================================ */
 static SDL_GPUBuffer *upload_vertex_buffer(const void *data, size_t bytes,
                                            SDL_GPUCopyPass *cp) {
+    /* bci.size / tci.size 是 Uint32，截断会让 memcpy 越界写；超限直接失败。 */
+    if (bytes > 0xFFFFFFFFULL) return NULL;
     SDL_GPUBufferCreateInfo bci;
     SDL_zero(bci);
     bci.usage = SDL_GPU_BUFFERUSAGE_VERTEX;
@@ -700,19 +766,42 @@ static SDL_GPUBuffer *upload_vertex_buffer(const void *data, size_t bytes,
     return buf;
 }
 
+/* 按 op 携带的裁剪快照设置 scissor；仅在变化时下发（同一裁剪的连续 quad 仍合并
+ * 成一次绘制）。cur_* 跟踪当前状态，渲染 pass 开始时 SDL 默认不裁剪。 */
+static void op_scissor(SDL_GPURenderPass *pass, int *cur_con,
+                       int *cur_x, int *cur_y, int *cur_w, int *cur_h,
+                       const Op *op) {
+    if (!op->con) {
+        if (*cur_con) { SDL_SetGPUScissor(pass, NULL); *cur_con = 0; }
+        return;
+    }
+    if (*cur_con && *cur_x == op->cx && *cur_y == op->cy &&
+        *cur_w == op->cw && *cur_h == op->ch) return;
+    SDL_Rect rc;
+    rc.x = op->cx; rc.y = op->cy; rc.w = op->cw; rc.h = op->ch;
+    SDL_SetGPUScissor(pass, &rc);
+    *cur_con = 1;
+    *cur_x = op->cx; *cur_y = op->cy; *cur_w = op->cw; *cur_h = op->ch;
+}
+
 void noui_gpu_frame(void) {
     if (!g_dev || !g_win) return;
     SDL_GPUCommandBuffer *cb = SDL_AcquireGPUCommandBuffer(g_dev);
-    if (!cb) return;
+    /* 本帧拿不到 command buffer / 交换链（窗口最小化、尺寸为 0）时，已入队的
+     * 指令不会画出来；若留着队列，下一帧成功时会整批重放并与新帧叠加（重复
+     * 绘制 + z 序错乱），顶点缓冲也会持续膨胀。三个早退分支统一丢弃当帧队列。 */
+    if (!cb) { g_qn = 0; g_tn = 0; g_on = 0; flush_pending_drops(); return; }
     SDL_GPUTexture *swap = NULL;
     Uint32 sw = 0, sh = 0;
     /* 拿不到交换链（窗口被最小化 / 尺寸 0）也要把 command buffer 交掉，
      * 否则 SDL 侧命令缓冲积压，且本帧指令仍然挂着。 */
     if (!SDL_AcquireGPUSwapchainTexture(cb, g_win, &swap, &sw, &sh)) {
         SDL_SubmitGPUCommandBuffer(cb);
+        g_qn = 0; g_tn = 0; g_on = 0;
+        flush_pending_drops();
         return;
     }
-    if (!swap) { SDL_SubmitGPUCommandBuffer(cb); return; }
+    if (!swap) { SDL_SubmitGPUCommandBuffer(cb); g_qn = 0; g_tn = 0; g_on = 0; flush_pending_drops(); return; }
 
     /* 顶点数据一次性上传（四边形 + 纹理两个 buffer，同一个 copy pass） */
     SDL_GPUBuffer *qbuf = NULL, *tbuf = NULL;
@@ -732,11 +821,17 @@ void noui_gpu_frame(void) {
     SDL_GPURenderPass *pass = SDL_BeginGPURenderPass(cb, &ct, 1, NULL);
 
     int i = 0;
+    int cur_con = 0, cur_x = 0, cur_y = 0, cur_w = 0, cur_h = 0;
     while (i < g_on) {
         if (g_ops[i].kind == OP_QUAD) {
-            int j = i;
-            while (j < g_on && g_ops[j].kind == OP_QUAD) j++;
+            int j = i + 1;
+            while (j < g_on && g_ops[j].kind == OP_QUAD &&
+                   g_ops[j].con == g_ops[i].con &&
+                   (!g_ops[i].con ||
+                    (g_ops[j].cx == g_ops[i].cx && g_ops[j].cy == g_ops[i].cy &&
+                     g_ops[j].cw == g_ops[i].cw && g_ops[j].ch == g_ops[i].ch))) j++;
             if (qbuf) {
+                op_scissor(pass, &cur_con, &cur_x, &cur_y, &cur_w, &cur_h, &g_ops[i]);
                 SDL_BindGPUGraphicsPipeline(pass, g_pipe_quad);
                 SDL_GPUBufferBinding bb = { qbuf, 0 };
                 SDL_BindGPUVertexBuffers(pass, 0, &bb, 1);
@@ -747,6 +842,7 @@ void noui_gpu_frame(void) {
         } else {
             int ti = (int)g_ops[i].tex - 1;
             if (tbuf && ti >= 0 && ti < NOUI_GPU_TEX_MAX && g_tex[ti]) {
+                op_scissor(pass, &cur_con, &cur_x, &cur_y, &cur_w, &cur_h, &g_ops[i]);
                 SDL_BindGPUGraphicsPipeline(pass, g_pipe_tex);
                 SDL_GPUTextureSamplerBinding sb = { g_tex[ti], g_smp };
                 SDL_BindGPUFragmentSamplers(pass, 0, &sb, 1);
@@ -764,12 +860,16 @@ void noui_gpu_frame(void) {
     if (qbuf) SDL_ReleaseGPUBuffer(g_dev, qbuf);
     if (tbuf) SDL_ReleaseGPUBuffer(g_dev, tbuf);
     g_qn = 0; g_tn = 0; g_on = 0;
+    flush_pending_drops();
 }
 
-void noui_gpu_delay(int ms) { SDL_Delay((Uint32)ms); }
+void noui_gpu_delay(int ms) { if (ms < 0) ms = 0; SDL_Delay((Uint32)ms); }
 
 void noui_gpu_quit(void) {
     int i;
+    /* 待释放队列随即失效：下面整表释放并把槽位置 NULL，清空计数避免下次
+     * init 后的帧末 flush 误放新纹理。 */
+    g_drop_n = 0;
     for (i = 0; i < NOUI_GPU_TEXT_MAX; i++) {
         free(g_texts[i].key);
         g_texts[i].key = NULL;

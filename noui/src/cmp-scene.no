@@ -39,6 +39,22 @@ CS-LY []i64 = with-len(0)
 CS-LW []i64 = with-len(0)
 CS-LH []i64 = with-len(0)
 
+; ---------- 阶段90：布局期测量缓存 ----------
+; cs-measure 递归，而布局会在父级测量 / grow 分配 / 逐子布局里反复询问同一棵
+; 子树，没有缓存是 O(N·深度)。缓存只在 cs-layout 的**一次**顶层调用内有效：
+; 布局期间只写几何（CMP-X/Y/W/H），不改测量输入（文本 / 显式尺寸 / flag），
+; 所以一次布局里每个节点最多算一次。布局外（单测直接量、适配层现算）既不读
+; 也不写，因此不存在「改了文本还读到旧尺寸」的过期问题。
+CS-MW []i64 = with-len(0)     ; 句柄 -> 缓存宽
+CS-MH []i64 = with-len(0)     ; 句柄 -> 缓存高
+CS-MSN []i64 = with-len(0)    ; 句柄 -> 缓存所属代
+CS-GEN []i64 = with-len(1)    ; 当前代（每次顶层 cs-layout +1）
+CS-DEPTH []i64 = with-len(1)  ; 布局嵌套深度（0 = 不在布局中）
+; 诊断计数（每次顶层布局清零）：实际算了几次 / 命中缓存几次。
+; 没有它就只能「看起来更快」，没法用测试钉住缓存真的生效。
+CS-MCALL []i64 = with-len(1)
+CS-MHIT []i64 = with-len(1)
+
 ; ---------- Scene 指令池 ----------
 CS-KIND []i64 = with-len(0)     ; 1=rect 2=text 3=fill 4=img 5=round 6=shadow 7=imgrot（阶段81）
 CS-SX []i64 = with-len(0)
@@ -534,7 +550,134 @@ cs-measure-flow = (h i64) (cw i64, ch i64) {
     }
 }
 
+; 缓存读：只在布局期内（CS-DEPTH > 0）且代次相符时命中。
+; 用 match 解包数组读（全局下标读是 ?i64）。
+cs-memo-get = (h i64) (w i64, ht i64, hit i64) {
+    w = 0
+    ht = 0
+    hit = 0
+    d = CS-DEPTH[0]: {
+        ok -> it
+
+        -> 0
+    }
+    ((d > 0) && (h >= 0)) -> {
+        (h < CS-MSN.len()) -> {
+            sn = CS-MSN[h]: {
+                ok -> it
+
+                -> -1
+            }
+            g = CS-GEN[0]: {
+                ok -> it
+
+                -> 0
+            }
+            (sn == g) -> {
+                cw = CS-MW[h]: {
+                    ok -> it
+
+                    -> 0
+                }
+                chh = CS-MH[h]: {
+                    ok -> it
+
+                    -> 0
+                }
+                w = cw
+                ht = chh
+                hit = 1
+            }
+        }
+    }
+}
+
+; 缓存写：布局期外不写（否则单测 / 适配层现算的结果会污染下一次布局）。
+cs-memo-put = (h i64, w i64, ht i64) {
+    d = CS-DEPTH[0]: {
+        ok -> it
+
+        -> 0
+    }
+    ((d > 0) && (h >= 0)) -> {
+        !! {
+            (CS-MW.len() > h) -> { ** }
+            CS-MW.push(0)
+            CS-MH.push(0)
+            CS-MSN.push(0)
+        }
+        g = CS-GEN[0]: {
+            ok -> it
+
+            -> 0
+        }
+        CS-MW[h]: {
+            ok -> it = w
+            -> _
+        }
+        CS-MH[h]: {
+            ok -> it = ht
+            -> _
+        }
+        CS-MSN[h]: {
+            ok -> it = g
+            -> _
+        }
+    }
+}
+
+; 测量入口：布局期内命中缓存，否则现算并（仅布局期内）回填。
 cs-measure = (h i64) (w i64, ht i64) {
+    mw, mh, mhit = cs-memo-get(h)
+    (mhit == 1) -> {
+        c = CS-MHIT[0]: {
+            ok -> it
+
+            -> 0
+        }
+        CS-MHIT[0] = cs-inc(c)
+        w = mw
+        ht = mh
+    }
+    (mhit == 0) -> {
+        ; 计数只统计「布局期内真正算的」—— 布局外现算不计入，
+        ; 否则诊断数字会被适配层 / 单测的临时测量污染。
+        d = CS-DEPTH[0]: {
+            ok -> it
+
+            -> 0
+        }
+        (d > 0) -> {
+            c2 = CS-MCALL[0]: {
+                ok -> it
+
+                -> 0
+            }
+            CS-MCALL[0] = cs-inc(c2)
+        }
+        w, ht = cs-measure-calc(h)
+        cs-memo-put(h, w, ht)
+    }
+}
+
+; 上一次顶层布局里：真正计算的次数 / 命中缓存的次数（诊断 / 回归）
+cs-measure-calls = () (n i64) {
+    n = CS-MCALL[0]: {
+        ok -> it
+
+        -> 0
+    }
+}
+
+cs-measure-hits = () (n i64) {
+    n = CS-MHIT[0]: {
+        ok -> it
+
+        -> 0
+    }
+}
+
+cs-measure-calc = (h i64) (w i64, ht i64) {
     kind = cmp-kind(h)
     n = cs-child-count(h)
     cont = cs-container-now(h)
@@ -1350,6 +1493,8 @@ cs-layout-flow = (h i64, x i64, y i64, w i64, ht i64) {
         gw = 0
         (ngrow > 0) -> {
             avail = cs-sub(cs-sub(w, cs-mul(pad, 2)), fix)
+            ; 固定子节点之和超过内容盒时剩余为负：夹 0，别让 grow 子节点拿到负宽
+            (avail < 0) -> { avail = 0 }
             gw = cs-div(avail, ngrow)
         }
         i = 0
@@ -1385,6 +1530,8 @@ cs-layout-flow = (h i64, x i64, y i64, w i64, ht i64) {
         gh = 0
         (ngrow > 0) -> {
             avail = cs-sub(cs-sub(ht, cs-mul(pad, 2)), fix)
+            ; 同横向：剩余为负时夹 0，避免 grow 子节点拿到负高
+            (avail < 0) -> { avail = 0 }
             gh = cs-div(avail, ngrow)
         }
         i = 0
@@ -1451,7 +1598,35 @@ cs-layout-overlay = (h i64, x i64, y i64, w i64, ht i64) {
     }
 }
 
+; 布局入口：顶层调用递增测量缓存代次，递归调用共享同一代。
+; 深度只用于「是不是在布局里」，不进缓存 key。
 cs-layout = (h i64, x i64, y i64, w i64, ht i64) {
+    d = CS-DEPTH[0]: {
+        ok -> it
+
+        -> 0
+    }
+    (d == 0) -> {
+        g = CS-GEN[0]: {
+            ok -> it
+
+            -> 0
+        }
+        CS-GEN[0] = cs-inc(g)
+        CS-MCALL[0] = 0
+        CS-MHIT[0] = 0
+    }
+    CS-DEPTH[0] = cs-inc(d)
+    cs-layout-inner(h, x, y, w, ht)
+    d2 = CS-DEPTH[0]: {
+        ok -> it
+
+        -> 1
+    }
+    CS-DEPTH[0] = cs-sub(d2, 1)
+}
+
+cs-layout-inner = (h i64, x i64, y i64, w i64, ht i64) {
     ; 阶段72：sizing 的目标尺寸覆盖提议（命令式压过声明式）
     swz = szg-w(h)
     (swz > 0) -> { w = swz }
@@ -3776,6 +3951,8 @@ cs-hit-child = (h i64, i i64) (c i64) {
 cs-hit-inner = (h i64, px i64, py i64) (found i64) {
     found = -1
     kind = cmp-kind(h)
+    ; 关闭的 dialog：整棵退出命中（cs-paint 也跳过），避免残留矩形被点中。
+    ((kind == C-DIALOG) && (!cmp-has(h, F-OPEN))) -> { return }
     ; 收起的 select / combobox：选项不可点（避免残留布局被误命中）
     walk = 1
     modal = 0
@@ -3791,15 +3968,19 @@ cs-hit-inner = (h i64, px i64, py i64) (found i64) {
             c = cs-hit-child(h, i)
             (c < 0) -> { ** }
             (cmp-has(c, F-OVERLAY)) -> {
-                (!cmp-has(c, F-PASS)) -> { modal = 1 }
-                r = cs-hit(c, px, py)
-                (r >= 0) -> {
-                    found = r
-                    **
-                }
-                (r == -2) -> {
-                    found = -2
-                    **
+                ; 关闭的 dialog 整棵退出命中（cs-paint 同样跳过）：否则残留的
+                ; F-OVERLAY 会竖起模态屏障，把全屏点击吞成 -2。
+                ((cmp-kind(c) != C-DIALOG) || (cmp-has(c, F-OPEN))) -> {
+                    (!cmp-has(c, F-PASS)) -> { modal = 1 }
+                    r = cs-hit(c, px, py)
+                    (r >= 0) -> {
+                        found = r
+                        **
+                    }
+                    (r == -2) -> {
+                        found = -2
+                        **
+                    }
                 }
             }
             i = cs-inc(i)

@@ -1,0 +1,43 @@
+; ============================================================================
+; PNG 通道序回归（阶段86）—— app-img-load / app-img-pixel + shim noui_img_pixel
+;
+; 钉住：软件后端读回像素打包为 r<<24|g<<16|b<<8|a，且与 PNG 文件里的 RGBA
+; 字节序一致。历史上这里踩过 SDL_PIXELFORMAT_RGBA8888 在小端机上内存序是
+; A,B,G,R 的坑（读回值整体错位），所以用带已知颜色的 fixture 逐通道断言：
+; dot.png 8x6 —— 左两列蓝(a=128)、中两列红、右四列绿。
+;
+; 失败约定统一为 0（与 img-load / img-w / img-h 一致）：坏路径 load 返回 0，
+; 无效 id / 越界坐标读回 0。
+;
+; 需要在 noui 目录下跑（fixture 用相对路径 tests/fixtures/dot.png）：
+;   ../bin/no run -cc ./ccwrap.sh tests/app-img-pixel.no
+; ============================================================================
+# noui/src/app
+
+print('=== app-img-pixel tests ===')
+
+ok = app-init('img-pixel')
+r0 = ok == 0
+
+id = app-img-load('tests/fixtures/dot.png')
+r1 = id > 0 && app-img-w(id) == 8 && app-img-h(id) == 6
+
+blue = app-img-pixel(id, 0, 0)
+red = app-img-pixel(id, 2, 3)
+green = app-img-pixel(id, 5, 5)
+r2 = blue == 0x0000FF80 && red == 0xFF0000FF && green == 0x00C800FF
+
+; 失败路径：坏文件load=0；无效 id / 越界读回=0
+bad = app-img-load('tests/fixtures/__nope__.png')
+neg = app-img-pixel(-1, 0, 0)
+oobx = app-img-pixel(id, 99, 0)
+ooby = app-img-pixel(id, 0, 99)
+r3 = bad == 0 && neg == 0 && oobx == 0 && ooby == 0
+
+app-shutdown()
+
+all-ok = r0 && r1 && r2 && r3
+print('init={r0} size={r1} channels={r2} invalid={r3}')
+print('all-ok={all-ok}')
+(all-ok) -> { print('ALL APP-IMG-PIXEL TESTS PASSED') }
+(!all-ok) -> { print('APP-IMG-PIXEL TESTS FAILED'); exit(1) }
