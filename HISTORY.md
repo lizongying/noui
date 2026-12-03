@@ -16,6 +16,8 @@
 - perf(dv): reuse palette / command hit-table regions instead of appending per sync
 - feat(ci): pin Nolang to v0.4.51, allow ccwrap prefix overrides, preflight toolchain
 - fix(ci): run tests on branches only so tag pushes don't starve the release runner
+- fix(ci): write release notes to `release-notes.md`; `history.md` collided with
+  `HISTORY.md` on case-insensitive macOS runners and truncated the body to empty
 - test: add 8 regression suites covering the fixes above (151 total)
 
 ## v0.1.9

@@ -60,9 +60,18 @@ jobs:
 
       - name: Extract release notes from HISTORY.md
         run: |
+          set -euo pipefail
           chmod +x history.sh
-          ./history.sh > history.md
-          cat history.md
+          # 注意：文件名不能叫 history.md —— macOS 文件系统大小写不敏感，
+          # history.md 就是 HISTORY.md，重定向会先把输入截断成空文件
+          # （v0.1.0–v0.1.10 的 Release body 全空就是这个原因）。
+          ./history.sh > release-notes.md
+          if [ ! -s release-notes.md ]; then
+            echo "::error::release-notes.md is empty; HISTORY.md head:" >&2
+            head -5 HISTORY.md >&2
+            exit 1
+          fi
+          cat release-notes.md
 
       - name: Pack AST ( noui-ast.zip, for `no add` )
         shell: bash
@@ -117,7 +126,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.ver.outputs.tag }}
-          body_path: history.md
+          body_path: release-notes.md
           generate_release_notes: false
           files: |
             dist-release/*
