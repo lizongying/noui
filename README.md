@@ -6,6 +6,29 @@
 noui 是一个 GPUI 风格 UI 框架的可运行纵切面，用 Nolang 实现内核，C shim 摊平 SDL3
 （底层 Metal/Vulkan），FFI 只传标量 / str。共 90 个实现阶段，151 个测试档。
 
+## 文档站点
+
+完整文档（安装、用法、86 个组件目录、WASM 演示）托管在 GitHub Pages：
+
+**https://lizongying.github.io/noui/**
+
+- `/docs/intro` — 简介与快速开始
+- `/docs/installation` — 编译器 / SDL3 / shim 安装
+- `/docs/usage` — 组件树与声明式视图用法
+- `/docs/components/catalog` — 86 个组件 API 目录
+- `/demo` — 浏览器内 WASM 组件渲染演示（[原理](https://lizongying.github.io/noui/docs/wasm)）
+
+本地构建：
+
+```sh
+cd docs
+bun install
+./wasm/build.sh       # 需要 Zig 0.14+（已提交的 wasm 可直接用）
+bun run build        # 产物 docs/build/
+```
+
+`.github/workflows/static.yml` 在 push 到 main 时重建 wasm 与站点并部署到 GitHub Pages。
+
 ## 结构
 
 ```

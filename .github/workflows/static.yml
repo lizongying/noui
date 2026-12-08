@@ -1,0 +1,83 @@
+name: Deploy Docs to GitHub Pages
+
+# 构建并部署 noui 文档站（https://lizongying.github.io/noui/）。
+# push 到 main 且 docs/** 变更时部署；PR 只构建验证，不部署。
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'docs/**'
+      - '.github/workflows/static.yml'
+  pull_request:
+    paths:
+      - 'docs/**'
+      - '.github/workflows/static.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Setup bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Setup Zig
+        uses: korandoru/setup-zig@v1
+        with:
+          zig-version: 0.14.1
+
+      # 从 THIS checkout 构建 wasm，保证发布的 demo 与文档同源。
+      - name: Build WASM demo
+        run: ./docs/wasm/build.sh
+
+      - name: Verify wasm artifact
+        run: |
+          ls -la docs/static/wasm/noui-demo.wasm
+          test -s docs/static/wasm/noui-demo.wasm
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+        working-directory: docs
+
+      - name: Typecheck
+        run: bun run typecheck
+        working-directory: docs
+
+      - name: Build website
+        run: bun run build
+        working-directory: docs
+
+      - name: Upload artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: docs/build
+
+  deploy:
+    needs: build
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

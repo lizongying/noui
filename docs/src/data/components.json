@@ -1,0 +1,862 @@
+[
+  {
+    "id": "cmp-label",
+    "kind": "C-LABEL",
+    "category": "basic",
+    "num": 1,
+    "params": "text str",
+    "call": "cmp-label('text')",
+    "desc": "text, color, size",
+    "module": "label"
+  },
+  {
+    "id": "cmp-button",
+    "kind": "C-BUTTON",
+    "category": "basic",
+    "num": 2,
+    "params": "text str",
+    "call": "cmp-button('text')",
+    "desc": "variant(primary/danger/ghost), disabled, click",
+    "module": "button"
+  },
+  {
+    "id": "cmp-badge",
+    "kind": "C-BADGE",
+    "category": "basic",
+    "num": 3,
+    "params": "text str",
+    "call": "cmp-badge('text')",
+    "desc": "color, dot",
+    "module": "badge"
+  },
+  {
+    "id": "cmp-tag",
+    "kind": "C-TAG",
+    "category": "basic",
+    "num": 4,
+    "params": "text str",
+    "call": "cmp-tag('text')",
+    "desc": "closable, color",
+    "module": "tag"
+  },
+  {
+    "id": "cmp-icon",
+    "kind": "C-ICON",
+    "category": "basic",
+    "num": 5,
+    "params": "name str",
+    "call": "cmp-icon('name')",
+    "desc": "name, size, color",
+    "module": "icon"
+  },
+  {
+    "id": "cmp-kbd",
+    "kind": "C-KBD",
+    "category": "basic",
+    "num": 6,
+    "params": "key str",
+    "call": "cmp-kbd('key')",
+    "desc": "key text",
+    "module": "kbd"
+  },
+  {
+    "id": "cmp-link",
+    "kind": "C-LINK",
+    "category": "basic",
+    "num": 7,
+    "params": "text str",
+    "call": "cmp-link('text')",
+    "desc": "href, underline",
+    "module": "link"
+  },
+  {
+    "id": "cmp-separator",
+    "kind": "C-SEPARATOR",
+    "category": "basic",
+    "num": 8,
+    "params": "",
+    "call": "cmp-separator()",
+    "desc": "orientation",
+    "module": "separator"
+  },
+  {
+    "id": "cmp-avatar",
+    "kind": "C-AVATAR",
+    "category": "basic",
+    "num": 9,
+    "params": "name str",
+    "call": "cmp-avatar('name')",
+    "desc": "initials, color",
+    "module": "avatar"
+  },
+  {
+    "id": "cmp-empty",
+    "kind": "C-EMPTY",
+    "category": "basic",
+    "num": 10,
+    "params": "text str",
+    "call": "cmp-empty('text')",
+    "desc": "title, description",
+    "module": "empty"
+  },
+  {
+    "id": "cmp-spinner",
+    "kind": "C-SPINNER",
+    "category": "basic",
+    "num": 11,
+    "params": "",
+    "call": "cmp-spinner()",
+    "desc": "speed",
+    "module": "spinner"
+  },
+  {
+    "id": "cmp-marker",
+    "kind": "C-MARKER",
+    "category": "basic",
+    "num": 12,
+    "params": "text str",
+    "call": "cmp-marker('text')",
+    "desc": "color",
+    "module": "marker"
+  },
+  {
+    "id": "cmp-sprite",
+    "kind": "C-SPRITE",
+    "category": "basic",
+    "num": 0,
+    "params": "img i64",
+    "call": "cmp-sprite(4)",
+    "desc": "Sprite 组件",
+    "module": ""
+  },
+  {
+    "id": "cmp-checkbox",
+    "kind": "C-CHECKBOX",
+    "category": "form",
+    "num": 13,
+    "params": "text str",
+    "call": "cmp-checkbox('text')",
+    "desc": "checked, toggle",
+    "module": "checkbox"
+  },
+  {
+    "id": "cmp-radio",
+    "kind": "C-RADIO",
+    "category": "form",
+    "num": 14,
+    "params": "text str",
+    "call": "cmp-radio('text')",
+    "desc": "selected, group",
+    "module": "radio"
+  },
+  {
+    "id": "cmp-switch",
+    "kind": "C-SWITCH",
+    "category": "form",
+    "num": 15,
+    "params": "",
+    "call": "cmp-switch()",
+    "desc": "on, toggle",
+    "module": "switch"
+  },
+  {
+    "id": "cmp-input",
+    "kind": "C-INPUT",
+    "category": "form",
+    "num": 16,
+    "params": "placeholder str",
+    "call": "cmp-input('placeholder')",
+    "desc": "value, focus, caret, text buffer, 语法高亮",
+    "module": "input"
+  },
+  {
+    "id": "cmp-textarea",
+    "kind": "C-TEXTAREA",
+    "category": "form",
+    "num": 17,
+    "params": "placeholder str",
+    "call": "cmp-textarea('placeholder')",
+    "desc": "multiline value, 行几何 / 上下移光标, 视口",
+    "module": "input/textarea"
+  },
+  {
+    "id": "cmp-number-input",
+    "kind": "C-NUMBER-INPUT",
+    "category": "form",
+    "num": 18,
+    "params": "",
+    "call": "cmp-number-input()",
+    "desc": "value, min, max, step, 吸附 / 提交",
+    "module": "input/number_input"
+  },
+  {
+    "id": "cmp-otp-input",
+    "kind": "C-OTP-INPUT",
+    "category": "form",
+    "num": 19,
+    "params": "slots i64",
+    "call": "cmp-otp-input(4)",
+    "desc": "digits, slots, 活动槽 / 退格 / 灌入",
+    "module": "input/otp_input"
+  },
+  {
+    "id": "cmp-search",
+    "kind": "C-SEARCH",
+    "category": "form",
+    "num": 20,
+    "params": "",
+    "call": "cmp-search()",
+    "desc": "query, clear, 右端清除区",
+    "module": "input/search"
+  },
+  {
+    "id": "cmp-select",
+    "kind": "C-SELECT",
+    "category": "form",
+    "num": 21,
+    "params": "placeholder str",
+    "call": "cmp-select('placeholder')",
+    "desc": "options, selected, open",
+    "module": "select"
+  },
+  {
+    "id": "cmp-combobox",
+    "kind": "C-COMBOBOX",
+    "category": "form",
+    "num": 22,
+    "params": "",
+    "call": "cmp-combobox()",
+    "desc": "query, options, selected, 匹配表 / 高亮 / 展开面板",
+    "module": "combobox"
+  },
+  {
+    "id": "cmp-slider",
+    "kind": "C-SLIDER",
+    "category": "form",
+    "num": 23,
+    "params": "min i64, max i64",
+    "call": "cmp-slider(4, 4)",
+    "desc": "value, step",
+    "module": "slider"
+  },
+  {
+    "id": "cmp-stepper",
+    "kind": "C-STEPPER",
+    "category": "form",
+    "num": 24,
+    "params": "",
+    "call": "cmp-stepper()",
+    "desc": "value, min, max, step, [−]/[+] 命中",
+    "module": "stepper"
+  },
+  {
+    "id": "cmp-color-picker",
+    "kind": "C-COLOR-PICKER",
+    "category": "form",
+    "num": 25,
+    "params": "",
+    "call": "cmp-color-picker()",
+    "desc": "rgba, hue",
+    "module": "color_picker"
+  },
+  {
+    "id": "cmp-date-picker",
+    "kind": "C-DATE-PICKER",
+    "category": "basic",
+    "num": 0,
+    "params": "",
+    "call": "cmp-date-picker()",
+    "desc": "Date Picker 组件",
+    "module": ""
+  },
+  {
+    "id": "cmp-form",
+    "kind": "C-FORM",
+    "category": "form",
+    "num": 27,
+    "params": "",
+    "call": "cmp-form()",
+    "desc": "fields container",
+    "module": "form"
+  },
+  {
+    "id": "cmp-questionnaire",
+    "kind": "C-QUESTIONNAIRE",
+    "category": "form",
+    "num": 28,
+    "params": "",
+    "call": "cmp-questionnaire()",
+    "desc": "questions",
+    "module": "questionnaire"
+  },
+  {
+    "id": "cmp-tab",
+    "kind": "C-TAB",
+    "category": "nav",
+    "num": 29,
+    "params": "",
+    "call": "cmp-tab()",
+    "desc": "tabs, active",
+    "module": "tab"
+  },
+  {
+    "id": "cmp-breadcrumb",
+    "kind": "C-BREADCRUMB",
+    "category": "nav",
+    "num": 30,
+    "params": "",
+    "call": "cmp-breadcrumb()",
+    "desc": "items, separator",
+    "module": "breadcrumb"
+  },
+  {
+    "id": "cmp-sidebar",
+    "kind": "C-SIDEBAR",
+    "category": "nav",
+    "num": 31,
+    "params": "",
+    "call": "cmp-sidebar()",
+    "desc": "groups, collapsed",
+    "module": "sidebar"
+  },
+  {
+    "id": "cmp-menu",
+    "kind": "C-MENU",
+    "category": "nav",
+    "num": 32,
+    "params": "",
+    "call": "cmp-menu()",
+    "desc": "items, open",
+    "module": "menu"
+  },
+  {
+    "id": "cmp-pagination",
+    "kind": "C-PAGINATION",
+    "category": "nav",
+    "num": 33,
+    "params": "total i64",
+    "call": "cmp-pagination(4)",
+    "desc": "page, total",
+    "module": "pagination"
+  },
+  {
+    "id": "cmp-toolbar",
+    "kind": "C-TOOLBAR",
+    "category": "nav",
+    "num": 34,
+    "params": "",
+    "call": "cmp-toolbar()",
+    "desc": "items",
+    "module": "toolbar"
+  },
+  {
+    "id": "cmp-title-bar",
+    "kind": "C-TITLE-BAR",
+    "category": "nav",
+    "num": 35,
+    "params": "title str",
+    "call": "cmp-title-bar('title')",
+    "desc": "title, buttons",
+    "module": "title_bar"
+  },
+  {
+    "id": "cmp-status-bar",
+    "kind": "C-STATUS-BAR",
+    "category": "nav",
+    "num": 36,
+    "params": "",
+    "call": "cmp-status-bar()",
+    "desc": "segments",
+    "module": "status_bar"
+  },
+  {
+    "id": "cmp-command",
+    "kind": "C-COMMAND",
+    "category": "nav",
+    "num": 37,
+    "params": "",
+    "call": "cmp-command()",
+    "desc": "palette, query",
+    "module": "command"
+  },
+  {
+    "id": "cmp-history",
+    "kind": "C-HISTORY",
+    "category": "nav",
+    "num": 38,
+    "params": "",
+    "call": "cmp-history()",
+    "desc": "entries, index",
+    "module": "history"
+  },
+  {
+    "id": "cmp-dialog",
+    "kind": "C-DIALOG",
+    "category": "overlay",
+    "num": 41,
+    "params": "title str",
+    "call": "cmp-dialog('title')",
+    "desc": "open, title, actions",
+    "module": "dialog"
+  },
+  {
+    "id": "cmp-popover",
+    "kind": "C-POPOVER",
+    "category": "overlay",
+    "num": 42,
+    "params": "",
+    "call": "cmp-popover()",
+    "desc": "open, side, title, body",
+    "module": "popover"
+  },
+  {
+    "id": "cmp-tooltip",
+    "kind": "C-TOOLTIP",
+    "category": "overlay",
+    "num": 43,
+    "params": "text str",
+    "call": "cmp-tooltip('text')",
+    "desc": "visible, text",
+    "module": "tooltip"
+  },
+  {
+    "id": "cmp-hover-card",
+    "kind": "C-HOVER-CARD",
+    "category": "overlay",
+    "num": 44,
+    "params": "",
+    "call": "cmp-hover-card()",
+    "desc": "visible, content",
+    "module": "hover_card"
+  },
+  {
+    "id": "cmp-notification",
+    "kind": "C-NOTIFICATION",
+    "category": "overlay",
+    "num": 45,
+    "params": "text str",
+    "call": "cmp-notification('text')",
+    "desc": "level, timeout",
+    "module": "notification"
+  },
+  {
+    "id": "cmp-alert",
+    "kind": "C-ALERT",
+    "category": "overlay",
+    "num": 46,
+    "params": "text str",
+    "call": "cmp-alert('text')",
+    "desc": "level, closable",
+    "module": "alert"
+  },
+  {
+    "id": "cmp-message",
+    "kind": "C-MESSAGE",
+    "category": "overlay",
+    "num": 47,
+    "params": "text str",
+    "call": "cmp-message('text')",
+    "desc": "level",
+    "module": "message"
+  },
+  {
+    "id": "cmp-message-scroller",
+    "kind": "C-MESSAGE-SCROLLER",
+    "category": "overlay",
+    "num": 48,
+    "params": "",
+    "call": "cmp-message-scroller()",
+    "desc": "messages, scroll",
+    "module": "message_scroller"
+  },
+  {
+    "id": "cmp-sheet",
+    "kind": "C-SHEET",
+    "category": "overlay",
+    "num": 49,
+    "params": "title str",
+    "call": "cmp-sheet('title')",
+    "desc": "open, side, title",
+    "module": "sheet"
+  },
+  {
+    "id": "cmp-progress",
+    "kind": "C-PROGRESS",
+    "category": "overlay",
+    "num": 50,
+    "params": "",
+    "call": "cmp-progress()",
+    "desc": "value, max, indeterminate",
+    "module": "progress"
+  },
+  {
+    "id": "cmp-skeleton",
+    "kind": "C-SKELETON",
+    "category": "overlay",
+    "num": 51,
+    "params": "",
+    "call": "cmp-skeleton()",
+    "desc": "lines, animated",
+    "module": "skeleton"
+  },
+  {
+    "id": "cmp-shimmer",
+    "kind": "C-SHIMMER",
+    "category": "overlay",
+    "num": 52,
+    "params": "",
+    "call": "cmp-shimmer()",
+    "desc": "duration, band, color, phase",
+    "module": "shimmer"
+  },
+  {
+    "id": "cmp-bubble",
+    "kind": "C-BUBBLE",
+    "category": "overlay",
+    "num": 53,
+    "params": "text str",
+    "call": "cmp-bubble('text')",
+    "desc": "text, position",
+    "module": "bubble"
+  },
+  {
+    "id": "cmp-speech",
+    "kind": "C-SPEECH",
+    "category": "overlay",
+    "num": 54,
+    "params": "text str",
+    "call": "cmp-speech('text')",
+    "desc": "text, lang",
+    "module": "speech"
+  },
+  {
+    "id": "cmp-inspector",
+    "kind": "C-INSPECTOR",
+    "category": "overlay",
+    "num": 55,
+    "params": "",
+    "call": "cmp-inspector()",
+    "desc": "target, fields",
+    "module": "inspector"
+  },
+  {
+    "id": "cmp-window-border",
+    "kind": "C-WINDOW-BORDER",
+    "category": "overlay",
+    "num": 56,
+    "params": "",
+    "call": "cmp-window-border()",
+    "desc": "radii, width",
+    "module": "window_border"
+  },
+  {
+    "id": "cmp-native-menu",
+    "kind": "C-NATIVE-MENU",
+    "category": "overlay",
+    "num": 57,
+    "params": "",
+    "call": "cmp-native-menu()",
+    "desc": "items",
+    "module": "native_menu"
+  },
+  {
+    "id": "cmp-attachment",
+    "kind": "C-ATTACHMENT",
+    "category": "overlay",
+    "num": 58,
+    "params": "name str",
+    "call": "cmp-attachment('name')",
+    "desc": "name, size",
+    "module": "attachment"
+  },
+  {
+    "id": "cmp-table",
+    "kind": "C-TABLE",
+    "category": "data",
+    "num": 59,
+    "params": "cols i64, rows i64",
+    "call": "cmp-table(4, 4)",
+    "desc": "cells, sort, selection",
+    "module": "table"
+  },
+  {
+    "id": "cmp-list",
+    "kind": "C-LIST",
+    "category": "data",
+    "num": 60,
+    "params": "",
+    "call": "cmp-list()",
+    "desc": "items, selected",
+    "module": "list"
+  },
+  {
+    "id": "cmp-virtual-list",
+    "kind": "C-VIRTUAL-LIST",
+    "category": "data",
+    "num": 61,
+    "params": "len i64",
+    "call": "cmp-virtual-list(4)",
+    "desc": "visible range, item height",
+    "module": "virtual_list"
+  },
+  {
+    "id": "cmp-tree",
+    "kind": "C-TREE",
+    "category": "data",
+    "num": 62,
+    "params": "",
+    "call": "cmp-tree()",
+    "desc": "nodes, expanded, selected",
+    "module": "tree"
+  },
+  {
+    "id": "cmp-editor",
+    "kind": "C-EDITOR",
+    "category": "basic",
+    "num": 0,
+    "params": "",
+    "call": "cmp-editor()",
+    "desc": "Editor 组件",
+    "module": ""
+  },
+  {
+    "id": "cmp-accordion",
+    "kind": "C-ACCORDION",
+    "category": "data",
+    "num": 63,
+    "params": "",
+    "call": "cmp-accordion()",
+    "desc": "sections, expanded",
+    "module": "accordion"
+  },
+  {
+    "id": "cmp-carousel",
+    "kind": "C-CAROUSEL",
+    "category": "data",
+    "num": 64,
+    "params": "",
+    "call": "cmp-carousel()",
+    "desc": "slides, current",
+    "module": "carousel"
+  },
+  {
+    "id": "cmp-chart",
+    "kind": "C-CHART",
+    "category": "data",
+    "num": 65,
+    "params": "",
+    "call": "cmp-chart()",
+    "desc": "series, axes",
+    "module": "chart"
+  },
+  {
+    "id": "cmp-plot",
+    "kind": "C-PLOT",
+    "category": "data",
+    "num": 66,
+    "params": "",
+    "call": "cmp-plot()",
+    "desc": "points, scale",
+    "module": "plot"
+  },
+  {
+    "id": "cmp-rating",
+    "kind": "C-RATING",
+    "category": "data",
+    "num": 67,
+    "params": "max i64",
+    "call": "cmp-rating(4)",
+    "desc": "value, max",
+    "module": "rating"
+  },
+  {
+    "id": "cmp-description-list",
+    "kind": "C-DESCRIPTION-LIST",
+    "category": "data",
+    "num": 68,
+    "params": "",
+    "call": "cmp-description-list()",
+    "desc": "pairs",
+    "module": "description_list"
+  },
+  {
+    "id": "cmp-group-box",
+    "kind": "C-GROUP-BOX",
+    "category": "data",
+    "num": 69,
+    "params": "title str",
+    "call": "cmp-group-box('title')",
+    "desc": "title, children",
+    "module": "group_box"
+  },
+  {
+    "id": "cmp-collapsible",
+    "kind": "C-COLLAPSIBLE",
+    "category": "data",
+    "num": 70,
+    "params": "title str",
+    "call": "cmp-collapsible('title')",
+    "desc": "open, title",
+    "module": "collapsible"
+  },
+  {
+    "id": "cmp-diff",
+    "kind": "C-DIFF",
+    "category": "data",
+    "num": 71,
+    "params": "",
+    "call": "cmp-diff()",
+    "desc": "old, new, hunks",
+    "module": "diff"
+  },
+  {
+    "id": "cmp-highlighter",
+    "kind": "C-HIGHLIGHTER",
+    "category": "data",
+    "num": 72,
+    "params": "code str",
+    "call": "cmp-highlighter('code')",
+    "desc": "code, language",
+    "module": "highlighter"
+  },
+  {
+    "id": "cmp-clipboard",
+    "kind": "C-CLIPBOARD",
+    "category": "data",
+    "num": 73,
+    "params": "",
+    "call": "cmp-clipboard()",
+    "desc": "content",
+    "module": "clipboard"
+  },
+  {
+    "id": "cmp-scroll",
+    "kind": "C-SCROLL",
+    "category": "data",
+    "num": 74,
+    "params": "",
+    "call": "cmp-scroll()",
+    "desc": "offset, content size",
+    "module": "scroll"
+  },
+  {
+    "id": "cmp-resizable",
+    "kind": "C-RESIZABLE",
+    "category": "layout",
+    "num": 75,
+    "params": "",
+    "call": "cmp-resizable()",
+    "desc": "panels, sizes, direction",
+    "module": "resizable"
+  },
+  {
+    "id": "cmp-dock",
+    "kind": "C-DOCK",
+    "category": "layout",
+    "num": 76,
+    "params": "",
+    "call": "cmp-dock()",
+    "desc": "panels, tabs, splits",
+    "module": "dock"
+  },
+  {
+    "id": "cmp-grid",
+    "kind": "C-GRID",
+    "category": "layout",
+    "num": 77,
+    "params": "cols i64, rows i64",
+    "call": "cmp-grid(4, 4)",
+    "desc": "cells, gaps",
+    "module": "grid_layout"
+  },
+  {
+    "id": "cmp-text-node",
+    "kind": "C-TEXT",
+    "category": "layout",
+    "num": 79,
+    "params": "text str",
+    "call": "cmp-text-node('text')",
+    "desc": "styled text runs",
+    "module": "text"
+  },
+  {
+    "id": "cmp-theme",
+    "kind": "C-THEME",
+    "category": "layout",
+    "num": 80,
+    "params": "",
+    "call": "cmp-theme()",
+    "desc": "palette, size, mode",
+    "module": "theme"
+  },
+  {
+    "id": "cmp-sizing",
+    "kind": "C-SIZING",
+    "category": "layout",
+    "num": 81,
+    "params": "",
+    "call": "cmp-sizing()",
+    "desc": "width, height, min/max",
+    "module": "sizing"
+  },
+  {
+    "id": "cmp-styled",
+    "kind": "C-STYLED",
+    "category": "layout",
+    "num": 82,
+    "params": "",
+    "call": "cmp-styled()",
+    "desc": "base style container",
+    "module": "styled"
+  },
+  {
+    "id": "cmp-root",
+    "kind": "C-ROOT",
+    "category": "layout",
+    "num": 83,
+    "params": "",
+    "call": "cmp-root()",
+    "desc": "root container",
+    "module": "root"
+  },
+  {
+    "id": "cmp-window-ext",
+    "kind": "C-WINDOW-EXT",
+    "category": "layout",
+    "num": 84,
+    "params": "",
+    "call": "cmp-window-ext()",
+    "desc": "window options",
+    "module": "window_ext"
+  },
+  {
+    "id": "cmp-searchable-list",
+    "kind": "C-SEARCHABLE-LIST",
+    "category": "layout",
+    "num": 85,
+    "params": "",
+    "call": "cmp-searchable-list()",
+    "desc": "query + items + filtered",
+    "module": "searchable_list"
+  },
+  {
+    "id": "cmp-index-path",
+    "kind": "C-INDEX-PATH",
+    "category": "layout",
+    "num": 86,
+    "params": "",
+    "call": "cmp-index-path()",
+    "desc": "path segments",
+    "module": "index_path"
+  },
+  {
+    "id": "cmp-dock-grab",
+    "kind": "C-DOCK-GRAB",
+    "category": "basic",
+    "num": 0,
+    "params": "",
+    "call": "cmp-dock-grab()",
+    "desc": "Dock Grab 组件",
+    "module": ""
+  }
+]

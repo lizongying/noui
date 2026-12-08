@@ -1,0 +1,36 @@
+/**
+ * noui docs — global styles.
+ * Theme palette mirrors noui's own colors (0x1E1E28 / 0x4A90E2 / 0x50C878).
+ */
+
+:root {
+  --ifm-color-primary: #2f70c4;
+  --ifm-color-primary-dark: #2a65b0;
+  --ifm-color-primary-darker: #275fa6;
+  --ifm-color-primary-darkest: #204e88;
+  --ifm-color-primary-light: #3a7dd0;
+  --ifm-color-primary-lighter: #4285d4;
+  --ifm-color-primary-lightest: #6099dc;
+  --ifm-code-font-size: 92%;
+  --docusaurus-highlighted-code-line-bg: rgba(0, 0, 0, 0.08);
+}
+
+[data-theme='dark'] {
+  --ifm-color-primary: #6aa5f5;
+  --ifm-color-primary-dark: #4d90f2;
+  --ifm-color-primary-darker: #3d85f0;
+  --ifm-color-primary-darkest: #1a68e5;
+  --ifm-color-primary-light: #87baf7;
+  --ifm-color-primary-lighter: #97c4f8;
+  --ifm-color-primary-lightest: #c2dafa;
+  --docusaurus-highlighted-code-line-bg: rgba(255, 255, 255, 0.12);
+}
+
+/* language label for Nolang code blocks */
+code[class*='language-no']::before {
+  content: 'Nolang';
+  display: block;
+  font-size: 0.7em;
+  opacity: 0.6;
+  margin-bottom: 0.3em;
+}

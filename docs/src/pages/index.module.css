@@ -1,0 +1,89 @@
+.heroBanner {
+  padding: 4rem 0;
+  text-align: center;
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(135deg, #1e1e28 0%, #2a2a3a 55%, #4a90e2 140%);
+}
+
+@media screen and (max-width: 996px) {
+  .heroBanner {
+    padding: 2.5rem 1rem;
+  }
+}
+
+.buttons {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.secondaryBtn {
+  border-color: rgba(255, 255, 255, 0.65);
+  color: #fff;
+}
+
+.secondaryBtn:hover {
+  border-color: #fff;
+  color: #fff;
+}
+
+.section {
+  padding-top: 3.5rem;
+  padding-bottom: 1rem;
+}
+
+.sectionHead {
+  text-align: center;
+  margin-bottom: 2rem;
+}
+
+.sectionSub {
+  max-width: 720px;
+  margin: 0.6rem auto 0;
+  opacity: 0.8;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1.2rem;
+}
+
+@media screen and (max-width: 996px) {
+  .row {
+    grid-template-columns: 1fr;
+  }
+}
+
+.codeCard {
+  border-radius: 10px;
+  overflow: hidden;
+  border: 1px solid var(--ifm-color-emphasis-300);
+  background: var(--ifm-code-background);
+}
+
+.codeTitle {
+  padding: 0.45rem 1rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+  border-bottom: 1px solid var(--ifm-color-emphasis-200);
+  opacity: 0.75;
+}
+
+.code {
+  margin: 0;
+  padding: 1rem;
+  font-size: 0.8rem;
+  line-height: 1.55;
+  overflow-x: auto;
+  white-space: pre;
+}
+
+.more {
+  text-align: center;
+  margin-top: 1.5rem;
+  font-weight: 600;
+}

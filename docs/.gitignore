@@ -1,0 +1,8 @@
+# Docusaurus
+/build/
+/.docusaurus/
+/node_modules/
+
+# Generated WASM demo assets: keep the committed binary so a plain
+# `bun run build` works without Zig. Override the repo-root *.wasm rule.
+!static/wasm/*.wasm
