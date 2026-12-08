@@ -49,6 +49,7 @@ export default function Demo(): React.ReactElement {
   const [error, setError] = useState('');
   const [active, setActive] = useState(0);
   const [value, setValue] = useState(50);
+  const wasmUrl = useBaseUrl('/wasm/noui-demo.wasm');
 
   // Load the wasm once, wiring canvas draw callbacks as WASI-style imports.
   useEffect(() => {
@@ -62,7 +63,7 @@ export default function Demo(): React.ReactElement {
     canvas.height = H * dpr;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-    fetch(useBaseUrl('/wasm/noui-demo.wasm'))
+    fetch(wasmUrl)
       .then((r) => {
         if (!r.ok) throw new Error(`HTTP ${r.status} loading noui-demo.wasm`);
         return r.arrayBuffer();
