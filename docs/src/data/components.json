@@ -7,7 +7,8 @@
     "params": "text str",
     "call": "cmp-label('text')",
     "desc": "text, color, size",
-    "module": "label"
+    "module": "label",
+    "shape": 0
   },
   {
     "id": "cmp-button",
@@ -17,7 +18,8 @@
     "params": "text str",
     "call": "cmp-button('text')",
     "desc": "variant(primary/danger/ghost), disabled, click",
-    "module": "button"
+    "module": "button",
+    "shape": 1
   },
   {
     "id": "cmp-badge",
@@ -27,7 +29,8 @@
     "params": "text str",
     "call": "cmp-badge('text')",
     "desc": "color, dot",
-    "module": "badge"
+    "module": "badge",
+    "shape": 2
   },
   {
     "id": "cmp-tag",
@@ -37,7 +40,8 @@
     "params": "text str",
     "call": "cmp-tag('text')",
     "desc": "closable, color",
-    "module": "tag"
+    "module": "tag",
+    "shape": 2
   },
   {
     "id": "cmp-icon",
@@ -47,7 +51,8 @@
     "params": "name str",
     "call": "cmp-icon('name')",
     "desc": "name, size, color",
-    "module": "icon"
+    "module": "icon",
+    "shape": 9
   },
   {
     "id": "cmp-kbd",
@@ -57,7 +62,8 @@
     "params": "key str",
     "call": "cmp-kbd('key')",
     "desc": "key text",
-    "module": "kbd"
+    "module": "kbd",
+    "shape": 2
   },
   {
     "id": "cmp-link",
@@ -67,7 +73,8 @@
     "params": "text str",
     "call": "cmp-link('text')",
     "desc": "href, underline",
-    "module": "link"
+    "module": "link",
+    "shape": 2
   },
   {
     "id": "cmp-separator",
@@ -77,7 +84,8 @@
     "params": "",
     "call": "cmp-separator()",
     "desc": "orientation",
-    "module": "separator"
+    "module": "separator",
+    "shape": 19
   },
   {
     "id": "cmp-avatar",
@@ -87,7 +95,8 @@
     "params": "name str",
     "call": "cmp-avatar('name')",
     "desc": "initials, color",
-    "module": "avatar"
+    "module": "avatar",
+    "shape": 9
   },
   {
     "id": "cmp-empty",
@@ -97,7 +106,8 @@
     "params": "text str",
     "call": "cmp-empty('text')",
     "desc": "title, description",
-    "module": "empty"
+    "module": "empty",
+    "shape": 0
   },
   {
     "id": "cmp-spinner",
@@ -107,7 +117,8 @@
     "params": "",
     "call": "cmp-spinner()",
     "desc": "speed",
-    "module": "spinner"
+    "module": "spinner",
+    "shape": 10
   },
   {
     "id": "cmp-marker",
@@ -117,7 +128,8 @@
     "params": "text str",
     "call": "cmp-marker('text')",
     "desc": "color",
-    "module": "marker"
+    "module": "marker",
+    "shape": 0
   },
   {
     "id": "cmp-sprite",
@@ -127,7 +139,8 @@
     "params": "img i64",
     "call": "cmp-sprite(4)",
     "desc": "Sprite 组件",
-    "module": ""
+    "module": "",
+    "shape": 9
   },
   {
     "id": "cmp-checkbox",
@@ -137,7 +150,8 @@
     "params": "text str",
     "call": "cmp-checkbox('text')",
     "desc": "checked, toggle",
-    "module": "checkbox"
+    "module": "checkbox",
+    "shape": 3
   },
   {
     "id": "cmp-radio",
@@ -147,7 +161,8 @@
     "params": "text str",
     "call": "cmp-radio('text')",
     "desc": "selected, group",
-    "module": "radio"
+    "module": "radio",
+    "shape": 3
   },
   {
     "id": "cmp-switch",
@@ -157,7 +172,8 @@
     "params": "",
     "call": "cmp-switch()",
     "desc": "on, toggle",
-    "module": "switch"
+    "module": "switch",
+    "shape": 4
   },
   {
     "id": "cmp-input",
@@ -167,7 +183,8 @@
     "params": "placeholder str",
     "call": "cmp-input('placeholder')",
     "desc": "value, focus, caret, text buffer, 语法高亮",
-    "module": "input"
+    "module": "input",
+    "shape": 5
   },
   {
     "id": "cmp-textarea",
@@ -177,7 +194,8 @@
     "params": "placeholder str",
     "call": "cmp-textarea('placeholder')",
     "desc": "multiline value, 行几何 / 上下移光标, 视口",
-    "module": "input/textarea"
+    "module": "input/textarea",
+    "shape": 5
   },
   {
     "id": "cmp-number-input",
@@ -187,7 +205,8 @@
     "params": "",
     "call": "cmp-number-input()",
     "desc": "value, min, max, step, 吸附 / 提交",
-    "module": "input/number_input"
+    "module": "input/number_input",
+    "shape": 5
   },
   {
     "id": "cmp-otp-input",
@@ -197,7 +216,8 @@
     "params": "slots i64",
     "call": "cmp-otp-input(4)",
     "desc": "digits, slots, 活动槽 / 退格 / 灌入",
-    "module": "input/otp_input"
+    "module": "input/otp_input",
+    "shape": 5
   },
   {
     "id": "cmp-search",
@@ -207,7 +227,8 @@
     "params": "",
     "call": "cmp-search()",
     "desc": "query, clear, 右端清除区",
-    "module": "input/search"
+    "module": "input/search",
+    "shape": 5
   },
   {
     "id": "cmp-select",
@@ -217,7 +238,8 @@
     "params": "placeholder str",
     "call": "cmp-select('placeholder')",
     "desc": "options, selected, open",
-    "module": "select"
+    "module": "select",
+    "shape": 5
   },
   {
     "id": "cmp-combobox",
@@ -227,7 +249,8 @@
     "params": "",
     "call": "cmp-combobox()",
     "desc": "query, options, selected, 匹配表 / 高亮 / 展开面板",
-    "module": "combobox"
+    "module": "combobox",
+    "shape": 5
   },
   {
     "id": "cmp-slider",
@@ -237,7 +260,8 @@
     "params": "min i64, max i64",
     "call": "cmp-slider(4, 4)",
     "desc": "value, step",
-    "module": "slider"
+    "module": "slider",
+    "shape": 6
   },
   {
     "id": "cmp-stepper",
@@ -247,7 +271,8 @@
     "params": "",
     "call": "cmp-stepper()",
     "desc": "value, min, max, step, [−]/[+] 命中",
-    "module": "stepper"
+    "module": "stepper",
+    "shape": 11
   },
   {
     "id": "cmp-color-picker",
@@ -257,7 +282,8 @@
     "params": "",
     "call": "cmp-color-picker()",
     "desc": "rgba, hue",
-    "module": "color_picker"
+    "module": "color_picker",
+    "shape": 17
   },
   {
     "id": "cmp-date-picker",
@@ -267,7 +293,8 @@
     "params": "",
     "call": "cmp-date-picker()",
     "desc": "Date Picker 组件",
-    "module": ""
+    "module": "",
+    "shape": 17
   },
   {
     "id": "cmp-form",
@@ -277,7 +304,8 @@
     "params": "",
     "call": "cmp-form()",
     "desc": "fields container",
-    "module": "form"
+    "module": "form",
+    "shape": 13
   },
   {
     "id": "cmp-questionnaire",
@@ -287,7 +315,8 @@
     "params": "",
     "call": "cmp-questionnaire()",
     "desc": "questions",
-    "module": "questionnaire"
+    "module": "questionnaire",
+    "shape": 14
   },
   {
     "id": "cmp-tab",
@@ -297,7 +326,8 @@
     "params": "",
     "call": "cmp-tab()",
     "desc": "tabs, active",
-    "module": "tab"
+    "module": "tab",
+    "shape": 11
   },
   {
     "id": "cmp-breadcrumb",
@@ -307,7 +337,8 @@
     "params": "",
     "call": "cmp-breadcrumb()",
     "desc": "items, separator",
-    "module": "breadcrumb"
+    "module": "breadcrumb",
+    "shape": 2
   },
   {
     "id": "cmp-sidebar",
@@ -317,7 +348,8 @@
     "params": "",
     "call": "cmp-sidebar()",
     "desc": "groups, collapsed",
-    "module": "sidebar"
+    "module": "sidebar",
+    "shape": 14
   },
   {
     "id": "cmp-menu",
@@ -327,7 +359,8 @@
     "params": "",
     "call": "cmp-menu()",
     "desc": "items, open",
-    "module": "menu"
+    "module": "menu",
+    "shape": 14
   },
   {
     "id": "cmp-pagination",
@@ -337,7 +370,8 @@
     "params": "total i64",
     "call": "cmp-pagination(4)",
     "desc": "page, total",
-    "module": "pagination"
+    "module": "pagination",
+    "shape": 11
   },
   {
     "id": "cmp-toolbar",
@@ -347,7 +381,8 @@
     "params": "",
     "call": "cmp-toolbar()",
     "desc": "items",
-    "module": "toolbar"
+    "module": "toolbar",
+    "shape": 2
   },
   {
     "id": "cmp-title-bar",
@@ -357,7 +392,8 @@
     "params": "title str",
     "call": "cmp-title-bar('title')",
     "desc": "title, buttons",
-    "module": "title_bar"
+    "module": "title_bar",
+    "shape": 14
   },
   {
     "id": "cmp-status-bar",
@@ -367,7 +403,8 @@
     "params": "",
     "call": "cmp-status-bar()",
     "desc": "segments",
-    "module": "status_bar"
+    "module": "status_bar",
+    "shape": 2
   },
   {
     "id": "cmp-command",
@@ -377,7 +414,8 @@
     "params": "",
     "call": "cmp-command()",
     "desc": "palette, query",
-    "module": "command"
+    "module": "command",
+    "shape": 15
   },
   {
     "id": "cmp-history",
@@ -387,7 +425,8 @@
     "params": "",
     "call": "cmp-history()",
     "desc": "entries, index",
-    "module": "history"
+    "module": "history",
+    "shape": 14
   },
   {
     "id": "cmp-dialog",
@@ -397,7 +436,8 @@
     "params": "title str",
     "call": "cmp-dialog('title')",
     "desc": "open, title, actions",
-    "module": "dialog"
+    "module": "dialog",
+    "shape": 15
   },
   {
     "id": "cmp-popover",
@@ -407,7 +447,8 @@
     "params": "",
     "call": "cmp-popover()",
     "desc": "open, side, title, body",
-    "module": "popover"
+    "module": "popover",
+    "shape": 15
   },
   {
     "id": "cmp-tooltip",
@@ -417,7 +458,8 @@
     "params": "text str",
     "call": "cmp-tooltip('text')",
     "desc": "visible, text",
-    "module": "tooltip"
+    "module": "tooltip",
+    "shape": 15
   },
   {
     "id": "cmp-hover-card",
@@ -427,7 +469,8 @@
     "params": "",
     "call": "cmp-hover-card()",
     "desc": "visible, content",
-    "module": "hover_card"
+    "module": "hover_card",
+    "shape": 15
   },
   {
     "id": "cmp-notification",
@@ -437,7 +480,8 @@
     "params": "text str",
     "call": "cmp-notification('text')",
     "desc": "level, timeout",
-    "module": "notification"
+    "module": "notification",
+    "shape": 12
   },
   {
     "id": "cmp-alert",
@@ -447,7 +491,8 @@
     "params": "text str",
     "call": "cmp-alert('text')",
     "desc": "level, closable",
-    "module": "alert"
+    "module": "alert",
+    "shape": 12
   },
   {
     "id": "cmp-message",
@@ -457,7 +502,8 @@
     "params": "text str",
     "call": "cmp-message('text')",
     "desc": "level",
-    "module": "message"
+    "module": "message",
+    "shape": 12
   },
   {
     "id": "cmp-message-scroller",
@@ -467,7 +513,8 @@
     "params": "",
     "call": "cmp-message-scroller()",
     "desc": "messages, scroll",
-    "module": "message_scroller"
+    "module": "message_scroller",
+    "shape": 14
   },
   {
     "id": "cmp-sheet",
@@ -477,7 +524,8 @@
     "params": "title str",
     "call": "cmp-sheet('title')",
     "desc": "open, side, title",
-    "module": "sheet"
+    "module": "sheet",
+    "shape": 15
   },
   {
     "id": "cmp-progress",
@@ -487,7 +535,8 @@
     "params": "",
     "call": "cmp-progress()",
     "desc": "value, max, indeterminate",
-    "module": "progress"
+    "module": "progress",
+    "shape": 6
   },
   {
     "id": "cmp-skeleton",
@@ -497,7 +546,8 @@
     "params": "",
     "call": "cmp-skeleton()",
     "desc": "lines, animated",
-    "module": "skeleton"
+    "module": "skeleton",
+    "shape": 6
   },
   {
     "id": "cmp-shimmer",
@@ -507,7 +557,8 @@
     "params": "",
     "call": "cmp-shimmer()",
     "desc": "duration, band, color, phase",
-    "module": "shimmer"
+    "module": "shimmer",
+    "shape": 6
   },
   {
     "id": "cmp-bubble",
@@ -517,7 +568,8 @@
     "params": "text str",
     "call": "cmp-bubble('text')",
     "desc": "text, position",
-    "module": "bubble"
+    "module": "bubble",
+    "shape": 18
   },
   {
     "id": "cmp-speech",
@@ -527,7 +579,8 @@
     "params": "text str",
     "call": "cmp-speech('text')",
     "desc": "text, lang",
-    "module": "speech"
+    "module": "speech",
+    "shape": 18
   },
   {
     "id": "cmp-inspector",
@@ -537,7 +590,8 @@
     "params": "",
     "call": "cmp-inspector()",
     "desc": "target, fields",
-    "module": "inspector"
+    "module": "inspector",
+    "shape": 14
   },
   {
     "id": "cmp-window-border",
@@ -547,7 +601,8 @@
     "params": "",
     "call": "cmp-window-border()",
     "desc": "radii, width",
-    "module": "window_border"
+    "module": "window_border",
+    "shape": 13
   },
   {
     "id": "cmp-native-menu",
@@ -557,7 +612,8 @@
     "params": "",
     "call": "cmp-native-menu()",
     "desc": "items",
-    "module": "native_menu"
+    "module": "native_menu",
+    "shape": 15
   },
   {
     "id": "cmp-attachment",
@@ -567,7 +623,8 @@
     "params": "name str",
     "call": "cmp-attachment('name')",
     "desc": "name, size",
-    "module": "attachment"
+    "module": "attachment",
+    "shape": 18
   },
   {
     "id": "cmp-table",
@@ -577,7 +634,8 @@
     "params": "cols i64, rows i64",
     "call": "cmp-table(4, 4)",
     "desc": "cells, sort, selection",
-    "module": "table"
+    "module": "table",
+    "shape": 8
   },
   {
     "id": "cmp-list",
@@ -587,7 +645,8 @@
     "params": "",
     "call": "cmp-list()",
     "desc": "items, selected",
-    "module": "list"
+    "module": "list",
+    "shape": 14
   },
   {
     "id": "cmp-virtual-list",
@@ -597,7 +656,8 @@
     "params": "len i64",
     "call": "cmp-virtual-list(4)",
     "desc": "visible range, item height",
-    "module": "virtual_list"
+    "module": "virtual_list",
+    "shape": 14
   },
   {
     "id": "cmp-tree",
@@ -607,7 +667,8 @@
     "params": "",
     "call": "cmp-tree()",
     "desc": "nodes, expanded, selected",
-    "module": "tree"
+    "module": "tree",
+    "shape": 14
   },
   {
     "id": "cmp-editor",
@@ -617,7 +678,8 @@
     "params": "",
     "call": "cmp-editor()",
     "desc": "Editor 组件",
-    "module": ""
+    "module": "",
+    "shape": 16
   },
   {
     "id": "cmp-accordion",
@@ -627,7 +689,8 @@
     "params": "",
     "call": "cmp-accordion()",
     "desc": "sections, expanded",
-    "module": "accordion"
+    "module": "accordion",
+    "shape": 14
   },
   {
     "id": "cmp-carousel",
@@ -637,7 +700,8 @@
     "params": "",
     "call": "cmp-carousel()",
     "desc": "slides, current",
-    "module": "carousel"
+    "module": "carousel",
+    "shape": 11
   },
   {
     "id": "cmp-chart",
@@ -647,7 +711,8 @@
     "params": "",
     "call": "cmp-chart()",
     "desc": "series, axes",
-    "module": "chart"
+    "module": "chart",
+    "shape": 7
   },
   {
     "id": "cmp-plot",
@@ -657,7 +722,8 @@
     "params": "",
     "call": "cmp-plot()",
     "desc": "points, scale",
-    "module": "plot"
+    "module": "plot",
+    "shape": 20
   },
   {
     "id": "cmp-rating",
@@ -667,7 +733,8 @@
     "params": "max i64",
     "call": "cmp-rating(4)",
     "desc": "value, max",
-    "module": "rating"
+    "module": "rating",
+    "shape": 11
   },
   {
     "id": "cmp-description-list",
@@ -677,7 +744,8 @@
     "params": "",
     "call": "cmp-description-list()",
     "desc": "pairs",
-    "module": "description_list"
+    "module": "description_list",
+    "shape": 14
   },
   {
     "id": "cmp-group-box",
@@ -687,7 +755,8 @@
     "params": "title str",
     "call": "cmp-group-box('title')",
     "desc": "title, children",
-    "module": "group_box"
+    "module": "group_box",
+    "shape": 13
   },
   {
     "id": "cmp-collapsible",
@@ -697,7 +766,8 @@
     "params": "title str",
     "call": "cmp-collapsible('title')",
     "desc": "open, title",
-    "module": "collapsible"
+    "module": "collapsible",
+    "shape": 14
   },
   {
     "id": "cmp-diff",
@@ -707,7 +777,8 @@
     "params": "",
     "call": "cmp-diff()",
     "desc": "old, new, hunks",
-    "module": "diff"
+    "module": "diff",
+    "shape": 16
   },
   {
     "id": "cmp-highlighter",
@@ -717,7 +788,8 @@
     "params": "code str",
     "call": "cmp-highlighter('code')",
     "desc": "code, language",
-    "module": "highlighter"
+    "module": "highlighter",
+    "shape": 16
   },
   {
     "id": "cmp-clipboard",
@@ -727,7 +799,8 @@
     "params": "",
     "call": "cmp-clipboard()",
     "desc": "content",
-    "module": "clipboard"
+    "module": "clipboard",
+    "shape": 18
   },
   {
     "id": "cmp-scroll",
@@ -737,7 +810,8 @@
     "params": "",
     "call": "cmp-scroll()",
     "desc": "offset, content size",
-    "module": "scroll"
+    "module": "scroll",
+    "shape": 13
   },
   {
     "id": "cmp-resizable",
@@ -747,7 +821,8 @@
     "params": "",
     "call": "cmp-resizable()",
     "desc": "panels, sizes, direction",
-    "module": "resizable"
+    "module": "resizable",
+    "shape": 13
   },
   {
     "id": "cmp-dock",
@@ -757,7 +832,8 @@
     "params": "",
     "call": "cmp-dock()",
     "desc": "panels, tabs, splits",
-    "module": "dock"
+    "module": "dock",
+    "shape": 13
   },
   {
     "id": "cmp-grid",
@@ -767,7 +843,8 @@
     "params": "cols i64, rows i64",
     "call": "cmp-grid(4, 4)",
     "desc": "cells, gaps",
-    "module": "grid_layout"
+    "module": "grid_layout",
+    "shape": 8
   },
   {
     "id": "cmp-text-node",
@@ -777,7 +854,8 @@
     "params": "text str",
     "call": "cmp-text-node('text')",
     "desc": "styled text runs",
-    "module": "text"
+    "module": "text",
+    "shape": 0
   },
   {
     "id": "cmp-theme",
@@ -787,7 +865,8 @@
     "params": "",
     "call": "cmp-theme()",
     "desc": "palette, size, mode",
-    "module": "theme"
+    "module": "theme",
+    "shape": 14
   },
   {
     "id": "cmp-sizing",
@@ -797,7 +876,8 @@
     "params": "",
     "call": "cmp-sizing()",
     "desc": "width, height, min/max",
-    "module": "sizing"
+    "module": "sizing",
+    "shape": 13
   },
   {
     "id": "cmp-styled",
@@ -807,7 +887,8 @@
     "params": "",
     "call": "cmp-styled()",
     "desc": "base style container",
-    "module": "styled"
+    "module": "styled",
+    "shape": 13
   },
   {
     "id": "cmp-root",
@@ -817,7 +898,8 @@
     "params": "",
     "call": "cmp-root()",
     "desc": "root container",
-    "module": "root"
+    "module": "root",
+    "shape": 13
   },
   {
     "id": "cmp-window-ext",
@@ -827,7 +909,8 @@
     "params": "",
     "call": "cmp-window-ext()",
     "desc": "window options",
-    "module": "window_ext"
+    "module": "window_ext",
+    "shape": 14
   },
   {
     "id": "cmp-searchable-list",
@@ -837,7 +920,8 @@
     "params": "",
     "call": "cmp-searchable-list()",
     "desc": "query + items + filtered",
-    "module": "searchable_list"
+    "module": "searchable_list",
+    "shape": 5
   },
   {
     "id": "cmp-index-path",
@@ -847,7 +931,8 @@
     "params": "",
     "call": "cmp-index-path()",
     "desc": "path segments",
-    "module": "index_path"
+    "module": "index_path",
+    "shape": 18
   },
   {
     "id": "cmp-dock-grab",
@@ -857,6 +942,7 @@
     "params": "",
     "call": "cmp-dock-grab()",
     "desc": "Dock Grab 组件",
-    "module": ""
+    "module": "",
+    "shape": 19
   }
 ]

@@ -24,11 +24,42 @@ noui 本体依赖 SDL3 + C shim，浏览器没有原生窗口系统。演示采�
 | 导出 | 用途 |
 | --- | --- |
 | `render()` | 发出当前组件的绘制指令 |
-| `set_component(id)` / `component()` | 切换 / 查询组件 |
+| `set_component(id)` / `component()` | 切换 / 查询组件（0–85，全部 86 个） |
+| `set_shape(s)` / `shape()` | 切换 / 查询视觉族（0–20） |
 | `click(x, y)` | 命中测试并更新状态 |
 | `set_value(v)` / `value()` | 主数值 |
 | `toggle()` | 开关 / 勾选状态 |
-| `text_buf()` / `set_text_len(n)` | 显示文本缓冲区 |
+| `text_buf()` / `set_text_len(n)` | 标题文本缓冲区 |
+| `text2_buf()` / `set_text2_len(n)` | 脚注文本缓冲区 |
+
+## 全部 86 个组件
+
+演示页从 `src/data/components.json` 读取全部 86 个组件，支持分类筛选与搜索。
+每个组件带一个 `shape` 字段（0–20），映射到 WASM 模块的一个视觉族：
+
+| shape | 视觉族 | 代表组件 |
+| --- | --- | --- |
+| 0 | 文本 | label / marker / text-node |
+| 1 | 按钮 | button |
+| 2 | 标签 | badge / tag / kbd / breadcrumb |
+| 3 | 勾选 | checkbox / radio |
+| 4 | 开关 | switch |
+| 5 | 输入 | input / textarea / select / search |
+| 6 | 条 | slider / progress / skeleton / shimmer |
+| 7 | 柱状图 | chart |
+| 8 | 网格 | table / grid |
+| 9 | 图标 | icon / avatar / sprite |
+| 10 | 转圈 | spinner |
+| 11 | 单元 | tab / pagination / rating / stepper |
+| 12 | 横幅 | alert / message / notification |
+| 13 | 面板 | form / group-box / dock / root |
+| 14 | 行列表 | list / tree / accordion / inspector |
+| 15 | 覆盖层 | dialog / popover / sheet / command |
+| 16 | 代码 | editor / highlighter / diff |
+| 17 | 选择器 | color-picker / date-picker |
+| 18 | 小卡 | attachment / bubble / clipboard |
+| 19 | 分隔 | separator / dock-grab |
+| 20 | 折线 | plot |
 
 ## 本地构建
 
@@ -37,7 +68,7 @@ noui 本体依赖 SDL3 + C shim，浏览器没有原生窗口系统。演示采�
 ```bash
 cd docs
 ./wasm/build.sh
-# built ./static/wasm/noui-demo.wasm (10735 bytes)
+# built ./static/wasm/noui-demo.wasm (27233 bytes)
 ```
 
 用 Node 快速验证：
@@ -48,7 +79,8 @@ const fs=require('fs');
 WebAssembly.instantiate(fs.readFileSync('static/wasm/noui-demo.wasm'),{env:{
   noui_clear(){},noui_rect(){},noui_text(){}
 }}).then(({instance:e})=>{
-  e.exports.set_component(5); e.exports.set_value(42); e.exports.render();
+  e.exports.set_component(5); e.exports.set_shape(6);
+  e.exports.set_value(42); e.exports.render();
   console.log(e.exports.click(240,180), e.exports.value());
 });"
 ```

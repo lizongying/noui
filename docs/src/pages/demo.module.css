@@ -93,15 +93,69 @@
 
 .rightTitle {
   font-size: 1.2rem;
-  margin-bottom: 0.8rem;
+  margin-bottom: 0.6rem;
+}
+
+.count {
+  font-size: 0.78rem;
+  font-weight: 400;
+  opacity: 0.65;
+  margin-left: 0.4rem;
+}
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  margin-bottom: 0.5rem;
+}
+
+.filter {
+  padding: 0.2rem 0.55rem;
+  font-size: 0.75rem;
+  border-radius: 999px;
+  border: 1px solid var(--ifm-color-emphasis-300);
+  background: var(--ifm-background-surface-color);
+  color: var(--ifm-font-color-base);
+  cursor: pointer;
+}
+
+.filter:hover {
+  border-color: #4a90e2;
+}
+
+.filterActive {
+  background: #4a90e2;
+  border-color: #4a90e2;
+  color: #fff;
+}
+
+.search {
+  width: 100%;
+  padding: 0.4rem 0.65rem;
+  margin-bottom: 0.5rem;
+  border-radius: 6px;
+  border: 1px solid var(--ifm-color-emphasis-300);
+  background: var(--ifm-background-surface-color);
+  color: var(--ifm-font-color-base);
+  font-size: 0.82rem;
 }
 
 .list {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
   gap: 0.4rem;
-  max-height: 320px;
+  max-height: 360px;
   overflow-y: auto;
+  padding-right: 0.2rem;
+}
+
+.empty {
+  grid-column: 1 / -1;
+  font-size: 0.85rem;
+  opacity: 0.7;
+  text-align: center;
+  padding: 1rem 0;
 }
 
 .item {
