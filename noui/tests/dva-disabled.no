@@ -22,16 +22,16 @@
 ; 运行：../bin/no run -cc ./ccwrap.sh tests/dva-disabled.no
 ; ============================================================================
 # noui/src/dv-app
+# noui/src/components/root
 
 ; ---- 回调契约 dummy（真现在 main-dv）----
 dv-app-view = () (page i64) {
-    page = dv-form(1, -1)
+    page = dv.dv-form(1, -1)
 }
 dv-app-reduce = (S []i64, k i64) (nw i64) {
-    nw = dv-apply(S, k)
+    nw = dv.dv-apply(S, k)
 }
 dv-app-click = (S []i64, k i64, act i64, pay i64, nw i64) () {
-    _ = nw
 }
 
 print('=== dva-disabled tests ===')
@@ -39,97 +39,97 @@ print('=== dva-disabled tests ===')
 ; ============================================================================
 ; 场景 Z：标记 —— dv-disabled / dv-enabled / dv-disabled-of
 ; ============================================================================
-dv-clear()
-pz = dv-form(1, -1)
-nz = dv-node(C-LABEL, 40, 'a', '', 0, 0, 0, dv-on(), pz)
-r1 = dv-disabled() == DV-F-VIS
-r2 = (dv-disabled() & DV-F-EN) == 0
-r3 = dv-enabled() == (DV-F-VIS | DV-F-EN)
-r4 = dv-disabled-of(nz) == 0
+dv.dv-clear()
+pz = dv.dv-form(1, -1)
+nz = dv.dv-node(C-LABEL, 40, 'a', '', 0, 0, 0, dv.dv-on(), pz)
+r1 = dv.dv-disabled() == DV-F-VIS
+r2 = (dv.dv-disabled() & DV-F-EN) == 0
+r3 = dv.dv-enabled() == (DV-F-VIS | DV-F-EN)
+r4 = dv.dv-disabled-of(nz) == 0
 ; 同一个节点改成禁用（视图层改写 flags 池）
-dv-arr-set(DV-FLAGS, nz, dv-disabled())
-r5 = dv-disabled-of(nz) == 1
+dv.dv-arr-set(DV-FLAGS, nz, dv.dv-disabled())
+r5 = dv.dv-disabled-of(nz) == 1
 ; dv-clear 之后新节点回到默认可用（每帧重建不残留）
-dv-clear()
-pz2 = dv-form(1, -1)
-nz2 = dv-node(C-LABEL, 40, 'a', '', 0, 0, 0, dv-on(), pz2)
-r6 = dv-disabled-of(nz2) == 0
+dv.dv-clear()
+pz2 = dv.dv-form(1, -1)
+nz2 = dv.dv-node(C-LABEL, 40, 'a', '', 0, 0, 0, dv.dv-on(), pz2)
+r6 = dv.dv-disabled-of(nz2) == 0
 
 ; ============================================================================
 ; 场景 Y：调和 —— 活节点带 F-DISABLED；覆盖式同步能改回来
 ; ============================================================================
-root-y = cmp-root()
-dv-clear()
-py = dv-form(1, -1)
-by = dv-node(C-BUTTON, 10, 'add', '', 0, 0, 0, dv-disabled(), py)
-cy = dv-node(C-BUTTON, 11, 'ok', '', 0, 0, 0, dv-on(), py)
-dv-render(root-y, py)
-lby = dv-live-deep(root-y, 10)
-lcy = dv-live-deep(root-y, 11)
+root-y = root.new-root()
+dv.dv-clear()
+py = dv.dv-form(1, -1)
+by = dv.dv-node(C-BUTTON, 10, 'add', '', 0, 0, 0, dv.dv-disabled(), py)
+cy = dv.dv-node(C-BUTTON, 11, 'ok', '', 0, 0, 0, dv.dv-on(), py)
+dv.dv-render(root-y.h, py)
+lby = dv.dv-live-deep(root-y.h, 10)
+lcy = dv.dv-live-deep(root-y.h, 11)
 r7 = lby >= 0 && lcy >= 0
-r8 = cmp-has(lby, F-DISABLED) && (!cmp-has(lby, F-ENABLED))
-r9 = cmp-has(lcy, F-ENABLED) && (!cmp-has(lcy, F-DISABLED))
+r8 = core.no-has(lby, F-DISABLED) && (!core.no-has(lby, F-ENABLED))
+r9 = core.no-has(lcy, F-ENABLED) && (!core.no-has(lcy, F-DISABLED))
 ; 第二帧同一个 key=10 改回启用：F-DISABLED 必须被清掉（同 key 同 kind -> 复用）
-dv-clear()
-py2 = dv-form(1, -1)
-dv-node(C-BUTTON, 10, 'add', '', 0, 0, 0, dv-on(), py2)
-dv-node(C-BUTTON, 11, 'ok', '', 0, 0, 0, dv-on(), py2)
-ops-y2 = dv-render(root-y, py2)
-lby2 = dv-live-deep(root-y, 10)
-r10 = ops-y2 == 0 && cmp-has(lby2, F-ENABLED) && (!cmp-has(lby2, F-DISABLED))
+dv.dv-clear()
+py2 = dv.dv-form(1, -1)
+dv.dv-node(C-BUTTON, 10, 'add', '', 0, 0, 0, dv.dv-on(), py2)
+dv.dv-node(C-BUTTON, 11, 'ok', '', 0, 0, 0, dv.dv-on(), py2)
+ops-y2 = dv.dv-render(root-y.h, py2)
+lby2 = dv.dv-live-deep(root-y.h, 10)
+r10 = ops-y2 == 0 && core.no-has(lby2, F-ENABLED) && (!core.no-has(lby2, F-DISABLED))
 
 ; ============================================================================
 ; 场景 D：动作派发 —— 禁用节点不出动作
 ; ============================================================================
-dv-clear()
-pd = dv-form(1, -1)
-bd = dv-node(C-BUTTON, 20, 'add', '', 0, 0, 0, dv-disabled(), pd)
-dv-act(bd, DV-A-SET, 5)
-ed = dv-node(C-BUTTON, 21, 'ok', '', 0, 0, 0, dv-on(), pd)
-dv-act(ed, DV-A-SET, 6)
-ad, ap = dv-dispatch(20)
+dv.dv-clear()
+pd = dv.dv-form(1, -1)
+bd = dv.dv-node(C-BUTTON, 20, 'add', '', 0, 0, 0, dv.dv-disabled(), pd)
+dv.dv-act(bd, DV-A-SET, 5)
+ed = dv.dv-node(C-BUTTON, 21, 'ok', '', 0, 0, 0, dv.dv-on(), pd)
+dv.dv-act(ed, DV-A-SET, 6)
+ad, ap = dv.dv-dispatch(20)
 r11 = ad == 0 && ap == 0
-ad2, ap2 = dv-dispatch(21)
+ad2, ap2 = dv.dv-dispatch(21)
 r12 = ad2 == DV-A-SET && ap2 == 6
 ; 本来就没挂动作的节点仍是 0（不受影响）
-ad3, ap3 = dv-dispatch(999)
+ad3, ap3 = dv.dv-dispatch(999)
 r13 = ad3 == 0 && ap3 == 0
 
 ; ============================================================================
 ; 场景 K：快捷键 —— 目标禁用则不触发
 ; ============================================================================
-dv-clear()
-pk = dv-form(1, -1)
-hk1 = dv-node(C-BUTTON, 30, 'a', '', 0, 0, 0, dv-disabled(), pk)
-dv-hotkey(hk1, 114, DV-A-SET, 7)          ; 114 = SDLK_r
-hk2 = dv-node(C-BUTTON, 31, 'b', '', 0, 0, 0, dv-on(), pk)
-dv-hotkey(hk2, 115, DV-A-SET, 8)          ; 115 = SDLK_s
-ha1, hp1, hv1 = dv-hot-dispatch(114)
+dv.dv-clear()
+pk = dv.dv-form(1, -1)
+hk1 = dv.dv-node(C-BUTTON, 30, 'a', '', 0, 0, 0, dv.dv-disabled(), pk)
+dv.dv-hotkey(hk1, 114, DV-A-SET, 7)          ; 114 = SDLK_r
+hk2 = dv.dv-node(C-BUTTON, 31, 'b', '', 0, 0, 0, dv.dv-on(), pk)
+dv.dv-hotkey(hk2, 115, DV-A-SET, 8)          ; 115 = SDLK_s
+ha1, hp1, hv1 = dv.dv-hot-dispatch(114)
 r14 = ha1 == 0 && hp1 == 0
-ha2, hp2, hv2 = dv-hot-dispatch(115)
+ha2, hp2, hv2 = dv.dv-hot-dispatch(115)
 ; vkey 是声明式 key（dva-run 拿它当动作目标），不是视图句柄
-r15 = ha2 == DV-A-SET && hp2 == 8 && hv2 == dv-key(hk2)
+r15 = ha2 == DV-A-SET && hp2 == 8 && hv2 == dv.dv-key(hk2)
 
 ; ============================================================================
 ; 场景 F：焦点 —— 禁用的输入框不接焦点
 ; ============================================================================
-root-f = cmp-root()
-dv-clear()
-pf = dv-form(1, -1)
-iy = dv-node(C-INPUT, 40, 'dis', '', 0, 0, 0, dv-disabled(), pf)
-iw = dv-node(C-INPUT, 41, 'ena', '', 0, 0, 0, dv-on(), pf)
-dv-render(root-f, pf)
-liy = dv-live-deep(root-f, 40)
-liw = dv-live-deep(root-f, 41)
+root-f = root.new-root()
+dv.dv-clear()
+pf = dv.dv-form(1, -1)
+iy = dv.dv-node(C-INPUT, 40, 'dis', '', 0, 0, 0, dv.dv-disabled(), pf)
+iw = dv.dv-node(C-INPUT, 41, 'ena', '', 0, 0, 0, dv.dv-on(), pf)
+dv.dv-render(root-f.h, pf)
+liy = dv.dv-live-deep(root-f.h, 40)
+liw = dv.dv-live-deep(root-f.h, 41)
 DVA-FOCUS[0] = -1
-dva-focus(liy)
+dv-app.dva-focus(liy)
 fz = DVA-FOCUS[0]: {
     ok -> it
 
     -> -1
 }
 r16 = fz == -1
-dva-focus(liw)
+dv-app.dva-focus(liw)
 fh = DVA-FOCUS[0]: {
     ok -> it
 
@@ -137,7 +137,7 @@ fh = DVA-FOCUS[0]: {
 }
 r17 = fh == liw
 ; 交回空白（禁用节点 -> 释放焦点）
-dva-focus(liy)
+dv-app.dva-focus(liy)
 fh2 = DVA-FOCUS[0]: {
     ok -> it
 
@@ -148,9 +148,9 @@ r18 = fh2 == -1
 ; ============================================================================
 ; 场景 H：命中 —— 禁用节点仍可被命中（hover / tooltip 要用）
 ; ============================================================================
-cs-layout(root-f, 0, 0, 80000, 60000)
-hx, hy, hw, hh = cs-rect(liy)
-r19 = cs-hit(root-f, cs-add(hx, 1), cs-add(hy, 1)) == liy
+no-scene.cs-layout(root-f.h, 0, 0, 80000, 60000)
+hx, hy, hw, hh = no-scene.cs-rect(liy)
+r19 = no-scene.cs-hit(root-f.h, no-scene.cs-add(hx, 1), no-scene.cs-add(hy, 1)) == liy
 
 ; ============================================================================
 ; 场景 V：main-dv 里那个「按状态派生 flags」的写法本身
@@ -158,8 +158,8 @@ r19 = cs-hit(root-f, cs-add(hx, 1), cs-add(hy, 1)) == liy
 ; 视图每帧重建，所以在视图函数里按状态给 flags 选值就是声明式禁用 ——
 ; 这里把 demo 的写法单独钉住（局部标量在块内改写在视图函数里必须生效）。
 view-flags = (nl i64) (f i64) {
-    f = dv-on()
-    (nl >= 3) -> { f = dv-disabled() }
+    f = dv.dv-on()
+    (nl >= 3) -> { f = dv.dv-disabled() }
 }
 r20 = view-flags(0) == (DV-F-VIS | DV-F-EN)
 r21 = view-flags(2) == (DV-F-VIS | DV-F-EN)

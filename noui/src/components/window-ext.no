@@ -1,0 +1,140 @@
+; ============================================================================
+; noui 组件 —— window-ext
+;
+; 从 widgets.no 拆分：struct + new-* 构造器 + 方法式 setter/getter。
+; 引擎函数（no-* / no-*）来自 components/core.no。
+; ============================================================================
+
+# noui/src/components/core
+
+; ---------- struct ----------
+window-ext {
+    h i64
+}
+
+; ---------- new-* 构造器 ----------
+new-window-ext = () (out window-ext) {
+    out.h = core.no-window-ext()
+}
+
+; ---------- 方法式 setter / getter ----------
+; window-ext
+window-ext.set-key = (k i64) {
+    core.no-set-key(.h, k)
+}
+
+window-ext.set-text = (s str) {
+    core.no-set-text(.h, s)
+}
+
+window-ext.set-text2 = (s str) {
+    core.no-set-text2(.h, s)
+}
+
+window-ext.set-color = (c i64) {
+    core.no-set-color(.h, c)
+}
+
+window-ext.set-value = (v i64) {
+    core.no-set-value(.h, v)
+}
+
+window-ext.set-value2 = (v i64) {
+    core.no-set-value2(.h, v)
+}
+
+window-ext.set-lay = (v i64) {
+    core.no-set-lay(.h, v)
+}
+
+window-ext.set-gap = (v i64) {
+    core.no-set-gap(.h, v)
+}
+
+window-ext.set-pad = (v i64) {
+    core.no-set-pad(.h, v)
+}
+
+window-ext.set-sw = (v i64) {
+    core.no-set-sw(.h, v)
+}
+
+window-ext.set-sh = (v i64) {
+    core.no-set-sh(.h, v)
+}
+
+window-ext.set-align = (v i64) {
+    core.no-set-align(.h, v)
+}
+
+window-ext.set-var = (v i64) {
+    core.no-set-var(.h, v)
+}
+
+window-ext.set-anchor = (k i64) {
+    core.no-set-anchor(.h, k)
+}
+
+window-ext.set-scroll-max = (v i64) {
+    core.no-set-scroll-max(.h, v)
+}
+
+window-ext.set-scroll-content = (v i64) {
+    core.no-set-scroll-content(.h, v)
+}
+
+window-ext.set-scroll-start = (v i64) {
+    core.no-set-scroll-start(.h, v)
+}
+
+window-ext.set-bounds = (x i64, y i64, w i64, ht i64) {
+    core.no-set-bounds(.h, x, y, w, ht)
+}
+
+window-ext.flag-set = (bit i64) {
+    core.no-flag-set(.h, bit)
+}
+
+window-ext.flag-clear = (bit i64) {
+    core.no-flag-clear(.h, bit)
+}
+
+window-ext.drop-zone = (on i64) {
+    core.no-drop-zone(.h, on)
+}
+
+window-ext.kind = () (k i64) {
+    k = core.no-kind(.h)
+}
+
+window-ext.text = () (s str) {
+    s = core.no-text(.h)
+}
+
+window-ext.text2 = () (s str) {
+    s = core.no-text2(.h)
+}
+
+window-ext.color = () (c i64) {
+    c = core.no-color(.h)
+}
+
+window-ext.value = () (v i64) {
+    v = core.no-value(.h)
+}
+
+window-ext.value2 = () (v i64) {
+    v = core.no-value2(.h)
+}
+
+window-ext.child-count = () (n i64) {
+    n = core.no-children(.h)
+}
+
+window-ext.is-drop = () (yes bool) {
+    yes = core.no-is-drop(.h)
+}
+
+window-ext.valid = () (ok bool) {
+    ok = core.no-valid(.h)
+}

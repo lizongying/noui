@@ -88,5 +88,5 @@ no add noui:v0.1.10@github.com/lizongying/noui
 # noui/src/dv
 # noui/src/app
 
-hello = cmp-label('Hello, noui')
+hello = no-label('Hello, noui')
 ```

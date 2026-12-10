@@ -1,0 +1,140 @@
+; ============================================================================
+; noui 组件 —— description-list
+;
+; 从 widgets.no 拆分：struct + new-* 构造器 + 方法式 setter/getter。
+; 引擎函数（no-* / no-*）来自 components/core.no。
+; ============================================================================
+
+# noui/src/components/core
+
+; ---------- struct ----------
+description-list {
+    h i64
+}
+
+; ---------- new-* 构造器 ----------
+new-description-list = () (out description-list) {
+    out.h = core.no-description-list()
+}
+
+; ---------- 方法式 setter / getter ----------
+; description-list
+description-list.set-key = (k i64) {
+    core.no-set-key(.h, k)
+}
+
+description-list.set-text = (s str) {
+    core.no-set-text(.h, s)
+}
+
+description-list.set-text2 = (s str) {
+    core.no-set-text2(.h, s)
+}
+
+description-list.set-color = (c i64) {
+    core.no-set-color(.h, c)
+}
+
+description-list.set-value = (v i64) {
+    core.no-set-value(.h, v)
+}
+
+description-list.set-value2 = (v i64) {
+    core.no-set-value2(.h, v)
+}
+
+description-list.set-lay = (v i64) {
+    core.no-set-lay(.h, v)
+}
+
+description-list.set-gap = (v i64) {
+    core.no-set-gap(.h, v)
+}
+
+description-list.set-pad = (v i64) {
+    core.no-set-pad(.h, v)
+}
+
+description-list.set-sw = (v i64) {
+    core.no-set-sw(.h, v)
+}
+
+description-list.set-sh = (v i64) {
+    core.no-set-sh(.h, v)
+}
+
+description-list.set-align = (v i64) {
+    core.no-set-align(.h, v)
+}
+
+description-list.set-var = (v i64) {
+    core.no-set-var(.h, v)
+}
+
+description-list.set-anchor = (k i64) {
+    core.no-set-anchor(.h, k)
+}
+
+description-list.set-scroll-max = (v i64) {
+    core.no-set-scroll-max(.h, v)
+}
+
+description-list.set-scroll-content = (v i64) {
+    core.no-set-scroll-content(.h, v)
+}
+
+description-list.set-scroll-start = (v i64) {
+    core.no-set-scroll-start(.h, v)
+}
+
+description-list.set-bounds = (x i64, y i64, w i64, ht i64) {
+    core.no-set-bounds(.h, x, y, w, ht)
+}
+
+description-list.flag-set = (bit i64) {
+    core.no-flag-set(.h, bit)
+}
+
+description-list.flag-clear = (bit i64) {
+    core.no-flag-clear(.h, bit)
+}
+
+description-list.drop-zone = (on i64) {
+    core.no-drop-zone(.h, on)
+}
+
+description-list.kind = () (k i64) {
+    k = core.no-kind(.h)
+}
+
+description-list.text = () (s str) {
+    s = core.no-text(.h)
+}
+
+description-list.text2 = () (s str) {
+    s = core.no-text2(.h)
+}
+
+description-list.color = () (c i64) {
+    c = core.no-color(.h)
+}
+
+description-list.value = () (v i64) {
+    v = core.no-value(.h)
+}
+
+description-list.value2 = () (v i64) {
+    v = core.no-value2(.h)
+}
+
+description-list.child-count = () (n i64) {
+    n = core.no-children(.h)
+}
+
+description-list.is-drop = () (yes bool) {
+    yes = core.no-is-drop(.h)
+}
+
+description-list.valid = () (ok bool) {
+    ok = core.no-valid(.h)
+}

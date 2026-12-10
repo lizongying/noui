@@ -27,6 +27,9 @@ static int g_event_win = 0;              /* 最近一次事件所属窗口（1 �
 static SDL_Window *g_window = NULL;
 static SDL_Renderer *g_renderer = NULL;
 static TTF_Font *g_font = NULL;
+/* 系统指针必须活到 SDL_Quit，故做静默缓存，避免每帧 create/destroy。 */
+static SDL_Cursor *g_cursor_default = NULL;
+static SDL_Cursor *g_cursor_pointer = NULL;
 static int g_quit = 0;
 static long long g_frames = 0;      /* noui_end_frame 调用次数（测试闸用） */
 static long long g_max_frames = 0;  /* NOUI_MAX_FRAMES，0 = 不限 */
@@ -248,7 +251,9 @@ long long noui_window_create(const char *title, int w, int h) {
     int i;
     for (i = 0; i < NOUI_WIN_MAX; i++) {
         if (g_windows[i]) continue;
-        g_windows[i] = SDL_CreateWindow(title, w, h, 0);
+        /* Retina / 高 DPI 屏必须用高像素密度后备缓冲，否则窗口只有 1x 像素、
+         * 系统放大后字和图都发虚。逻辑尺寸仍是 w×h，布局坐标不用改。 */
+        g_windows[i] = SDL_CreateWindow(title, w, h, SDL_WINDOW_HIGH_PIXEL_DENSITY);
         if (!g_windows[i]) return 0;
         g_renderers[i] = SDL_CreateRenderer(g_windows[i], NULL);
         if (!g_renderers[i]) {
@@ -336,6 +341,9 @@ static int g_fcap = 0;
 static char g_font_path[NOUI_FPATH_MAX] = "";
 static double g_font_pts = 0.0;
 
+/* CJK fallback 管理函数定义在下方字体区，noui_quit 会先用到 */
+static void fallbacks_clear(void);
+
 void noui_quit(void) {
     int i;
     for (i = 0; i < NOUI_IMG_MAX; i++) {
@@ -347,6 +355,7 @@ void noui_quit(void) {
     /* 阶段85：字体候选清单也是逐条 malloc，退出时连指针数组一起释放 */
     for (i = 0; i < g_nfcands; i++) free(g_fcands[i]);
     free(g_fcands); g_fcands = NULL; g_nfcands = g_fcap = 0;
+    fallbacks_clear();
     if (g_font) { TTF_CloseFont(g_font); g_font = NULL; }
     for (i = 0; i < NOUI_WIN_MAX; i++) {
         if (g_renderers[i]) { SDL_DestroyRenderer(g_renderers[i]); g_renderers[i] = NULL; }
@@ -354,12 +363,44 @@ void noui_quit(void) {
         g_sdl_ids[i] = 0;
     }
     win_attach(-1);
+    if (g_cursor_default) { SDL_DestroyCursor(g_cursor_default); g_cursor_default = NULL; }
+    if (g_cursor_pointer) { SDL_DestroyCursor(g_cursor_pointer); g_cursor_pointer = NULL; }
     TTF_Quit();
     SDL_Quit();
 }
 
+/* 鼠标指针：pointer=1 → SDL_SYSTEM_CURSOR_POINTER（小手），0 → 默认箭头。
+ * 与窗口无关（全局光标），所以不依赖 g_window；无窗口的测试也可安全调用。 */
+void noui_set_cursor(int pointer) {
+    SDL_Cursor **slot = pointer ? &g_cursor_pointer : &g_cursor_default;
+    if (!*slot) {
+        *slot = SDL_CreateSystemCursor(pointer ? SDL_SYSTEM_CURSOR_POINTER
+                                               : SDL_SYSTEM_CURSOR_DEFAULT);
+    }
+    if (*slot) SDL_SetCursor(*slot);
+}
+
+/* 当前窗口「逻辑坐标 -> 物理像素」缩放。无窗口 / 查询失败回退 1.0。 */
+static float win_render_scale(void) {
+    if (!g_window) return 1.0f;
+    float s = SDL_GetWindowDisplayScale(g_window);
+    return (s > 0.0f) ? s : 1.0f;
+}
+
+int noui_font_reopen(double scale1000);  /* 定义在字体区，下面 DPI 变化要用 */
+
 void noui_begin_frame(int r, int g, int b, int a) {
     if (!g_renderer) return;
+    /* 每帧同步：窗口拖到不同缩放的显示器 / resize 后 DPI 可能变化。
+     * 布局仍用逻辑坐标，renderer 负责把它映射到高分辨率后备缓冲。 */
+    float s = win_render_scale();
+    SDL_SetRenderScale(g_renderer, s, s);
+    static float last_font_scale = 0.0f;
+    /* 首次为 0：字体已在 app-init 按初始 DPI 开好，不必再开一次 */
+    if (g_font_path[0] && last_font_scale > 0.0f && s != last_font_scale) {
+        noui_font_reopen((double)s * 1000.0);
+    }
+    last_font_scale = s;
     SDL_SetRenderDrawColor(g_renderer, (Uint8)r, (Uint8)g, (Uint8)b, (Uint8)a);
     SDL_RenderClear(g_renderer);
 }
@@ -394,10 +435,66 @@ void noui_draw_text(double x, double y, const char *text) {
 static const char *FONT_DEFAULTS[5] = {
     "/System/Library/Fonts/Supplemental/Arial.ttf",
     "/System/Library/Fonts/Helvetica.ttc",
-    "/System/Library/Fonts/PingFang.ttc",
+    "/System/Library/Fonts/Hiragino Sans GB.ttc",
     "/Library/Fonts/Arial.ttf",
     "/System/Library/Fonts/Menlo.ttc"
 };
+
+/* CJK 回退链：主字体缺字时 SDL_ttf 按这里顺序逐字形补。
+ * 覆盖中日韩四套常用字形；路径不存在时 TTF_OpenFont 静默失败跳过，
+ * 所以同一份表可以原样带到 Linux / Windows。 */
+static const char *CJK_FALLBACK_DEFAULTS[] = {
+    "/System/Library/Fonts/Hiragino Sans GB.ttc",                 /* zh-Hans */
+    "/System/Library/Fonts/ヒラギノ角ゴシック W4.ttc",       /* ja（假名 + 日文汉字） */
+    "/System/Library/Fonts/AppleSDGothicNeo.ttc",         /* ko（谚文） */
+    "/System/Library/Fonts/Supplemental/Songti.ttc",      /* zh-Hant */
+    "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
+    "/usr/share/fonts/opentype/noto/NotoSansCJKjp-Regular.otf",
+    "/usr/share/fonts/truetype/noto/NotoSansCJK-Regular.ttc",
+    "C:\\Windows\\Fonts\\msyh.ttc",
+    "C:\\Windows\\Fonts\\YuGothM.ttc",
+    "C:\\Windows\\Fonts\\malgun.ttf"
+};
+#define NOUI_FB_MAX 16
+static TTF_Font *g_fallbacks[NOUI_FB_MAX];
+static int g_nfallbacks = 0;
+
+/* noui_quit 在下面，先声明 */
+static void fallbacks_clear(void);
+
+/* 先清主字体上的 fallback 引用，再关掉自己持有的字体对象。
+ * 必须在换主字体 / 退出时调用：TTF_AddFallbackFont 不接管所有权。 */
+static void fallbacks_clear(void) {
+    int i;
+    if (g_font) TTF_ClearFallbackFonts(g_font);
+    for (i = 0; i < g_nfallbacks; i++) {
+        if (g_fallbacks[i]) TTF_CloseFont(g_fallbacks[i]);
+        g_fallbacks[i] = NULL;
+    }
+    g_nfallbacks = 0;
+}
+
+/* 把默认 CJK 字体 + 用户通过 app-font-cands-add 追加的候选挂到主字体上。
+ * 与候选表「按序尝试打开主字体」的语义并不冲突：这里只是额外提供字形，
+ * 主字体本身已在 g_font，重复路径跳过。 */
+static void fallbacks_attach(TTF_Font *font, double ptsize) {
+    int i, ndef = (int)(sizeof(CJK_FALLBACK_DEFAULTS) / sizeof(CJK_FALLBACK_DEFAULTS[0]));
+    for (i = 0; i < ndef + g_nfcands; i++) {
+        const char *p = (i < ndef) ? CJK_FALLBACK_DEFAULTS[i]
+                                   : g_fcands[i - ndef];
+        TTF_Font *fb;
+        if (!p || !p[0]) continue;
+        if (g_nfallbacks >= NOUI_FB_MAX) break;
+        if (g_font_path[0] && strcmp(p, g_font_path) == 0) continue;
+        fb = TTF_OpenFont(p, (float)ptsize);
+        if (!fb) continue;
+        if (TTF_AddFallbackFont(font, fb)) {
+            g_fallbacks[g_nfallbacks++] = fb;
+        } else {
+            TTF_CloseFont(fb);
+        }
+    }
+}
 
 /* 成功才记录路径；失败保持上一个可用字体不变（DPI 重开失败不该崩现状）。
  * 顺序必须是「先 Open 新的，成功后再 Close 旧的」：反过来的话，候选路径失败时
@@ -405,10 +502,13 @@ static const char *FONT_DEFAULTS[5] = {
 static int font_open_one(const char *path, double ptsize) {
     TTF_Font *f = TTF_OpenFont(path, (float)ptsize);
     if (!f) return 0;
+    /* 旧字体上的 fallback 引用先清掉，再关主字体；顺序反了会留下悬垂引用 */
+    fallbacks_clear();
     if (g_font) TTF_CloseFont(g_font);
     g_font = f;
     snprintf(g_font_path, sizeof(g_font_path), "%s", path ? path : "");
     g_font_pts = ptsize;
+    fallbacks_attach(f, ptsize);
     /* 字体换了，旧缓存纹理的 shaping 结果作废（字号 / 字形都可能变） */
     tcache_clear();
     return 1;
@@ -416,8 +516,17 @@ static int font_open_one(const char *path, double ptsize) {
 
 double noui_font_size(void) { return g_font_pts; }
 
+/* 未乘 DPI 的基准字号：DPI 变化时用它 × 新 scale 重开。
+ * app.no 传进来的 ptsize 已乘过初始 DPI，直接拿它当基准会逐次累积放大。 */
+static double g_font_base_pts = 0.0;
+
 int noui_font_init(const char *path, double ptsize) {
-    return font_open_one(path, ptsize);
+    int ok = font_open_one(path, ptsize);
+    if (ok) {
+        double d = win_render_scale();
+        g_font_base_pts = ptsize / d;
+    }
+    return ok;
 }
 
 void noui_font_cands_clear(void) {
@@ -455,14 +564,15 @@ const char *noui_font_defaults_at(long long i) {
 }
 const char *noui_font_path(void) { return g_font_path; }
 
-/* DPI 变化重开：同一路径、字号 = 当前记录字号 × scale。基准取 g_font_pts
- * 而不是硬编码 16：应用可能以任意字号 init，重开要维持它的相对比例；
- * g_font_pts 为 0（理论上不应发生）时回落 16。scale 下限 1。 */
+/* DPI 变化重开：用「未乘 DPI 的基准字号 × 新 scale」。
+ * 旧实现拿 g_font_pts（已乘过初始 DPI）当基准，每次重开都会再乘一次，
+ * 于是拖到 2x 屏再拖回来字会越变越大。scale 下限 1。 */
 int noui_font_reopen(double scale1000) {
     if (!g_font_path[0]) return 0;
     double sc = scale1000 / 1000.0;
     if (sc < 1.0) sc = 1.0;
-    double base = g_font_pts > 0.0 ? g_font_pts : 16.0;
+    double base = g_font_base_pts > 0.0 ? g_font_base_pts : g_font_pts;
+    if (base <= 0.0) base = 16.0;
     return font_open_one(g_font_path, base * sc);
 }
 
@@ -478,8 +588,14 @@ void noui_font_draw(double x, double y, int r, int g, int b, int a, const char *
     float tw = 0.0f, th = 0.0f;
     SDL_Texture *tex = tcache_render(g_attached, fg, text, &tw, &th);
     if (!tex) return;
-    SDL_FRect dst = { (float)x, (float)y, tw, th };
+    /* 文字纹理已按「字号 × DPI」渲染成物理像素（app-font-try-all 里做的）。
+     * 若再跟着 renderer 的 scale 放大一次，字会变大且发虚：
+     * 这里临时切回 1:1，用物理坐标把纹理原样贴上，再恢复 scale。 */
+    float s = win_render_scale();
+    SDL_SetRenderScale(g_renderer, 1.0f, 1.0f);
+    SDL_FRect dst = { (float)(x * s), (float)(y * s), tw, th };
     SDL_RenderTexture(g_renderer, tex, NULL, &dst);
+    SDL_SetRenderScale(g_renderer, s, s);
 }
 
 /* 诊断 / 回归：当前缓存了多少条文字纹理（按窗口 + 颜色 + 串去重）。
@@ -508,13 +624,19 @@ void noui_end_frame(void) {
     }
 }
 
-/* 阶段23：滚动视口裁剪。坐标是逻辑像素（调用方已把定点 /100）。
+/* 阶段23：滚动视口裁剪。调用方传逻辑像素（定点已 /100）。
+ * 注意 SDL3 的 clip rect 是**物理像素坐标**，不受 SDL_SetRenderScale 影响：
+ * 高 DPI 下必须自己乘 display scale，否则只裁到左上 1/4，滚动内容会被错误裁掉。
  * w<=0 或 h<=0 视为清除，避免 SDL 对空矩形的未定义行为。 */
 void noui_clip(int x, int y, int w, int h) {
     if (!g_renderer) return;
     if (w <= 0 || h <= 0) { noui_clip_clear(); return; }
+    float s = win_render_scale();
     SDL_Rect rect;
-    rect.x = x; rect.y = y; rect.w = w; rect.h = h;
+    rect.x = (int)(x * s + 0.5f);
+    rect.y = (int)(y * s + 0.5f);
+    rect.w = (int)(w * s + 0.5f);
+    rect.h = (int)(h * s + 0.5f);
     SDL_SetRenderClipRect(g_renderer, &rect);
 }
 

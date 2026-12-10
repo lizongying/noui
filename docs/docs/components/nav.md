@@ -6,112 +6,112 @@ sidebar_position: 3
 
 共 **10** 个组件。每个示例都可直接放入 Nolang 源文件（先导入 `# noui/src/components`）。
 
-## cmp-tab
+## no-tab
 
 - kind：`C-TAB`
-- 构造：`cmp-tab()`
+- 构造：`no-tab()`
 - 能力：tabs, active
 
 ```no
-h = cmp-tab()
-cmp-set-color(h, 0x4A90E2FF)
+h = no-tab()
+no-set-color(h, 0x4A90E2FF)
 ```
 
-## cmp-breadcrumb
+## no-breadcrumb
 
 - kind：`C-BREADCRUMB`
-- 构造：`cmp-breadcrumb()`
+- 构造：`no-breadcrumb()`
 - 能力：items, separator
 
 ```no
-h = cmp-breadcrumb()
-cmp-set-color(h, 0x4A90E2FF)
+h = no-breadcrumb()
+no-set-color(h, 0x4A90E2FF)
 ```
 
-## cmp-sidebar
+## no-sidebar
 
 - kind：`C-SIDEBAR`
-- 构造：`cmp-sidebar()`
+- 构造：`no-sidebar()`
 - 能力：groups, collapsed
 
 ```no
-h = cmp-sidebar()
-cmp-set-color(h, 0x4A90E2FF)
+h = no-sidebar()
+no-set-color(h, 0x4A90E2FF)
 ```
 
-## cmp-menu
+## no-menu
 
 - kind：`C-MENU`
-- 构造：`cmp-menu()`
+- 构造：`no-menu()`
 - 能力：items, open
 
 ```no
-h = cmp-menu()
-cmp-set-color(h, 0x4A90E2FF)
+h = no-menu()
+no-set-color(h, 0x4A90E2FF)
 ```
 
-## cmp-pagination
+## no-pagination
 
 - kind：`C-PAGINATION`
-- 构造：`cmp-pagination(total i64)`
+- 构造：`no-pagination(total i64)`
 - 能力：page, total
 
 ```no
-h = cmp-pagination(4)
-cmp-set-color(h, 0x4A90E2FF)
+h = no-pagination(4)
+no-set-color(h, 0x4A90E2FF)
 ```
 
-## cmp-toolbar
+## no-toolbar
 
 - kind：`C-TOOLBAR`
-- 构造：`cmp-toolbar()`
+- 构造：`no-toolbar()`
 - 能力：items
 
 ```no
-h = cmp-toolbar()
-cmp-set-color(h, 0x4A90E2FF)
+h = no-toolbar()
+no-set-color(h, 0x4A90E2FF)
 ```
 
-## cmp-title-bar
+## no-title-bar
 
 - kind：`C-TITLE-BAR`
-- 构造：`cmp-title-bar(title str)`
+- 构造：`no-title-bar(title str)`
 - 能力：title, buttons
 
 ```no
-h = cmp-title-bar('title')
-cmp-set-color(h, 0x4A90E2FF)
+h = no-title-bar('title')
+no-set-color(h, 0x4A90E2FF)
 ```
 
-## cmp-status-bar
+## no-status-bar
 
 - kind：`C-STATUS-BAR`
-- 构造：`cmp-status-bar()`
+- 构造：`no-status-bar()`
 - 能力：segments
 
 ```no
-h = cmp-status-bar()
-cmp-set-color(h, 0x4A90E2FF)
+h = no-status-bar()
+no-set-color(h, 0x4A90E2FF)
 ```
 
-## cmp-command
+## no-command
 
 - kind：`C-COMMAND`
-- 构造：`cmp-command()`
+- 构造：`no-command()`
 - 能力：palette, query
 
 ```no
-h = cmp-command()
-cmp-set-color(h, 0x4A90E2FF)
+h = no-command()
+no-set-color(h, 0x4A90E2FF)
 ```
 
-## cmp-history
+## no-history
 
 - kind：`C-HISTORY`
-- 构造：`cmp-history()`
+- 构造：`no-history()`
 - 能力：entries, index
 
 ```no
-h = cmp-history()
-cmp-set-color(h, 0x4A90E2FF)
+h = no-history()
+no-set-color(h, 0x4A90E2FF)
 ```

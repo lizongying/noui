@@ -1,0 +1,140 @@
+; ============================================================================
+; noui 组件 —— diff
+;
+; 从 widgets.no 拆分：struct + new-* 构造器 + 方法式 setter/getter。
+; 引擎函数（no-* / no-*）来自 components/core.no。
+; ============================================================================
+
+# noui/src/components/core
+
+; ---------- struct ----------
+diff {
+    h i64
+}
+
+; ---------- new-* 构造器 ----------
+new-diff = () (out diff) {
+    out.h = core.no-diff()
+}
+
+; ---------- 方法式 setter / getter ----------
+; diff
+diff.set-key = (k i64) {
+    core.no-set-key(.h, k)
+}
+
+diff.set-text = (s str) {
+    core.no-set-text(.h, s)
+}
+
+diff.set-text2 = (s str) {
+    core.no-set-text2(.h, s)
+}
+
+diff.set-color = (c i64) {
+    core.no-set-color(.h, c)
+}
+
+diff.set-value = (v i64) {
+    core.no-set-value(.h, v)
+}
+
+diff.set-value2 = (v i64) {
+    core.no-set-value2(.h, v)
+}
+
+diff.set-lay = (v i64) {
+    core.no-set-lay(.h, v)
+}
+
+diff.set-gap = (v i64) {
+    core.no-set-gap(.h, v)
+}
+
+diff.set-pad = (v i64) {
+    core.no-set-pad(.h, v)
+}
+
+diff.set-sw = (v i64) {
+    core.no-set-sw(.h, v)
+}
+
+diff.set-sh = (v i64) {
+    core.no-set-sh(.h, v)
+}
+
+diff.set-align = (v i64) {
+    core.no-set-align(.h, v)
+}
+
+diff.set-var = (v i64) {
+    core.no-set-var(.h, v)
+}
+
+diff.set-anchor = (k i64) {
+    core.no-set-anchor(.h, k)
+}
+
+diff.set-scroll-max = (v i64) {
+    core.no-set-scroll-max(.h, v)
+}
+
+diff.set-scroll-content = (v i64) {
+    core.no-set-scroll-content(.h, v)
+}
+
+diff.set-scroll-start = (v i64) {
+    core.no-set-scroll-start(.h, v)
+}
+
+diff.set-bounds = (x i64, y i64, w i64, ht i64) {
+    core.no-set-bounds(.h, x, y, w, ht)
+}
+
+diff.flag-set = (bit i64) {
+    core.no-flag-set(.h, bit)
+}
+
+diff.flag-clear = (bit i64) {
+    core.no-flag-clear(.h, bit)
+}
+
+diff.drop-zone = (on i64) {
+    core.no-drop-zone(.h, on)
+}
+
+diff.kind = () (k i64) {
+    k = core.no-kind(.h)
+}
+
+diff.text = () (s str) {
+    s = core.no-text(.h)
+}
+
+diff.text2 = () (s str) {
+    s = core.no-text2(.h)
+}
+
+diff.color = () (c i64) {
+    c = core.no-color(.h)
+}
+
+diff.value = () (v i64) {
+    v = core.no-value(.h)
+}
+
+diff.value2 = () (v i64) {
+    v = core.no-value2(.h)
+}
+
+diff.child-count = () (n i64) {
+    n = core.no-children(.h)
+}
+
+diff.is-drop = () (yes bool) {
+    yes = core.no-is-drop(.h)
+}
+
+diff.valid = () (ok bool) {
+    ok = core.no-valid(.h)
+}

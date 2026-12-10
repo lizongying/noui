@@ -1,0 +1,232 @@
+; ============================================================================
+; noui 组件渲染层测试（阶段 8）—— no-scene.no 纯逻辑验证
+; 布局 / Scene 发射 / 命中测试 / 尺寸测算，无窗口依赖，no run 直接跑。
+; ============================================================================
+# noui/src/no-scene
+# noui/src/components/toggle
+# noui/src/components/root
+print('=== no-scene tests ===')
+
+; ---- 构造组件树 ----
+root-box = root.new-root()
+title = label.new-label('noui no-scene')
+btn = button.new-button('OK')
+prog = progress.new-progress()
+prog.set-value(30)
+prog.set-value2(100)
+sld = slider.new-slider(0, 100)
+sld.set-value(50)
+chk = checkbox.new-checkbox('on')
+chk.flag-set(F-CHECKED)
+sw = toggle.new-switch()
+sw.flag-set(F-CHECKED)
+inp = input.new-input('name')
+sep = separator.new-separator()
+
+core.no-add-child(root-box.h, title.h)
+core.no-add-child(root-box.h, btn.h)
+core.no-add-child(root-box.h, prog.h)
+core.no-add-child(root-box.h, sld.h)
+core.no-add-child(root-box.h, chk.h)
+core.no-add-child(root-box.h, sw.h)
+core.no-add-child(root-box.h, inp.h)
+core.no-add-child(root-box.h, sep.h)
+
+; ---- 布局 ----
+no-scene.cs-layout(root-box.h, 0, 0, 80000, 60000)
+
+; 容器内第一个子元素：x=PAD, y=PAD, w=根宽-2*PAD, h=行高
+tx, ty, tw, th = no-scene.cs-rect(title.h)
+r1 = tx == CS-PAD && ty == CS-PAD && tw == 77600 && th == 2400
+
+; 按钮：y 在 label 之下（+gap），容器内拉伸到内容宽，高 = CS-BTN-H
+bx, by, bw, bh = no-scene.cs-rect(btn.h)
+r2 = bx == CS-PAD && by == 4400 && bw == 77600 && bh == CS-BTN-H
+
+; 进度条：y=9200，高 800；滑杆 y=10800 高 2400
+px, py, pw, ph = no-scene.cs-rect(prog.h)
+sx, sy, swd, sh = no-scene.cs-rect(sld.h)
+r3 = py == 9200 && ph == CS-PROGRESS-H && sy == 10800 && sh == 2400
+
+; checkbox / switch / input / separator 依次排布
+cx, cy, cw, ch = no-scene.cs-rect(chk.h)
+kx, ky, kw, kh = no-scene.cs-rect(sw.h)
+ix, iy, iw, ih = no-scene.cs-rect(inp.h)
+ex, ey, ew, eh = no-scene.cs-rect(sep.h)
+r4 = cy == 14000 && ch == 2400
+r5 = ky == 17200 && kh == CS-BTN-H
+r6 = iy == 22000 && ih == CS-BTN-H
+r7 = ey == 26800 && eh == CS-SEP-H
+
+; ---- 尺寸测算 ----
+mw, mh = no-scene.cs-measure(title.h)
+r8 = mw == 12800 && mh == 2400
+bw2, bh2 = no-scene.cs-measure(btn.h)
+r9 = bw2 == CS-BTN-W && bh2 == CS-BTN-H
+rw, rh = no-scene.cs-measure(root-box.h)
+r10 = rw == 15200 && rh == 28100
+
+; ---- C-GRID 横向测算 ----
+grid = grid.new-grid(2, 1)
+g1 = label.new-label('aa')
+g2 = label.new-label('aa')
+core.no-add-child(grid.h, g1.h)
+core.no-add-child(grid.h, g2.h)
+gw, gh = no-scene.cs-measure(grid.h)
+r11 = gw == 16000 && gh == 4800
+
+; ---- Scene 发射 ----
+no-scene.cs-clear()
+no-scene.cs-paint(root-box.h)
+n = no-scene.cs-scene-count()
+r12 = n == 17
+k0 = no-scene.cs-scene-kind(0)
+c0 = no-scene.cs-scene-c(0)
+r13 = k0 == CS-RECT && c0 == 0x1E1E28FF
+k1 = no-scene.cs-scene-kind(1)
+t1 = no-scene.cs-scene-t(1)
+r14 = k1 == CS-TEXT && t1 == 'noui no-scene'
+
+; 按钮 hover 变色：置 hover 后重绘，按钮 rect 用 CS-HOVER
+btn.flag-set(F-HOVERED)
+no-scene.cs-clear()
+no-scene.cs-paint(root-box.h)
+k2 = no-scene.cs-scene-kind(2)
+c2 = no-scene.cs-scene-c(2)
+r15 = k2 == CS-RECT && c2 == CS-HOVER
+
+; ---- 命中测试 ----
+h1 = no-scene.cs-hit(root-box.h, 40000, 5000)
+h2 = no-scene.cs-hit(root-box.h, 40000, 15000)
+h3 = no-scene.cs-hit(root-box.h, 1000, 1000)
+h4 = no-scene.cs-hit(root-box.h, 90000, 50000)
+r16 = h1 == btn.h
+r17 = h2 == chk.h
+r18 = h3 == root-box.h
+r19 = h4 == -1
+
+; ============================================================================
+; 复合组件：select 下拉 / tab 条 / dialog / tooltip / input 焦点
+; ============================================================================
+
+; ---- select：收起时选项不参与布局，展开时排在字段下方 ----
+sel = select.new-select('pick')
+core.select-add-option(sel.h, 'alpha')
+core.select-add-option(sel.h, 'beta')
+core.select-add-option(sel.h, 'gamma')
+o0 = core.select-option(sel.h, 0)
+o1 = core.select-option(sel.h, 1)
+o2 = core.select-option(sel.h, 2)
+smw, smh = no-scene.cs-measure(sel.h)
+r20 = smw == 8800 && smh == CS-BTN-H
+
+no-scene.cs-layout(sel.h, 1000, 1000, 20000, 4000)
+q0x, q0y, _, _ = no-scene.cs-rect(o0)
+r21 = q0x == 0 && q0y == 0
+
+core.select-open(sel.h)
+no-scene.cs-layout(sel.h, 1000, 1000, 20000, 4000)
+a0x, a0y, a0w, a0h = no-scene.cs-rect(o0)
+_, a1y, _, _ = no-scene.cs-rect(o1)
+_, a2y, _, _ = no-scene.cs-rect(o2)
+r22 = a0x == 1000 && a0y == 5800 && a0w == 20000 && a0h == 2400
+r23 = a1y == 9000 && a2y == 12200
+
+; 展开后选项可命中
+ho = no-scene.cs-hit(sel.h, 5000, 6000)
+r24 = ho == o0
+
+; 收起后选项不可命中，字段本身可命中
+core.select-close(sel.h)
+no-scene.cs-layout(sel.h, 1000, 1000, 20000, 4000)
+hc = no-scene.cs-hit(sel.h, 5000, 2000)
+r25 = hc == sel.h
+
+; 展开绘制：字段 3 条 + 每选项 2 条
+core.select-open(sel.h)
+no-scene.cs-layout(sel.h, 1000, 1000, 20000, 4000)
+no-scene.cs-clear()
+no-scene.cs-paint(sel.h)
+r26 = no-scene.cs-scene-count() == 9
+; 选中项高亮：先选第 2 项（choose 会收起，再展开看高亮）
+core.select-choose(sel.h, 1)
+core.select-open(sel.h)
+no-scene.cs-clear()
+no-scene.cs-paint(sel.h)
+r27 = no-scene.cs-scene-c(5) == CS-HOVER
+
+; ---- tab：标题横向排列 ----
+tab = tab.new-tab()
+core.tab-add(tab.h, 'one')
+core.tab-add(tab.h, 'two')
+tb0 = core.select-option(tab.h, 0)
+tb1 = core.select-option(tab.h, 1)
+tmw, tmh = no-scene.cs-measure(tab.h)
+r28 = tmw == 12800 && tmh == 2400
+no-scene.cs-layout(tab.h, 0, 0, 12800, 2400)
+b0x, b0y, b0w, _ = no-scene.cs-rect(tb0)
+b1x, _, _, _ = no-scene.cs-rect(tb1)
+r29 = b0x == 0 && b0y == 0 && b0w == 6400 && b1x == 6400
+no-scene.cs-clear()
+no-scene.cs-paint(tab.h)
+r30 = no-scene.cs-scene-count() == 5
+
+; ---- dialog：关闭不画，开启画面板 + 标题 ----
+dlg = dialog.new-dialog('Confirm')
+core.no-add-child(dlg.h, label.new-label('really?').h)
+dmw, dmh = no-scene.cs-measure(dlg.h)
+r31 = dmw == 10400 && dmh == 7200
+no-scene.cs-clear()
+no-scene.cs-paint(dlg.h)
+r32 = no-scene.cs-scene-count() == 0
+no-scene.cs-layout(dlg.h, 0, 0, 10400, 7200)
+core.dialog-open(dlg.h)
+no-scene.cs-clear()
+no-scene.cs-paint(dlg.h)
+r33 = no-scene.cs-scene-count() == 4
+
+; ---- tooltip：仅可见时绘制 ----
+tip = tooltip.new-tooltip('hi')
+core.tooltip-hide(tip.h)
+no-scene.cs-layout(tip.h, 0, 0, 4000, 2400)
+no-scene.cs-clear()
+no-scene.cs-paint(tip.h)
+r34 = no-scene.cs-scene-count() == 0
+core.tooltip-show(tip.h)
+no-scene.cs-clear()
+no-scene.cs-paint(tip.h)
+r35 = no-scene.cs-scene-count() == 2
+
+; ---- input 焦点：描边 + 光标 ----
+inp2 = input.new-input('x')
+no-scene.cs-layout(inp2.h, 0, 0, 20000, 4000)
+no-scene.cs-clear()
+no-scene.cs-paint(inp2.h)
+r36 = no-scene.cs-scene-count() == 2
+core.input-focus(inp2.h, true)
+no-scene.cs-clear()
+no-scene.cs-paint(inp2.h)
+r37 = no-scene.cs-scene-count() == 7
+
+; ---- slider 命中反算取值 ----
+sld.set-value(50)
+r38 = core.slider-value-at(sld.h, 5000, 0, 10000) == 50
+r39 = core.slider-value-at(sld.h, 0, 0, 10000) == 0
+r40 = core.slider-value-at(sld.h, 10000, 0, 10000) == 100
+
+; ---- 汇总 ----
+all-ok = r1 && r2 && r3 && r4 && r5 && r6 && r7 && r8 && r9 && r10 && r11 && r12
+all-ok = all-ok && r13 && r14 && r15 && r16 && r17 && r18 && r19
+all-ok = all-ok && r20 && r21 && r22 && r23 && r24 && r25 && r26 && r27
+all-ok = all-ok && r28 && r29 && r30 && r31 && r32 && r33 && r34 && r35
+all-ok = all-ok && r36 && r37 && r38 && r39 && r40
+print('layout={r1}{r2}{r3}{r4}{r5}{r6}{r7}')
+print('measure={r8}{r9}{r10} grid={r11}')
+print('scene={r12}{r13}{r14} hover={r15}')
+print('hit={r16}{r17}{r18}{r19}')
+print('select={r20}{r21}{r22}{r23}{r24}{r25}{r26}{r27}')
+print('tab={r28}{r29}{r30} dialog={r31}{r32}{r33}')
+print('tooltip={r34}{r35} input={r36}{r37} slider={r38}{r39}{r40}')
+print('scene-count={n} all-ok={all-ok}')
+(all-ok) -> { print('ALL NO-SCENE TESTS PASSED') }
+(!all-ok) -> { print('SOME NO-SCENE TESTS FAILED'); exit(1) }

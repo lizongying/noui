@@ -1,0 +1,140 @@
+; ============================================================================
+; noui 组件 —— breadcrumb
+;
+; 从 widgets.no 拆分：struct + new-* 构造器 + 方法式 setter/getter。
+; 引擎函数（no-* / no-*）来自 components/core.no。
+; ============================================================================
+
+# noui/src/components/core
+
+; ---------- struct ----------
+breadcrumb {
+    h i64
+}
+
+; ---------- new-* 构造器 ----------
+new-breadcrumb = () (out breadcrumb) {
+    out.h = core.no-breadcrumb()
+}
+
+; ---------- 方法式 setter / getter ----------
+; breadcrumb
+breadcrumb.set-key = (k i64) {
+    core.no-set-key(.h, k)
+}
+
+breadcrumb.set-text = (s str) {
+    core.no-set-text(.h, s)
+}
+
+breadcrumb.set-text2 = (s str) {
+    core.no-set-text2(.h, s)
+}
+
+breadcrumb.set-color = (c i64) {
+    core.no-set-color(.h, c)
+}
+
+breadcrumb.set-value = (v i64) {
+    core.no-set-value(.h, v)
+}
+
+breadcrumb.set-value2 = (v i64) {
+    core.no-set-value2(.h, v)
+}
+
+breadcrumb.set-lay = (v i64) {
+    core.no-set-lay(.h, v)
+}
+
+breadcrumb.set-gap = (v i64) {
+    core.no-set-gap(.h, v)
+}
+
+breadcrumb.set-pad = (v i64) {
+    core.no-set-pad(.h, v)
+}
+
+breadcrumb.set-sw = (v i64) {
+    core.no-set-sw(.h, v)
+}
+
+breadcrumb.set-sh = (v i64) {
+    core.no-set-sh(.h, v)
+}
+
+breadcrumb.set-align = (v i64) {
+    core.no-set-align(.h, v)
+}
+
+breadcrumb.set-var = (v i64) {
+    core.no-set-var(.h, v)
+}
+
+breadcrumb.set-anchor = (k i64) {
+    core.no-set-anchor(.h, k)
+}
+
+breadcrumb.set-scroll-max = (v i64) {
+    core.no-set-scroll-max(.h, v)
+}
+
+breadcrumb.set-scroll-content = (v i64) {
+    core.no-set-scroll-content(.h, v)
+}
+
+breadcrumb.set-scroll-start = (v i64) {
+    core.no-set-scroll-start(.h, v)
+}
+
+breadcrumb.set-bounds = (x i64, y i64, w i64, ht i64) {
+    core.no-set-bounds(.h, x, y, w, ht)
+}
+
+breadcrumb.flag-set = (bit i64) {
+    core.no-flag-set(.h, bit)
+}
+
+breadcrumb.flag-clear = (bit i64) {
+    core.no-flag-clear(.h, bit)
+}
+
+breadcrumb.drop-zone = (on i64) {
+    core.no-drop-zone(.h, on)
+}
+
+breadcrumb.kind = () (k i64) {
+    k = core.no-kind(.h)
+}
+
+breadcrumb.text = () (s str) {
+    s = core.no-text(.h)
+}
+
+breadcrumb.text2 = () (s str) {
+    s = core.no-text2(.h)
+}
+
+breadcrumb.color = () (c i64) {
+    c = core.no-color(.h)
+}
+
+breadcrumb.value = () (v i64) {
+    v = core.no-value(.h)
+}
+
+breadcrumb.value2 = () (v i64) {
+    v = core.no-value2(.h)
+}
+
+breadcrumb.child-count = () (n i64) {
+    n = core.no-children(.h)
+}
+
+breadcrumb.is-drop = () (yes bool) {
+    yes = core.no-is-drop(.h)
+}
+
+breadcrumb.valid = () (ok bool) {
+    ok = core.no-valid(.h)
+}

@@ -1,0 +1,167 @@
+; ============================================================================
+; noui 多行文本域测试（阶段 39）—— src/components.no + src/no-scene.no
+;
+; 缺口：组件目录写着 C-TEXTAREA「multiline value」，但命令式侧它只有 no-textarea
+; 一个空壳构造 —— 没有行概念（input-set 塞多行也只按一行画，走的是单行 cs-paint-field），
+; 没有上下移光标，也没有视口。阶段 39 补：
+;   - 行几何（组件模块）：ta-line-count / -line-start / -line-len / -line-text /
+;     ta-caret-line / ta-caret-col / ta-move-up / ta-move-down。
+;     文本与光标仍走 NO-TEXT + INP-CAR（阶段38 的字节下标），换行 / 退格 / 前删
+;     直接复用 input-insert / input-backspace / input-delete。
+;   - 视口：TA-OFF 每句柄首行行号 + ta-off / ta-set-off / ta-follow（夹紧到
+;     「最后 cap 行」）。
+;   - 渲染层新增 cs-paint-textarea（逐行画 + CS-CLIP 裁到视口 + 行内光标），
+;     C-TEXTAREA 改走它；cs-measure 的高已经是 2 * CS-BTN-H。
+;
+; 运行：cd noui && ../bin/no build -cc ./ccwrap.sh -o dist/no-textarea tests/no-textarea.no
+;       ./dist/no-textarea
+; ============================================================================
+# noui/src/no-scene
+# noui/src/components/root
+
+no-scene.cs-theme-init()
+
+; Scene 里是否有某段文本
+cs-has-text = (t str) (yes bool) {
+    yes = false
+    n = no-scene.cs-scene-count()
+    i = 0
+    !! {
+        (i >= n) -> { ** }
+        (yes) -> { ** }
+        (no-scene.cs-scene-t(i) == t) -> { yes = true }
+        i = no-scene.cs-inc(i)
+    }
+    yes = yes
+}
+
+; ---- 1. 构造：kind / placeholder / 初始行数 ----
+ta = textarea.new-textarea('notes')
+t1 = core.no-kind(ta.h) == C-TEXTAREA
+t2 = core.input-placeholder(ta.h) == 'notes' && core.input-value(ta.h) == '' && core.input-caret(ta.h) == 0
+t3 = core.ta-line-count(ta.h) == 1
+
+; ---- 2. 行几何 ----
+core.input-set(ta.h, 'ab\ncd')
+t4 = core.ta-line-count(ta.h) == 2 && core.input-caret(ta.h) == 5
+t5 = core.ta-line-start(ta.h, 0) == 0 && core.ta-line-start(ta.h, 1) == 3
+t6 = core.ta-line-len(ta.h, 0) == 2 && core.ta-line-len(ta.h, 1) == 2
+t7 = core.ta-line-text(ta.h, 0) == 'ab' && core.ta-line-text(ta.h, 1) == 'cd'
+; 行号越界夹到最后一行
+t8 = core.ta-line-start(ta.h, 99) == 3 && core.ta-line-len(ta.h, 99) == 2
+
+; ---- 3. 光标的行 / 列 ----
+core.input-set-caret(ta.h, 0)
+t9 = core.ta-caret-line(ta.h) == 0 && core.ta-caret-col(ta.h) == 0
+core.input-set-caret(ta.h, 2)
+t10 = core.ta-caret-line(ta.h) == 0 && core.ta-caret-col(ta.h) == 2
+core.input-set-caret(ta.h, 3)
+t11 = core.ta-caret-line(ta.h) == 1 && core.ta-caret-col(ta.h) == 0
+core.input-set-caret(ta.h, 4)
+t12 = core.ta-caret-line(ta.h) == 1 && core.ta-caret-col(ta.h) == 1
+
+; ---- 4. 上下移：保持列 ----
+core.input-set-caret(ta.h, 1)
+core.ta-move-down(ta.h)
+t13 = core.ta-caret-line(ta.h) == 1 && core.ta-caret-col(ta.h) == 1
+core.ta-move-up(ta.h)
+t14 = core.ta-caret-line(ta.h) == 0 && core.ta-caret-col(ta.h) == 1
+
+; ---- 5. 列夹紧 + 首/末行不动 ----
+core.input-set(ta.h, 'abcdef\nxy')
+core.input-set-caret(ta.h, 5)
+core.ta-move-down(ta.h)
+t15 = core.ta-caret-line(ta.h) == 1 && core.ta-caret-col(ta.h) == 2
+core.ta-move-down(ta.h)
+t16 = core.ta-caret-line(ta.h) == 1 && core.ta-caret-col(ta.h) == 2
+core.ta-move-up(ta.h)
+core.input-set-caret(ta.h, 0)
+core.ta-move-up(ta.h)
+t17 = core.ta-caret-line(ta.h) == 0 && core.ta-caret-col(ta.h) == 0
+
+; ---- 6. 插入换行 = 多一行，光标落在新行行首 ----
+core.input-set(ta.h, 'ab\ncd')
+core.input-set-caret(ta.h, 1)
+core.input-insert(ta.h, '\n')
+t18 = core.input-value(ta.h) == 'a\nb\ncd' && core.ta-line-count(ta.h) == 3
+t19 = core.ta-caret-line(ta.h) == 1 && core.ta-caret-col(ta.h) == 0
+
+; ---- 7. 行首退格 = 合并上一行 ----
+core.input-set-caret(ta.h, 2)
+core.input-backspace(ta.h)
+t20 = core.input-value(ta.h) == 'ab\ncd' && core.ta-line-count(ta.h) == 2 && core.ta-caret-col(ta.h) == 1
+
+; ---- 8. 行尾前删 = 合并下一行 ----
+core.input-set-caret(ta.h, 2)
+core.input-delete(ta.h)
+t21 = core.input-value(ta.h) == 'abcd' && core.ta-line-count(ta.h) == 1 && core.ta-caret-col(ta.h) == 2
+
+; ---- 9. disabled：写操作全无效 ----
+ta2 = textarea.new-textarea('x')
+ta2.flag-set(F-DISABLED)
+core.input-insert(ta2.h, 'a')
+core.input-insert(ta2.h, '\n')
+core.input-backspace(ta2.h)
+core.input-delete(ta2.h)
+t22 = core.input-value(ta2.h) == '' && core.ta-line-count(ta2.h) == 1
+
+; ---- 10. 视口：读 / 写 / 夹紧 ----
+core.input-set(ta.h, 'a\nb\nc\nd')
+core.ta-set-off(ta.h, -5)
+t23 = core.ta-off(ta.h) == 0
+core.ta-set-off(ta.h, 2)
+t24 = core.ta-off(ta.h) == 2
+core.input-set-caret(ta.h, 0)
+core.ta-follow(ta.h, 2)
+t25 = core.ta-off(ta.h) == 0
+core.input-set-caret(ta.h, 7)
+core.ta-follow(ta.h, 2)
+t26 = core.ta-off(ta.h) == 2
+core.input-set-caret(ta.h, 5)
+core.ta-follow(ta.h, 2)
+t27 = core.ta-off(ta.h) == 2
+core.input-set-caret(ta.h, 0)
+core.ta-follow(ta.h, 2)
+t28 = core.ta-off(ta.h) == 0
+; cap 非正数按 1 处理
+core.input-set-caret(ta.h, 7)
+core.ta-follow(ta.h, 0)
+t29 = core.ta-off(ta.h) == 3
+
+; ---- 11. 渲染：视口内逐行画，滚出视口的不画 ----
+root-box = root.new-root()
+core.no-add-child(root-box.h, ta.h)
+core.input-set(ta.h, 'l0\nl1\nl2\nl3\nl4')
+core.input-set-caret(ta.h, 0)
+core.input-focus(ta.h, true)
+no-scene.cs-clear()
+no-scene.cs-layout(root-box.h, 0, 0, 16000, 8000)
+no-scene.cs-paint(root-box.h)
+t30 = cs-has-text('l0') && cs-has-text('l1') && cs-has-text('l2')
+t31 = (!cs-has-text('l3')) && (!cs-has-text('l4'))
+; 光标行滚出视口后，视口跟着走：现在画 l2/l3/l4
+core.input-set-caret(ta.h, 12)
+no-scene.cs-clear()
+no-scene.cs-layout(root-box.h, 0, 0, 16000, 8000)
+no-scene.cs-paint(root-box.h)
+t32 = cs-has-text('l4') && cs-has-text('l2') && (!cs-has-text('l0')) && (!cs-has-text('l1'))
+t33 = core.ta-off(ta.h) == 2
+
+; ---- 12. placeholder / 空文本光标 ----
+ta3 = textarea.new-textarea('empty here')
+core.no-add-child(root-box.h, ta3.h)
+core.input-focus(ta3.h, true)
+no-scene.cs-clear()
+no-scene.cs-layout(root-box.h, 0, 0, 16000, 8000)
+no-scene.cs-paint(root-box.h)
+t34 = cs-has-text('empty here')
+
+all-ok = t1 && t2 && t3 && t4 && t5 && t6 && t7 && t8 && t9 && t10 && t11 && t12 && t13 && t14 && t15 && t16 && t17 && t18 && t19 && t20 && t21 && t22 && t23 && t24 && t25 && t26 && t27 && t28 && t29 && t30 && t31 && t32 && t33 && t34
+print('geom={t1}{t2}{t3}{t4}{t5}{t6}{t7}{t8}')
+print('caret={t9}{t10}{t11}{t12}{t13}{t14}{t15}{t16}{t17}')
+print('edit={t18}{t19}{t20}{t21}{t22}')
+print('view={t23}{t24}{t25}{t26}{t27}{t28}{t29}')
+print('paint={t30}{t31}{t32}{t33}{t34}')
+print('all-ok={all-ok}')
+(all-ok) -> { print('ALL TEXTAREA TESTS PASSED') }
+(!all-ok) -> { print('SOME TESTS FAILED') exit(1) }

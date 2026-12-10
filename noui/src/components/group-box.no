@@ -1,0 +1,140 @@
+; ============================================================================
+; noui 组件 —— group-box
+;
+; 从 widgets.no 拆分：struct + new-* 构造器 + 方法式 setter/getter。
+; 引擎函数（no-* / no-*）来自 components/core.no。
+; ============================================================================
+
+# noui/src/components/core
+
+; ---------- struct ----------
+group-box {
+    h i64
+}
+
+; ---------- new-* 构造器 ----------
+new-group-box = (title str) (out group-box) {
+    out.h = core.no-group-box(title)
+}
+
+; ---------- 方法式 setter / getter ----------
+; group-box
+group-box.set-key = (k i64) {
+    core.no-set-key(.h, k)
+}
+
+group-box.set-text = (s str) {
+    core.no-set-text(.h, s)
+}
+
+group-box.set-text2 = (s str) {
+    core.no-set-text2(.h, s)
+}
+
+group-box.set-color = (c i64) {
+    core.no-set-color(.h, c)
+}
+
+group-box.set-value = (v i64) {
+    core.no-set-value(.h, v)
+}
+
+group-box.set-value2 = (v i64) {
+    core.no-set-value2(.h, v)
+}
+
+group-box.set-lay = (v i64) {
+    core.no-set-lay(.h, v)
+}
+
+group-box.set-gap = (v i64) {
+    core.no-set-gap(.h, v)
+}
+
+group-box.set-pad = (v i64) {
+    core.no-set-pad(.h, v)
+}
+
+group-box.set-sw = (v i64) {
+    core.no-set-sw(.h, v)
+}
+
+group-box.set-sh = (v i64) {
+    core.no-set-sh(.h, v)
+}
+
+group-box.set-align = (v i64) {
+    core.no-set-align(.h, v)
+}
+
+group-box.set-var = (v i64) {
+    core.no-set-var(.h, v)
+}
+
+group-box.set-anchor = (k i64) {
+    core.no-set-anchor(.h, k)
+}
+
+group-box.set-scroll-max = (v i64) {
+    core.no-set-scroll-max(.h, v)
+}
+
+group-box.set-scroll-content = (v i64) {
+    core.no-set-scroll-content(.h, v)
+}
+
+group-box.set-scroll-start = (v i64) {
+    core.no-set-scroll-start(.h, v)
+}
+
+group-box.set-bounds = (x i64, y i64, w i64, ht i64) {
+    core.no-set-bounds(.h, x, y, w, ht)
+}
+
+group-box.flag-set = (bit i64) {
+    core.no-flag-set(.h, bit)
+}
+
+group-box.flag-clear = (bit i64) {
+    core.no-flag-clear(.h, bit)
+}
+
+group-box.drop-zone = (on i64) {
+    core.no-drop-zone(.h, on)
+}
+
+group-box.kind = () (k i64) {
+    k = core.no-kind(.h)
+}
+
+group-box.text = () (s str) {
+    s = core.no-text(.h)
+}
+
+group-box.text2 = () (s str) {
+    s = core.no-text2(.h)
+}
+
+group-box.color = () (c i64) {
+    c = core.no-color(.h)
+}
+
+group-box.value = () (v i64) {
+    v = core.no-value(.h)
+}
+
+group-box.value2 = () (v i64) {
+    v = core.no-value2(.h)
+}
+
+group-box.child-count = () (n i64) {
+    n = core.no-children(.h)
+}
+
+group-box.is-drop = () (yes bool) {
+    yes = core.no-is-drop(.h)
+}
+
+group-box.valid = () (ok bool) {
+    ok = core.no-valid(.h)
+}

@@ -1,7 +1,7 @@
 ; ============================================================================
 ; noui 窗口 demo：消息流（阶段 62）—— C-MESSAGE-SCROLLER
 ;
-; 流水线：app-init -> cmp-message-scroller -> ms-add / ms-set-author /
+; 流水线：app-init -> no-message-scroller -> ms-add / ms-set-author /
 ;          ms-set-text / ms-set-typing / ms-clear 写入
 ;   -> cs-layout / cs-paint（走 cs-measure 的 C-MESSAGE-SCROLLER 分支 +
 ;      cs-paint-message-scroller）：FIELD 底 + N 条消息（作者 MUTED + 正文 FG）
@@ -46,58 +46,58 @@ ms-cand-text = (i i64) (s str) {
 
 ; ---- 重建默认（收尾自检也用它）----
 ms-build-default = (h i64) () {
-    ms-clear(h)
-    ms-add(h, 'me', 'hello')
-    ms-add(h, 'noui', 'hi there')
+    core.ms-clear(h)
+    core.ms-add(h, 'me', 'hello')
+    core.ms-add(h, 'noui', 'hi there')
 }
 
 ; ---- 场景文本查找（收尾自检用）----
 find-text = (t str, x i64, y i64) (yes i64) {
     yes = 0
-    n = cs-scene-count()
+    n = no-scene.cs-scene-count()
     i = 0
     !! {
         (i >= n) -> { ** }
-        ((cs-scene-kind(i) == CS-TEXT) && (cs-scene-t(i) == t) && (cs-scene-x(i) == x) && (cs-scene-y(i) == y)) -> { yes = 1 }
-        i = cs-inc(i)
+        ((no-scene.cs-scene-kind(i) == CS-TEXT) && (no-scene.cs-scene-t(i) == t) && (no-scene.cs-scene-x(i) == x) && (no-scene.cs-scene-y(i) == y)) -> { yes = 1 }
+        i = no-scene.cs-inc(i)
     }
     yes = yes
 }
 
 find-text-color = (t str, x i64, y i64) (c i64) {
     c = -1
-    n = cs-scene-count()
+    n = no-scene.cs-scene-count()
     i = 0
     !! {
         (i >= n) -> { ** }
         (c >= 0) -> { ** }
-        ((cs-scene-kind(i) == CS-TEXT) && (cs-scene-t(i) == t) && (cs-scene-x(i) == x) && (cs-scene-y(i) == y)) -> { c = cs-scene-c(i) }
-        i = cs-inc(i)
+        ((no-scene.cs-scene-kind(i) == CS-TEXT) && (no-scene.cs-scene-t(i) == t) && (no-scene.cs-scene-x(i) == x) && (no-scene.cs-scene-y(i) == y)) -> { c = no-scene.cs-scene-c(i) }
+        i = no-scene.cs-inc(i)
     }
     c = c
 }
 
 find-rect-color = (x i64, y i64, w i64, ht i64) (c i64) {
     c = -1
-    n = cs-scene-count()
+    n = no-scene.cs-scene-count()
     i = 0
     !! {
         (i >= n) -> { ** }
         (c >= 0) -> { ** }
-        ((cs-scene-kind(i) == CS-RECT) && (cs-scene-x(i) == x) && (cs-scene-y(i) == y) && (cs-scene-w(i) == w) && (cs-scene-h(i) == ht)) -> { c = cs-scene-c(i) }
-        i = cs-inc(i)
+        ((no-scene.cs-scene-kind(i) == CS-RECT) && (no-scene.cs-scene-x(i) == x) && (no-scene.cs-scene-y(i) == y) && (no-scene.cs-scene-w(i) == w) && (no-scene.cs-scene-h(i) == ht)) -> { c = no-scene.cs-scene-c(i) }
+        i = no-scene.cs-inc(i)
     }
     c = c
 }
 
 cs-text-count = () (n i64) {
     n = 0
-    m = cs-scene-count()
+    m = no-scene.cs-scene-count()
     i = 0
     !! {
         (i >= m) -> { ** }
-        (cs-scene-kind(i) == CS-TEXT) -> { n = cs-inc(n) }
-        i = cs-inc(i)
+        (no-scene.cs-scene-kind(i) == CS-TEXT) -> { n = no-scene.cs-inc(n) }
+        i = no-scene.cs-inc(i)
     }
     n = n
 }
@@ -105,35 +105,35 @@ cs-text-count = () (n i64) {
 ; ============================================================================
 ; 初始化
 ; ============================================================================
-ok = app-init('noui message-scroller')
+ok = app.app-init('noui message-scroller')
 (ok == 0) -> {
 
-root = app-root()
+root = app.app-root()
 
-title = cmp-label('noui 阶段62: message-scroller')
-hint = cmp-label('a=add t=typing c=clear r=rebuild d=disable q quit')
-stat = cmp-label('')
-stat2 = cmp-label('')
+title = label.new-label('noui 阶段62: message-scroller')
+hint = label.new-label('a=add t=typing c=clear r=rebuild d=disable q quit')
+stat = label.new-label('')
+stat2 = label.new-label('')
 
-ms = cmp-message-scroller()
-ms-build-default(ms)
+ms = message-scroller.new-message-scroller()
+ms-build-default(ms.h)
 
-cmp-add-child(root, title)
-cmp-add-child(root, ms)
-cmp-add-child(root, stat)
-cmp-add-child(root, stat2)
-cmp-add-child(root, hint)
+core.no-add-child(root, title.h)
+core.no-add-child(root, ms.h)
+core.no-add-child(root, stat.h)
+core.no-add-child(root, stat2.h)
+core.no-add-child(root, hint.h)
 
 ; ============================================================================
 ; 主循环
 ; ============================================================================
 !! {
-    t, mx, my = app-poll()
+    t, mx, my = app.app-poll()
 
-    (t == 3) -> { app-hover(root, fx(mx), fx(my)) }
+    (t == 3) -> { app.app-hover(root, app.fx(mx), app.fx(my)) }
 
     ; ---- 左键：消息流是展示件，只计数 ----
-    (t == 2) -> { rt-clicks = cs-inc(rt-clicks) }
+    (t == 2) -> { rt-clicks = no-scene.cs-inc(rt-clicks) }
 
     ; ---- 键盘 ----
     (t == 4) -> {
@@ -144,53 +144,53 @@ cmp-add-child(root, hint)
 
         ; a：追加一条消息
         (k == 97) -> {
-            n = ms-count(ms)
-            j = ct-rem(n, 7)
-            ms-add(ms, ms-cand-auth(j), ms-cand-text(j))
+            n = core.ms-count(ms.h)
+            j = core.ct-rem(n, 7)
+            core.ms-add(ms.h, ms-cand-auth(j), ms-cand-text(j))
         }
         ; t：切换「输入中」
         (k == 116) -> {
-            v = ms-typing(ms)
-            (v != 0) -> { ms-set-typing(ms, 0) }
-            (v == 0) -> { ms-set-typing(ms, 1) }
+            v = core.ms-typing(ms.h)
+            (v != 0) -> { core.ms-set-typing(ms.h, 0) }
+            (v == 0) -> { core.ms-set-typing(ms.h, 1) }
         }
         ; c：清空
-        (k == 99) -> { ms-clear(ms) }
+        (k == 99) -> { core.ms-clear(ms.h) }
         ; r：重建默认
-        (k == 114) -> { ms-build-default(ms) }
+        (k == 114) -> { ms-build-default(ms.h) }
         ; d：切换 disabled（写操作应变空操作）
         (k == 100) -> {
-            v = cmp-has(ms, F-DISABLED)
-            (v != 0) -> { cmp-flag-clear(ms, F-DISABLED) }
-            (v == 0) -> { cmp-flag-set(ms, F-DISABLED) }
+            v = core.no-has(ms.h, F-DISABLED)
+            (v != 0) -> { ms.flag-clear(F-DISABLED) }
+            (v == 0) -> { ms.flag-set(F-DISABLED) }
         }
-        rt-keys = cs-inc(rt-keys)
+        rt-keys = no-scene.cs-inc(rt-keys)
     }
 
-    (app-quit()) -> { ** }
-    (app-should-quit()) -> { ** }
+    (app.app-quit()) -> { ** }
+    (app.app-should-quit()) -> { ** }
 
     ; ---- 状态 -> 标签 ----
-    cn = ms-count(ms)
-    ty = ms-typing(ms)
-    dis = cmp-has(ms, F-DISABLED)
-    cmp-set-text(stat, 'n={cn} typing={ty} disabled={dis}')
+    cn = core.ms-count(ms.h)
+    ty = core.ms-typing(ms.h)
+    dis = core.no-has(ms.h, F-DISABLED)
+    stat.set-text('n={cn} typing={ty} disabled={dis}')
     (cn > 0) -> {
-        li = cs-sub(cn, 1)
-        cmp-set-text(stat2, 'last={ms-author(ms, li)}: {ms-text(ms, li)}')
+        li = no-scene.cs-sub(cn, 1)
+        stat2.set-text('last={core.ms-author(ms, li)}: {core.ms-text(ms, li)}')
     }
-    (cn <= 0) -> { cmp-set-text(stat2, 'no messages') }
+    (cn <= 0) -> { stat2.set-text('no messages') }
 
     ; ---- 布局 -> 摊平 -> 上屏 ----
-    cs-layout(root, 0, 0, app-win-wf(), app-win-hf())
-    cs-clear()
-    cs-paint(root)
-    sc = cs-scene-count()
+    no-scene.cs-layout(root, 0, 0, app.app-win-wf(), app.app-win-hf())
+    no-scene.cs-clear()
+    no-scene.cs-paint(root)
+    sc = no-scene.cs-scene-count()
 
-    app-frame()
-    app-delay(16)
+    app.app-frame()
+    app.app-delay(16)
 
-    rt-frames = cs-inc(rt-frames)
+    rt-frames = no-scene.cs-inc(rt-frames)
     (RT-MAX-FRAMES > 0) -> {
         (rt-frames >= RT-MAX-FRAMES) -> { ** }
     }
@@ -204,64 +204,64 @@ cmp-add-child(root, hint)
 ;   文字垂直居中：行高 == CS-LINE-H，文字 y = 行顶
 ;   场景里还有 title / hint / stat / stat2 四条标签文本
 ; ============================================================================
-cmp-flag-clear(ms, F-DISABLED)
-ms-build-default(ms)
+ms.flag-clear(F-DISABLED)
+ms-build-default(ms.h)
 
-cs-layout(root, 0, 0, app-win-wf(), app-win-hf())
-cs-clear()
-cs-paint(root)
+no-scene.cs-layout(root, 0, 0, app.app-win-wf(), app.app-win-hf())
+no-scene.cs-clear()
+no-scene.cs-paint(root)
 
 p0 = 1200
 lh0 = 2400
 sep0 = 100
 rowstep = 4900
 
-bx, by, bw, bh = cs-rect(ms)
-ax = cs-add(bx, p0)
-ay0 = cs-add(by, p0)
-ty0 = cs-add(ay0, lh0)
-ay1 = cs-add(ay0, rowstep)
-ty1 = cs-add(ay1, lh0)
-sy0 = cs-add(ty0, lh0)
+bx, by, bw, bh = no-scene.cs-rect(ms.h)
+ax = no-scene.cs-add(bx, p0)
+ay0 = no-scene.cs-add(by, p0)
+ty0 = no-scene.cs-add(ay0, lh0)
+ay1 = no-scene.cs-add(ay0, rowstep)
+ty1 = no-scene.cs-add(ay1, lh0)
+sy0 = no-scene.cs-add(ty0, lh0)
 
-c1 = ms-count(ms) == 2
-c2 = ms-author(ms, 0) == 'me'
-c3 = ms-text(ms, 0) == 'hello'
-c4 = find-rect-color(bx, by, bw, bh) == cs-theme(CS-TH-FIELD)
+c1 = core.ms-count(ms.h) == 2
+c2 = core.ms-author(ms.h, 0) == 'me'
+c3 = core.ms-text(ms.h, 0) == 'hello'
+c4 = find-rect-color(bx, by, bw, bh) == no-scene.cs-theme(CS-TH-FIELD)
 c5 = find-text('me', ax, ay0) == 1
-c6 = find-text-color('me', ax, ay0) == cs-theme(CS-TH-MUTED)
+c6 = find-text-color('me', ax, ay0) == no-scene.cs-theme(CS-TH-MUTED)
 c7 = find-text('hello', ax, ty0) == 1
-c8 = find-text-color('hello', ax, ty0) == cs-theme(CS-TH-FG)
-c9 = find-rect-color(bx, sy0, bw, sep0) == cs-theme(CS-TH-TRACK)
+c8 = find-text-color('hello', ax, ty0) == no-scene.cs-theme(CS-TH-FG)
+c9 = find-rect-color(bx, sy0, bw, sep0) == no-scene.cs-theme(CS-TH-TRACK)
 c10 = find-text('noui', ax, ay1) == 1
-c11 = find-text-color('noui', ax, ay1) == cs-theme(CS-TH-MUTED)
+c11 = find-text-color('noui', ax, ay1) == no-scene.cs-theme(CS-TH-MUTED)
 c12 = find-text('hi there', ax, ty1) == 1
-c13 = find-text-color('hi there', ax, ty1) == cs-theme(CS-TH-FG)
+c13 = find-text-color('hi there', ax, ty1) == no-scene.cs-theme(CS-TH-FG)
 c14 = cs-text-count() == 8
 
 ; 打开「输入中」：末尾补一条分隔线 + 「typing...」ACCENT
-ms-set-typing(ms, 1)
-cs-clear()
-cs-layout(root, 0, 0, app-win-wf(), app-win-hf())
-cs-paint(root)
-sy1 = cs-add(ty1, lh0)
-c15 = find-rect-color(bx, sy1, bw, sep0) == cs-theme(CS-TH-TRACK)
-c16 = find-text('typing...', ax, cs-add(sy1, sep0)) == 1
-c17 = find-text-color('typing...', ax, cs-add(sy1, sep0)) == cs-theme(CS-TH-ACCENT)
+core.ms-set-typing(ms.h, 1)
+no-scene.cs-clear()
+no-scene.cs-layout(root, 0, 0, app.app-win-wf(), app.app-win-hf())
+no-scene.cs-paint(root)
+sy1 = no-scene.cs-add(ty1, lh0)
+c15 = find-rect-color(bx, sy1, bw, sep0) == no-scene.cs-theme(CS-TH-TRACK)
+c16 = find-text('typing...', ax, no-scene.cs-add(sy1, sep0)) == 1
+c17 = find-text-color('typing...', ax, no-scene.cs-add(sy1, sep0)) == no-scene.cs-theme(CS-TH-ACCENT)
 c18 = cs-text-count() == 9
 
 ; 清空：只剩四条标签文本
-ms-clear(ms)
-cs-clear()
-cs-layout(root, 0, 0, app-win-wf(), app-win-hf())
-cs-paint(root)
+core.ms-clear(ms.h)
+no-scene.cs-clear()
+no-scene.cs-layout(root, 0, 0, app.app-win-wf(), app.app-win-hf())
+no-scene.cs-paint(root)
 c19 = cs-text-count() == 4
 
 fr = rt-frames
 kk = rt-keys
 ck = rt-clicks
-n0 = ms-count(ms)
-ty2 = ms-typing(ms)
+n0 = core.ms-count(ms.h)
+ty2 = core.ms-typing(ms.h)
 print('bye frames={fr} keys={kk} clicks={ck} messages={n0} typing={ty2} w={bw} h={bh}')
 (c1 && c2 && c3 && c4 && c5 && c6 && c7 && c8 && c9 && c10 && c11 && c12 && c13 && c14 && c15 && c16 && c17 && c18 && c19) -> {
     print('message-scroller render OK')
@@ -272,6 +272,6 @@ print('bye frames={fr} keys={kk} clicks={ck} messages={n0} typing={ty2} w={bw} h
 (sc > 0) -> { print('scene OK') }
 (sc <= 0) -> { print('FAIL: empty scene') }
 
-app-shutdown()
+app.app-shutdown()
 }
 (ok != 0) -> { print('app-init failed: {ok}') }

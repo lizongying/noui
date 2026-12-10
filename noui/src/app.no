@@ -4,7 +4,7 @@
 ; 命令式写法：大写全局状态 + 函数封装 + 定点 i64 坐标（值 = 像素 * 100）。
 ; 入口文件只需四步：
 ;   app-init('title')        初始化 SDL / 窗口 / 字体 / 根组件（0=成功）
-;   cmp-add-child(app-root(), ...)   组装组件树
+;   no-add-child(app-root(), ...)   组装组件树
 ;   cs-layout / cs-paint / app-frame  布局 -> 摊平 -> 上屏
 ;   app-poll + app-quit + app-should-quit  事件泵与退出
 ;
@@ -206,6 +206,7 @@ _noui-clip-clear = () ()
 #{c}
 ; 阶段86：GPU 后端裁剪（SDL_SetGPUScissor；clear=1 传 NULL 清除），
 ; op 入队时快照、绘制时按 op 下发，与软件后端逐指令设置对齐。
+; 两个 shim 都接收逻辑像素，内部各自换算成物理像素（高 DPI 必需）。
 _noui-gpu-clip = (clear i32, x i32, y i32, w i32, h i32) ()
 #{c}
 ; 阶段52：窗口选项（C-WINDOW-EXT 的真窗口出口）
@@ -252,7 +253,8 @@ _noui-window-close = (id i64) (ok i32)
 _noui-window-event = () (id i64)
 #{c}
 
-# noui/src/cmp-scene
+# noui/src/no-scene
+# noui/src/components/root
 
 ; ---------- 应用状态（大写全局，单声明；可变状态一律用 vec 承载）----------
 APP-BGC []i64 = [0x1E1E28FF]    ; 窗口底色
@@ -568,7 +570,7 @@ fx = (p f64) (v i64) {
 }
 ; 定点（i64）-> 像素（i32，给裁剪 FFI 用）；赋值给 i32 形参时自动窄化（同 col-r）
 pxi = (v i64) (r i32) {
-    r = cs-div(v, 100)
+    r = no-scene.cs-div(v, 100)
 }
 
 ; ============================================================================
@@ -686,7 +688,7 @@ app-init = (title str) (ok i64) {
     fv = app-font-try-all(fs)
     APP-FONT[0] = fv
     (APP-FONT[0] == 0) -> { print('font init failed, fallback to debug text') }
-    APP-ROOT[0] = cmp-root()
+    APP-ROOT[0] = root.new-root().h
     ok = 0
 }
 
@@ -725,7 +727,7 @@ app-poll = () (t i64, x f64, y f64) {
     ; 阶段23：滚轮增量在 bit56..63（int8 补码），单独解一个槽给事件侧用。
     ; 只有滚轮事件才写：别的消息 aux 是修饰键 / 压力，覆盖会把增量抹掉。
     dw i64 = aux
-    (dw >= 128) -> { dw = cs-sub(dw, 256) }
+    (dw >= 128) -> { dw = no-scene.cs-sub(dw, 256) }
     (t == 5) -> { APP-WHEEL[0] = dw }
     ; 阶段83：aux 的含义按事件类型区分——修饰键只对鼠标 / 键盘有效，
     ; 压力只对触摸 / 笔有效。混用会让滚轮增量被当成 Shift、笔压被当成修饰键。
@@ -948,7 +950,7 @@ app-img-free = (id i64) (ok i64) {
 ; 阶段52：窗口选项（C-WINDOW-EXT 的真窗口出口）
 ;
 ; 设计：components.no 只持有纯状态（we-* 池），真窗口调用集中在这里，
-; 因为 components.no 不能 import app.no（会成环：app -> cmp-scene -> components）。
+; 因为 components.no 不能 import app.no（会成环：app -> no-scene -> components）。
 ; 每帧 app-frame() 统一扫一遍已挂载的 C-WINDOW-EXT，谁 on 谁生效。
 ; ============================================================================
 ; SDL 窗口标志位（与 SDL3 的 SDL_WindowFlags 对齐，供 app-window-flags 判位）
@@ -960,8 +962,8 @@ APP-WF-ALWAYS-ON-TOP = 65536
 ; 把一个 C-WINDOW-EXT 的状态推到真窗口；h 非法/非该类型/on=0 时静默跳过
 app-window-apply = (h i64) () {
     (h < 0) -> return
-    (cmp-kind(h) != C-WINDOW-EXT) -> return
-    (we-on(h) == 0) -> return
+    (core.no-kind(h) != C-WINDOW-EXT) -> return
+    (core.we-on(h) == 0) -> return
     ; 阶段79：GPU 后端的窗口在 gpu shim 里，shim.c 的 g_window 为 NULL，
     ; 下面的 SDL_Render 侧 setter 全部空转 —— 直接跳过，避免误解为已生效。
     gpu = APP-GPU[0]: {
@@ -970,31 +972,31 @@ app-window-apply = (h i64) () {
         -> 0
     }
     (gpu != 0) -> return
-    _noui-window-set-title(we-title(h))
-    _noui-window-set-resizable(we-resizable(h))
-    _noui-window-set-min-size(we-min-x(h), we-min-y(h))
-    _noui-window-set-max-size(we-max-x(h), we-max-y(h))
-    _noui-window-set-fullscreen(we-fullscreen(h))
-    _noui-window-set-always-on-top(we-always-on-top(h))
-    _noui-window-set-bordered(we-bordered(h))
-    _noui-window-set-opacity(we-opacity(h).to-f64() / 100.0)
+    _noui-window-set-title(core.we-title(h))
+    _noui-window-set-resizable(core.we-resizable(h))
+    _noui-window-set-min-size(core.we-min-x(h), core.we-min-y(h))
+    _noui-window-set-max-size(core.we-max-x(h), core.we-max-y(h))
+    _noui-window-set-fullscreen(core.we-fullscreen(h))
+    _noui-window-set-always-on-top(core.we-always-on-top(h))
+    _noui-window-set-bordered(core.we-bordered(h))
+    _noui-window-set-opacity(core.we-opacity(h).to-f64() / 100.0)
     ; 显式尺寸：两边都 >0 才覆盖窗口大小，并同步 app 侧的布局尺寸
-    (we-w(h) > 0) -> {
-        (we-h(h) > 0) -> {
-            _noui-window-set-size(we-w(h), we-h(h))
-            APP-WIN-W = we-w(h)
-            APP-WIN-H = we-h(h)
-            APP-WIN-WF = cs-mul(we-w(h), 100)
-            APP-WIN-HF = cs-mul(we-h(h), 100)
+    (core.we-w(h) > 0) -> {
+        (core.we-h(h) > 0) -> {
+            _noui-window-set-size(core.we-w(h), core.we-h(h))
+            APP-WIN-W = core.we-w(h)
+            APP-WIN-H = core.we-h(h)
+            APP-WIN-WF = no-scene.cs-mul(core.we-w(h), 100)
+            APP-WIN-HF = no-scene.cs-mul(core.we-h(h), 100)
         }
     }
 }
 
 ; 扫全部组件句柄，逐个应用窗口选项
 app-window-apply-all = () () {
-    n = cmp-count()
+    n = core.no-count()
     i <- [0..n): {
-        (cmp-kind(i) == C-WINDOW-EXT) -> { app-window-apply(i) }
+        (core.no-kind(i) == C-WINDOW-EXT) -> { app-window-apply(i) }
     }
 }
 
@@ -1021,16 +1023,16 @@ app-window-flags = () (f i64) {
 ; 命中 + hover 高亮
 ; ============================================================================
 app-hover = (root i64, px i64, py i64) (h i64) {
-    hh = cs-hit(root, px, py)
+    hh = no-scene.cs-hit(root, px, py)
     prev = APP-HOVER[0]: {
         ok -> it
 
         -> -1
     }
     (prev >= 0) -> {
-        (prev != hh) -> { cmp-flag-clear(prev, F-HOVERED) }
+        (prev != hh) -> { core.no-flag-clear(prev, F-HOVERED) }
     }
-    (hh >= 0) -> { cmp-flag-set(hh, F-HOVERED) }
+    (hh >= 0) -> { core.no-flag-set(hh, F-HOVERED) }
     APP-HOVER[0] = hh
     h = hh
 }
@@ -1039,7 +1041,7 @@ app-hover = (root i64, px i64, py i64) (h i64) {
 ; Scene 指令 -> SDL 绘制
 ; ============================================================================
 app-draw-scene = () {
-    n = cs-scene-count()
+    n = no-scene.cs-scene-count()
     ; 阶段82：GPU 后端的四边形 / 纹理 / 圆角 / 投影 / 裁剪（阶段86）都有对应出口，
     ; 指令顺序即 z 序，两个后端一致。
     gpu = APP-GPU[0]: {
@@ -1048,31 +1050,31 @@ app-draw-scene = () {
         -> 0
     }
     i <- [0..n): {
-        k = cs-scene-kind(i)
-        x = cs-scene-x(i)
-        y = cs-scene-y(i)
-        c = cs-scene-c(i)
+        k = no-scene.cs-scene-kind(i)
+        x = no-scene.cs-scene-x(i)
+        y = no-scene.cs-scene-y(i)
+        c = no-scene.cs-scene-c(i)
         xf = x.to-f64() / 100.0
         yf = y.to-f64() / 100.0
         ; 阶段23：每条指令自带裁剪矩形（滚动视口），按指令逐个设置。
         ; 阶段86：两个后端都要设 —— 软件走 SDL_RenderSetClipRect，GPU 走 SetGPUScissor。
-        cf = cs-scene-cf(i)
+        cf = no-scene.cs-scene-cf(i)
         (cf == 1) -> {
             (gpu == 0) -> {
                 _noui-clip(
-                    pxi(cs-scene-cx(i)),
-                    pxi(cs-scene-cy(i)),
-                    pxi(cs-scene-cw(i)),
-                    pxi(cs-scene-ch(i))
+                    pxi(no-scene.cs-scene-cx(i)),
+                    pxi(no-scene.cs-scene-cy(i)),
+                    pxi(no-scene.cs-scene-cw(i)),
+                    pxi(no-scene.cs-scene-ch(i))
                 )
             }
             (gpu != 0) -> {
                 _noui-gpu-clip(
                     0,
-                    pxi(cs-scene-cx(i)),
-                    pxi(cs-scene-cy(i)),
-                    pxi(cs-scene-cw(i)),
-                    pxi(cs-scene-ch(i))
+                    pxi(no-scene.cs-scene-cx(i)),
+                    pxi(no-scene.cs-scene-cy(i)),
+                    pxi(no-scene.cs-scene-cw(i)),
+                    pxi(no-scene.cs-scene-ch(i))
                 )
             }
         }
@@ -1083,18 +1085,18 @@ app-draw-scene = () {
         (k == CS-TEXT) -> {
             (gpu != 0) -> {
                 ; 阶段82：文字渲染成白底 alpha 蒙版纹理（按串缓存），绘制时顶点色染色
-                t = cs-scene-t(i)
+                t = no-scene.cs-scene-t(i)
                 tid = _noui-gpu-text-load(t)
                 (tid > 0) -> {
                     wh = _noui-gpu-tex-size(tid)
                     twi = wh >> 32
-                    thi = wh - cs-mul(twi, 4294967296)
+                    thi = wh - no-scene.cs-mul(twi, 4294967296)
                     _noui-gpu-draw-tex(xf, yf, twi.to-f64(), thi.to-f64(), tid,
                                        col-r(c), col-g(c), col-b(c), col-a(c))
                 }
             }
             (gpu == 0) -> {
-                t = cs-scene-t(i)
+                t = no-scene.cs-scene-t(i)
                 fv = APP-FONT[0]: {
                     ok -> it
 
@@ -1110,8 +1112,8 @@ app-draw-scene = () {
             }
         }
         (k == CS-RECT) -> {
-            w = cs-scene-w(i)
-            ht = cs-scene-h(i)
+            w = no-scene.cs-scene-w(i)
+            ht = no-scene.cs-scene-h(i)
             (gpu != 0) -> {
                 _noui-gpu-draw-rect(xf, yf, w.to-f64() / 100.0, ht.to-f64() / 100.0, col-r(c), col-g(c), col-b(c), col-a(c))
             }
@@ -1120,8 +1122,8 @@ app-draw-scene = () {
             }
         }
         (k == CS-FILL) -> {
-            w = cs-scene-w(i)
-            ht = cs-scene-h(i)
+            w = no-scene.cs-scene-w(i)
+            ht = no-scene.cs-scene-h(i)
             (gpu != 0) -> {
                 _noui-gpu-draw-rect(xf, yf, w.to-f64() / 100.0, ht.to-f64() / 100.0, col-r(c), col-g(c), col-b(c), col-a(c))
             }
@@ -1132,28 +1134,28 @@ app-draw-scene = () {
         ; 阶段78：图片 / 精灵。id <= 0（未加载）时静默跳过，盒子即目标矩形。
         ; 阶段82：GPU 后端走纹理采样，颜色恒为白（纹理自带颜色）。
         (k == CS-IMG) -> {
-            iid = cs-scene-si(i)
+            iid = no-scene.cs-scene-si(i)
             (gpu != 0) -> {
                 (iid > 0) -> {
-                    w = cs-scene-w(i)
-                    ht = cs-scene-h(i)
+                    w = no-scene.cs-scene-w(i)
+                    ht = no-scene.cs-scene-h(i)
                     _noui-gpu-draw-tex(xf, yf, w.to-f64() / 100.0, ht.to-f64() / 100.0,
                                        iid, 255, 255, 255, 255)
                 }
             }
             (gpu == 0) -> {
                 (iid > 0) -> {
-                    w = cs-scene-w(i)
-                    ht = cs-scene-h(i)
+                    w = no-scene.cs-scene-w(i)
+                    ht = no-scene.cs-scene-h(i)
                     _noui-draw-image(xf, yf, w.to-f64() / 100.0, ht.to-f64() / 100.0, iid)
                 }
             }
         }
         ; 阶段81：圆角矩形。阶段82 起 GPU 后端由片元 SDF 画真圆角（含边缘 AA）。
         (k == CS-ROUND) -> {
-            w = cs-scene-w(i)
-            ht = cs-scene-h(i)
-            rad = cs-scene-sr(i)
+            w = no-scene.cs-scene-w(i)
+            ht = no-scene.cs-scene-h(i)
+            rad = no-scene.cs-scene-sr(i)
             rf = rad.to-f64() / 100.0
             (gpu != 0) -> {
                 _noui-gpu-draw-round(xf, yf, w.to-f64() / 100.0, ht.to-f64() / 100.0,
@@ -1171,19 +1173,19 @@ app-draw-scene = () {
         ; 阶段81：投影。阶段82 起 GPU 后端拆成多层半透明圆角矩形叠加。
         (k == CS-SHADOW) -> {
             (gpu != 0) -> {
-                w = cs-scene-w(i)
-                ht = cs-scene-h(i)
-                rad = cs-scene-sr(i)
-                dy = cs-scene-sd(i)
+                w = no-scene.cs-scene-w(i)
+                ht = no-scene.cs-scene-h(i)
+                rad = no-scene.cs-scene-sr(i)
+                dy = no-scene.cs-scene-sd(i)
                 _noui-gpu-draw-shadow(xf, yf, w.to-f64() / 100.0, ht.to-f64() / 100.0,
                                       rad.to-f64() / 100.0, dy.to-f64() / 100.0,
                                       col-r(c), col-g(c), col-b(c), col-a(c))
             }
             (gpu == 0) -> {
-                w = cs-scene-w(i)
-                ht = cs-scene-h(i)
-                rad = cs-scene-sr(i)
-                dy = cs-scene-sd(i)
+                w = no-scene.cs-scene-w(i)
+                ht = no-scene.cs-scene-h(i)
+                rad = no-scene.cs-scene-sr(i)
+                dy = no-scene.cs-scene-sd(i)
                 _noui-draw-shadow(xf, yf, w.to-f64() / 100.0, ht.to-f64() / 100.0,
                                   rad.to-f64() / 100.0, dy.to-f64() / 100.0,
                                   col-r(c), col-g(c), col-b(c), col-a(c))
@@ -1192,23 +1194,23 @@ app-draw-scene = () {
         ; 阶段81：旋转 / 翻转图片。阶段82 起 GPU 后端用采样绘制 + CPU 侧旋转顶点。
         (k == CS-IMGR) -> {
             (gpu != 0) -> {
-                iid = cs-scene-si(i)
+                iid = no-scene.cs-scene-si(i)
                 (iid > 0) -> {
-                    w = cs-scene-w(i)
-                    ht = cs-scene-h(i)
-                    ang = cs-scene-sa(i)
-                    fl = cs-scene-sf(i)
+                    w = no-scene.cs-scene-w(i)
+                    ht = no-scene.cs-scene-h(i)
+                    ang = no-scene.cs-scene-sa(i)
+                    fl = no-scene.cs-scene-sf(i)
                     _noui-gpu-draw-tex-rot(xf, yf, w.to-f64() / 100.0, ht.to-f64() / 100.0,
                                            iid, ang.to-f64() / 100.0, fl)
                 }
             }
             (gpu == 0) -> {
-                iid = cs-scene-si(i)
+                iid = no-scene.cs-scene-si(i)
                 (iid > 0) -> {
-                    w = cs-scene-w(i)
-                    ht = cs-scene-h(i)
-                    ang = cs-scene-sa(i)
-                    fl = cs-scene-sf(i)
+                    w = no-scene.cs-scene-w(i)
+                    ht = no-scene.cs-scene-h(i)
+                    ang = no-scene.cs-scene-sa(i)
+                    fl = no-scene.cs-scene-sf(i)
                     _noui-draw-image-rot(xf, yf, w.to-f64() / 100.0, ht.to-f64() / 100.0,
                                          iid, ang.to-f64() / 100.0, fl)
                 }
@@ -1239,8 +1241,8 @@ app-sync-window-size = () () {
         ((ww != APP-WIN-W) || (hh != APP-WIN-H)) -> {
             APP-WIN-W = ww
             APP-WIN-H = hh
-            APP-WIN-WF = cs-mul(ww, 100)
-            APP-WIN-HF = cs-mul(hh, 100)
+            APP-WIN-WF = no-scene.cs-mul(ww, 100)
+            APP-WIN-HF = no-scene.cs-mul(hh, 100)
         }
     }
 }

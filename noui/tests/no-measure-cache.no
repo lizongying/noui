@@ -1,0 +1,59 @@
+; ============================================================================
+; 测量缓存回归（阶段90）—— cs-measure 布局期内记忆化
+;
+; 缺口：cs-measure 递归，而布局会在「父级测量 -> grow 分配 -> 逐子布局」里
+; 反复询问同一棵子树，整体是 O(N·深度)。阶段90 在一次顶层 cs-layout 内按句柄
+; 记忆测量结果（布局期间只写几何，不改文本 / 尺寸 / flag，所以安全）。
+;
+; 本测试钉住三点：
+;   1. 一次布局里确实出现缓存命中（hits > 0），且实际计算次数远小于节点数×深度；
+;   2. 布局外直接 cs-measure 现算，不受缓存影响；
+;   3. 布局外改文本后再量 / 再布局，读到的是新尺寸（不会读到旧的缓存值）。
+;
+;   ../bin/no run -cc ./ccwrap.sh tests/no-measure-cache.no
+; ============================================================================
+# noui/src/no-scene
+# noui/src/components/root
+
+print('=== no-measure-cache tests ===')
+
+root-box = root.new-root()
+a = form.new-form()
+b = form.new-form()
+ta = label.new-label('short')
+tb = label.new-label('a much longer piece of text')
+; 挂子顺序：先把 root 的儿子挂完，再挂孙子（CHILD-IDX 连续区间约束）
+core.no-add-child(root-box.h, a.h)
+core.no-add-child(root-box.h, b.h)
+core.no-add-child(a.h, ta.h)
+core.no-add-child(b.h, tb.h)
+
+; 布局前直接量：现算，不建缓存
+w0, h0 = no-scene.cs-measure(ta.h)
+r0 = w0 > 0 && h0 > 0 && no-scene.cs-measure-calls() == 0 && no-scene.cs-measure-hits() == 0
+
+; 一次布局：应有命中，计算次数受控（5 个节点，重复测量被记忆化吸收）
+no-scene.cs-layout(root-box.h, 0, 0, 80000, 60000)
+calls1 = no-scene.cs-measure-calls()
+hits1 = no-scene.cs-measure-hits()
+r1 = hits1 > 0 && calls1 > 0 && calls1 <= 8
+
+; 同一棵树再布局：仍然是「算几次 + 命中多次」，不会退化成每次全量重算
+no-scene.cs-layout(root-box.h, 0, 0, 80000, 60000)
+r2 = no-scene.cs-measure-hits() > 0 && no-scene.cs-measure-calls() <= 8
+
+; 布局外改文本：下一次测量必须读到新尺寸（缓存不跨布局、不污染现算）
+ta.set-text('a much longer piece of text')
+w1, h1 = no-scene.cs-measure(ta.h)
+r3 = w1 > w0
+
+; 再布局也要用新文本（新代次 -> 旧缓存条目失效）
+no-scene.cs-layout(root-box.h, 0, 0, 80000, 60000)
+w2 = no-scene.cs-w-of(ta.h)
+r4 = w2 == w1
+
+all-ok = r0 && r1 && r2 && r3 && r4
+print('fresh={r0} layout={r1}({calls1}/{hits1}) again={r2} mutate={r3} relayout={r4}')
+print('all-ok={all-ok}')
+(all-ok) -> { print('ALL NO-MEASURE-CACHE TESTS PASSED') }
+(!all-ok) -> { print('NO-MEASURE-CACHE TESTS FAILED'); exit(1) }

@@ -1,0 +1,140 @@
+; ============================================================================
+; noui 组件 —— spinner
+;
+; 从 widgets.no 拆分：struct + new-* 构造器 + 方法式 setter/getter。
+; 引擎函数（no-* / no-*）来自 components/core.no。
+; ============================================================================
+
+# noui/src/components/core
+
+; ---------- struct ----------
+spinner {
+    h i64
+}
+
+; ---------- new-* 构造器 ----------
+new-spinner = () (out spinner) {
+    out.h = core.no-spinner()
+}
+
+; ---------- 方法式 setter / getter ----------
+; spinner
+spinner.set-key = (k i64) {
+    core.no-set-key(.h, k)
+}
+
+spinner.set-text = (s str) {
+    core.no-set-text(.h, s)
+}
+
+spinner.set-text2 = (s str) {
+    core.no-set-text2(.h, s)
+}
+
+spinner.set-color = (c i64) {
+    core.no-set-color(.h, c)
+}
+
+spinner.set-value = (v i64) {
+    core.no-set-value(.h, v)
+}
+
+spinner.set-value2 = (v i64) {
+    core.no-set-value2(.h, v)
+}
+
+spinner.set-lay = (v i64) {
+    core.no-set-lay(.h, v)
+}
+
+spinner.set-gap = (v i64) {
+    core.no-set-gap(.h, v)
+}
+
+spinner.set-pad = (v i64) {
+    core.no-set-pad(.h, v)
+}
+
+spinner.set-sw = (v i64) {
+    core.no-set-sw(.h, v)
+}
+
+spinner.set-sh = (v i64) {
+    core.no-set-sh(.h, v)
+}
+
+spinner.set-align = (v i64) {
+    core.no-set-align(.h, v)
+}
+
+spinner.set-var = (v i64) {
+    core.no-set-var(.h, v)
+}
+
+spinner.set-anchor = (k i64) {
+    core.no-set-anchor(.h, k)
+}
+
+spinner.set-scroll-max = (v i64) {
+    core.no-set-scroll-max(.h, v)
+}
+
+spinner.set-scroll-content = (v i64) {
+    core.no-set-scroll-content(.h, v)
+}
+
+spinner.set-scroll-start = (v i64) {
+    core.no-set-scroll-start(.h, v)
+}
+
+spinner.set-bounds = (x i64, y i64, w i64, ht i64) {
+    core.no-set-bounds(.h, x, y, w, ht)
+}
+
+spinner.flag-set = (bit i64) {
+    core.no-flag-set(.h, bit)
+}
+
+spinner.flag-clear = (bit i64) {
+    core.no-flag-clear(.h, bit)
+}
+
+spinner.drop-zone = (on i64) {
+    core.no-drop-zone(.h, on)
+}
+
+spinner.kind = () (k i64) {
+    k = core.no-kind(.h)
+}
+
+spinner.text = () (s str) {
+    s = core.no-text(.h)
+}
+
+spinner.text2 = () (s str) {
+    s = core.no-text2(.h)
+}
+
+spinner.color = () (c i64) {
+    c = core.no-color(.h)
+}
+
+spinner.value = () (v i64) {
+    v = core.no-value(.h)
+}
+
+spinner.value2 = () (v i64) {
+    v = core.no-value2(.h)
+}
+
+spinner.child-count = () (n i64) {
+    n = core.no-children(.h)
+}
+
+spinner.is-drop = () (yes bool) {
+    yes = core.no-is-drop(.h)
+}
+
+spinner.valid = () (ok bool) {
+    ok = core.no-valid(.h)
+}

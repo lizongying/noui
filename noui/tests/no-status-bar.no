@@ -1,0 +1,243 @@
+; 阶段63：C-STATUS-BAR（状态分段条）无窗口断言
+; 纯逻辑：构造默认 / 分段池（扁平只增 + 基址）/ 改写 / 多句柄隔离 /
+;          disabled 空操作 / 测算 intrinsic / 渲染几何
+;          （FIELD 底、段文案 FG、段间 TRACK 竖分隔条、细条高度 CS-BTN-H、
+;           文字垂直居中）
+; ============================================================================
+# noui/src/no-scene
+# noui/src/components/root
+
+; ============================================================================
+; 辅助：场景遍历
+; ============================================================================
+cs-rect-color-at = (x i64, y i64, w i64, ht i64) (c i64) {
+    c = -1
+    n = no-scene.cs-scene-count()
+    i = 0
+    !! {
+        (i >= n) -> { ** }
+        (c >= 0) -> { ** }
+        ((no-scene.cs-scene-kind(i) == CS-RECT) && (no-scene.cs-scene-x(i) == x) && (no-scene.cs-scene-y(i) == y) && (no-scene.cs-scene-w(i) == w) && (no-scene.cs-scene-h(i) == ht)) -> { c = no-scene.cs-scene-c(i) }
+        i = no-scene.cs-inc(i)
+    }
+    c = c
+}
+
+cs-text-color-at = (t str, x i64, y i64) (c i64) {
+    c = -1
+    n = no-scene.cs-scene-count()
+    i = 0
+    !! {
+        (i >= n) -> { ** }
+        (c >= 0) -> { ** }
+        ((no-scene.cs-scene-kind(i) == CS-TEXT) && (no-scene.cs-scene-t(i) == t) && (no-scene.cs-scene-x(i) == x) && (no-scene.cs-scene-y(i) == y)) -> { c = no-scene.cs-scene-c(i) }
+        i = no-scene.cs-inc(i)
+    }
+    c = c
+}
+
+cs-text-count = () (n i64) {
+    n = 0
+    m = no-scene.cs-scene-count()
+    i = 0
+    !! {
+        (i >= m) -> { ** }
+        (no-scene.cs-scene-kind(i) == CS-TEXT) -> { n = no-scene.cs-inc(n) }
+        i = no-scene.cs-inc(i)
+    }
+    n = n
+}
+
+cs-text-n = (t str) (n i64) {
+    n = 0
+    m = no-scene.cs-scene-count()
+    i = 0
+    !! {
+        (i >= m) -> { ** }
+        ((no-scene.cs-scene-kind(i) == CS-TEXT) && (no-scene.cs-scene-t(i) == t)) -> { n = no-scene.cs-inc(n) }
+        i = no-scene.cs-inc(i)
+    }
+    n = n
+}
+
+; ============================================================================
+; 1. 构造默认
+;    0 段 / 越界读空串 / 未被 disabled / 不是视觉容器
+; ============================================================================
+sb = status-bar.new-status-bar()
+
+t1 = core.no-kind(sb.h) == C-STATUS-BAR
+t2 = core.sb-count(sb.h) == 0
+t3 = core.sb-seg(sb.h, 0) == ''
+t4 = core.no-has(sb.h, F-DISABLED) == 0
+t5 = no-scene.cs-is-container(core.no-kind(sb.h)) == 0
+
+; ============================================================================
+; 2. 分段池：追加
+;    s0 ready / s1 utf-8 / s2 ln 12
+; ============================================================================
+core.sb-add(sb.h, 'ready')
+t6 = core.sb-count(sb.h) == 1
+t7 = core.sb-seg(sb.h, 0) == 'ready'
+core.sb-add(sb.h, 'utf-8')
+core.sb-add(sb.h, 'ln 12')
+t8 = core.sb-count(sb.h) == 3
+t9 = core.sb-seg(sb.h, 1) == 'utf-8'
+t10 = core.sb-seg(sb.h, 2) == 'ln 12'
+
+; 越界读：空串
+t11 = core.sb-seg(sb.h, 3) == ''
+t12 = core.sb-seg(sb.h, -1) == ''
+
+; ============================================================================
+; 3. 改写
+; ============================================================================
+core.sb-set-seg(sb.h, 0, 'READY')
+t13 = core.sb-seg(sb.h, 0) == 'READY'
+; 越界写不影响
+core.sb-set-seg(sb.h, 9, 'x')
+t14 = core.sb-seg(sb.h, 2) == 'ln 12'
+
+; ============================================================================
+; 4. 多句柄隔离（扁平池 + 每句柄基址）
+; ============================================================================
+b2 = status-bar.new-status-bar()
+b3 = status-bar.new-status-bar()
+core.sb-add(b2.h, 'aa')
+core.sb-add(b2.h, 'bb')
+core.sb-add(b3.h, 'cc')
+
+t15 = core.sb-count(b2.h) == 2
+t16 = core.sb-count(b3.h) == 1
+t17 = core.sb-seg(b2.h, 1) == 'bb'
+t18 = core.sb-seg(b3.h, 0) == 'cc'
+
+core.sb-clear(b2.h)
+t19 = core.sb-count(b2.h) == 0
+t20 = core.sb-count(b3.h) == 1
+t21 = core.sb-seg(b3.h, 0) == 'cc'
+core.sb-add(b2.h, 'again')
+t22 = core.sb-count(b2.h) == 1
+t23 = core.sb-seg(b2.h, 0) == 'again'
+
+; ============================================================================
+; 5. disabled：写操作一律空操作
+; ============================================================================
+b3.flag-set(F-DISABLED)
+core.sb-add(b3.h, 'no')
+core.sb-set-seg(b3.h, 0, 'no')
+core.sb-clear(b3.h)
+t24 = core.sb-count(b3.h) == 1
+t25 = core.sb-seg(b3.h, 0) == 'cc'
+b3.flag-clear(F-DISABLED)
+t26 = core.no-has(b3.h, F-DISABLED) == 0
+
+; ============================================================================
+; 6. 测算 intrinsic
+;    宽 = 2*CS-PAD + Σ 段宽 + (N-1)*CS-SEP-H，下限 CS-MIN-LEAF-W
+;    高 = CS-BTN-H（细条，固定）
+;    m：三段各 4000 → 2400 + 12000 + 200 = 14600；高 4000
+; ============================================================================
+m = status-bar.new-status-bar().h
+core.sb-add(m, 'ready')
+core.sb-add(m, 'utf-8')
+core.sb-add(m, 'ln 12')
+m1w, m1h = no-scene.cs-measure(m)
+t27 = m1w == 14600
+t28 = m1h == 4000
+
+; 空：宽 2400 夹 6400；高 4000
+e1 = status-bar.new-status-bar()
+m2w, m2h = no-scene.cs-measure(e1.h)
+t29 = m2w == 6400
+t30 = m2h == 4000
+
+; 单段 'ok'(1600)：宽 2400+1600 = 4000 夹 6400；高 4000
+e2 = status-bar.new-status-bar()
+core.sb-add(e2.h, 'ok')
+m3w, m3h = no-scene.cs-measure(e2.h)
+t31 = m3w == 6400
+t32 = m3h == 4000
+
+; 单段长文案 'abcdefghij'(8000)：宽 2400+8000 = 10400；高 4000
+e3 = status-bar.new-status-bar()
+core.sb-add(e3.h, 'abcdefghij')
+m4w, m4h = no-scene.cs-measure(e3.h)
+t33 = m4w == 10400
+t34 = m4h == 4000
+
+; 固定尺寸覆盖仍然生效
+core.no-set-sw(m, 20000)
+core.no-set-sh(m, 9000)
+m5w, m5h = no-scene.cs-measure(m)
+t35 = m5w == 20000
+t36 = m5h == 9000
+core.no-set-sw(m, 0)
+core.no-set-sh(m, 0)
+
+; ============================================================================
+; 7. 渲染
+;     外层 18000 → 内容宽 15600（intrinsic 14600，叶子横向被拉伸到父内容宽）
+;     面板 (1200,1200,15600,4000) FIELD
+;     细条高 4000，文字垂直居中：文字 y = 1200 + (4000-2400)/2 = 2000
+;     段 0 'ready' @2400,2000 FG
+;     分隔条 (6400,1200,100,4000)
+;     段 1 'utf-8' @6500,2000 FG
+;     分隔条 (10500,1200,100,4000)
+;     段 2 'ln 12' @10600,2000 FG
+;     文本指令共 3 条
+; ============================================================================
+no-scene.cs-clear()
+r = status-bar.new-status-bar()
+core.sb-add(r.h, 'ready')
+core.sb-add(r.h, 'utf-8')
+core.sb-add(r.h, 'ln 12')
+r1 = root.new-root()
+core.no-add-child(r1.h, r.h)
+no-scene.cs-layout(r1.h, 0, 0, 18000, 20000)
+no-scene.cs-paint(r1.h)
+
+t37 = cs-rect-color-at(1200, 1200, 15600, 4000) == no-scene.cs-theme(CS-TH-FIELD)
+t38 = cs-text-color-at('ready', 2400, 2000) == no-scene.cs-theme(CS-TH-FG)
+t39 = cs-rect-color-at(6400, 1200, 100, 4000) == no-scene.cs-theme(CS-TH-TRACK)
+t40 = cs-text-color-at('utf-8', 6500, 2000) == no-scene.cs-theme(CS-TH-FG)
+t41 = cs-rect-color-at(10500, 1200, 100, 4000) == no-scene.cs-theme(CS-TH-TRACK)
+t42 = cs-text-color-at('ln 12', 10600, 2000) == no-scene.cs-theme(CS-TH-FG)
+t43 = cs-text-n('ready') == 1
+t44 = cs-text-count() == 3
+
+; 改段文案：分隔条位置跟着移动（'READY' 与 'ready' 同宽，换更长的 'longer'）
+core.sb-set-seg(r.h, 0, 'longer')
+no-scene.cs-clear()
+no-scene.cs-layout(r1.h, 0, 0, 18000, 20000)
+no-scene.cs-paint(r1.h)
+t45 = cs-text-color-at('longer', 2400, 2000) == no-scene.cs-theme(CS-TH-FG)
+t46 = cs-rect-color-at(7200, 1200, 100, 4000) == no-scene.cs-theme(CS-TH-TRACK)
+
+; 清空：只剩底色，没有任何文本 / 分隔条
+core.sb-clear(r.h)
+no-scene.cs-clear()
+no-scene.cs-layout(r1.h, 0, 0, 18000, 20000)
+no-scene.cs-paint(r1.h)
+t47 = cs-text-count() == 0
+t48 = cs-rect-color-at(1200, 1200, 15600, 4000) == no-scene.cs-theme(CS-TH-FIELD)
+
+; ============================================================================
+; 8. 汇总
+; ============================================================================
+ok = 1
+ok = ok & t1 & t2 & t3 & t4 & t5
+ok = ok & t6 & t7 & t8 & t9 & t10 & t11 & t12
+ok = ok & t13 & t14
+ok = ok & t15 & t16 & t17 & t18 & t19 & t20 & t21 & t22 & t23
+ok = ok & t24 & t25 & t26
+ok = ok & t27 & t28 & t29 & t30 & t31 & t32 & t33 & t34 & t35 & t36
+ok = ok & t37 & t38 & t39 & t40 & t41 & t42 & t43 & t44
+ok = ok & t45 & t46 & t47 & t48
+(ok == 1) -> {
+    print('ALL STATUS-BAR TESTS PASSED')
+}
+(ok == 0) -> {
+    print('SOME STATUS-BAR TESTS FAILED')
+    exit(1)
+}

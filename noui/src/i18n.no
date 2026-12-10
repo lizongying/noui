@@ -1,0 +1,102 @@
+; ============================================================================
+; noui 国际化（i18n）—— 轻量字符串表 + locale 切换 + 默认语言回退
+;
+; 设计要点：
+;   - 语言直接用字符串比较，不建数字索引（避免越界 ?i64 解包）；
+;   - 平行数组 L-OF / L-K / L-V 存 (语言, key, 译文)，后注册的覆盖先注册的；
+;   - i18n-t 先查当前 locale，没命中再查默认 locale，仍没有就返回 key 本身；
+;   - 不依赖任何平台 API，纯 Nolang，软件/CPU 与 GPU 后端通用。
+;
+; 用法：
+;   # noui/src/i18n
+;   i18n-default('zh')
+;   i18n-set('zh', 'title', '标题')
+;   i18n-set('ja', 'title', 'タイトル')
+;   i18n-locale('ja')
+;   print(i18n-t('title'))
+; ============================================================================
+# noui/src/app
+
+L-OF []str = with-len(0)      ; 语言代码（zh / ja / ko / en ...）
+L-K []str = with-len(0)       ; key
+L-V []str = with-len(0)       ; 译文
+L-CUR []str = with-len(1)     ; 当前 locale
+L-DEF []str = with-len(1)     ; 回退 locale
+
+; 注册一条翻译。同 (语言, key) 重复注册时，最后一条生效。
+i18n-set = (lang str, key str, value str) {
+    L-OF.push(lang)
+    L-K.push(key)
+    L-V.push(value)
+}
+
+; 切换当前语言。语言不必预先注册，未翻译的 key 会走回退。
+i18n-locale = (lang str) {
+    L-CUR[0] = lang
+}
+
+; 当前语言代码（'' = 未设置）
+i18n-current = () (lang str) {
+    got = L-CUR[0]: {
+        ok -> it
+        -> ''
+    }
+    lang = got
+}
+
+; 设置回退语言（默认空串 = 不回退）
+i18n-default = (lang str) {
+    L-DEF[0] = lang
+    ; 首次设置时同时作为当前语言，应用不必再显式 i18n-locale 一次
+    cur = L-CUR[0]
+    (cur == '') -> { L-CUR[0] = lang }
+}
+
+; 查询译文：当前 locale -> 回退 locale -> key 本身。
+i18n-t = (key str) (out str) {
+    out = key
+    n = L-K.len()
+    i = 0
+    !! {
+        (i >= n) -> { ** }
+        ((L-K[i] == key) && (L-OF[i] == L-CUR[0])) -> {
+            got = L-V[i]: {
+                ok -> it
+                -> key
+            }
+            out = got
+        }
+        i = no-scene.cs-inc(i)
+    }
+    ((out == key) && (L-DEF[0] != L-CUR[0])) -> {
+        i = 0
+        !! {
+            (i >= n) -> { ** }
+            ((L-K[i] == key) && (L-OF[i] == L-DEF[0])) -> {
+                got = L-V[i]: {
+                    ok -> it
+                    -> key
+                }
+                out = got
+            }
+            i = no-scene.cs-inc(i)
+        }
+    }
+}
+
+; 当前语言在给定候选列表中的位置（-1 = 不在列表里）。
+; 供 UI 做「下一个语言」循环切换：idx = i18n-index(['zh','ja','ko','en'])。
+i18n-index = (cands []str) (idx i64) {
+    idx = -1
+    cur = L-CUR[0]
+    n = cands.len()
+    i = 0
+    !! {
+        (i >= n) -> { ** }
+        (cands[i] == cur) -> {
+            idx = i
+            **
+        }
+        i = no-scene.cs-inc(i)
+    }
+}

@@ -1,0 +1,236 @@
+; ============================================================================
+; noui 命令式「代码编辑器」测试（阶段 34）—— src/components.no
+;
+; 缺口：内核有 C-SCROLL + 虚拟列表（NO-SCROLL-CONTENT / NO-SCROLL-START），
+; 声明式侧有 dv-code-editor，但命令式侧没有对应的编辑器原语（阶段 34 之前）。
+; 阶段 34 补：
+;   - 文本模型 ED-LINES（全局单份行数组）+ ED-KEEP（删 / 插行的临时副本）。
+;   - 光标按句柄存 ED-L / ED-C；跟随标记 ED-SEEN；行标记 ED-ROW。
+;   - 滚动偏移的真源是 NO-VALUE[根]（cs-layout 读它、滚轮也写它）。
+;   - no-editor-* 编辑原语（insert / backspace / enter / move / key /
+;     del-line / ins-line / clamp）。
+;   - no-win-range / no-editor-follow：可见窗口 + 光标跟随。
+;   - no-editor-row / no-editor-sync：行号 + 着色 token + 光标 -> 真组件树。
+;
+; 运行：cd noui && ../bin/no build -cc ./ccwrap.sh -o dist/no-editor tests/no-editor.no
+;       DYLD_LIBRARY_PATH=... SDL_VIDEODRIVER=dummy ./dist/no-editor
+; ============================================================================
+# noui/src/components
+
+FG = 0xE8E8F0FF
+MUT = 0x888899FF
+ACC = 0x4A90E2FF
+OK = 0x5FC98AFF
+
+T4 = 'let x = 1\nif x > 0 { print("hi") }\n; comment\nreturn x'
+T10 = 'l0\nl1\nl2\nl3\nl4\nl5\nl6\nl7\nl8\nl9'
+
+; 在 row 的子节点里找 text 相同的那个（返回句柄，没找到 -1）
+ed-find-text = (row i64, t str) (c i64) {
+    c = -1
+    i = 0
+    cnt = core.no-children(row)
+    !! {
+        (i >= cnt) -> { ** }
+        (c >= 0) -> { ** }
+        x = core.no-child(row, i)
+        (core.no-text(x) == t) -> { c = x }
+        i = core.ct-inc(i)
+    }
+    c = c
+}
+
+; 在 row 的子节点里找 kind 相同的第一个（返回句柄，没找到 -1）
+ed-find-kind = (row i64, k i64) (c i64) {
+    c = -1
+    i = 0
+    cnt = core.no-children(row)
+    !! {
+        (i >= cnt) -> { ** }
+        (c >= 0) -> { ** }
+        x = core.no-child(row, i)
+        (core.no-kind(x) == k) -> { c = x }
+        i = core.ct-inc(i)
+    }
+    c = c
+}
+
+; ---- 1. 构造：根是 C-SCROLL，pad / gap 是字面量 ----
+e = editor.new-editor()
+k1 = core.no-kind(e.h) == C-SCROLL
+v1 = core.no-value(e.h) == 0
+s1 = core.no-value2(e.h) == 3200
+p1 = core.no-pad(e.h) == 1200
+g1 = core.no-gap(e.h) == 800
+
+; ---- 2. 文本模型 ----
+n1 = core.no-editor-set-text(e.h, T4) == 4
+l1 = core.no-editor-line(0) == 'let x = 1' && core.no-editor-line(3) == 'return x'
+j1 = core.no-editor-text() == T4
+core.no-editor-set-line(1, 'IF x')
+l2 = core.no-editor-line(1) == 'IF x' && core.no-editor-lines() == 4
+n2 = core.no-editor-set-text(e.h, '') == 1 && core.no-editor-line(0) == ''
+; 末尾空行保留（「在最后一行末尾按回车」才进得去）
+n3 = core.no-editor-set-text(e.h, 'a\n') == 2
+
+; ---- 3. 光标夹紧 ----
+core.no-editor-set-text(e.h, T4)
+core.no-editor-set-cur(e.h, 99, 0)
+c1 = core.no-editor-line-of(e.h) == 3 && core.no-editor-col-of(e.h) == 0
+core.no-editor-set-cur(e.h, 1, 999)
+c2 = core.no-editor-line-of(e.h) == 1 && core.no-editor-col-of(e.h) == 24
+core.no-editor-set-cur(e.h, -5, -5)
+c3 = core.no-editor-line-of(e.h) == 0 && core.no-editor-col-of(e.h) == 0
+core.no-editor-set-cur(e.h, 2, 4)
+c4 = core.no-editor-line-of(e.h) == 2 && core.no-editor-col-of(e.h) == 4
+
+; ---- 4. 插入 / 退格 / 回车 / 删行 / 插行 ----
+core.no-editor-set-text(e.h, 'abc\ndef')
+core.no-editor-set-cur(e.h, 0, 3)
+core.no-editor-backspace(e.h)
+b1 = core.no-editor-line(0) == 'ab' && core.no-editor-col-of(e.h) == 2
+core.no-editor-insert(e.h, 'Z')
+i1 = core.no-editor-line(0) == 'abZ' && core.no-editor-col-of(e.h) == 3
+core.no-editor-enter(e.h)
+en1 = core.no-editor-lines() == 3 && core.no-editor-line(0) == 'abZ' && core.no-editor-line(1) == '' && core.no-editor-line(2) == 'def'
+en2 = core.no-editor-line-of(e.h) == 1 && core.no-editor-col-of(e.h) == 0
+core.no-editor-insert(e.h, 'Q')
+i2 = core.no-editor-line(1) == 'Q' && core.no-editor-col-of(e.h) == 1
+core.no-editor-del-line(0)
+d1 = core.no-editor-lines() == 2 && core.no-editor-line(0) == 'Q' && core.no-editor-line(1) == 'def'
+core.no-editor-ins-line(0, 'X')
+d2 = core.no-editor-lines() == 3 && core.no-editor-line(0) == 'X' && core.no-editor-line(1) == 'Q' && core.no-editor-line(2) == 'def'
+; 行首退格 -> 并入上一行，光标落到拼接处
+core.no-editor-set-text(e.h, 'ab\ncd')
+core.no-editor-set-cur(e.h, 1, 0)
+core.no-editor-backspace(e.h)
+b2 = core.no-editor-lines() == 1 && core.no-editor-line(0) == 'abcd' && core.no-editor-line-of(e.h) == 0 && core.no-editor-col-of(e.h) == 2
+; 第一行行首退格 -> 什么都不做
+core.no-editor-set-text(e.h, 'ab')
+core.no-editor-set-cur(e.h, 0, 0)
+core.no-editor-backspace(e.h)
+b3 = core.no-editor-lines() == 1 && core.no-editor-line(0) == 'ab' && core.no-editor-col-of(e.h) == 0
+
+; ---- 5. 光标移动（跨行夹列）----
+core.no-editor-set-text(e.h, 'abc\nde')
+core.no-editor-set-cur(e.h, 0, 3)
+core.no-editor-move(e.h, 0, 1)
+m1 = core.no-editor-line-of(e.h) == 1 && core.no-editor-col-of(e.h) == 0
+core.no-editor-move(e.h, 0, -1)
+m2 = core.no-editor-line-of(e.h) == 0 && core.no-editor-col-of(e.h) == 3
+core.no-editor-move(e.h, 1, 0)
+m3 = core.no-editor-line-of(e.h) == 1 && core.no-editor-col-of(e.h) == 2
+core.no-editor-move(e.h, 1, 0)
+m4 = core.no-editor-line-of(e.h) == 1 && core.no-editor-col-of(e.h) == 2
+core.no-editor-move(e.h, -1, 0)
+m5 = core.no-editor-line-of(e.h) == 0 && core.no-editor-col-of(e.h) == 2
+core.no-editor-move(e.h, 0, -1)
+core.no-editor-move(e.h, 0, -1)
+core.no-editor-move(e.h, 0, -1)
+m6 = core.no-editor-line-of(e.h) == 0 && core.no-editor-col-of(e.h) == 0
+core.no-editor-move(e.h, 0, -1)
+m7 = core.no-editor-line-of(e.h) == 0 && core.no-editor-col-of(e.h) == 0
+
+; ---- 6. 键盘入口 ----
+core.no-editor-set-text(e.h, 'ab')
+core.no-editor-set-cur(e.h, 0, 2)
+core.no-editor-key(e.h, 113)
+y1 = core.no-editor-line(0) == 'abq' && core.no-editor-col-of(e.h) == 3
+core.no-editor-key(e.h, 8)
+y2 = core.no-editor-line(0) == 'ab' && core.no-editor-col-of(e.h) == 2
+core.no-editor-key(e.h, 9)
+y3 = core.no-editor-line(0) == 'ab    ' && core.no-editor-col-of(e.h) == 6
+core.no-editor-key(e.h, 13)
+y4 = core.no-editor-lines() == 2 && core.no-editor-line(1) == '' && core.no-editor-line-of(e.h) == 1
+core.no-editor-key(e.h, ED-K-UP)
+y5 = core.no-editor-line-of(e.h) == 0 && core.no-editor-col-of(e.h) == 0
+core.no-editor-key(e.h, ED-K-LEFT)
+y6 = core.no-editor-line-of(e.h) == 0 && core.no-editor-col-of(e.h) == 0
+
+; ---- 7. 可见窗口 [i0, i1)（viewh=8000 / rowh=2400 -> 行距 3200）----
+wr []i64 = with-len(2)
+core.no-win-range(0, 8000, 2400, 10, wr)
+w1 = core.ct-get(wr, 0) == 0 && core.ct-get(wr, 1) == 3
+core.no-win-range(6400, 8000, 2400, 10, wr)
+w2 = core.ct-get(wr, 0) == 1 && core.ct-get(wr, 1) == 5
+core.no-win-range(0, 8000, 2400, 0, wr)
+w3 = core.ct-get(wr, 0) == 0 && core.ct-get(wr, 1) == 0
+core.no-win-range(999999, 8000, 2400, 10, wr)
+w4 = core.ct-get(wr, 0) == 9 && core.ct-get(wr, 1) == 10
+
+; ---- 8. 光标跟随：光标动了才重排；滚轮推走不拽回 ----
+core.no-editor-set-text(e.h, T10)
+core.no-editor-set-cur(e.h, 0, 0)
+core.no-editor-set-off(e.h, 0)
+f1 = core.no-editor-follow(e.h, 8000, 2400) == 0
+core.no-editor-set-cur(e.h, 2, 0)
+f2 = core.no-editor-follow(e.h, 8000, 2400) == 0
+core.no-editor-set-cur(e.h, 5, 0)
+f3 = core.no-editor-follow(e.h, 8000, 2400) == 12400
+core.no-editor-set-off(e.h, 0)
+f4 = core.no-editor-follow(e.h, 8000, 2400) == 0
+core.no-editor-set-cur(e.h, 4, 0)
+f5 = core.no-editor-follow(e.h, 8000, 2400) == 9200
+core.no-editor-set-cur(e.h, 0, 0)
+f6 = core.no-editor-follow(e.h, 8000, 2400) == 0
+
+; ---- 9. sync：可见行 -> 真组件树 ----
+core.no-editor-set-text(e.h, T10)
+core.no-editor-set-cur(e.h, 0, 0)
+core.no-editor-set-off(e.h, 0)
+r1 = core.no-editor-sync(e.h, 8000, 4800, 2400, FG, MUT, ACC, OK)
+y1s = r1 == 3 && core.no-children(e.h) == 3
+y2s = core.no-scroll-content(e.h) == 33600
+y3s = core.no-scroll-start(e.h) == 0
+row0 = core.no-child(e.h, 0)
+y4s = core.no-lay(row0) == L-H && core.no-sh(row0) == 2400
+y5s = core.no-sw(core.no-child(row0, 0)) == 4800 && core.no-text(core.no-child(row0, 0)) == '0'
+old0 = row0
+r2 = core.no-editor-sync(e.h, 8000, 4800, 2400, FG, MUT, ACC, OK)
+y6s = r2 == 3 && core.no-children(e.h) == 3 && core.no-parent-of(old0) == -1 && core.ct-get(ED-ROW, old0) == 0
+row1 = core.no-child(e.h, 1)
+g1c = core.no-child(row1, 0)
+y7s = core.no-editor-row-of(e.h, g1c) == row1 && core.no-editor-row-of(e.h, row1) == row1 && core.no-editor-row-of(e.h, e.h) == -1
+core.no-editor-set-cur(e.h, 5, 0)
+r3 = core.no-editor-sync(e.h, 8000, 4800, 2400, FG, MUT, ACC, OK)
+y8s = r3 == 3 && core.no-scroll-start(e.h) == 3
+
+; ---- 10. 着色：关键字 / 字符串 / 注释 / 数字 / 光标 ----
+core.no-editor-set-text(e.h, T4)
+core.no-editor-set-cur(e.h, 0, 0)
+r4 = core.no-editor-sync(e.h, 60000, 4800, 2400, FG, MUT, ACC, OK)
+cr0 = core.no-child(e.h, 0)
+kw = ed-find-text(cr0, 'let')
+co1 = kw >= 0 && core.no-color(kw) == ACC
+st = ed-find-text(core.no-child(e.h, 1), '"hi"')
+co2 = st >= 0 && core.no-color(st) == OK
+nu = ed-find-text(cr0, '1')
+co3 = nu >= 0 && core.no-color(nu) == ED-C-NUM
+cr2 = core.no-child(e.h, 2)
+cm = ed-find-text(cr2, '; comment')
+co4 = cm >= 0 && core.no-color(cm) == MUT
+car = ed-find-kind(cr0, C-SEPARATOR)
+co5 = car >= 0 && core.no-sw(car) == ED-CARET-W && core.no-sh(car) == 2400 && core.no-color(car) == ACC
+co6 = ed-find-kind(core.no-child(e.h, 1), C-SEPARATOR) < 0
+co7 = r4 == 4
+
+; ---- 11. 两个句柄：文本共享、光标 / 行各自独立 ----
+e2 = editor.new-editor()
+core.no-editor-set-cur(e.h, 2, 3)
+core.no-editor-set-cur(e2.h, 0, 0)
+z1 = core.no-editor-line-of(e.h) == 2 && core.no-editor-col-of(e.h) == 3 && core.no-editor-line-of(e2.h) == 0
+r5 = core.no-editor-sync(e2.h, 60000, 4800, 2400, FG, MUT, ACC, OK)
+r6 = core.no-editor-sync(e.h, 60000, 4800, 2400, FG, MUT, ACC, OK)
+z2 = r5 == 4 && r6 == 4 && core.no-children(e2.h) == 4 && core.no-children(e.h) == 4
+z3 = ed-find-kind(core.no-child(e2.h, 0), C-SEPARATOR) >= 0 && ed-find-kind(core.no-child(e.h, 2), C-SEPARATOR) >= 0
+
+all-ok = k1 && v1 && s1 && p1 && g1 && n1 && l1 && j1 && l2 && n2 && n3 && c1 && c2 && c3 && c4 && b1 && i1 && en1 && en2 && i2 && d1 && d2 && b2 && b3 && m1 && m2 && m3 && m4 && m5 && m6 && m7 && y1 && y2 && y3 && y4 && y5 && y6 && w1 && w2 && w3 && w4 && f1 && f2 && f3 && f4 && f5 && f6 && y1s && y2s && y3s && y4s && y5s && y6s && y7s && y8s && co1 && co2 && co3 && co4 && co5 && co6 && co7 && z1 && z2 && z3
+print('ctor={k1}{v1}{s1}{p1}{g1} text={n1}{l1}{j1}{l2}{n2}{n3}')
+print('clamp={c1}{c2}{c3}{c4} edit={b1}{i1}{en1}{en2}{i2}{d1}{d2}{b2}{b3}')
+print('move={m1}{m2}{m3}{m4}{m5}{m6}{m7} key={y1}{y2}{y3}{y4}{y5}{y6}')
+print('win={w1}{w2}{w3}{w4} follow={f1}{f2}{f3}{f4}{f5}{f6}')
+print('sync={y1s}{y2s}{y3s}{y4s}{y5s}{y6s}{y7s}{y8s}')
+print('color={co1}{co2}{co3}{co4}{co5}{co6}{co7} isolate={z1}{z2}{z3}')
+print('all-ok={all-ok}')
+(all-ok) -> { print('ALL EDITOR TESTS PASSED') }
+(!all-ok) -> { print('SOME TESTS FAILED') exit(1) }

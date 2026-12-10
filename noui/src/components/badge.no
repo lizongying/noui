@@ -1,0 +1,140 @@
+; ============================================================================
+; noui 组件 —— badge
+;
+; 从 widgets.no 拆分：struct + new-* 构造器 + 方法式 setter/getter。
+; 引擎函数（no-* / no-*）来自 components/core.no。
+; ============================================================================
+
+# noui/src/components/core
+
+; ---------- struct ----------
+badge {
+    h i64
+}
+
+; ---------- new-* 构造器 ----------
+new-badge = (text str) (out badge) {
+    out.h = core.no-badge(text)
+}
+
+; ---------- 方法式 setter / getter ----------
+; badge
+badge.set-key = (k i64) {
+    core.no-set-key(.h, k)
+}
+
+badge.set-text = (s str) {
+    core.no-set-text(.h, s)
+}
+
+badge.set-text2 = (s str) {
+    core.no-set-text2(.h, s)
+}
+
+badge.set-color = (c i64) {
+    core.no-set-color(.h, c)
+}
+
+badge.set-value = (v i64) {
+    core.no-set-value(.h, v)
+}
+
+badge.set-value2 = (v i64) {
+    core.no-set-value2(.h, v)
+}
+
+badge.set-lay = (v i64) {
+    core.no-set-lay(.h, v)
+}
+
+badge.set-gap = (v i64) {
+    core.no-set-gap(.h, v)
+}
+
+badge.set-pad = (v i64) {
+    core.no-set-pad(.h, v)
+}
+
+badge.set-sw = (v i64) {
+    core.no-set-sw(.h, v)
+}
+
+badge.set-sh = (v i64) {
+    core.no-set-sh(.h, v)
+}
+
+badge.set-align = (v i64) {
+    core.no-set-align(.h, v)
+}
+
+badge.set-var = (v i64) {
+    core.no-set-var(.h, v)
+}
+
+badge.set-anchor = (k i64) {
+    core.no-set-anchor(.h, k)
+}
+
+badge.set-scroll-max = (v i64) {
+    core.no-set-scroll-max(.h, v)
+}
+
+badge.set-scroll-content = (v i64) {
+    core.no-set-scroll-content(.h, v)
+}
+
+badge.set-scroll-start = (v i64) {
+    core.no-set-scroll-start(.h, v)
+}
+
+badge.set-bounds = (x i64, y i64, w i64, ht i64) {
+    core.no-set-bounds(.h, x, y, w, ht)
+}
+
+badge.flag-set = (bit i64) {
+    core.no-flag-set(.h, bit)
+}
+
+badge.flag-clear = (bit i64) {
+    core.no-flag-clear(.h, bit)
+}
+
+badge.drop-zone = (on i64) {
+    core.no-drop-zone(.h, on)
+}
+
+badge.kind = () (k i64) {
+    k = core.no-kind(.h)
+}
+
+badge.text = () (s str) {
+    s = core.no-text(.h)
+}
+
+badge.text2 = () (s str) {
+    s = core.no-text2(.h)
+}
+
+badge.color = () (c i64) {
+    c = core.no-color(.h)
+}
+
+badge.value = () (v i64) {
+    v = core.no-value(.h)
+}
+
+badge.value2 = () (v i64) {
+    v = core.no-value2(.h)
+}
+
+badge.child-count = () (n i64) {
+    n = core.no-children(.h)
+}
+
+badge.is-drop = () (yes bool) {
+    yes = core.no-is-drop(.h)
+}
+
+badge.valid = () (ok bool) {
+    ok = core.no-valid(.h)
+}

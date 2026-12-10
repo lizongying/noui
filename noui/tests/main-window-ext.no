@@ -1,7 +1,7 @@
 ; ============================================================================
 ; noui 窗口 demo：窗口选项（阶段 52）—— C-WINDOW-EXT
 ;
-; 流水线：app-init -> cmp-window-ext -> we-* 写入
+; 流水线：app-init -> no-window-ext -> we-* 写入
 ;   -> app-frame() 每帧调 app-window-apply-all()，把 on 的面板推给真窗口
 ;   -> 读回：app-window-title() / app-window-size() / app-window-flags()
 ;   -> 键盘：t=换标题；r=可缩放；f=全屏；a=置顶；b=边框；
@@ -11,7 +11,7 @@
 ;      always on top/bordered/opacity/size）
 ;
 ; 这个 demo 是阶段52 的现场：组件里只存状态，真窗口调用集中在 app.no ——
-; 因为 components.no 不能 import app.no（app -> cmp-scene -> components 成环）。
+; 因为 components.no 不能 import app.no（app -> no-scene -> components 成环）。
 ;
 ; 退出：ESC / q / 帧数上限（RT-MAX-FRAMES）。
 ; 运行：../bin/no run -cc ./ccwrap.sh tests/main-window-ext.no
@@ -27,37 +27,37 @@ rt-applied = 0
 ; ============================================================================
 ; 初始化
 ; ============================================================================
-ok = app-init('noui window ext')
+ok = app.app-init('noui window ext')
 (ok == 0) -> {
 
-root = app-root()
+root = app.app-root()
 
-title = cmp-label('noui 阶段52: window ext')
-hint = cmp-label('t=title r=resizable f=fullscreen a=top b=border o=opacity =/-=size m=on/off q quit')
-stat = cmp-label('')
-stat2 = cmp-label('')
-stat3 = cmp-label('')
+title = label.new-label('noui 阶段52: window ext')
+hint = label.new-label('t=title r=resizable f=fullscreen a=top b=border o=opacity =/-=size m=on/off q quit')
+stat = label.new-label('')
+stat2 = label.new-label('')
+stat3 = label.new-label('')
 
-wext = cmp-window-ext()
-we-set-title(wext, 'noui window options')
-we-set-size(wext, 720, 520)
-we-set-min-size(wext, 320, 240)
-we-set-max-size(wext, 1600, 1200)
+wext = window-ext.new-window-ext()
+core.we-set-title(wext.h, 'noui window options')
+core.we-set-size(wext.h, 720, 520)
+core.we-set-min-size(wext.h, 320, 240)
+core.we-set-max-size(wext.h, 1600, 1200)
 
-cmp-add-child(root, title)
-cmp-add-child(root, wext)
-cmp-add-child(root, stat)
-cmp-add-child(root, stat2)
-cmp-add-child(root, stat3)
-cmp-add-child(root, hint)
+core.no-add-child(root, title.h)
+core.no-add-child(root, wext.h)
+core.no-add-child(root, stat.h)
+core.no-add-child(root, stat2.h)
+core.no-add-child(root, stat3.h)
+core.no-add-child(root, hint.h)
 
 ; ============================================================================
 ; 主循环
 ; ============================================================================
 !! {
-    t, mx, my = app-poll()
+    t, mx, my = app.app-poll()
 
-    (t == 3) -> { app-hover(root, fx(mx), fx(my)) }
+    (t == 3) -> { app.app-hover(root, app.fx(mx), app.fx(my)) }
 
     ; ---- 键盘 ----
     (t == 4) -> {
@@ -69,83 +69,83 @@ cmp-add-child(root, hint)
         ; t：换标题
         (k == 116) -> {
             n = rt-keys
-            n = ct-rem(n, 3)
-            (n == 0) -> { we-set-title(wext, 'noui window options') }
-            (n == 1) -> { we-set-title(wext, 'window ext B') }
-            (n == 2) -> { we-set-title(wext, 'window ext C') }
+            n = core.ct-rem(n, 3)
+            (n == 0) -> { core.we-set-title(wext.h, 'noui window options') }
+            (n == 1) -> { core.we-set-title(wext.h, 'window ext B') }
+            (n == 2) -> { core.we-set-title(wext.h, 'window ext C') }
         }
         ; r：可缩放
         (k == 114) -> {
-            v = we-resizable(wext)
-            (v != 0) -> { we-set-resizable(wext, 0) }
-            (v == 0) -> { we-set-resizable(wext, 1) }
+            v = core.we-resizable(wext.h)
+            (v != 0) -> { core.we-set-resizable(wext.h, 0) }
+            (v == 0) -> { core.we-set-resizable(wext.h, 1) }
         }
         ; f：全屏
         (k == 102) -> {
-            v = we-fullscreen(wext)
-            (v != 0) -> { we-set-fullscreen(wext, 0) }
-            (v == 0) -> { we-set-fullscreen(wext, 1) }
+            v = core.we-fullscreen(wext.h)
+            (v != 0) -> { core.we-set-fullscreen(wext.h, 0) }
+            (v == 0) -> { core.we-set-fullscreen(wext.h, 1) }
         }
         ; a：置顶
         (k == 97) -> {
-            v = we-always-on-top(wext)
-            (v != 0) -> { we-set-always-on-top(wext, 0) }
-            (v == 0) -> { we-set-always-on-top(wext, 1) }
+            v = core.we-always-on-top(wext.h)
+            (v != 0) -> { core.we-set-always-on-top(wext.h, 0) }
+            (v == 0) -> { core.we-set-always-on-top(wext.h, 1) }
         }
         ; b：边框
         (k == 98) -> {
-            v = we-bordered(wext)
-            (v != 0) -> { we-set-bordered(wext, 0) }
-            (v == 0) -> { we-set-bordered(wext, 1) }
+            v = core.we-bordered(wext.h)
+            (v != 0) -> { core.we-set-bordered(wext.h, 0) }
+            (v == 0) -> { core.we-set-bordered(wext.h, 1) }
         }
         ; o：不透明度 100/75/50/25
         (k == 111) -> {
-            v = we-opacity(wext)
-            (v == 100) -> { we-set-opacity(wext, 75) }
-            (v == 75) -> { we-set-opacity(wext, 50) }
-            (v == 50) -> { we-set-opacity(wext, 25) }
-            (v == 25) -> { we-set-opacity(wext, 100) }
+            v = core.we-opacity(wext.h)
+            (v == 100) -> { core.we-set-opacity(wext.h, 75) }
+            (v == 75) -> { core.we-set-opacity(wext.h, 50) }
+            (v == 50) -> { core.we-set-opacity(wext.h, 25) }
+            (v == 25) -> { core.we-set-opacity(wext.h, 100) }
         }
         ; = / -：窗口尺寸
         (k == 61) -> {
-            w0 = we-w(wext)
-            h0 = we-h(wext)
-            (w0 < 1600) -> { w0 = cs-add(w0, 80) }
-            (h0 < 1200) -> { h0 = cs-add(h0, 60) }
-            we-set-size(wext, w0, h0)
+            w0 = core.we-w(wext.h)
+            h0 = core.we-h(wext.h)
+            (w0 < 1600) -> { w0 = no-scene.cs-add(w0, 80) }
+            (h0 < 1200) -> { h0 = no-scene.cs-add(h0, 60) }
+            core.we-set-size(wext.h, w0, h0)
         }
         (k == 45) -> {
-            w0 = we-w(wext)
-            h0 = we-h(wext)
-            (w0 > 320) -> { w0 = cs-sub(w0, 80) }
-            (h0 > 240) -> { h0 = cs-sub(h0, 60) }
-            we-set-size(wext, w0, h0)
+            w0 = core.we-w(wext.h)
+            h0 = core.we-h(wext.h)
+            (w0 > 320) -> { w0 = no-scene.cs-sub(w0, 80) }
+            (h0 > 240) -> { h0 = no-scene.cs-sub(h0, 60) }
+            core.we-set-size(wext.h, w0, h0)
         }
         ; m：总开关（关掉后面板不再接管真窗口）
         (k == 109) -> {
-            v = we-on(wext)
-            (v != 0) -> { we-set-on(wext, 0) }
-            (v == 0) -> { we-set-on(wext, 1) }
+            v = core.we-on(wext.h)
+            (v != 0) -> { core.we-set-on(wext.h, 0) }
+            (v == 0) -> { core.we-set-on(wext.h, 1) }
         }
-        rt-keys = cs-inc(rt-keys)
+        rt-keys = no-scene.cs-inc(rt-keys)
     }
 
-    (app-quit()) -> { ** }
-    (app-should-quit()) -> { ** }
+    (app.app-quit()) -> { ** }
+    (app.app-should-quit()) -> { ** }
 
     ; ---- 布局 -> 摊平 -> 上屏（app-frame 内部先 apply-all）----
-    cs-layout(root, 0, 0, app-win-wf(), app-win-hf())
-    cs-clear()
-    cs-paint(root)
-    sc = cs-scene-count()
+    no-scene.cs-layout(root, 0, 0, app.app-win-wf(), app.app-win-hf())
+    no-scene.cs-clear()
+    no-scene.cs-paint(root)
+    sc = no-scene.cs-scene-count()
 
-    app-frame()
-    app-delay(16)
+    app.app-frame()
+    app.app-delay(16)
 
     ; ---- 读回真窗口状态（apply 之后）----
-    lt = app-window-title()
-    lw, lh = app-window-size()
-    lf = app-window-flags()
+    lt = app.app-window-title()
+    lw, lh = app.app-window-size()
+    lf = app.app-window-flags()
     lres = 0
     ((lf & APP-WF-RESIZABLE) != 0) -> { lres = 1 }
     lfs = 0
@@ -155,18 +155,18 @@ cmp-add-child(root, hint)
     lbrd = 1
     ((lf & APP-WF-BORDERLESS) != 0) -> { lbrd = 0 }
 
-    wv = we-on(wext)
-    (wv != 0) -> { rt-applied = cs-inc(rt-applied) }
-    pv = we-opacity(wext)
-    pt = we-title(wext)
-    pw = we-w(wext)
-    ph = we-h(wext)
+    wv = core.we-on(wext.h)
+    (wv != 0) -> { rt-applied = no-scene.cs-inc(rt-applied) }
+    pv = core.we-opacity(wext.h)
+    pt = core.we-title(wext.h)
+    pw = core.we-w(wext.h)
+    ph = core.we-h(wext.h)
 
-    cmp-set-text(stat, 'live title={lt} size={lw}x{lh}')
-    cmp-set-text(stat2, 'live flags resizable={lres} fullscreen={lfs} top={ltop} bordered={lbrd}')
-    cmp-set-text(stat3, 'panel on={wv} opacity={pv} title={pt} size={pw}x{ph}')
+    stat.set-text('live title={lt} size={lw}x{lh}')
+    stat2.set-text('live flags resizable={lres} fullscreen={lfs} top={ltop} bordered={lbrd}')
+    stat3.set-text('panel on={wv} opacity={pv} title={pt} size={pw}x{ph}')
 
-    rt-frames = cs-inc(rt-frames)
+    rt-frames = no-scene.cs-inc(rt-frames)
     (RT-MAX-FRAMES > 0) -> {
         (rt-frames >= RT-MAX-FRAMES) -> { ** }
     }
@@ -176,25 +176,25 @@ cmp-add-child(root, hint)
 ; 收尾自检：on=1 时真窗口状态必须与面板一致（必须在 app-shutdown 之前，
 ; 否则 SDL 窗口已销毁，读回无意义）
 ; ============================================================================
-we-set-on(wext, 1)
-we-set-title(wext, 'final check')
-we-set-resizable(wext, 0)
-we-set-opacity(wext, 75)
-we-set-size(wext, 800, 600)
-app-window-apply(wext)
+core.we-set-on(wext.h, 1)
+core.we-set-title(wext.h, 'final check')
+core.we-set-resizable(wext.h, 0)
+core.we-set-opacity(wext.h, 75)
+core.we-set-size(wext.h, 800, 600)
+app.app-window-apply(wext.h)
 
-ft = app-window-title()
-fw, fh = app-window-size()
-ff = app-window-flags()
+ft = app.app-window-title()
+fw, fh = app.app-window-size()
+ff = app.app-window-flags()
 
 c1 = ft == 'final check'
 c2 = fw == 800
 c3 = fh == 600
 c4 = (ff & APP-WF-RESIZABLE) == 0
-c5 = we-title(wext) == 'final check'
-c6 = we-w(wext) == 800
-c7 = we-h(wext) == 600
-c8 = we-opacity(wext) == 75
+c5 = core.we-title(wext.h) == 'final check'
+c6 = core.we-w(wext.h) == 800
+c7 = core.we-h(wext.h) == 600
+c8 = core.we-opacity(wext.h) == 75
 
 fr = rt-frames
 kk = rt-keys
@@ -205,6 +205,6 @@ print('bye frames={fr} keys={kk} applied={ap} live={ft} {fw}x{fh} res={c4}')
 (c1 && c2 && c3 && c4 && c5 && c6 && c7 && c8) -> { print('win-ext live OK') }
 (!(c1 && c2 && c3 && c4 && c5 && c6 && c7 && c8)) -> { print('FAIL: live mismatch') }
 
-app-shutdown()
+app.app-shutdown()
 }
 (ok != 0) -> { print('app-init failed: {ok}') }

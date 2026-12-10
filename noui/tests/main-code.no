@@ -1,7 +1,7 @@
 ; ============================================================================
 ; noui 窗口 demo：代码 / 主题（阶段 48）—— highlighter / theme
 ;
-; 流水线：app-init -> cmp-highlighter / cmp-theme
+; 流水线：app-init -> no-highlighter / no-theme
 ;   -> 鼠标：点代码块循环缩进（4 -> 2 -> 8 -> 4）；点主题卡切亮 / 暗模式
 ;   -> 键盘：c = 缩进循环；m = 切模式；d = 密度循环（0 -> 1 -> 2 -> 0）；
 ;     q / Esc 退出
@@ -36,53 +36,53 @@ g-th-h = 0
 ; ============================================================================
 ; 初始化
 ; ============================================================================
-ok = app-init('noui code')
+ok = app.app-init('noui code')
 (ok == 0) -> {
 
-root = app-root()
+root = app.app-root()
 
-title = cmp-label('noui 阶段48: highlighter / theme')
-hint = cmp-label('click code=tab cycle, theme=mode; c/m/d keys; q quit')
-stat = cmp-label('')
-stat2 = cmp-label('')
+title = label.new-label('noui 阶段48: highlighter / theme')
+hint = label.new-label('click code=tab cycle, theme=mode; c/m/d keys; q quit')
+stat = label.new-label('')
+stat2 = label.new-label('')
 
-hc = cmp-highlighter('let x = 1\nfn add(a i64) (r i64) {\n\tr = a + x ; add\n}')
-hl-set-lang(hc, 'nolang')
-th = cmp-theme()
-th-set-name(th, 'midnight')
+hc = highlighter.new-highlighter('let x = 1\nfn add(a i64) (r i64) {\n\tr = a + x ; add\n}')
+core.hl-set-lang(hc.h, 'nolang')
+th = theme.new-theme()
+core.th-set-name(th.h, 'midnight')
 
-cmp-add-child(root, title)
-cmp-add-child(root, hc)
-cmp-add-child(root, th)
-cmp-add-child(root, stat)
-cmp-add-child(root, hint)
+core.no-add-child(root, title.h)
+core.no-add-child(root, hc.h)
+core.no-add-child(root, th.h)
+core.no-add-child(root, stat.h)
+core.no-add-child(root, hint.h)
 
 ; ============================================================================
 ; 主循环
 ; ============================================================================
 !! {
-    t, mx, my = app-poll()
+    t, mx, my = app.app-poll()
 
-    (t == 3) -> { app-hover(root, fx(mx), fx(my)) }
+    (t == 3) -> { app.app-hover(root, app.fx(mx), app.fx(my)) }
 
     ; ---- 左键 ----
     (t == 2) -> {
-        px = fx(mx)
-        py = fx(my)
-        hit = cs-hit(root, px, py)
+        px = app.fx(mx)
+        py = app.fx(my)
+        hit = no-scene.cs-hit(root, px, py)
 
-        (hit == hc) -> {
-            tb = hl-tab(hc)
-            (tb == 4) -> { hl-set-tab(hc, 2) }
-            (tb == 2) -> { hl-set-tab(hc, 8) }
-            (tb == 8) -> { hl-set-tab(hc, 4) }
+        (hit == hc.h) -> {
+            tb = core.hl-tab(hc.h)
+            (tb == 4) -> { core.hl-set-tab(hc.h, 2) }
+            (tb == 2) -> { core.hl-set-tab(hc.h, 8) }
+            (tb == 8) -> { core.hl-set-tab(hc.h, 4) }
         }
-        (hit == th) -> {
-            m = th-mode(th)
-            (m == 0) -> { th-set-mode(th, 1) }
-            (m == 1) -> { th-set-mode(th, 0) }
+        (hit == th.h) -> {
+            m = core.th-mode(th.h)
+            (m == 0) -> { core.th-set-mode(th.h, 1) }
+            (m == 1) -> { core.th-set-mode(th.h, 0) }
         }
-        rt-clicks = cs-inc(rt-clicks)
+        rt-clicks = no-scene.cs-inc(rt-clicks)
     }
 
     ; ---- 键盘 ----
@@ -94,71 +94,71 @@ cmp-add-child(root, hint)
 
         ; c：缩进循环
         (k == 99) -> {
-            tb = hl-tab(hc)
-            (tb == 4) -> { hl-set-tab(hc, 2) }
-            (tb == 2) -> { hl-set-tab(hc, 8) }
-            (tb == 8) -> { hl-set-tab(hc, 4) }
+            tb = core.hl-tab(hc.h)
+            (tb == 4) -> { core.hl-set-tab(hc.h, 2) }
+            (tb == 2) -> { core.hl-set-tab(hc.h, 8) }
+            (tb == 8) -> { core.hl-set-tab(hc.h, 4) }
         }
         ; m：切亮 / 暗
         (k == 109) -> {
-            m = th-mode(th)
-            (m == 0) -> { th-set-mode(th, 1) }
-            (m == 1) -> { th-set-mode(th, 0) }
+            m = core.th-mode(th.h)
+            (m == 0) -> { core.th-set-mode(th.h, 1) }
+            (m == 1) -> { core.th-set-mode(th.h, 0) }
         }
         ; d：密度循环
         (k == 100) -> {
-            dn = th-density(th)
-            (dn == 0) -> { th-set-density(th, 1) }
-            (dn == 1) -> { th-set-density(th, 2) }
-            (dn == 2) -> { th-set-density(th, 0) }
+            dn = core.th-density(th.h)
+            (dn == 0) -> { core.th-set-density(th.h, 1) }
+            (dn == 1) -> { core.th-set-density(th.h, 2) }
+            (dn == 2) -> { core.th-set-density(th.h, 0) }
         }
-        rt-keys = cs-inc(rt-keys)
+        rt-keys = no-scene.cs-inc(rt-keys)
     }
 
-    (app-quit()) -> { ** }
-    (app-should-quit()) -> { ** }
+    (app.app-quit()) -> { ** }
+    (app.app-should-quit()) -> { ** }
 
     ; ---- 状态 -> 组件 ----
-    nl = hl-lines(hc)
-    ml = hl-max-len(hc)
-    tb = hl-tab(hc)
-    lg = hl-lang(hc)
-    nm = th-name(th)
-    mm = th-mode-name(th)
-    dn = th-density(th)
-    sw = th-swatch(th)
-    cmp-set-text(stat, 'code lines={nl} max={ml} tab={tb} lang="{lg}"')
-    cmp-set-text(stat2, 'theme "{nm}" mode={mm} density={dn} sw={sw}')
+    nl = core.hl-lines(hc.h)
+    ml = core.hl-max-len(hc.h)
+    tb = core.hl-tab(hc.h)
+    lg = core.hl-lang(hc.h)
+    nm = core.th-name(th.h)
+    mm = core.th-mode-name(th.h)
+    dn = core.th-density(th.h)
+    sw = core.th-swatch(th.h)
+    stat.set-text('code lines={nl} max={ml} tab={tb} lang="{lg}"')
+    stat2.set-text('theme "{nm}" mode={mm} density={dn} sw={sw}')
 
     ; ---- 布局 -> 摊平 -> 上屏 ----
-    cs-layout(root, 0, 0, app-win-wf(), app-win-hf())
-    cs-clear()
-    cs-paint(root)
-    sc = cs-scene-count()
+    no-scene.cs-layout(root, 0, 0, app.app-win-wf(), app.app-win-hf())
+    no-scene.cs-clear()
+    no-scene.cs-paint(root)
+    sc = no-scene.cs-scene-count()
 
-    g-hc-x, g-hc-y, g-hc-w, g-hc-h = cs-rect(hc)
-    g-th-x, g-th-y, g-th-w, g-th-h = cs-rect(th)
+    g-hc-x, g-hc-y, g-hc-w, g-hc-h = no-scene.cs-rect(hc.h)
+    g-th-x, g-th-y, g-th-w, g-th-h = no-scene.cs-rect(th.h)
 
-    app-frame()
-    app-delay(16)
+    app.app-frame()
+    app.app-delay(16)
 
-    rt-frames = cs-inc(rt-frames)
+    rt-frames = no-scene.cs-inc(rt-frames)
     (RT-MAX-FRAMES > 0) -> {
         (rt-frames >= RT-MAX-FRAMES) -> { ** }
     }
 }
 
-app-shutdown()
+app.app-shutdown()
 
 fr = rt-frames
 kk = rt-keys
 ck = rt-clicks
-nl = hl-lines(hc)
-ml = hl-max-len(hc)
-tb = hl-tab(hc)
-nm = th-name(th)
-mm = th-mode-name(th)
-dn = th-density(th)
+nl = core.hl-lines(hc.h)
+ml = core.hl-max-len(hc.h)
+tb = core.hl-tab(hc.h)
+nm = core.th-name(th.h)
+mm = core.th-mode-name(th.h)
+dn = core.th-density(th.h)
 print('bye frames={fr} keys={kk} clicks={ck} lines={nl} max={ml} tab={tb} theme="{nm}" mode={mm} den={dn}')
 (sc > 0) -> { print('code render OK') }
 (sc <= 0) -> { print('FAIL: empty scene') }

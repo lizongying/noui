@@ -1,0 +1,140 @@
+; ============================================================================
+; noui 组件 —— skeleton
+;
+; 从 widgets.no 拆分：struct + new-* 构造器 + 方法式 setter/getter。
+; 引擎函数（no-* / no-*）来自 components/core.no。
+; ============================================================================
+
+# noui/src/components/core
+
+; ---------- struct ----------
+skeleton {
+    h i64
+}
+
+; ---------- new-* 构造器 ----------
+new-skeleton = () (out skeleton) {
+    out.h = core.no-skeleton()
+}
+
+; ---------- 方法式 setter / getter ----------
+; skeleton
+skeleton.set-key = (k i64) {
+    core.no-set-key(.h, k)
+}
+
+skeleton.set-text = (s str) {
+    core.no-set-text(.h, s)
+}
+
+skeleton.set-text2 = (s str) {
+    core.no-set-text2(.h, s)
+}
+
+skeleton.set-color = (c i64) {
+    core.no-set-color(.h, c)
+}
+
+skeleton.set-value = (v i64) {
+    core.no-set-value(.h, v)
+}
+
+skeleton.set-value2 = (v i64) {
+    core.no-set-value2(.h, v)
+}
+
+skeleton.set-lay = (v i64) {
+    core.no-set-lay(.h, v)
+}
+
+skeleton.set-gap = (v i64) {
+    core.no-set-gap(.h, v)
+}
+
+skeleton.set-pad = (v i64) {
+    core.no-set-pad(.h, v)
+}
+
+skeleton.set-sw = (v i64) {
+    core.no-set-sw(.h, v)
+}
+
+skeleton.set-sh = (v i64) {
+    core.no-set-sh(.h, v)
+}
+
+skeleton.set-align = (v i64) {
+    core.no-set-align(.h, v)
+}
+
+skeleton.set-var = (v i64) {
+    core.no-set-var(.h, v)
+}
+
+skeleton.set-anchor = (k i64) {
+    core.no-set-anchor(.h, k)
+}
+
+skeleton.set-scroll-max = (v i64) {
+    core.no-set-scroll-max(.h, v)
+}
+
+skeleton.set-scroll-content = (v i64) {
+    core.no-set-scroll-content(.h, v)
+}
+
+skeleton.set-scroll-start = (v i64) {
+    core.no-set-scroll-start(.h, v)
+}
+
+skeleton.set-bounds = (x i64, y i64, w i64, ht i64) {
+    core.no-set-bounds(.h, x, y, w, ht)
+}
+
+skeleton.flag-set = (bit i64) {
+    core.no-flag-set(.h, bit)
+}
+
+skeleton.flag-clear = (bit i64) {
+    core.no-flag-clear(.h, bit)
+}
+
+skeleton.drop-zone = (on i64) {
+    core.no-drop-zone(.h, on)
+}
+
+skeleton.kind = () (k i64) {
+    k = core.no-kind(.h)
+}
+
+skeleton.text = () (s str) {
+    s = core.no-text(.h)
+}
+
+skeleton.text2 = () (s str) {
+    s = core.no-text2(.h)
+}
+
+skeleton.color = () (c i64) {
+    c = core.no-color(.h)
+}
+
+skeleton.value = () (v i64) {
+    v = core.no-value(.h)
+}
+
+skeleton.value2 = () (v i64) {
+    v = core.no-value2(.h)
+}
+
+skeleton.child-count = () (n i64) {
+    n = core.no-children(.h)
+}
+
+skeleton.is-drop = () (yes bool) {
+    yes = core.no-is-drop(.h)
+}
+
+skeleton.valid = () (ok bool) {
+    ok = core.no-valid(.h)
+}

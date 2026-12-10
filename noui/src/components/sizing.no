@@ -1,0 +1,140 @@
+; ============================================================================
+; noui 组件 —— sizing
+;
+; 从 widgets.no 拆分：struct + new-* 构造器 + 方法式 setter/getter。
+; 引擎函数（no-* / no-*）来自 components/core.no。
+; ============================================================================
+
+# noui/src/components/core
+
+; ---------- struct ----------
+sizing {
+    h i64
+}
+
+; ---------- new-* 构造器 ----------
+new-sizing = () (out sizing) {
+    out.h = core.no-sizing()
+}
+
+; ---------- 方法式 setter / getter ----------
+; sizing
+sizing.set-key = (k i64) {
+    core.no-set-key(.h, k)
+}
+
+sizing.set-text = (s str) {
+    core.no-set-text(.h, s)
+}
+
+sizing.set-text2 = (s str) {
+    core.no-set-text2(.h, s)
+}
+
+sizing.set-color = (c i64) {
+    core.no-set-color(.h, c)
+}
+
+sizing.set-value = (v i64) {
+    core.no-set-value(.h, v)
+}
+
+sizing.set-value2 = (v i64) {
+    core.no-set-value2(.h, v)
+}
+
+sizing.set-lay = (v i64) {
+    core.no-set-lay(.h, v)
+}
+
+sizing.set-gap = (v i64) {
+    core.no-set-gap(.h, v)
+}
+
+sizing.set-pad = (v i64) {
+    core.no-set-pad(.h, v)
+}
+
+sizing.set-sw = (v i64) {
+    core.no-set-sw(.h, v)
+}
+
+sizing.set-sh = (v i64) {
+    core.no-set-sh(.h, v)
+}
+
+sizing.set-align = (v i64) {
+    core.no-set-align(.h, v)
+}
+
+sizing.set-var = (v i64) {
+    core.no-set-var(.h, v)
+}
+
+sizing.set-anchor = (k i64) {
+    core.no-set-anchor(.h, k)
+}
+
+sizing.set-scroll-max = (v i64) {
+    core.no-set-scroll-max(.h, v)
+}
+
+sizing.set-scroll-content = (v i64) {
+    core.no-set-scroll-content(.h, v)
+}
+
+sizing.set-scroll-start = (v i64) {
+    core.no-set-scroll-start(.h, v)
+}
+
+sizing.set-bounds = (x i64, y i64, w i64, ht i64) {
+    core.no-set-bounds(.h, x, y, w, ht)
+}
+
+sizing.flag-set = (bit i64) {
+    core.no-flag-set(.h, bit)
+}
+
+sizing.flag-clear = (bit i64) {
+    core.no-flag-clear(.h, bit)
+}
+
+sizing.drop-zone = (on i64) {
+    core.no-drop-zone(.h, on)
+}
+
+sizing.kind = () (k i64) {
+    k = core.no-kind(.h)
+}
+
+sizing.text = () (s str) {
+    s = core.no-text(.h)
+}
+
+sizing.text2 = () (s str) {
+    s = core.no-text2(.h)
+}
+
+sizing.color = () (c i64) {
+    c = core.no-color(.h)
+}
+
+sizing.value = () (v i64) {
+    v = core.no-value(.h)
+}
+
+sizing.value2 = () (v i64) {
+    v = core.no-value2(.h)
+}
+
+sizing.child-count = () (n i64) {
+    n = core.no-children(.h)
+}
+
+sizing.is-drop = () (yes bool) {
+    yes = core.no-is-drop(.h)
+}
+
+sizing.valid = () (ok bool) {
+    ok = core.no-valid(.h)
+}

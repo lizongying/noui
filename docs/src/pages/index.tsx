@@ -6,6 +6,7 @@ import Layout from '@theme/Layout';
 import Heading from '@theme/Heading';
 import HomepageFeatures from '@site/src/components/HomepageFeatures';
 import ComponentGallery from '@site/src/components/ComponentGallery';
+import { useUI } from '@site/src/i18n/ui';
 import styles from './index.module.css';
 
 const INSTALL = `curl -fsSL https://raw.githubusercontent.com/lizongying/nolang/main/install.sh | sh
@@ -20,28 +21,29 @@ const USAGE = `# noui/src/my-view.no
 # noui 包作为 Nolang 依赖导入后使用
 # no add noui:v0.1.10@github.com/lizongying/noui
 
-btn = cmp-button('点击我')
-cmp-set-color(btn, 0x4A90E2FF)
-cmp-set-lay(btn, LAY-ROW)
+btn = no-button('__CLICK_ME__')
+no-set-color(btn, 0x4A90E2FF)
+no-set-lay(btn, LAY-ROW)
 
-root = cmp-root()
-cmp-add-child(root, btn)`;
+root = no-root()
+no-add-child(root, btn)`;
 
 function HomepageHeader() {
   const { siteConfig } = useDocusaurusContext();
+  const ui = useUI();
   return (
     <header className={clsx('hero hero--primary', styles.heroBanner)}>
       <div className="container">
         <Heading as="h1" className="hero__title">
           {siteConfig.title}
         </Heading>
-        <p className="hero__subtitle">{siteConfig.tagline}</p>
+        <p className="hero__subtitle">{ui.heroDesc}</p>
         <div className={styles.buttons}>
           <Link className="button button--secondary button--lg" to="/docs/intro">
-            快速开始 · 5 分钟 ⏱️
+            {ui.quickStart}
           </Link>
           <Link className={clsx('button button--outline button--lg', styles.secondaryBtn)} to="/demo">
-            WASM 在线演示 🖥️
+            {ui.wasmDemo}
           </Link>
         </div>
       </div>
@@ -73,31 +75,32 @@ function CodeBlock({ title, code }: { title: string; code: string }) {
 
 export default function Home(): ReactNode {
   const { siteConfig } = useDocusaurusContext();
+  const ui = useUI();
   return (
     <Layout
-      title={`${siteConfig.title} — ${siteConfig.tagline}`}
-      description="noui：用 Nolang 重写 GPUI 精神内核的声明式 UI 框架，86 个组件、SDL3 双渲染后端、WASM 在线演示。">
+      title={siteConfig.title}
+      description={ui.heroDesc}>
       <HomepageHeader />
       <main>
         <HomepageFeatures />
 
         <section className={clsx('container', styles.section)}>
-          <SectionTitle id="install" title="安装" subtitle="安装 Nolang 编译器与系统依赖，构建 C shim 后即可运行。" />
+          <SectionTitle id="install" title={ui.installTitle} subtitle={ui.installSubtitle} />
           <div className={styles.row}>
             <CodeBlock title="Shell" code={INSTALL} />
-            <CodeBlock title="Nolang · 第一个组件树" code={USAGE} />
+            <CodeBlock title={ui.usageCodeTitle} code={USAGE.replace('__CLICK_ME__', ui.clickMe)} />
           </div>
         </section>
 
         <section className={clsx('container', styles.section)}>
           <SectionTitle
             id="components"
-            title="组件画廊"
-            subtitle="全部 86 个组件，点击卡片查看构造函数与调用代码；完整 API 见组件目录。"
+            title={ui.galleryTitle}
+            subtitle={ui.gallerySubtitle}
           />
           <ComponentGallery />
           <div className={styles.more}>
-            <Link to="/docs/components/catalog">查看完整组件目录 →</Link>
+            <Link to="/docs/components/catalog">{ui.viewCatalog}</Link>
           </div>
         </section>
       </main>

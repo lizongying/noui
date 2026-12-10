@@ -1,0 +1,140 @@
+; ============================================================================
+; noui 组件 —— native-menu
+;
+; 从 widgets.no 拆分：struct + new-* 构造器 + 方法式 setter/getter。
+; 引擎函数（no-* / no-*）来自 components/core.no。
+; ============================================================================
+
+# noui/src/components/core
+
+; ---------- struct ----------
+native-menu {
+    h i64
+}
+
+; ---------- new-* 构造器 ----------
+new-native-menu = () (out native-menu) {
+    out.h = core.no-native-menu()
+}
+
+; ---------- 方法式 setter / getter ----------
+; native-menu
+native-menu.set-key = (k i64) {
+    core.no-set-key(.h, k)
+}
+
+native-menu.set-text = (s str) {
+    core.no-set-text(.h, s)
+}
+
+native-menu.set-text2 = (s str) {
+    core.no-set-text2(.h, s)
+}
+
+native-menu.set-color = (c i64) {
+    core.no-set-color(.h, c)
+}
+
+native-menu.set-value = (v i64) {
+    core.no-set-value(.h, v)
+}
+
+native-menu.set-value2 = (v i64) {
+    core.no-set-value2(.h, v)
+}
+
+native-menu.set-lay = (v i64) {
+    core.no-set-lay(.h, v)
+}
+
+native-menu.set-gap = (v i64) {
+    core.no-set-gap(.h, v)
+}
+
+native-menu.set-pad = (v i64) {
+    core.no-set-pad(.h, v)
+}
+
+native-menu.set-sw = (v i64) {
+    core.no-set-sw(.h, v)
+}
+
+native-menu.set-sh = (v i64) {
+    core.no-set-sh(.h, v)
+}
+
+native-menu.set-align = (v i64) {
+    core.no-set-align(.h, v)
+}
+
+native-menu.set-var = (v i64) {
+    core.no-set-var(.h, v)
+}
+
+native-menu.set-anchor = (k i64) {
+    core.no-set-anchor(.h, k)
+}
+
+native-menu.set-scroll-max = (v i64) {
+    core.no-set-scroll-max(.h, v)
+}
+
+native-menu.set-scroll-content = (v i64) {
+    core.no-set-scroll-content(.h, v)
+}
+
+native-menu.set-scroll-start = (v i64) {
+    core.no-set-scroll-start(.h, v)
+}
+
+native-menu.set-bounds = (x i64, y i64, w i64, ht i64) {
+    core.no-set-bounds(.h, x, y, w, ht)
+}
+
+native-menu.flag-set = (bit i64) {
+    core.no-flag-set(.h, bit)
+}
+
+native-menu.flag-clear = (bit i64) {
+    core.no-flag-clear(.h, bit)
+}
+
+native-menu.drop-zone = (on i64) {
+    core.no-drop-zone(.h, on)
+}
+
+native-menu.kind = () (k i64) {
+    k = core.no-kind(.h)
+}
+
+native-menu.text = () (s str) {
+    s = core.no-text(.h)
+}
+
+native-menu.text2 = () (s str) {
+    s = core.no-text2(.h)
+}
+
+native-menu.color = () (c i64) {
+    c = core.no-color(.h)
+}
+
+native-menu.value = () (v i64) {
+    v = core.no-value(.h)
+}
+
+native-menu.value2 = () (v i64) {
+    v = core.no-value2(.h)
+}
+
+native-menu.child-count = () (n i64) {
+    n = core.no-children(.h)
+}
+
+native-menu.is-drop = () (yes bool) {
+    yes = core.no-is-drop(.h)
+}
+
+native-menu.valid = () (ok bool) {
+    ok = core.no-valid(.h)
+}

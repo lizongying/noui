@@ -1,0 +1,236 @@
+; ============================================================================
+; noui 输入族测试（阶段 47）—— src/components.no + src/no-scene.no
+;
+; 缺口：组件目录第 25 行给 C-COLOR-PICKER 承诺「rgba, hue」、第 26 行给
+; C-DATE-PICKER 承诺「year, month, day」，但命令式侧两者都只有一个构造函数 ——
+; 通道 / hue / 年月日都没有 API，渲染还落在通用 `rect + text` 兜底里。
+; 阶段 47 补：
+;   - color-picker：NO-COLOR = 0xRRGGBBAA，NO-VALUE = hue（0..360）；
+;     cp-color / cp-red / cp-green / cp-blue / cp-alpha + 四个 cp-set-*
+;     + cp-hue / cp-set-hue（HSV 正算，S=191/255、V=235/255）
+;     + cp-hue-of（RGB 反算）+ cp-hex（「#RRGGBB」）
+;     + cs-paint-color-picker（色板 + hex + hue 数字）。
+;   - date-picker：NO-VALUE = 年，VALUE2 = 月（1..12），VALUE3 = 日；
+;     dp-year / dp-month / dp-day + 四个 dp-set-* + dp-set-date
+;     + dp-leap / dp-days（夹日）+ dp-label（「YYYY-MM-DD」）
+;     + cs-paint-date-picker（字段底 + 日期文案）。
+;
+; 运行：cd noui && ../bin/no build -cc ./ccwrap.sh -o dist/no-picker tests/no-picker.no
+;       ./dist/no-picker
+; ============================================================================
+# noui/src/no-scene
+# noui/src/components/root
+
+no-scene.cs-theme-init()
+
+cs-has-text = (t str) (yes bool) {
+    yes = false
+    n = no-scene.cs-scene-count()
+    i = 0
+    !! {
+        (i >= n) -> { ** }
+        (yes) -> { ** }
+        (no-scene.cs-scene-t(i) == t) -> { yes = true }
+        i = no-scene.cs-inc(i)
+    }
+    yes = yes
+}
+
+cs-text-color-at = (t str, x i64, y i64) (c i64) {
+    c = -1
+    n = no-scene.cs-scene-count()
+    i = 0
+    !! {
+        (i >= n) -> { ** }
+        (c >= 0) -> { ** }
+        ((no-scene.cs-scene-kind(i) == CS-TEXT) && (no-scene.cs-scene-t(i) == t) && (no-scene.cs-scene-x(i) == x) && (no-scene.cs-scene-y(i) == y)) -> { c = no-scene.cs-scene-c(i) }
+        i = no-scene.cs-inc(i)
+    }
+    c = c
+}
+
+cs-rect-color-at = (x i64, y i64, w i64, ht i64) (c i64) {
+    c = -1
+    n = no-scene.cs-scene-count()
+    i = 0
+    !! {
+        (i >= n) -> { ** }
+        (c >= 0) -> { ** }
+        ((no-scene.cs-scene-kind(i) == CS-RECT) && (no-scene.cs-scene-x(i) == x) && (no-scene.cs-scene-y(i) == y) && (no-scene.cs-scene-w(i) == w) && (no-scene.cs-scene-h(i) == ht)) -> { c = no-scene.cs-scene-c(i) }
+        i = no-scene.cs-inc(i)
+    }
+    c = c
+}
+
+; ============================================================================
+; 1. color-picker：构造默认（0x4A90E2FF / hue 213）
+; ============================================================================
+CP = color-picker.new-color-picker()
+t1 = core.no-kind(CP.h) == C-COLOR-PICKER
+t2 = core.cp-color(CP.h) == 0x4A90E2FF
+t3 = core.cp-red(CP.h) == 74 && core.cp-green(CP.h) == 144 && core.cp-blue(CP.h) == 226 && core.cp-alpha(CP.h) == 255
+t4 = core.cp-hue(CP.h) == 213
+t5 = core.cp-hex(CP.h) == '#4A90E2'
+
+; ============================================================================
+; 2. color-picker：hue 正算 RGB（固定 S / V）
+; ============================================================================
+core.cp-set-hue(CP.h, 0)
+t6 = core.cp-color(CP.h) == 0xEB3B3BFF && core.cp-hue(CP.h) == 0 && core.cp-hex(CP.h) == '#EB3B3B'
+core.cp-set-hue(CP.h, 120)
+t7 = core.cp-color(CP.h) == 0x3BEB3BFF && core.cp-hue(CP.h) == 120 && core.cp-hex(CP.h) == '#3BEB3B'
+core.cp-set-hue(CP.h, 240)
+t8 = core.cp-color(CP.h) == 0x3B3BEBFF && core.cp-hue(CP.h) == 240 && core.cp-hex(CP.h) == '#3B3BEB'
+core.cp-set-hue(CP.h, 360)
+t9 = core.cp-hue(CP.h) == 360 && core.cp-color(CP.h) == 0xEB3B3BFF
+core.cp-set-hue(CP.h, 999)
+t10 = core.cp-hue(CP.h) == 360
+core.cp-set-hue(CP.h, -5)
+t11 = core.cp-hue(CP.h) == 0
+
+; ============================================================================
+; 3. color-picker：整色写入 → 反算 hue
+; ============================================================================
+core.cp-set-color(CP.h, 0xFF0000FF)
+t12 = core.cp-hue(CP.h) == 0 && core.cp-red(CP.h) == 255 && core.cp-green(CP.h) == 0
+core.cp-set-color(CP.h, 0x00FF00FF)
+t13 = core.cp-hue(CP.h) == 120
+core.cp-set-color(CP.h, 0x0000FFFF)
+t14 = core.cp-hue(CP.h) == 240
+core.cp-set-color(CP.h, 0x808080FF)
+t15 = core.cp-hue(CP.h) == 0 && core.cp-red(CP.h) == 128
+core.cp-set-color(CP.h, 0xFFFF00FF)
+t16 = core.cp-hue(CP.h) == 60
+core.cp-set-color(CP.h, 0x00FFFFFF)
+t17 = core.cp-hue(CP.h) == 180
+core.cp-set-color(CP.h, 0xFF00FFFF)
+t18 = core.cp-hue(CP.h) == 300
+
+; ============================================================================
+; 4. color-picker：单通道写入（重算 hue）
+; ============================================================================
+core.cp-set-color(CP.h, 0x4A90E2FF)
+core.cp-set-red(CP.h, 10)
+t19 = core.cp-color(CP.h) == 0x0A90E2FF && core.cp-hue(CP.h) == 203
+core.cp-set-color(CP.h, 0x4A90E2FF)
+core.cp-set-green(CP.h, 10)
+t20 = core.cp-color(CP.h) == 0x4A0AE2FF && core.cp-hue(CP.h) == 257
+core.cp-set-color(CP.h, 0x4A90E2FF)
+core.cp-set-blue(CP.h, 10)
+t21 = core.cp-color(CP.h) == 0x4A900AFF && core.cp-hue(CP.h) == 92
+core.cp-set-alpha(CP.h, 128)
+t22 = core.cp-color(CP.h) == 0x4A900A80 && core.cp-alpha(CP.h) == 128
+core.cp-set-red(CP.h, 999)
+t23 = core.cp-red(CP.h) == 255
+core.cp-set-green(CP.h, -1)
+t24 = core.cp-green(CP.h) == 0
+
+; ============================================================================
+; 5. color-picker：disabled 写无效 + 几何常量
+; ============================================================================
+core.cp-set-color(CP.h, 0x4A90E2FF)
+CP.flag-set(F-DISABLED)
+core.cp-set-hue(CP.h, 0)
+core.cp-set-color(CP.h, 0xFF0000FF)
+core.cp-set-red(CP.h, 1)
+core.cp-set-green(CP.h, 2)
+core.cp-set-blue(CP.h, 3)
+core.cp-set-alpha(CP.h, 4)
+t25 = core.cp-hue(CP.h) == 213 && core.cp-color(CP.h) == 0x4A90E2FF
+CP.flag-clear(F-DISABLED)
+t26 = core.cp-swatch() == 3200 && core.cp-pad() == 1200 && core.cp-gap() == 800
+
+; ============================================================================
+; 6. color-picker 测算：内边距*2 + 色板 + 间隙 + 「#RRGGBB」+ 间隙 + hue 数字
+; ============================================================================
+core.cp-set-color(CP.h, 0x4A90E2FF)
+core.cp-set-hue(CP.h, 213)
+cw1, ch1 = no-scene.cs-measure(CP.h)
+t27 = cw1 == 15200 && ch1 == 4000
+core.cp-set-hue(CP.h, 1000)
+t28 = core.cp-hue(CP.h) == 360
+core.cp-set-color(CP.h, 0x4A90E2FF)
+
+; ============================================================================
+; 7. color-picker 渲染
+; ============================================================================
+root-box = root.new-root()
+core.no-add-child(root-box.h, CP.h)
+no-scene.cs-clear()
+no-scene.cs-layout(root-box.h, 0, 0, 40000, 20000)
+no-scene.cs-paint(root-box.h)
+cx, cy, cw, ch = no-scene.cs-rect(CP.h)
+t29 = cs-rect-color-at(no-scene.cs-add(cx, 1200), no-scene.cs-add(cy, 400), 3200, 3200) == 0x4A90E2FF
+t30 = cs-text-color-at('#4A90E2', no-scene.cs-add(cx, 5200), no-scene.cs-add(cy, 800)) == no-scene.cs-theme(CS-TH-FG)
+t31 = cs-text-color-at('213', no-scene.cs-add(cx, 11600), no-scene.cs-add(cy, 800)) == no-scene.cs-theme(CS-TH-MUTED)
+
+; ============================================================================
+; 8. date-picker：构造默认 2026-01-01
+; ============================================================================
+d = date-picker.new-date-picker()
+t32 = core.no-kind(d.h) == C-DATE-PICKER
+t33 = core.dp-year(d.h) == 2026 && core.dp-month(d.h) == 1 && core.dp-day(d.h) == 1
+t34 = core.dp-label(d.h) == '2026-01-01'
+
+; ============================================================================
+; 9. date-picker：闰年 / 当月天数
+; ============================================================================
+t35 = core.dp-leap(2000) == 1 && core.dp-leap(1900) == 0 && core.dp-leap(2024) == 1 && core.dp-leap(2023) == 0
+core.dp-set-date(d.h, 2026, 4, 1)
+t36 = core.dp-days(d.h) == 30
+core.dp-set-month(d.h, 2)
+t37 = core.dp-days(d.h) == 28
+core.dp-set-year(d.h, 2024)
+t38 = core.dp-days(d.h) == 29
+core.dp-set-year(d.h, 2026)
+t39 = core.dp-days(d.h) == 28
+
+; ============================================================================
+; 10. date-picker：写入夹紧
+; ============================================================================
+core.dp-set-date(d.h, 2026, 1, 31)
+core.dp-set-month(d.h, 2)
+t40 = core.dp-label(d.h) == '2026-02-28'
+core.dp-set-date(d.h, 2024, 2, 31)
+t41 = core.dp-label(d.h) == '2024-02-29'
+core.dp-set-date(d.h, 2026, 13, 1)
+t42 = core.dp-month(d.h) == 12
+core.dp-set-month(d.h, 0)
+t43 = core.dp-month(d.h) == 1
+core.dp-set-year(d.h, 0)
+t44 = core.dp-year(d.h) == 1
+core.dp-set-day(d.h, 999)
+t45 = core.dp-day(d.h) == 31
+core.dp-set-date(d.h, 2026, 11, 21)
+t46 = core.dp-label(d.h) == '2026-11-21'
+
+; ============================================================================
+; 11. date-picker：disabled 写无效
+; ============================================================================
+d.flag-set(F-DISABLED)
+core.dp-set-date(d.h, 1999, 5, 5)
+core.dp-set-year(d.h, 1999)
+core.dp-set-month(d.h, 5)
+core.dp-set-day(d.h, 5)
+t47 = core.dp-label(d.h) == '2026-11-21'
+d.flag-clear(F-DISABLED)
+
+; ============================================================================
+; 12. date-picker 测算 / 渲染
+; ============================================================================
+dw1, dh1 = no-scene.cs-measure(d.h)
+t48 = dw1 == 10400 && dh1 == 4000
+core.no-add-child(root-box.h, d.h)
+no-scene.cs-clear()
+no-scene.cs-layout(root-box.h, 0, 0, 40000, 20000)
+no-scene.cs-paint(root-box.h)
+dx, dy, dw, dh = no-scene.cs-rect(d.h)
+t49 = cs-rect-color-at(dx, dy, dw, dh) == no-scene.cs-theme(CS-TH-FIELD)
+t50 = cs-text-color-at('2026-11-21', no-scene.cs-add(dx, 1200), no-scene.cs-add(dy, 800)) == no-scene.cs-theme(CS-TH-FG)
+
+; ============================================================================
+; 汇总
+; ============================================================================
+ok = t1 && t2 && t3 && t4 && t5 && t6 && t7 && t8 && t9 && t10 && t11 && t12 && t13 && t14 && t15 && t16 && t17 && t18 && t19 && t20 && t21 && t22 && t23 && t24 && t25 && t26 && t27 && t28 && t29 && t30 && t31 && t32 && t33 && t34 && t35 && t36 && t37 && t38 && t39 && t40 && t41 && t42 && t43 && t44 && t45 && t46 && t47 && t48 && t49 && t50
+(ok) -> { print('ALL PICKER TESTS PASSED') }
+(!ok) -> { print('SOME TESTS FAILED'); exit(1) }

@@ -1,0 +1,140 @@
+; ============================================================================
+; noui 组件 —— stepper
+;
+; 从 widgets.no 拆分：struct + new-* 构造器 + 方法式 setter/getter。
+; 引擎函数（no-* / no-*）来自 components/core.no。
+; ============================================================================
+
+# noui/src/components/core
+
+; ---------- struct ----------
+stepper {
+    h i64
+}
+
+; ---------- new-* 构造器 ----------
+new-stepper = () (out stepper) {
+    out.h = core.no-stepper()
+}
+
+; ---------- 方法式 setter / getter ----------
+; stepper
+stepper.set-key = (k i64) {
+    core.no-set-key(.h, k)
+}
+
+stepper.set-text = (s str) {
+    core.no-set-text(.h, s)
+}
+
+stepper.set-text2 = (s str) {
+    core.no-set-text2(.h, s)
+}
+
+stepper.set-color = (c i64) {
+    core.no-set-color(.h, c)
+}
+
+stepper.set-value = (v i64) {
+    core.no-set-value(.h, v)
+}
+
+stepper.set-value2 = (v i64) {
+    core.no-set-value2(.h, v)
+}
+
+stepper.set-lay = (v i64) {
+    core.no-set-lay(.h, v)
+}
+
+stepper.set-gap = (v i64) {
+    core.no-set-gap(.h, v)
+}
+
+stepper.set-pad = (v i64) {
+    core.no-set-pad(.h, v)
+}
+
+stepper.set-sw = (v i64) {
+    core.no-set-sw(.h, v)
+}
+
+stepper.set-sh = (v i64) {
+    core.no-set-sh(.h, v)
+}
+
+stepper.set-align = (v i64) {
+    core.no-set-align(.h, v)
+}
+
+stepper.set-var = (v i64) {
+    core.no-set-var(.h, v)
+}
+
+stepper.set-anchor = (k i64) {
+    core.no-set-anchor(.h, k)
+}
+
+stepper.set-scroll-max = (v i64) {
+    core.no-set-scroll-max(.h, v)
+}
+
+stepper.set-scroll-content = (v i64) {
+    core.no-set-scroll-content(.h, v)
+}
+
+stepper.set-scroll-start = (v i64) {
+    core.no-set-scroll-start(.h, v)
+}
+
+stepper.set-bounds = (x i64, y i64, w i64, ht i64) {
+    core.no-set-bounds(.h, x, y, w, ht)
+}
+
+stepper.flag-set = (bit i64) {
+    core.no-flag-set(.h, bit)
+}
+
+stepper.flag-clear = (bit i64) {
+    core.no-flag-clear(.h, bit)
+}
+
+stepper.drop-zone = (on i64) {
+    core.no-drop-zone(.h, on)
+}
+
+stepper.kind = () (k i64) {
+    k = core.no-kind(.h)
+}
+
+stepper.text = () (s str) {
+    s = core.no-text(.h)
+}
+
+stepper.text2 = () (s str) {
+    s = core.no-text2(.h)
+}
+
+stepper.color = () (c i64) {
+    c = core.no-color(.h)
+}
+
+stepper.value = () (v i64) {
+    v = core.no-value(.h)
+}
+
+stepper.value2 = () (v i64) {
+    v = core.no-value2(.h)
+}
+
+stepper.child-count = () (n i64) {
+    n = core.no-children(.h)
+}
+
+stepper.is-drop = () (yes bool) {
+    yes = core.no-is-drop(.h)
+}
+
+stepper.valid = () (ok bool) {
+    ok = core.no-valid(.h)
+}

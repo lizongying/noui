@@ -1,0 +1,140 @@
+; ============================================================================
+; noui 组件 —— checkbox
+;
+; 从 widgets.no 拆分：struct + new-* 构造器 + 方法式 setter/getter。
+; 引擎函数（no-* / no-*）来自 components/core.no。
+; ============================================================================
+
+# noui/src/components/core
+
+; ---------- struct ----------
+checkbox {
+    h i64
+}
+
+; ---------- new-* 构造器 ----------
+new-checkbox = (text str) (out checkbox) {
+    out.h = core.no-checkbox(text)
+}
+
+; ---------- 方法式 setter / getter ----------
+; checkbox
+checkbox.set-key = (k i64) {
+    core.no-set-key(.h, k)
+}
+
+checkbox.set-text = (s str) {
+    core.no-set-text(.h, s)
+}
+
+checkbox.set-text2 = (s str) {
+    core.no-set-text2(.h, s)
+}
+
+checkbox.set-color = (c i64) {
+    core.no-set-color(.h, c)
+}
+
+checkbox.set-value = (v i64) {
+    core.no-set-value(.h, v)
+}
+
+checkbox.set-value2 = (v i64) {
+    core.no-set-value2(.h, v)
+}
+
+checkbox.set-lay = (v i64) {
+    core.no-set-lay(.h, v)
+}
+
+checkbox.set-gap = (v i64) {
+    core.no-set-gap(.h, v)
+}
+
+checkbox.set-pad = (v i64) {
+    core.no-set-pad(.h, v)
+}
+
+checkbox.set-sw = (v i64) {
+    core.no-set-sw(.h, v)
+}
+
+checkbox.set-sh = (v i64) {
+    core.no-set-sh(.h, v)
+}
+
+checkbox.set-align = (v i64) {
+    core.no-set-align(.h, v)
+}
+
+checkbox.set-var = (v i64) {
+    core.no-set-var(.h, v)
+}
+
+checkbox.set-anchor = (k i64) {
+    core.no-set-anchor(.h, k)
+}
+
+checkbox.set-scroll-max = (v i64) {
+    core.no-set-scroll-max(.h, v)
+}
+
+checkbox.set-scroll-content = (v i64) {
+    core.no-set-scroll-content(.h, v)
+}
+
+checkbox.set-scroll-start = (v i64) {
+    core.no-set-scroll-start(.h, v)
+}
+
+checkbox.set-bounds = (x i64, y i64, w i64, ht i64) {
+    core.no-set-bounds(.h, x, y, w, ht)
+}
+
+checkbox.flag-set = (bit i64) {
+    core.no-flag-set(.h, bit)
+}
+
+checkbox.flag-clear = (bit i64) {
+    core.no-flag-clear(.h, bit)
+}
+
+checkbox.drop-zone = (on i64) {
+    core.no-drop-zone(.h, on)
+}
+
+checkbox.kind = () (k i64) {
+    k = core.no-kind(.h)
+}
+
+checkbox.text = () (s str) {
+    s = core.no-text(.h)
+}
+
+checkbox.text2 = () (s str) {
+    s = core.no-text2(.h)
+}
+
+checkbox.color = () (c i64) {
+    c = core.no-color(.h)
+}
+
+checkbox.value = () (v i64) {
+    v = core.no-value(.h)
+}
+
+checkbox.value2 = () (v i64) {
+    v = core.no-value2(.h)
+}
+
+checkbox.child-count = () (n i64) {
+    n = core.no-children(.h)
+}
+
+checkbox.is-drop = () (yes bool) {
+    yes = core.no-is-drop(.h)
+}
+
+checkbox.valid = () (ok bool) {
+    ok = core.no-valid(.h)
+}

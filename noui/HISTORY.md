@@ -33,13 +33,13 @@ export DYLD_LIBRARY_PATH=/opt/homebrew/opt/sdl3/lib:/opt/homebrew/opt/sdl3_ttf/l
 ## 声明式视图层（阶段10：`src/dv.no`）
 
 把「命令式装配」与「声明式写法」合起来：**在既有命令式内核之上加一层声明式视图层**，
-不推翻 `components.no` / `cmp-scene.no`。核心公式 `UI = f(state)`：
+不推翻 `components.no` / `no-scene.no`。核心公式 `UI = f(state)`：
 
 ```nolang
 ; 事件：命中 -> key -> 视图自带的 (act, payload) -> 归约到状态
 hit = cs-hit(root, cxf, cyf)
-act, pay = dv-dispatch(cmp-key(hit))
-nw = dv-apply(DEMO, cmp-key(hit))               ; 视图说「点什么」，状态池就是归约目标
+act, pay = dv-dispatch(no-key(hit))
+nw = dv-apply(DEMO, no-key(hit))               ; 视图说「点什么」，状态池就是归约目标
 (nw > 0) -> { dv-demo-bump() }
 (pay == DEMO-CMD-RESET) -> { ... }              ; 归约器表达不了的才留显式命令
 
@@ -97,12 +97,12 @@ ops = dv-render(root, page)
   placeholder 走 `text2`
 - `dv-on` / `dv-on-chk` / `dv-on-sel` / `dv-on-act` / `dv-on-open` / `dv-on-overlay` 提供 flags 组合；
   叠加层另有一个 `dv-overlay(node)` 事后标记（视图位 `DV-F-OVL`，调和时落到活节点 `F-OVERLAY`），
-  阶段16 再加 `dv-overlay-anchor(node, anchor-key)`（叠加层 + 锚点 key，落到活节点 `CMP-ANCHOR`）；
+  阶段16 再加 `dv-overlay-anchor(node, anchor-key)`（叠加层 + 锚点 key，落到活节点 `NO-ANCHOR`）；
   `dv-live-by-key` 做「视图 key → 活组件句柄」反查（事件命中后要拿组件对象改状态时用）
 - 焦点管理不属于动作：输入框的 `input-focus` 由应用层在点击时直接处理
 
 **布局也是数据**：`dv-lay(node, bits, gap, pad)` 把「怎么排」挂到视图节点上，
-随 props 一起同步进组件（`CMP-LAY` / `CMP-GAP` / `CMP-PAD`），由 `cmp-scene` 的
+随 props 一起同步进组件（`NO-LAY` / `NO-GAP` / `NO-PAD`），由 `no-scene` 的
 `cs-measure` / `cs-layout` 消费。`bits` 复用 `components.no` 的 `L-*` 位，
 `gap` / `pad` 为 `0` 表示用 `CS-GAP` / `CS-PAD` 默认。
 
@@ -116,7 +116,7 @@ dv-lay(some-node, dv-lay-center(), 0, 0)     ; 交叉轴居中
 ```
 
 **多大、字怎么对齐也是数据**：`dv-size(node, w, h)` 与 `dv-align(node, al)` 把尺寸 /
-对齐提示挂到视图节点上，随 props 同步进组件（`CMP-SW` / `CMP-SH` / `CMP-ALIGN`），
+对齐提示挂到视图节点上，随 props 同步进组件（`NO-SW` / `NO-SH` / `NO-ALIGN`），
 由 `cs-measure` / `cs-layout`（尺寸）与 `cs-paint-leaf`（对齐）消费。
 `0` 一律表示「自动 / 按 kind 默认」，所以不写提示的节点行为完全不变。
 
@@ -143,14 +143,14 @@ dv-align(t, dv-align-center())               ; 标题居中（默认是左对齐
 - 两个便捷构造器：`dv-row(key, parent)` = `C-GRID`；`dv-fill(key, parent)` = `C-FORM` + `L-GROW`
 - **无提示时行为完全不变**：三个池默认 `0`，`cs-is-h` 等价于原来的 `kind == C-GRID` 判断，
   `cs-gap-of` / `cs-pad-of` 回落到 `CS-GAP` / `CS-PAD`，纵向子节点仍保持拉伸宽、
-  横向子节点仍保持 intrinsic 高并顶对齐 —— 老测试（`tests/cmp-scene.no` 等）零改动通过
+  横向子节点仍保持 intrinsic 高并顶对齐 —— 老测试（`tests/no-scene.no` 等）零改动通过
 - `dv-lay` 与 `dv-act` 同生命周期：`dv-clear()` 会清空 `DV-LAY` / `DV-GAP` / `DV-PAD`，
   **每帧重建视图时都要重新挂一次**
 - 嵌套容器之后，事件侧的 key 不再是 root 的直接子节点，用 `dv-live-deep(root, key)`
   跨层 BFS 回查活组件（显式队列实现，不用递归）
 
-**全组件目录可声明式表达**：`dv-create` 对 83 个 kind 各走自己的 `cmp-*` 构造器，
-未列出的 kind 落到 `cmp-alloc` 兜底，因此 `dv-node(kind, key, ...)` 对目录是「全函数」，
+**全组件目录可声明式表达**：`dv-create` 对 83 个 kind 各走自己的 `no-*` 构造器，
+未列出的 kind 落到 `no-alloc` 兜底，因此 `dv-node(kind, key, ...)` 对目录是「全函数」，
 新增组件不必改视图层。另有整套命名构造器（`dv-icon` / `dv-kbd` / `dv-avatar` /
 `dv-radio` / `dv-search` / `dv-table` / `dv-tree` / `dv-accordion` / `dv-collapsible` /
 `dv-tooltip` / `dv-alert` / `dv-pagination` / `dv-rating` / `dv-text-node` …），
@@ -164,7 +164,7 @@ dv-align(t, dv-align-center())               ; 标题居中（默认是左对齐
 ../bin/no run -cc ./ccwrap.sh tests/dv.no     # ALL DV TESTS PASSED
 # A 新建/复用/改稿/删除/重排  B 嵌套  C 条件  D select  E flags
 # F 动作 + dispatch  G 重复（复用/增长/收缩/限量）  H 事件回路
-# I 83 kind 全可构造 + SEL/ACT/OPEN 位 + cmp-alloc 兜底
+# I 83 kind 全可构造 + SEL/ACT/OPEN 位 + no-alloc 兜底
 # J 命名构造器全目录 + VALUE/VALUE2 语义 + flags 组合子
 # K 状态归约器 SET/TOGGLE/DELTA（含上下限截断、非归约节点跳过、改稿后视图复用）
 ```
@@ -250,16 +250,16 @@ dv-theme-set(CS-TH-ACCENT, 0x7C5CFFFF)        ; 调色板：9 个槽位，dva-ru
 dv-variant(btn, dv-var-danger())              ; 变体：主色 / 次要 / 幽灵 / 危险
 ```
 
-- `src/cmp-scene.no`：`CS-TH` 色板（`CS-TH-BG/FG/ACCENT/FIELD/TRACK/MUTED/TIP/OK/DANGER`）
+- `src/no-scene.no`：`CS-TH` 色板（`CS-TH-BG/FG/ACCENT/FIELD/TRACK/MUTED/TIP/OK/DANGER`）
   + `cs-theme` / `cs-theme-set` / `cs-theme-reset`。`cs-paint` 的所有分支
   （hover 按钮 / 焦点描边 / 输入底色 / 勾选 / 轨道·骨架 / 浮层 / 次要文本）改读主题色。
-  **默认值逐一复刻旧常量，不写主题时渲染逐位不变**（`tests/dv.no` / `tests/cmp-scene.no` 保持全绿）
-- `src/components.no`：`CMP-VAR` 变体池 + `cmp-var` / `cmp-set-var`
+  **默认值逐一复刻旧常量，不写主题时渲染逐位不变**（`tests/dv.no` / `tests/no-scene.no` 保持全绿）
+- `src/components.no`：`NO-VAR` 变体池 + `no-var` / `no-set-var`
 - `src/dv.no`：`dv-variant(node, v)` 把变体挂到视图节点（与 `dv-act` 同生命周期，
   每帧重建视图时重挂，`dv-apply-props` 负责同步进活组件池）；`dv-var-primary/secondary/ghost/danger`
-  四个常量构造器；`dv-theme-set` / `dv-theme-reset` 转发到 cmp-scene
+  四个常量构造器；`dv-theme-set` / `dv-theme-reset` 转发到 no-scene
 - `src/dv-app.no`：`dva-run` 启动时把 `CS-TH-BG` 接到窗口底色——声明式主题连窗口背景也管
-- 变体优先级：**变体 > `cmp-color` > 主题 TRACK 默认色**（`cs-var-color`）
+- 变体优先级：**变体 > `no-color` > 主题 TRACK 默认色**（`cs-var-color`）
 
 纯逻辑测试（29 项断言，无窗口）：
 ```sh
@@ -317,7 +317,7 @@ dv-hotkey(btn, 114, DV-A-CLICK, DEMO-CMD-RESET)   ; 快捷键 r = 重置
 dv-repeat-items(lc, 80, nl, C-LABEL, DEMO-ROWS, DEMO-ROW-VALS, DEMO-ROW-ACTS, DEMO-ROW-PAYS)
 
 ; 视图侧只声明「第 i 行挂了 (acts[i], pays[i])」，点第 i 行 -> dv-dispatch 取回它
-act, pay = dv-dispatch(cmp-key(hit))     ; act = DV-A-ITEM, pay = 行号
+act, pay = dv-dispatch(no-key(hit))     ; act = DV-A-ITEM, pay = 行号
 ```
 
 - **`dv-repeat-items`**：第 i 项的文案取 `texts[i]`、`value` 取 `values[i]`、
@@ -343,7 +343,7 @@ act, pay = dv-dispatch(cmp-key(hit))     ; act = DV-A-ITEM, pay = 行号
 
 ## 声明式模态弹层（阶段15）
 
-命令式的 `tests/main-form.no` 里，对话框是**另一棵根**：单独 `cmp-dialog()`、单独画、
+命令式的 `tests/main-form.no` 里，对话框是**另一棵根**：单独 `no-dialog()`、单独画、
 单独命中，靠 `dialog-is-open` 开关。声明式做法不复制这套——弹层就是**同一棵树上的一个
 叠加层节点**，装配层一行不用改：
 
@@ -361,7 +361,7 @@ act, pay = dv-dispatch(cmp-key(hit))     ; act = DV-A-ITEM, pay = 行号
 
 - **`dv-on-overlay()` / `dv-overlay(node)`**：视图位 `DV-F-OVL`（64），调和时由
   `dv-apply-flags` 落到活节点的 `F-OVERLAY`（512）。**注意视图池（`DV-*`）与活组件池
-  （`CMP-*`）是两套下标**，所以标记写 `DV-FLAGS` 而不是 `cmp-flag-set`（后者写活池，
+  （`NO-*`）是两套下标**，所以标记写 `DV-FLAGS` 而不是 `no-flag-set`（后者写活池，
   视图句柄会被误解成组件下标）。
 - **`cs-measure` / `cs-layout`**：叠加层不参与父级的流布局（`cs-child-flow` 返回
   「第 j 个参与流布局的子节点」，叠加层被跳过），布局末尾改为**在父矩形内居中**
@@ -369,7 +369,7 @@ act, pay = dv-dispatch(cmp-key(hit))     ; act = DV-A-ITEM, pay = 行号
 - **`cs-paint`**：先画流子节点，叠加层最后画 —— 永远盖在最上面。
 - **`cs-hit`**：叠加层先命中；命中则直接返回；**一个都没命中则返回 `-2` 向上传播**
   （`-2` = 被模态挡住），且不再做自身矩形兜底 —— 点空白不会掉到下面的内容。
-  装配层无需特判：`cmp-key(-2)` = `-1`，`dv-dispatch(-1)` = 无动作。
+  装配层无需特判：`no-key(-2)` = `-1`，`dv-dispatch(-1)` = 无动作。
 - **开关语义**：因为「关」= 节点不在视图里，所以 `dv-on-overlay()` 里除了
   `DV-F-OVL` 还带上 `DV-F-OPEN`，让 `C-DIALOG` 的绘制分支认识它。
 
@@ -403,8 +403,8 @@ dv-act(b70, DV-A-SET, D-POP)
 ```
 
 - **`dv-overlay-anchor(node, anchor-key)`**：`dv-overlay` + 把锚点 key 写进 `DV-ANCHOR`；
-  调和时 `dv-apply-props` 把它落到活节点的 `CMP-ANCHOR`（-1 = 无锚点，每帧无条件同步）。
-- **`cs-find-key(k)`**：线性扫 `CMP-KEY` 反查活组件句柄（视图层只带 key，矩形只在活池里）。
+  调和时 `dv-apply-props` 把它落到活节点的 `NO-ANCHOR`（-1 = 无锚点，每帧无条件同步）。
+- **`cs-find-key(k)`**：线性扫 `NO-KEY` 反查活组件句柄（视图层只带 key，矩形只在活池里）。
 - **`cs-layout`**：叠加层分支先算「居中」兜底，再在有锚点且锚点能找到时改成锚定 ——
   `x = 锚点 x`，`y = 锚点底 + CS-GAP`；下方超出父矩形就翻到 `锚点顶 - 浮层高 - CS-GAP`；
   最后两个轴各夹紧在父矩形内。流子节点仍然逐位不变。
@@ -416,7 +416,7 @@ dv-act(b70, DV-A-SET, D-POP)
 ```sh
 ../bin/no run -cc ./ccwrap.sh tests/dva-anchor.no   # ALL DVA-ANCHOR TESTS PASSED
 # Z 标记（dv-overlay-anchor 加 DV-F-OVL + DV-ANCHOR；默认 -1；dv-clear 清掉）
-# Y 调和（活节点带 F-OVERLAY + CMP-ANCHOR；无锚点叠加层是 -1；cs-find-key 正反查）
+# Y 调和（活节点带 F-OVERLAY + NO-ANCHOR；无锚点叠加层是 -1；cs-find-key 正反查）
 # L 布局（下方优先 x 对齐 / y = 锚点底 + CS-GAP；下方放不下 -> 翻转到父矩形上沿；夹紧）
 # H 命中（浮层内最深节点；浮层外返回 -2；同构无浮层树照常命中）
 # P 绘制（锚定浮层场景下标更靠后 = 盖在最上面）
@@ -513,7 +513,7 @@ dv-hover(b16, D-TIP2)                             ; 禁用节点照样能被 hov
 ## 声明式标签页（阶段19）
 
 命令式内核里 `C-TAB` 早就能画（`cs-paint-tab`）能命中，但用法是命令式的：
-手动 `cmp-alloc(C-TAB)` + 逐个建标题子节点 + `tab-select` 改当前页。
+手动 `no-alloc(C-TAB)` + 逐个建标题子节点 + `tab-select` 改当前页。
 声明式层只补一个入口，把「当前页」重新接回状态：
 
 ```nolang
@@ -534,10 +534,10 @@ tb = dv-tabs(rc, tab, D-TAB, DEMO-TABS, 40)      ; 标题条 key=40，标题 41.
 - 选中态是 flags：`active` 那一项用 `dv-on-sel()`（`VIS|EN|SEL`），
   命中与绘制都认；另外把 `active` 记进 `DV-TAB-ACT[标题条]`。
 - **调和末尾**再 `tab-select(live, active)`：`cs-paint-tab` 画高亮读的是
-  `tab-active(h)`（= `CMP-VALUE`），而 `cmp-set-value` 会先把 `dv-value`
+  `tab-active(h)`（= `NO-VALUE`），而 `no-set-value` 会先把 `dv-value`
   （标题条是 0）写进去。必须放在 `dv-sync` 的最后 —— `dv-apply-props` 跑在递归
   之前，那时容器可能还没孩子，`tab-select` 会因越界被吞掉。
-- 越界的 `active` 在 `dv-tabs` 里收敛到最后一页（`n-1`）：否则 `cmp-set-value`
+- 越界的 `active` 在 `dv-tabs` 里收敛到最后一页（`n-1`）：否则 `no-set-value`
   打成 0、`tab-select` 又因越界忽略，标题条会悄悄跳回第 0 页。
 - 切页 = 换子树：内容节点 key 不同 → 旧页删、新页建（各 1 次结构操作），
   标题条与容器同 key 复用，`ops` 不涨。
@@ -550,7 +550,7 @@ tb = dv-tabs(rc, tab, D-TAB, DEMO-TABS, 40)      ; 标题条 key=40，标题 41.
 # D 派发（dv-dispatch 拿 SET + slot；dv-apply 写页号）
 # L 布局（标题同一行、x 递增；容器在标题条下方；标题可命中）
 # P 绘制（选中标题用 CS-TH-ACCENT，全场景仅此一处；切页后强调色位置跟着走）
-# E 端到端（cs-hit -> cmp-key -> dispatch -> apply -> 重建：当前页变、内容子树切换）
+# E 端到端（cs-hit -> no-key -> dispatch -> apply -> 重建：当前页变、内容子树切换）
 ```
 
 ## 声明式多选列表（阶段20）
@@ -602,13 +602,13 @@ dv-act(ball, DV-A-CLICK, DEMO-CMD-ALL)     ; 全选：一次写 3 个槽
 # F 推导（dv-sel-flags 长度 / 0 与非 0 的取值 / 负数长度空数组 / 越界槽补 dv-on()）
 # Y 调和（活节点 F-SELECTED / F-DISABLED；换 flags 零结构操作；禁用项派发不出动作）
 # D 派发（点第 i 项 = TOGGLE + 自己的槽；dv-apply 翻回来；容器无动作）
-# E 端到端（cs-hit -> cmp-key -> dispatch -> apply -> 用 dv-sel-flags 重建：
+# E 端到端（cs-hit -> no-key -> dispatch -> apply -> 用 dv-sel-flags 重建：
 #    选中态跟着状态走、全选 / 清空、绘制层 CS-TH-OK 计数变化）
 ```
 
 ## 声明式下拉（阶段21）
 
-命令式用法是四步：`cmp-select` 建字段、逐个 `select-add-option` 加选项、
+命令式用法是四步：`no-select` 建字段、逐个 `select-add-option` 加选项、
 `select-open` / `select-close` 控制展开、`select-choose` 写选中。声明式层把它
 压成一行 —— 选项数组 / 选中 / 展开都是数据：
 
@@ -703,7 +703,7 @@ dv-toast(DEMO, page, 78, D-TOAST, 'saved', DEMO-TOAST-TTL, 79)
 # Z 标记（0 槽 / 界内 / 界外 / ttl=0 / 越界槽的 alive 边界；死时不建节点；
 #    活时 kind = C-POPOVER、key、flags 带 PASS + OVL、子节点数 = 2、
 #    parent、文案、关闭按钮 DV-A-SET 载荷 = 触发槽且 value = 0）
-# Y 调和（活 -> ops 3；活节点带 F-OVERLAY / F-PASS；cmp-children = 2；
+# Y 调和（活 -> ops 3；活节点带 F-OVERLAY / F-PASS；no-children = 2；
 #    关闭 -> ops 1 且活树里没了）
 # D 派发（点关闭 = DV-A-SET + 触发槽；dv-apply 写 1 个槽并清零；toast 本体无动作）
 # E 端到端（ops 3；cs-hit 命中 toast / 文案 / 按钮；点关闭 -> dispatch + apply
@@ -716,7 +716,7 @@ dv-toast(DEMO, page, 78, D-TOAST, 'saved', DEMO-TOAST-TTL, 79)
 
 前面所有声明式几何都是「应用算好写进状态」：滑杆的值、标签页的页码。滚动
 不太一样 —— 偏移是**视口和内容**的函数，而内容高只有布局才知道。做法是让
-布局把「能滚多少」算出来（`cmp-scroll-max`），把「滚了多少」留给状态槽：
+布局把「能滚多少」算出来（`no-scroll-max`），把「滚了多少」留给状态槽：
 
 ```nolang
 DEMO []i64 = with-len(18)
@@ -735,15 +735,15 @@ dv-repeat-items(dsc, 93, DEMO-SCROLL-N, C-LABEL, DEMO-SCROLL, ...)
   并挂 `DV-A-CHANGE(offslot)` —— 动作码复用，但**几何不走 `dv-app-click`**
   （那里只认 `C-SLIDER`），而是走装配层的 `dva-wheel`。
 - 布局（`cs-layout` 的 `C-SCROLL` 分支）跑两遍：先按子节点自身高度累加出
-  内容高，夹紧 `off` 到 `[0, 内容高 - 视口高]` 并写进 `CMP-SCROLL-MAX`；
+  内容高，夹紧 `off` 到 `[0, 内容高 - 视口高]` 并写进 `NO-SCROLL-MAX`；
   再按夹紧后的 `off` 排版（子节点不拉伸，保持 intrinsic 高）。**夹紧不写回
   状态** —— 偏移的真源是状态槽，布局只是「按当前偏移排版」。
 - 滚轮事件是新的事件类型 `type = 5`：x/y 槽放**光标位置**（命中要用），
   有符号增量放 bit56..63（`integer_y`，SDL3 ≥ 3.2.12 的整格 tick）。增量不能
   走 24 位坐标槽 —— 负数会被掩码吃掉。
-- `dva-wheel(S, root)`：`cs-hit` 拿命中，顺着父链（`cmp-parent-of`）向外找
+- `dva-wheel(S, root)`：`cs-hit` 拿命中，顺着父链（`no-parent-of`）向外找
   最近的 `C-SCROLL`，读它的 `DV-A-CHANGE` 载荷当偏移槽，`nv = clamp(cur +
-  dy * step, 0, cmp-scroll-max)`，变了才 `dva-set`。嵌套滚动天然只有最内层
+  dy * step, 0, no-scroll-max)`，变了才 `dva-set`。嵌套滚动天然只有最内层
   响应。
 - 绘制层：`C-SCROLL` 自己发一条背景矩形，然后把裁剪矩形推进 `CS-CLIP`，
   子节点（含叠加层）逐条发指令时都带上裁剪（`cs-emit-clip` →
@@ -762,7 +762,7 @@ dv-repeat-items(dsc, 93, DEMO-SCROLL-N, C-LABEL, DEMO-SCROLL, ...)
 #    DV-A-CHANGE 载荷 = 偏移槽；flags 带 VIS|EN；改状态重建 ops = 0
 #    且 value 跟着变成 2500 —— 声明式闭环）
 # L 布局（off = 0 时第一行在 ROW-Y0；off 生效后行按 -off 上移、行距不变；
-#    cmp-scroll-max = 内容高 - 视口高；状态写超界 -> 布局夹紧到 max 但
+#    no-scroll-max = 内容高 - 视口高；状态写超界 -> 布局夹紧到 max 但
 #    **不写回状态**（槽里仍是 99999）；负数同样夹紧回 0 且不写回）
 # P 绘制（滚动子孙的 Scene 指令带裁剪标记，裁剪矩形 = 滚动视口；
 #    滚动外面的兄弟节点指令不带裁剪）
@@ -792,7 +792,7 @@ dv-repeat-at(dsc, 520, 0, 20, C-LABEL, TXTS, VALS, ACTS, PAYS, DV-EMPTY-F, 5000)
 
 - **声明内容高**：`dv-scroll-content(h, ch)` / `dv-scroll-start(h, i0)` 写在
   视图节点上（`DV-SCROLL-CONTENT` / `DV-SCROLL-START` 池），`dv-apply-props`
-  调和时同步到活节点的 `CMP-SCROLL-CONTENT` / `CMP-SCROLL-START`（0 表示
+  调和时同步到活节点的 `NO-SCROLL-CONTENT` / `NO-SCROLL-START`（0 表示
   没声明，两条同步都是幂等的，普通滚动不受影响）。布局的 `C-SCROLL` 分支
   因此在 `decl > 0` 时走第二套：内容高直接用 `ch`（不再累加子节点），
   `off` 夹到 `[0, ch - 视口高]`；排版时第 j 个儿子排在
@@ -818,7 +818,7 @@ dv-repeat-at(dsc, 520, 0, 20, C-LABEL, TXTS, VALS, ACTS, PAYS, DV-EMPTY-F, 5000)
 # M 标记（C-SCROLL 的 kind / value = S[offslot] / value2 = step /
 #    DV-A-CHANGE 载荷 / flags；声明内容高同时出现在视图节点和活节点上；
 #    改状态重建 ops = 0）
-# L 布局（cmp-scroll-max = 声明内容高 - 视口高 = 97600；off = 0 与 off = max
+# L 布局（no-scroll-max = 声明内容高 - 视口高 = 97600；off = 0 与 off = max
 #    时只挂可见的 4 行（越界夹紧后剩 1 行）；行文案正确、行距 = 行高 + CS-GAP；
 #    滚到底窗口是最后 4 行（16..19）、首行 y = -2400；
 #    状态写超界 -> 夹紧，首行 y = 15000 且不写回状态）
@@ -864,7 +864,7 @@ dsc = dv-filter-list(ST, 55, D-SCROLL, 400, 16000, 2800,
   out)`（结果写进 `out[0]` / `out[1]`，因为形参不能回写），`dv-list-view`
   也改用它 —— 两套窗口公式只有一个真源。
 - **空列表的布局修正**：`cs-layout` 的 `C-SCROLL` 分支原来要求 `n > 0`
-  （有子节点）才进去，命中 0 行时整个分支被跳过，`cmp-scroll-max` 留着上一
+  （有子节点）才进去，命中 0 行时整个分支被跳过，`no-scroll-max` 留着上一
   次的旧值 —— 滚轮会按旧上限夹紧，清空查询后列表还会停在旧偏移上。现在
   `n == 0` 也进来（内容高 = 上下 padding，`maxoff` 夹到 0），第二遍排版仍在
   `decl > 0 && n > 0` 时跳过。
@@ -1097,7 +1097,7 @@ rc = dv-fill(92, cols)                       ; 右屏（dv-fill 自带 L-GROW）
   `dva-drag-up()`，`t == 2` 先试拖杆、抓住了就跳过点击路径。
 - **`value2` 同步补 `C-DOCK`**：`dv-apply-props` 原来只对 `C-SCROLL` 等少数 kind
   同步 `value2`，`C-DOCK` 不加进去的话夹紧上限永远读到 0。
-- **竖着拆**：`dv-lay(dock, 0, gap, pad)` 把 `L-H` 抹掉即可（`cs-is-h` 读 `CMP-LAY`
+- **竖着拆**：`dv-lay(dock, 0, gap, pad)` 把 `L-H` 抹掉即可（`cs-is-h` 读 `NO-LAY`
   的 `L-H` 位），状态槽改存上屏高、左屏那句 `dv-size` 改成定高。事件侧按 `cs-is-h`
   自动选轴，不用另写一份。
 
@@ -1153,7 +1153,7 @@ dv-size(ed, dk, DEMO-ED-VIEW)
   声明，所以滚动上限不依赖所有行都在场。`dv-edit-follow` 用 `DV-ED-SEEN[slot]`
   记住上次光标：**光标没动就不重排窗口**，滚轮把窗口推走时不会被弹回去；光标动了
   才按 `i0 = (行号-1)*行距/行距` 重算窗口并写回偏移槽。
-- **键盘喂字在 dv 侧，焦点在装配层**：`dva-focus(hit)` 命中后顺 `cmp-parent-of`
+- **键盘喂字在 dv 侧，焦点在装配层**：`dva-focus(hit)` 命中后顺 `no-parent-of`
   上溯，用 `dv-node-by-key` 反查视图节点、`dv-edit-of` 看它是不是 `dv-edit` 声明
   的编辑器根 —— 是就把**声明式 key** 记进 `DVA-EDIT-FOCUS[0]`（活句柄每帧会变，
   key 不变），并释放输入焦点。主循环 `t == 4` 的顺序是：输入焦点 → **编辑器焦点**

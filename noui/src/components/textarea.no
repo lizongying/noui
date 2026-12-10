@@ -1,0 +1,140 @@
+; ============================================================================
+; noui 组件 —— textarea
+;
+; 从 widgets.no 拆分：struct + new-* 构造器 + 方法式 setter/getter。
+; 引擎函数（no-* / no-*）来自 components/core.no。
+; ============================================================================
+
+# noui/src/components/core
+
+; ---------- struct ----------
+textarea {
+    h i64
+}
+
+; ---------- new-* 构造器 ----------
+new-textarea = (placeholder str) (out textarea) {
+    out.h = core.no-textarea(placeholder)
+}
+
+; ---------- 方法式 setter / getter ----------
+; textarea
+textarea.set-key = (k i64) {
+    core.no-set-key(.h, k)
+}
+
+textarea.set-text = (s str) {
+    core.no-set-text(.h, s)
+}
+
+textarea.set-text2 = (s str) {
+    core.no-set-text2(.h, s)
+}
+
+textarea.set-color = (c i64) {
+    core.no-set-color(.h, c)
+}
+
+textarea.set-value = (v i64) {
+    core.no-set-value(.h, v)
+}
+
+textarea.set-value2 = (v i64) {
+    core.no-set-value2(.h, v)
+}
+
+textarea.set-lay = (v i64) {
+    core.no-set-lay(.h, v)
+}
+
+textarea.set-gap = (v i64) {
+    core.no-set-gap(.h, v)
+}
+
+textarea.set-pad = (v i64) {
+    core.no-set-pad(.h, v)
+}
+
+textarea.set-sw = (v i64) {
+    core.no-set-sw(.h, v)
+}
+
+textarea.set-sh = (v i64) {
+    core.no-set-sh(.h, v)
+}
+
+textarea.set-align = (v i64) {
+    core.no-set-align(.h, v)
+}
+
+textarea.set-var = (v i64) {
+    core.no-set-var(.h, v)
+}
+
+textarea.set-anchor = (k i64) {
+    core.no-set-anchor(.h, k)
+}
+
+textarea.set-scroll-max = (v i64) {
+    core.no-set-scroll-max(.h, v)
+}
+
+textarea.set-scroll-content = (v i64) {
+    core.no-set-scroll-content(.h, v)
+}
+
+textarea.set-scroll-start = (v i64) {
+    core.no-set-scroll-start(.h, v)
+}
+
+textarea.set-bounds = (x i64, y i64, w i64, ht i64) {
+    core.no-set-bounds(.h, x, y, w, ht)
+}
+
+textarea.flag-set = (bit i64) {
+    core.no-flag-set(.h, bit)
+}
+
+textarea.flag-clear = (bit i64) {
+    core.no-flag-clear(.h, bit)
+}
+
+textarea.drop-zone = (on i64) {
+    core.no-drop-zone(.h, on)
+}
+
+textarea.kind = () (k i64) {
+    k = core.no-kind(.h)
+}
+
+textarea.text = () (s str) {
+    s = core.no-text(.h)
+}
+
+textarea.text2 = () (s str) {
+    s = core.no-text2(.h)
+}
+
+textarea.color = () (c i64) {
+    c = core.no-color(.h)
+}
+
+textarea.value = () (v i64) {
+    v = core.no-value(.h)
+}
+
+textarea.value2 = () (v i64) {
+    v = core.no-value2(.h)
+}
+
+textarea.child-count = () (n i64) {
+    n = core.no-children(.h)
+}
+
+textarea.is-drop = () (yes bool) {
+    yes = core.no-is-drop(.h)
+}
+
+textarea.valid = () (ok bool) {
+    ok = core.no-valid(.h)
+}

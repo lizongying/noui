@@ -1,0 +1,140 @@
+; ============================================================================
+; noui 组件 —— avatar
+;
+; 从 widgets.no 拆分：struct + new-* 构造器 + 方法式 setter/getter。
+; 引擎函数（no-* / no-*）来自 components/core.no。
+; ============================================================================
+
+# noui/src/components/core
+
+; ---------- struct ----------
+avatar {
+    h i64
+}
+
+; ---------- new-* 构造器 ----------
+new-avatar = (name str) (out avatar) {
+    out.h = core.no-avatar(name)
+}
+
+; ---------- 方法式 setter / getter ----------
+; avatar
+avatar.set-key = (k i64) {
+    core.no-set-key(.h, k)
+}
+
+avatar.set-text = (s str) {
+    core.no-set-text(.h, s)
+}
+
+avatar.set-text2 = (s str) {
+    core.no-set-text2(.h, s)
+}
+
+avatar.set-color = (c i64) {
+    core.no-set-color(.h, c)
+}
+
+avatar.set-value = (v i64) {
+    core.no-set-value(.h, v)
+}
+
+avatar.set-value2 = (v i64) {
+    core.no-set-value2(.h, v)
+}
+
+avatar.set-lay = (v i64) {
+    core.no-set-lay(.h, v)
+}
+
+avatar.set-gap = (v i64) {
+    core.no-set-gap(.h, v)
+}
+
+avatar.set-pad = (v i64) {
+    core.no-set-pad(.h, v)
+}
+
+avatar.set-sw = (v i64) {
+    core.no-set-sw(.h, v)
+}
+
+avatar.set-sh = (v i64) {
+    core.no-set-sh(.h, v)
+}
+
+avatar.set-align = (v i64) {
+    core.no-set-align(.h, v)
+}
+
+avatar.set-var = (v i64) {
+    core.no-set-var(.h, v)
+}
+
+avatar.set-anchor = (k i64) {
+    core.no-set-anchor(.h, k)
+}
+
+avatar.set-scroll-max = (v i64) {
+    core.no-set-scroll-max(.h, v)
+}
+
+avatar.set-scroll-content = (v i64) {
+    core.no-set-scroll-content(.h, v)
+}
+
+avatar.set-scroll-start = (v i64) {
+    core.no-set-scroll-start(.h, v)
+}
+
+avatar.set-bounds = (x i64, y i64, w i64, ht i64) {
+    core.no-set-bounds(.h, x, y, w, ht)
+}
+
+avatar.flag-set = (bit i64) {
+    core.no-flag-set(.h, bit)
+}
+
+avatar.flag-clear = (bit i64) {
+    core.no-flag-clear(.h, bit)
+}
+
+avatar.drop-zone = (on i64) {
+    core.no-drop-zone(.h, on)
+}
+
+avatar.kind = () (k i64) {
+    k = core.no-kind(.h)
+}
+
+avatar.text = () (s str) {
+    s = core.no-text(.h)
+}
+
+avatar.text2 = () (s str) {
+    s = core.no-text2(.h)
+}
+
+avatar.color = () (c i64) {
+    c = core.no-color(.h)
+}
+
+avatar.value = () (v i64) {
+    v = core.no-value(.h)
+}
+
+avatar.value2 = () (v i64) {
+    v = core.no-value2(.h)
+}
+
+avatar.child-count = () (n i64) {
+    n = core.no-children(.h)
+}
+
+avatar.is-drop = () (yes bool) {
+    yes = core.no-is-drop(.h)
+}
+
+avatar.valid = () (ok bool) {
+    ok = core.no-valid(.h)
+}

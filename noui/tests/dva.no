@@ -8,16 +8,16 @@
 ; 运行：../bin/no run -cc ./ccwrap.sh tests/dva.no
 ; ============================================================================
 # noui/src/dv-app
+# noui/src/components/root
 
 ; ---- 回调契约 dummy（真现在 main-dv）----
 dv-app-view = () (page i64) {
-    page = dv-form(1, -1)
+    page = dv.dv-form(1, -1)
 }
 dv-app-reduce = (S []i64, k i64) (nw i64) {
-    nw = dv-apply(S, k)
+    nw = dv.dv-apply(S, k)
 }
 dv-app-click = (S []i64, k i64, act i64, pay i64, nw i64) () {
-    _ = nw
 }
 
 print('=== dva tests ===')
@@ -25,65 +25,65 @@ print('=== dva tests ===')
 ; ============================================================================
 ; 场景 U：输入类 kind 判定
 ; ============================================================================
-r1 = dva-is-input-kind(C-INPUT) == 1
-r2 = dva-is-input-kind(C-TEXTAREA) == 1
-r3 = dva-is-input-kind(C-SEARCH) == 1
-r4 = dva-is-input-kind(C-NUMBER-INPUT) == 1
-r5 = dva-is-input-kind(C-OTP-INPUT) == 1
-r6 = dva-is-input-kind(C-LABEL) == 0 && dva-is-input-kind(C-BUTTON) == 0 && dva-is-input-kind(C-CHECKBOX) == 0
+r1 = dv-app.dva-is-input-kind(C-INPUT) == 1
+r2 = dv-app.dva-is-input-kind(C-TEXTAREA) == 1
+r3 = dv-app.dva-is-input-kind(C-SEARCH) == 1
+r4 = dv-app.dva-is-input-kind(C-NUMBER-INPUT) == 1
+r5 = dv-app.dva-is-input-kind(C-OTP-INPUT) == 1
+r6 = dv-app.dva-is-input-kind(C-LABEL) == 0 && dv-app.dva-is-input-kind(C-BUTTON) == 0 && dv-app.dva-is-input-kind(C-CHECKBOX) == 0
 
 ; ============================================================================
 ; 场景 V：点击后的焦点移交（输入类接管，其余释放）
 ; ============================================================================
-root-v = cmp-root()
-dv-clear()
-pv = dv-form(1, -1)
-dv-node(C-INPUT, 1, '', '', 0, 0, 0, dv-on(), pv)
-dv-node(C-LABEL, 2, 'txt', '', 0, 0, 0, dv-on(), pv)
-dv-node(C-BUTTON, 3, 'go', '', 0, 0, 0, dv-on(), pv)
-ops-v = dv-render(root-v, pv)
-lin = dv-live-by-key(root-v, 1)
-llb = dv-live-by-key(root-v, 2)
-lbt = dv-live-by-key(root-v, 3)
+root-v = root.new-root()
+dv.dv-clear()
+pv = dv.dv-form(1, -1)
+dv.dv-node(C-INPUT, 1, '', '', 0, 0, 0, dv.dv-on(), pv)
+dv.dv-node(C-LABEL, 2, 'txt', '', 0, 0, 0, dv.dv-on(), pv)
+dv.dv-node(C-BUTTON, 3, 'go', '', 0, 0, 0, dv.dv-on(), pv)
+ops-v = dv.dv-render(root-v.h, pv)
+lin = dv.dv-live-by-key(root-v.h, 1)
+llb = dv.dv-live-by-key(root-v.h, 2)
+lbt = dv.dv-live-by-key(root-v.h, 3)
 
 DVA-FOCUS[0] = -1
 r7 = ops-v == 3
 
 ; 命中输入框：接管焦点
-dva-focus(lin)
-r8 = DVA-FOCUS[0] == lin && cmp-has(lin, F-FOCUSED)
+dv-app.dva-focus(lin)
+r8 = DVA-FOCUS[0] == lin && core.no-has(lin, F-FOCUSED)
 ; 命中普通 label：释放
-dva-focus(llb)
-r9 = DVA-FOCUS[0] == -1 && (!cmp-has(lin, F-FOCUSED))
+dv-app.dva-focus(llb)
+r9 = DVA-FOCUS[0] == -1 && (!core.no-has(lin, F-FOCUSED))
 ; 命中输入框：再次接管（此时旧焦点已空，不应重复操作崩溃）
-dva-focus(lin)
-r10 = DVA-FOCUS[0] == lin && cmp-has(lin, F-FOCUSED)
+dv-app.dva-focus(lin)
+r10 = DVA-FOCUS[0] == lin && core.no-has(lin, F-FOCUSED)
 ; 命中 button：释放（button 不是输入类）
-dva-focus(lbt)
-r11 = DVA-FOCUS[0] == -1 && (!cmp-has(lin, F-FOCUSED))
+dv-app.dva-focus(lbt)
+r11 = DVA-FOCUS[0] == -1 && (!core.no-has(lin, F-FOCUSED))
 ; 命中输入框后点空白（hit = -1）：释放
-dva-focus(lin)
-dva-focus(-1)
-r12 = DVA-FOCUS[0] == -1 && (!cmp-has(lin, F-FOCUSED))
+dv-app.dva-focus(lin)
+dv-app.dva-focus(-1)
+r12 = DVA-FOCUS[0] == -1 && (!core.no-has(lin, F-FOCUSED))
 
 ; ============================================================================
 ; 场景 W：键盘喂给焦点组件（退格 / 空格 / 数字 / 小写字母）
 ; ============================================================================
-dva-focus(lin)
-dva-keyboard(97)     ; a
-dva-keyboard(48)     ; 0
-dva-keyboard(32)     ; 空格
-r13 = input-value(lin) == 'a0 '
-dva-keyboard(8)      ; 退格
-r14 = input-value(lin) == 'a0'
+dv-app.dva-focus(lin)
+dv-app.dva-keyboard(97)     ; a
+dv-app.dva-keyboard(48)     ; 0
+dv-app.dva-keyboard(32)     ; 空格
+r13 = core.input-value(lin) == 'a0 '
+dv-app.dva-keyboard(8)      ; 退格
+r14 = core.input-value(lin) == 'a0'
 ; 没有焦点时敲键盘：不该崩、不该改字
-dva-focus(-1)
-dva-keyboard(98)
-r15 = input-value(lin) == 'a0'
+dv-app.dva-focus(-1)
+dv-app.dva-keyboard(98)
+r15 = core.input-value(lin) == 'a0'
 ; 非字母数字键被忽略
-dva-focus(lin)
-dva-keyboard(27)     ; ESC
-r16 = input-value(lin) == 'a0'
+dv-app.dva-focus(lin)
+dv-app.dva-keyboard(27)     ; ESC
+r16 = core.input-value(lin) == 'a0'
 
 ; ============================================================================
 ; 场景 X：计数器（dva-run 的观测窗口）
@@ -91,11 +91,11 @@ r16 = input-value(lin) == 'a0'
 DVA-FRAMES[0] = 0
 DVA-OPS[0] = 0
 DVA-CLICKS[0] = 0
-r17 = dva-frames() == 0 && dva-ops() == 0 && dva-clicks() == 0
+r17 = dv-app.dva-frames() == 0 && dv-app.dva-ops() == 0 && dv-app.dva-clicks() == 0
 DVA-FRAMES[0] = 900
 DVA-OPS[0] = 38
 DVA-CLICKS[0] = 7
-r18 = dva-frames() == 900 && dva-ops() == 38 && dva-clicks() == 7
+r18 = dv-app.dva-frames() == 900 && dv-app.dva-ops() == 38 && dv-app.dva-clicks() == 7
 
 print('U input-kind={r1}{r2}{r3}{r4}{r5}{r6}')
 print('V focus={r7}{r8}{r9}{r10}{r11}{r12}')

@@ -7,10 +7,10 @@
 ; 跨帧复用（输入框文本 / 焦点不丢），只对变化的部分做 props 更新；
 ; 新增 / 删除 / 重排都走最小操作。
 ;
-; 与命令式层的边界：dv 不替代 components.no / cmp-scene.no。
+; 与命令式层的边界：dv 不替代 components.no / no-scene.no。
 ;   - 组件对象、布局、绘制、命中仍然是命令式的；
 ;   - dv 只负责「视图描述 → 组件池」的映射与增量同步；
-;   - 事件由应用层用 cs-hit + cmp-key 拿 key，再 dv-dispatch(key) 取视图自带的
+;   - 事件由应用层用 cs-hit + no-key 拿 key，再 dv-dispatch(key) 取视图自带的
 ;     (act, payload) 分派；要动活组件对象时用 dv-live-by-key(live, key)。
 ;
 ; 行为也是数据：dv-act(node, act, payload) 把「点了意味着什么」挂到视图节点上。
@@ -21,7 +21,7 @@
 ;   dv-repeat-labels-n（前 n 份）。key 从 key0 递增，跨帧稳定 -> 列表长度变化只发差量。
 ;
 ; 布局也是数据：dv-lay(node, bits, gap, pad) 把「怎么排」挂到视图节点上，
-; 随 props 一起同步进组件（CMP-LAY / CMP-GAP / CMP-PAD），由 cmp-scene 的
+; 随 props 一起同步进组件（NO-LAY / NO-GAP / NO-PAD），由 no-scene 的
 ;   cs-measure / cs-layout 消费 —— 容器方向、拉伸、交叉轴对齐、间距 / 内边距覆盖。
 ;   bits 复用 components.no 的 L-H / L-GROW / L-AE / L-AC。
 ;
@@ -33,13 +33,14 @@
 ;   dv-act(b, DV-A-CLICK, DEMO-CMD-OK)  ; 动作 + 应用层自定义载荷
 ;   dv-repeat-labels-n(r, 80, ROWS, n) ; 列表：行数由状态决定
 ;   dv-render(app-root(), r)           ; 调和进活组件树
-;   ; 事件侧：hit = cs-hit(root, x, y) -> dv-dispatch(cmp-key(hit))
+;   ; 事件侧：hit = cs-hit(root, x, y) -> dv-dispatch(no-key(hit))
 ;
 ; 命名约束：模块级数据一律大写；计数器走数组槽，规避标量全局写回缺陷。
 ; ============================================================================
 # noui/src/components
-# noui/src/cmp-scene
-
+# noui/src/no-scene
+# noui/src/components/toggle
+# noui/src/components/root
 ; ---------- 视图节点 SoA 池 ----------
 DV-KIND []i64 = with-len(0)
 DV-KEY []i64 = with-len(0)
@@ -58,7 +59,7 @@ DV-ACT2 []i64 = with-len(0)
 
 ; 布局提示：让「怎么排」也变成数据。bits 复用 components.no 的 L-* 位
 ; （L-H 横向 / L-GROW 吃掉主轴剩余 / L-AE 交叉轴末端 / L-AC 交叉轴居中），
-; gap / pad = 0 表示用 cmp-scene 的默认 CS-GAP / CS-PAD。
+; gap / pad = 0 表示用 no-scene 的默认 CS-GAP / CS-PAD。
 DV-LAY []i64 = with-len(0)
 DV-GAP []i64 = with-len(0)
 DV-PAD []i64 = with-len(0)
@@ -66,14 +67,14 @@ DV-PAD []i64 = with-len(0)
 DV-SW []i64 = with-len(0)
 DV-SH []i64 = with-len(0)
 DV-ALIGN []i64 = with-len(0)
-; 变体（0 = 默认；非 0 时由 cmp-scene 的 cs-var-color 映射到主题语义色）
+; 变体（0 = 默认；非 0 时由 no-scene 的 cs-var-color 映射到主题语义色）
 DV-VAR []i64 = with-len(0)
 ; 锚定浮层：DV-ANCHOR[view 节点] = 锚点视图 key（-1 = 无锚点 -> 父矩形内居中）。
-; 调和时同步到活节点的 CMP-ANCHOR，cmp-scene 布局时按 key 反查锚点矩形。
+; 调和时同步到活节点的 NO-ANCHOR，no-scene 布局时按 key 反查锚点矩形。
 DV-ANCHOR []i64 = with-len(0)
 ; 阶段24 虚拟列表：DV-SCROLL-CONTENT[view 节点] = 声明内容高（含 padding）。
 ; 0 = 没声明 -> 布局实测子节点；> 0 -> 布局按声明值算可滚范围，子节点只挂可见窗口。
-; 调和时同步到活节点的 CMP-SCROLL-CONTENT。
+; 调和时同步到活节点的 NO-SCROLL-CONTENT。
 DV-SCROLL-CONTENT []i64 = with-len(0)
 ; 阶段24 虚拟列表：DV-SCROLL-START[view 节点] = 首个挂载子的绝对行号。
 ; 0 = 顺序排（实测模式不变）；> 0 -> 布局把第 j 个儿子排在 (i0+j)*行距 上。
@@ -85,7 +86,7 @@ DV-SCROLL-START []i64 = with-len(0)
 DV-HOVER []i64 = with-len(0)
 ; 标签页（阶段 19）：DV-TAB-ACT[视图节点] = 当前页下标（-1 = 不是标签条）。
 ; 声明式层用 dv-on-sel() 表达选中（绘制 / 命中都认），但 C-TAB 组件本身
-; 画高亮时读的是自己的 CMP-VALUE，所以调和时按这个池调 tab-select 同步过去。
+; 画高亮时读的是自己的 NO-VALUE，所以调和时按这个池调 tab-select 同步过去。
 DV-TAB-ACT []i64 = with-len(0)
 ; 绑定（受控输入）：DV-BIND[view 节点] = 字符串状态槽 + 1（0 = 未绑定），
 ; DV-BIND-MAX = 该槽允许的最大字符数（0 = 不限）。装配层每帧做双向同步：
@@ -493,14 +494,14 @@ dv-var-secondary = () (v i64) { v = 2 }
 dv-var-ghost = () (v i64) { v = 3 }
 dv-var-danger = () (v i64) { v = 4 }
 
-; 主题：调色板也是数据。槽位复用 cmp-scene 的 CS-TH-*（BG / FG / ACCENT / FIELD /
+; 主题：调色板也是数据。槽位复用 no-scene 的 CS-TH-*（BG / FG / ACCENT / FIELD /
 ; TRACK / MUTED / TIP / OK / DANGER）。主题是全局的，不随 dv-clear() 清空，
 ; 所以在 dva-run 之前设一次即可。
 dv-theme-set = (slot i64, c i64) () {
-    cs-theme-set(slot, c)
+    no-scene.cs-theme-set(slot, c)
 }
 dv-theme-reset = () {
-    cs-theme-reset()
+    no-scene.cs-theme-reset()
 }
 
 ; ============================================================================
@@ -910,7 +911,7 @@ dv-grid = (key i64, cols i64, parent i64) (h i64) {
 }
 ; 滚动容器（阶段23）：偏移的真源是状态槽 offslot —— 视图每帧把 S[offslot] 读出来
 ; 当组件 value，布局据此把内容上移。step 是滚轮每格步长（放 value2），
-; 事件侧拿「最大偏移」（cmp-scroll-max）夹紧后写回同一个槽。
+; 事件侧拿「最大偏移」（no-scroll-max）夹紧后写回同一个槽。
 dv-scroll = (S []i64, key i64, offslot i64, step i64, parent i64) (h i64) {
     f = dv-on()
     off = dv-arr-get(S, offslot)
@@ -1329,21 +1330,21 @@ dv-repeat-at = (parent i64, key0 i64, start i64, count i64, kind i64, texts []st
 dv-win-range = (off i64, viewh i64, rowh i64, n i64, out []i64) () {
     i0 = 0
     i1 = 0
-    st = cs-add(rowh, CS-GAP)
+    st = no-scene.cs-add(rowh, CS-GAP)
     (n > 0) -> {
         ; 行 i 内容底 = PAD + i*st + rowh > y 才可见（y = 容器屏幕顶、off = 滚动量）：
         ; i_min = floor((off-PAD-rowh)/st) + 1。有符号除法是向零截断，负数非整除时
         ; 会多算 1（顶部少挂一行），所以先按截断商求余数，负数补回 floor 语义。
-        d0 = cs-sub(cs-sub(off, CS-PAD), rowh)
-        q0 = cs-div(d0, st)
-        r0 = cs-sub(d0, cs-mul(q0, st))
-        ((r0 != 0) && (d0 < 0)) -> { q0 = cs-sub(q0, 1) }
-        i0 = cs-add(q0, 1)
+        d0 = no-scene.cs-sub(no-scene.cs-sub(off, CS-PAD), rowh)
+        q0 = no-scene.cs-div(d0, st)
+        r0 = no-scene.cs-sub(d0, no-scene.cs-mul(q0, st))
+        ((r0 != 0) && (d0 < 0)) -> { q0 = no-scene.cs-sub(q0, 1) }
+        i0 = no-scene.cs-add(q0, 1)
         (i0 < 0) -> { i0 = 0 }
-        (i0 >= n) -> { i0 = cs-sub(n, 1) }
-        i1 = cs-div(cs-add(cs-sub(off, CS-PAD), cs-add(viewh, cs-sub(st, 1))), st)
+        (i0 >= n) -> { i0 = no-scene.cs-sub(n, 1) }
+        i1 = no-scene.cs-div(no-scene.cs-add(no-scene.cs-sub(off, CS-PAD), no-scene.cs-add(viewh, no-scene.cs-sub(st, 1))), st)
         (i1 > n) -> { i1 = n }
-        (i1 < cs-inc(i0)) -> { i1 = cs-inc(i0) }
+        (i1 < no-scene.cs-inc(i0)) -> { i1 = no-scene.cs-inc(i0) }
     }
     dv-arr-set(out, 0, i0)
     dv-arr-set(out, 1, i1)
@@ -1376,7 +1377,7 @@ dv-repeat-mapped = (parent i64, key0 i64, start i64, count i64, kind i64, idxs [
             (j < mi) -> { idx = dv-arr-get(idxs, j) }
         }
         (idx < 0) -> { idx = 0 }
-        (idx >= m) -> { idx = cs-sub(m, 1) }
+        (idx >= m) -> { idx = no-scene.cs-sub(m, 1) }
         t = texts[idx]: {
             ok -> it
 
@@ -1401,7 +1402,7 @@ dv-repeat-mapped = (parent i64, key0 i64, start i64, count i64, kind i64, idxs [
 ;   n = 总行数；texts/vals/acts/pays = 全量平行数组（**只挂切片**）；
 ;   key0 = 行 key 基数（key = key0 + 绝对行号）；parent = 滚动容器的父节点。
 ; 内容高 = n*rowh + (n-1)*CS-GAP + 2*CS-PAD —— 由 dv-scroll-content 声明给布局，
-; 于是 cmp-scroll-max 不依赖「所有行都挂出来」；布局按 index*行距 定位可见行。
+; 于是 no-scroll-max 不依赖「所有行都挂出来」；布局按 index*行距 定位可见行。
 ; 窗口两端各放宽一行（多挂的一行被视口裁掉，少挂会露空白）。
 dv-list-view = (S []i64, key i64, offslot i64, step i64, viewh i64, rowh i64, n i64, texts []str, vals []i64, acts []i64, pays []i64, key0 i64, parent i64) (h i64) {
     off = dv-arr-get(S, offslot)
@@ -1411,14 +1412,14 @@ dv-list-view = (S []i64, key i64, offslot i64, step i64, viewh i64, rowh i64, n 
     i1 = dv-arr-get(r, 1)
     ch = 0
     (n > 0) -> {
-        ch = cs-add(cs-mul(n, rowh), cs-mul(cs-sub(n, 1), CS-GAP))
-        ch = cs-add(ch, cs-mul(CS-PAD, 2))
+        ch = no-scene.cs-add(no-scene.cs-mul(n, rowh), no-scene.cs-mul(no-scene.cs-sub(n, 1), CS-GAP))
+        ch = no-scene.cs-add(ch, no-scene.cs-mul(CS-PAD, 2))
     }
     h = dv-scroll(S, key, offslot, step, parent)
     dv-size(h, 0, viewh)
     dv-scroll-content(h, ch)
     dv-scroll-start(h, i0)
-    cnt = cs-sub(i1, i0)
+    cnt = no-scene.cs-sub(i1, i0)
     (cnt > 0) -> {
         dv-repeat-at(h, key0, i0, cnt, C-LABEL, texts, vals, acts, pays, DV-EMPTY-F, rowh)
     }
@@ -1474,14 +1475,14 @@ dv-filter-list = (S []i64, key i64, offslot i64, step i64, viewh i64, rowh i64, 
     i1 = dv-arr-get(r, 1)
     ch = 0
     (m > 0) -> {
-        ch = cs-add(cs-mul(m, rowh), cs-mul(cs-sub(m, 1), CS-GAP))
-        ch = cs-add(ch, cs-mul(CS-PAD, 2))
+        ch = no-scene.cs-add(no-scene.cs-mul(m, rowh), no-scene.cs-mul(no-scene.cs-sub(m, 1), CS-GAP))
+        ch = no-scene.cs-add(ch, no-scene.cs-mul(CS-PAD, 2))
     }
     h = dv-scroll(S, key, offslot, step, parent)
     dv-size(h, 0, viewh)
     dv-scroll-content(h, ch)
     dv-scroll-start(h, i0)
-    cnt = cs-sub(i1, i0)
+    cnt = no-scene.cs-sub(i1, i0)
     (cnt > 0) -> {
         dv-repeat-mapped(h, key0, i0, cnt, C-LABEL, idxs, texts, vals, acts, pays, DV-EMPTY-F, rowh)
     }
@@ -1690,14 +1691,14 @@ dv-order-list = (S []i64, key i64, offslot i64, step i64, viewh i64, rowh i64, n
     i1 = dv-arr-get(r, 1)
     ch = 0
     (m > 0) -> {
-        ch = cs-add(cs-mul(m, rowh), cs-mul(cs-sub(m, 1), CS-GAP))
-        ch = cs-add(ch, cs-mul(CS-PAD, 2))
+        ch = no-scene.cs-add(no-scene.cs-mul(m, rowh), no-scene.cs-mul(no-scene.cs-sub(m, 1), CS-GAP))
+        ch = no-scene.cs-add(ch, no-scene.cs-mul(CS-PAD, 2))
     }
     h = dv-scroll(S, key, offslot, step, parent)
     dv-size(h, 0, viewh)
     dv-scroll-content(h, ch)
     dv-scroll-start(h, i0)
-    cnt = cs-sub(i1, i0)
+    cnt = no-scene.cs-sub(i1, i0)
     (cnt > 0) -> {
         dv-repeat-plan(h, key0, hkey0, i0, cnt, C-LABEL, out, texts, vals, acts, pays, DV-EMPTY-F, names, CS-TH-FG, CS-TH-MUTED, rowh)
     }
@@ -1758,7 +1759,7 @@ dv-rule-check = (v str, spars []str, kinds []i64, pars []i64, base i64, n i64) (
     i = 0
     !! {
         (i >= n) -> { ** }
-        bi = cs-add(base, i)
+        bi = no-scene.cs-add(base, i)
         k = kinds[bi]: {
             ok -> it
 
@@ -1829,7 +1830,7 @@ dv-rule-check = (v str, spars []str, kinds []i64, pars []i64, base i64, n i64) (
         (bad != 0) -> {
             ; code 是**全局规则下标** +1（不是切片内序号）—— 文案表 msgs 是逐条规则
             ; 一张扁平表，按字段切片后仍要能直接查到那条规则的措辞。
-            code = cs-add(bi, 1)
+            code = no-scene.cs-add(bi, 1)
             **
         }
         i = dv-inc(i)
@@ -1841,7 +1842,7 @@ dv-rule-check = (v str, spars []str, kinds []i64, pars []i64, base i64, n i64) (
 dv-rule-msg = (code i64, msgs []str) (s str) {
     s = ''
     (code > 0) -> {
-        s = msgs[cs-sub(code, 1)]: {
+        s = msgs[no-scene.cs-sub(code, 1)]: {
             ok -> it
 
             -> ''
@@ -1931,7 +1932,7 @@ dv-table-rows = (parent i64, key0 i64, hkey0 i64, ckey0 i64, start i64, count i6
     (st > ml) -> { st = ml }
     lim = count
     (lim < 0) -> { lim = 0 }
-    av = cs-sub(ml, st)
+    av = no-scene.cs-sub(ml, st)
     (av < lim) -> { lim = av }
     !! {
         (i >= lim) -> { ** }
@@ -1968,7 +1969,7 @@ dv-table-rows = (parent i64, key0 i64, hkey0 i64, ckey0 i64, start i64, count i6
             c = 0
             !! {
                 (c >= ncols) -> { ** }
-                cell = dv-label(dv-add(dv-add(ckey0, cs-mul(idx, ncols)), c), dv-arr-get-s(cells, dv-add(cs-mul(idx, ncols), c)), row)
+                cell = dv-label(dv-add(dv-add(ckey0, no-scene.cs-mul(idx, ncols)), c), dv-arr-get-s(cells, dv-add(no-scene.cs-mul(idx, ncols), c)), row)
                 cw = dv-arr-get(colws, c)
                 (cw > 0) -> { dv-size(cell, cw, 0) }
                 c = dv-inc(c)
@@ -1989,23 +1990,23 @@ dv-table-rows = (parent i64, key0 i64, hkey0 i64, ckey0 i64, start i64, count i6
 ;   headers = 表头文案（逐列）；names = 组标题名字；hcolor = 表头 / 组标题颜色；
 ;   cells = 全量单元格文案，**行主序**（cells[源行号*ncols + 列号]）。
 ; 内容高 = m*rowh + (m-1)*CS-GAP + 2*CS-PAD，由 dv-scroll-content 声明给布局，
-; 于是 cmp-scroll-max 不依赖「所有行都挂出来」。表头在滚动容器**外面**（不滚）。
+; 于是 no-scroll-max 不依赖「所有行都挂出来」。表头在滚动容器**外面**（不滚）。
 dv-table-list = (S []i64, key i64, hkey i64, offslot i64, step i64, viewh i64, rowh i64, plan []i64, ncols i64, colws []i64, headers []str, names []str, cells []str, acts []i64, pays []i64, key0 i64, ckey0 i64, hkey0 i64, hcolor i64, parent i64) (h i64) {
     m = plan.len()
     ; 表宽 = 2*pad + 列宽之和 + (ncols-1)*gap
-    tw = cs-mul(CS-PAD, 2)
+    tw = no-scene.cs-mul(CS-PAD, 2)
     c = 0
     !! {
         (c >= ncols) -> { ** }
-        tw = cs-add(tw, cs-add(dv-arr-get(colws, c), CS-GAP))
+        tw = no-scene.cs-add(tw, no-scene.cs-add(dv-arr-get(colws, c), CS-GAP))
         c = dv-inc(c)
     }
-    (ncols > 0) -> { tw = cs-sub(tw, CS-GAP) }
+    (ncols > 0) -> { tw = no-scene.cs-sub(tw, CS-GAP) }
     ; 表头：一行 C-GRID，逐列一个定宽标签（颜色 = hcolor）
     hg = dv-grid(hkey, ncols, parent)
     ; 表头行高 = 内边距 + 一行文字（C-GRID 交叉轴默认顶对齐，标签正好落在
     ; y+pad .. y+pad+行高，不散出下边距）—— 比让它自动量（2*pad+行高）省一行边距。
-    dv-size(hg, tw, cs-add(CS-PAD, CS-LINE-H))
+    dv-size(hg, tw, no-scene.cs-add(CS-PAD, CS-LINE-H))
     c = 0
     !! {
         (c >= ncols) -> { ** }
@@ -2021,14 +2022,14 @@ dv-table-list = (S []i64, key i64, hkey i64, offslot i64, step i64, viewh i64, r
     i1 = dv-arr-get(r, 1)
     ch = 0
     (m > 0) -> {
-        ch = cs-add(cs-mul(m, rowh), cs-mul(cs-sub(m, 1), CS-GAP))
-        ch = cs-add(ch, cs-mul(CS-PAD, 2))
+        ch = no-scene.cs-add(no-scene.cs-mul(m, rowh), no-scene.cs-mul(no-scene.cs-sub(m, 1), CS-GAP))
+        ch = no-scene.cs-add(ch, no-scene.cs-mul(CS-PAD, 2))
     }
     h = dv-scroll(S, key, offslot, step, parent)
     dv-size(h, 0, viewh)
     dv-scroll-content(h, ch)
     dv-scroll-start(h, i0)
-    cnt = cs-sub(i1, i0)
+    cnt = no-scene.cs-sub(i1, i0)
     (cnt > 0) -> {
         dv-table-rows(h, key0, hkey0, ckey0, i0, cnt, ncols, colws, tw, plan, names, cells, acts, pays, hcolor, rowh)
     }
@@ -2070,11 +2071,11 @@ dv-rows-del = (texts []str, n i64, i i64) (nn i64) {
 ; 页面内容由应用往返回的容器里按 active 条件挂 —— 视图每帧重建，所以「切页」
 ; 就是条件分支建不同的子树，容器本身同 key 复用（不增删组件）。
 ; 选中态用 flags 表达（dv-on-sel，绘制 / 命中都认）；调和时再把 active 同步到
-; C-TAB 自己的 CMP-VALUE（cs-paint-tab 画高亮读的是它）。
+; C-TAB 自己的 NO-VALUE（cs-paint-tab 画高亮读的是它）。
 dv-tabs = (parent i64, active i64, slot i64, labels []str, base i64) (page i64) {
     n = labels.len()
     ; 越界收敛到最后一页：让「视图说的当前页」和 flags / 活树永远一致。
-    ; 否则 cmp-set-value 会先把 CMP-VALUE 打成 0，tab-select 又因越界忽略，
+    ; 否则 no-set-value 会先把 NO-VALUE 打成 0，tab-select 又因越界忽略，
     ; 标题条就悄悄跳回第 0 页了。
     a = active
     (n <= 0) -> { a = 0 }
@@ -2119,7 +2120,7 @@ dv-tabs = (parent i64, active i64, slot i64, labels []str, base i64) (page i64) 
 ;   - 选项**常驻**（不条件挂载），收起时不可命中 —— cs-hit 的 C-SELECT 分支
 ;     已有这条语义（未 OPEN 时不动子节点），所以展开 / 收起零结构操作；
 ;   - 字段文案 = labels[S[selslot]]（未选 / 越界 = 空 -> 绘制回退到占位符），
-;     选中下标走 value -> CMP-VALUE（cs-paint-select 的选项高亮读它）。
+;     选中下标走 value -> NO-VALUE（cs-paint-select 的选项高亮读它）。
 dv-select-from = (S []i64, parent i64, key i64, selslot i64, openslot i64, labels []str, ph str, base i64) (h i64) {
     n = labels.len()
     sel = S[selslot]: {
@@ -2245,7 +2246,7 @@ dv-mark-used = (h i64) () {
 ; 视图节点 -> 活组件
 ; ============================================================================
 ; 全目录分派：每个 kind 走自己的构造器（保留组件库的默认配色 / 初始值）。
-; 未列出的 kind 落到 cmp-alloc 兵底 —— 声明式层对组件目录是「全函数」，
+; 未列出的 kind 落到 no-alloc 兵底 —— 声明式层对组件目录是「全函数」，
 ; 新增组件 kind 时不必同步改这里也能用 dv-node(kind, ...) 表达。
 dv-create = (v i64) (h i64) {
     h = -1
@@ -2256,180 +2257,180 @@ dv-create = (v i64) (h i64) {
     val2 = dv-value2(v)
     {
         ; --- A 基础 ---
-        kd == C-LABEL -> { h = cmp-label(t) }
-        kd == C-BUTTON -> { h = cmp-button(t) }
-        kd == C-BADGE -> { h = cmp-badge(t) }
-        kd == C-TAG -> { h = cmp-tag(t) }
-        kd == C-ICON -> { h = cmp-icon(t) }
-        kd == C-KBD -> { h = cmp-kbd(t) }
-        kd == C-LINK -> { h = cmp-link(t) }
-        kd == C-SEPARATOR -> { h = cmp-separator() }
-        kd == C-AVATAR -> { h = cmp-avatar(t) }
-        kd == C-EMPTY -> { h = cmp-empty(t) }
-        kd == C-SPINNER -> { h = cmp-spinner() }
-        kd == C-MARKER -> { h = cmp-marker(t) }
+        kd == C-LABEL -> { h = label.new-label(t).h }
+        kd == C-BUTTON -> { h = button.new-button(t).h }
+        kd == C-BADGE -> { h = badge.new-badge(t).h }
+        kd == C-TAG -> { h = tag.new-tag(t).h }
+        kd == C-ICON -> { h = icon.new-icon(t).h }
+        kd == C-KBD -> { h = kbd.new-kbd(t).h }
+        kd == C-LINK -> { h = link.new-link(t).h }
+        kd == C-SEPARATOR -> { h = separator.new-separator().h }
+        kd == C-AVATAR -> { h = avatar.new-avatar(t).h }
+        kd == C-EMPTY -> { h = empty.new-empty(t).h }
+        kd == C-SPINNER -> { h = spinner.new-spinner().h }
+        kd == C-MARKER -> { h = marker.new-marker(t).h }
         ; --- B 表单 ---
-        kd == C-CHECKBOX -> { h = cmp-checkbox(t) }
-        kd == C-RADIO -> { h = cmp-radio(t) }
-        kd == C-SWITCH -> { h = cmp-switch() }
-        kd == C-INPUT -> { h = cmp-input(t2) }
-        kd == C-TEXTAREA -> { h = cmp-textarea(t2) }
-        kd == C-NUMBER-INPUT -> { h = cmp-number-input() }
-        kd == C-OTP-INPUT -> { h = cmp-otp-input(val) }
-        kd == C-SEARCH -> { h = cmp-search() }
-        kd == C-SELECT -> { h = cmp-select(t2) }
-        kd == C-COMBOBOX -> { h = cmp-combobox() }
-        kd == C-SLIDER -> { h = cmp-slider(val, val2) }
-        kd == C-STEPPER -> { h = cmp-stepper() }
-        kd == C-COLOR-PICKER -> { h = cmp-color-picker() }
-        kd == C-DATE-PICKER -> { h = cmp-date-picker() }
-        kd == C-FORM -> { h = cmp-form() }
-        kd == C-QUESTIONNAIRE -> { h = cmp-questionnaire() }
+        kd == C-CHECKBOX -> { h = checkbox.new-checkbox(t).h }
+        kd == C-RADIO -> { h = radio.new-radio(t).h }
+        kd == C-SWITCH -> { h = toggle.new-switch().h }
+        kd == C-INPUT -> { h = input.new-input(t2).h }
+        kd == C-TEXTAREA -> { h = textarea.new-textarea(t2).h }
+        kd == C-NUMBER-INPUT -> { h = number-input.new-number-input().h }
+        kd == C-OTP-INPUT -> { h = otp-input.new-otp-input(val).h }
+        kd == C-SEARCH -> { h = search.new-search().h }
+        kd == C-SELECT -> { h = select.new-select(t2).h }
+        kd == C-COMBOBOX -> { h = combobox.new-combobox().h }
+        kd == C-SLIDER -> { h = slider.new-slider(val, val2).h }
+        kd == C-STEPPER -> { h = stepper.new-stepper().h }
+        kd == C-COLOR-PICKER -> { h = color-picker.new-color-picker().h }
+        kd == C-DATE-PICKER -> { h = date-picker.new-date-picker().h }
+        kd == C-FORM -> { h = form.new-form().h }
+        kd == C-QUESTIONNAIRE -> { h = questionnaire.new-questionnaire().h }
         ; --- C 导航 ---
-        kd == C-TAB -> { h = cmp-tab() }
-        kd == C-BREADCRUMB -> { h = cmp-breadcrumb() }
-        kd == C-SIDEBAR -> { h = cmp-sidebar() }
-        kd == C-MENU -> { h = cmp-menu() }
-        kd == C-PAGINATION -> { h = cmp-pagination(val2) }
-        kd == C-TOOLBAR -> { h = cmp-toolbar() }
-        kd == C-TITLE-BAR -> { h = cmp-title-bar(t) }
-        kd == C-STATUS-BAR -> { h = cmp-status-bar() }
-        kd == C-COMMAND -> { h = cmp-command() }
-        kd == C-HISTORY -> { h = cmp-history() }
+        kd == C-TAB -> { h = tab.new-tab().h }
+        kd == C-BREADCRUMB -> { h = breadcrumb.new-breadcrumb().h }
+        kd == C-SIDEBAR -> { h = sidebar.new-sidebar().h }
+        kd == C-MENU -> { h = menu.new-menu().h }
+        kd == C-PAGINATION -> { h = pagination.new-pagination(val2).h }
+        kd == C-TOOLBAR -> { h = toolbar.new-toolbar().h }
+        kd == C-TITLE-BAR -> { h = title-bar.new-title-bar(t).h }
+        kd == C-STATUS-BAR -> { h = status-bar.new-status-bar().h }
+        kd == C-COMMAND -> { h = command.new-command().h }
+        kd == C-HISTORY -> { h = history.new-history().h }
         ; --- D 覆盖层 / 反馈 ---
-        kd == C-DIALOG -> { h = cmp-dialog(t) }
-        kd == C-POPOVER -> { h = cmp-popover() }
-        kd == C-TOOLTIP -> { h = cmp-tooltip(t) }
-        kd == C-HOVER-CARD -> { h = cmp-hover-card() }
-        kd == C-NOTIFICATION -> { h = cmp-notification(t) }
-        kd == C-ALERT -> { h = cmp-alert(t) }
-        kd == C-MESSAGE -> { h = cmp-message(t) }
-        kd == C-MESSAGE-SCROLLER -> { h = cmp-message-scroller() }
-        kd == C-SHEET -> { h = cmp-sheet(t) }
-        kd == C-PROGRESS -> { h = cmp-progress() }
-        kd == C-SKELETON -> { h = cmp-skeleton() }
-        kd == C-SHIMMER -> { h = cmp-shimmer() }
-        kd == C-BUBBLE -> { h = cmp-bubble(t) }
-        kd == C-SPEECH -> { h = cmp-speech(t) }
-        kd == C-INSPECTOR -> { h = cmp-inspector() }
-        kd == C-WINDOW-BORDER -> { h = cmp-window-border() }
-        kd == C-NATIVE-MENU -> { h = cmp-native-menu() }
-        kd == C-ATTACHMENT -> { h = cmp-attachment(t) }
+        kd == C-DIALOG -> { h = dialog.new-dialog(t).h }
+        kd == C-POPOVER -> { h = popover.new-popover().h }
+        kd == C-TOOLTIP -> { h = tooltip.new-tooltip(t).h }
+        kd == C-HOVER-CARD -> { h = hover-card.new-hover-card().h }
+        kd == C-NOTIFICATION -> { h = notification.new-notification(t).h }
+        kd == C-ALERT -> { h = alert.new-alert(t).h }
+        kd == C-MESSAGE -> { h = message.new-message(t).h }
+        kd == C-MESSAGE-SCROLLER -> { h = message-scroller.new-message-scroller().h }
+        kd == C-SHEET -> { h = sheet.new-sheet(t).h }
+        kd == C-PROGRESS -> { h = progress.new-progress().h }
+        kd == C-SKELETON -> { h = skeleton.new-skeleton().h }
+        kd == C-SHIMMER -> { h = shimmer.new-shimmer().h }
+        kd == C-BUBBLE -> { h = bubble.new-bubble(t).h }
+        kd == C-SPEECH -> { h = speech.new-speech(t).h }
+        kd == C-INSPECTOR -> { h = inspector.new-inspector().h }
+        kd == C-WINDOW-BORDER -> { h = window-border.new-window-border().h }
+        kd == C-NATIVE-MENU -> { h = native-menu.new-native-menu().h }
+        kd == C-ATTACHMENT -> { h = attachment.new-attachment(t).h }
         ; --- E 数据展示 ---
-        kd == C-TABLE -> { h = cmp-table(val, val2) }
-        kd == C-LIST -> { h = cmp-list() }
-        kd == C-VIRTUAL-LIST -> { h = cmp-virtual-list(val) }
-        kd == C-TREE -> { h = cmp-tree() }
-        kd == C-ACCORDION -> { h = cmp-accordion() }
-        kd == C-CAROUSEL -> { h = cmp-carousel() }
-        kd == C-CHART -> { h = cmp-chart() }
-        kd == C-PLOT -> { h = cmp-plot() }
-        kd == C-RATING -> { h = cmp-rating(val2) }
-        kd == C-DESCRIPTION-LIST -> { h = cmp-description-list() }
-        kd == C-GROUP-BOX -> { h = cmp-group-box(t) }
-        kd == C-COLLAPSIBLE -> { h = cmp-collapsible(t) }
-        kd == C-DIFF -> { h = cmp-diff() }
-        kd == C-HIGHLIGHTER -> { h = cmp-highlighter(t) }
-        kd == C-CLIPBOARD -> { h = cmp-clipboard() }
-        kd == C-SCROLL -> { h = cmp-scroll() }
+        kd == C-TABLE -> { h = table.new-table(val, val2).h }
+        kd == C-LIST -> { h = list.new-list().h }
+        kd == C-VIRTUAL-LIST -> { h = virtual-list.new-virtual-list(val).h }
+        kd == C-TREE -> { h = tree.new-tree().h }
+        kd == C-ACCORDION -> { h = accordion.new-accordion().h }
+        kd == C-CAROUSEL -> { h = carousel.new-carousel().h }
+        kd == C-CHART -> { h = chart.new-chart().h }
+        kd == C-PLOT -> { h = plot.new-plot().h }
+        kd == C-RATING -> { h = rating.new-rating(val2).h }
+        kd == C-DESCRIPTION-LIST -> { h = description-list.new-description-list().h }
+        kd == C-GROUP-BOX -> { h = group-box.new-group-box(t).h }
+        kd == C-COLLAPSIBLE -> { h = collapsible.new-collapsible(t).h }
+        kd == C-DIFF -> { h = diff.new-diff().h }
+        kd == C-HIGHLIGHTER -> { h = highlighter.new-highlighter(t).h }
+        kd == C-CLIPBOARD -> { h = clipboard.new-clipboard().h }
+        kd == C-SCROLL -> { h = scroll.new-scroll().h }
         ; --- F 布局 / 容器 ---
-        kd == C-RESIZABLE -> { h = cmp-resizable() }
-        kd == C-DOCK -> { h = cmp-dock() }
-        kd == C-GRID -> { h = cmp-grid(val, val2) }
-        kd == C-TEXT -> { h = cmp-text-node(t) }
-        kd == C-THEME -> { h = cmp-theme() }
-        kd == C-SIZING -> { h = cmp-sizing() }
-        kd == C-STYLED -> { h = cmp-styled() }
-        kd == C-ROOT -> { h = cmp-root() }
-        kd == C-WINDOW-EXT -> { h = cmp-window-ext() }
+        kd == C-RESIZABLE -> { h = resizable.new-resizable().h }
+        kd == C-DOCK -> { h = dock.new-dock().h }
+        kd == C-GRID -> { h = grid.new-grid(val, val2).h }
+        kd == C-TEXT -> { h = text-node.new-text-node(t).h }
+        kd == C-THEME -> { h = theme.new-theme().h }
+        kd == C-SIZING -> { h = sizing.new-sizing().h }
+        kd == C-STYLED -> { h = styled.new-styled().h }
+        kd == C-ROOT -> { h = root.new-root().h }
+        kd == C-WINDOW-EXT -> { h = window-ext.new-window-ext().h }
         ; --- G 其他 ---
-        kd == C-SEARCHABLE-LIST -> { h = cmp-searchable-list() }
-        kd == C-INDEX-PATH -> { h = cmp-index-path() }
+        kd == C-SEARCHABLE-LIST -> { h = searchable-list.new-searchable-list().h }
+        kd == C-INDEX-PATH -> { h = index-path.new-index-path().h }
         ; --- 兵底：未列出的 kind 也能声明式表达 ---
-        -> { h = cmp-alloc(kd, t, t2, 0, val) }
+        -> { h = core.no-alloc(kd, t, t2, 0, val) }
     }
-    (h >= 0) -> { cmp-set-key(h, dv-key(v)) }
+    (h >= 0) -> { core.no-set-key(h, dv-key(v)) }
 }
 
 ; flags 同步：DV-F-VIS / DV-F-EN / DV-F-CHK / DV-F-SEL / DV-F-ACT / DV-F-OPEN
 dv-apply-flags = (L i64, f i64) {
     vis = f & 1
-    (vis != 0) -> { cmp-flag-set(L, F-VISIBLE) }
-    (vis == 0) -> { cmp-flag-clear(L, F-VISIBLE) }
+    (vis != 0) -> { core.no-flag-set(L, F-VISIBLE) }
+    (vis == 0) -> { core.no-flag-clear(L, F-VISIBLE) }
     en = f & 2
     (en != 0) -> {
-        cmp-flag-set(L, F-ENABLED)
-        cmp-flag-clear(L, F-DISABLED)
+        core.no-flag-set(L, F-ENABLED)
+        core.no-flag-clear(L, F-DISABLED)
     }
     (en == 0) -> {
-        cmp-flag-clear(L, F-ENABLED)
-        cmp-flag-set(L, F-DISABLED)
+        core.no-flag-clear(L, F-ENABLED)
+        core.no-flag-set(L, F-DISABLED)
     }
     chk = f & 4
-    (chk != 0) -> { cmp-flag-set(L, F-CHECKED) }
-    (chk == 0) -> { cmp-flag-clear(L, F-CHECKED) }
+    (chk != 0) -> { core.no-flag-set(L, F-CHECKED) }
+    (chk == 0) -> { core.no-flag-clear(L, F-CHECKED) }
     sel = f & 8
-    (sel != 0) -> { cmp-flag-set(L, F-SELECTED) }
-    (sel == 0) -> { cmp-flag-clear(L, F-SELECTED) }
+    (sel != 0) -> { core.no-flag-set(L, F-SELECTED) }
+    (sel == 0) -> { core.no-flag-clear(L, F-SELECTED) }
     act = f & 16
-    (act != 0) -> { cmp-flag-set(L, F-ACTIVE) }
-    (act == 0) -> { cmp-flag-clear(L, F-ACTIVE) }
+    (act != 0) -> { core.no-flag-set(L, F-ACTIVE) }
+    (act == 0) -> { core.no-flag-clear(L, F-ACTIVE) }
     opn = f & 32
-    (opn != 0) -> { cmp-flag-set(L, F-OPEN) }
-    (opn == 0) -> { cmp-flag-clear(L, F-OPEN) }
+    (opn != 0) -> { core.no-flag-set(L, F-OPEN) }
+    (opn == 0) -> { core.no-flag-clear(L, F-OPEN) }
     ovl = f & 64
-    (ovl != 0) -> { cmp-flag-set(L, F-OVERLAY) }
-    (ovl == 0) -> { cmp-flag-clear(L, F-OVERLAY) }
+    (ovl != 0) -> { core.no-flag-set(L, F-OVERLAY) }
+    (ovl == 0) -> { core.no-flag-clear(L, F-OVERLAY) }
     pas = f & 128
-    (pas != 0) -> { cmp-flag-set(L, F-PASS) }
-    (pas == 0) -> { cmp-flag-clear(L, F-PASS) }
+    (pas != 0) -> { core.no-flag-set(L, F-PASS) }
+    (pas == 0) -> { core.no-flag-clear(L, F-PASS) }
 }
 
 dv-apply-props = (L i64, v i64) {
-    cmp-set-key(L, dv-key(v))
+    core.no-set-key(L, dv-key(v))
     kd = dv-kind(v)
     ; 输入类组件是「非受控」的：文本缓冲与焦点归组件自己所有，
     ; 视图只给 placeholder（text2）。若这里把 dv-text 同步进去，
     ; 每帧都会把用户刚敲的字清掉。要受控就在事件里改写组件文本，
     ; 并让 dv-input 的 text 携带该状态（此时别再依赖组件内缓冲）。
-    (kd != C-INPUT && kd != C-TEXTAREA) -> { cmp-set-text(L, dv-text(v)) }
-    cmp-set-text2(L, dv-text2(v))
-    cmp-set-color(L, dv-color(v))
-    cmp-set-value(L, dv-value(v))
+    (kd != C-INPUT && kd != C-TEXTAREA) -> { core.no-set-text(L, dv-text(v)) }
+    core.no-set-text2(L, dv-text2(v))
+    core.no-set-color(L, dv-color(v))
+    core.no-set-value(L, dv-value(v))
     ; VALUE2 的语义按 kind 而定：只有「构造参数落在 VALUE2」的组件才同步
     ; （slider 上限 / grid 行数 / table 行数 / pagination 总数 / rating 满分）
-    (kd == C-SLIDER) -> { cmp-set-value2(L, dv-value2(v)) }
-    (kd == C-GRID) -> { cmp-set-value2(L, dv-value2(v)) }
-    (kd == C-TABLE) -> { cmp-set-value2(L, dv-value2(v)) }
-    (kd == C-PAGINATION) -> { cmp-set-value2(L, dv-value2(v)) }
-    (kd == C-RATING) -> { cmp-set-value2(L, dv-value2(v)) }
+    (kd == C-SLIDER) -> { core.no-set-value2(L, dv-value2(v)) }
+    (kd == C-GRID) -> { core.no-set-value2(L, dv-value2(v)) }
+    (kd == C-TABLE) -> { core.no-set-value2(L, dv-value2(v)) }
+    (kd == C-PAGINATION) -> { core.no-set-value2(L, dv-value2(v)) }
+    (kd == C-RATING) -> { core.no-set-value2(L, dv-value2(v)) }
     ; 滚动容器的 value2 = 滚轮步长（事件侧 dva-wheel 拿它换算偏移）
-    (kd == C-SCROLL) -> { cmp-set-value2(L, dv-value2(v)) }
+    (kd == C-SCROLL) -> { core.no-set-value2(L, dv-value2(v)) }
     ; 阶段29 可拆面板：value2 = 左屏宽上限（事件侧 dva-drag-move 拿它夹紧）
-    (kd == C-DOCK) -> { cmp-set-value2(L, dv-value2(v)) }
+    (kd == C-DOCK) -> { core.no-set-value2(L, dv-value2(v)) }
     dv-apply-flags(L, dv-flags(v))
     ; 布局提示（bits / gap / pad）：0 = 默认，所以每帧无条件同步是安全的
-    cmp-set-lay(L, dv-lay-of(v))
-    cmp-set-gap(L, dv-gap-of(v))
-    cmp-set-pad(L, dv-pad-of(v))
+    core.no-set-lay(L, dv-lay-of(v))
+    core.no-set-gap(L, dv-gap-of(v))
+    core.no-set-pad(L, dv-pad-of(v))
     ; 尺寸 / 对齐提示：0 = 默认，所以每帧无条件同步是安全的
-    cmp-set-sw(L, dv-sw-of(v))
-    cmp-set-sh(L, dv-sh-of(v))
-    cmp-set-align(L, dv-align-of(v))
+    core.no-set-sw(L, dv-sw-of(v))
+    core.no-set-sh(L, dv-sh-of(v))
+    core.no-set-align(L, dv-align-of(v))
     ; 变体：0 = 默认，所以每帧无条件同步是安全的
-    cmp-set-var(L, dv-var-of(v))
+    core.no-set-var(L, dv-var-of(v))
     ; 锚点：-1 = 无锚点，所以每帧无条件同步是安全的
-    cmp-set-anchor(L, dv-anchor-of(v))
+    core.no-set-anchor(L, dv-anchor-of(v))
     ; 阶段24 虚拟列表：声明内容高（0 = 没声明 -> 布局实测子节点），无条件同步安全
-    cmp-set-scroll-content(L, dv-scroll-content-of(v))
+    core.no-set-scroll-content(L, dv-scroll-content-of(v))
     ; 阶段24 虚拟列表：首个挂载子的绝对行号（0 = 顺序排），无条件同步安全
-    cmp-set-scroll-start(L, dv-scroll-start-of(v))
+    core.no-set-scroll-start(L, dv-scroll-start-of(v))
 }
 
 ; 叠加层（模态弹层）：把视图节点标成 DV-F-OVL —— 调和时经 dv-apply-flags 落到活节点的
 ; F-OVERLAY：不参与父级流布局，改为在父矩形内居中；命中时先于其它子节点，点不穿。
-; 注意视图池（DV-*）与活组件池（CMP-*）是两套下标，所以这里写 DV-FLAGS 而不是
-; cmp-flag-set（后者写的是活池，视图句柄会被误解成组件下标）。
+; 注意视图池（DV-*）与活组件池（NO-*）是两套下标，所以这里写 DV-FLAGS 而不是
+; no-flag-set（后者写的是活池，视图句柄会被误解成组件下标）。
 dv-overlay = (h i64) () {
     dv-arr-set(DV-FLAGS, h, dv-flags(h) | DV-F-OVL)
 }
@@ -2440,7 +2441,7 @@ dv-on-overlay = () (f i64) {
 }
 
 ; 锚定浮层（阶段 16）：在 dv-overlay 之上再给一个锚点 key —— 调和时经 dv-apply-props
-; 落到活节点的 CMP-ANCHOR，cmp-scene 布局时按 key 反查锚点矩形，把浮层放在锚点下方
+; 落到活节点的 NO-ANCHOR，no-scene 布局时按 key 反查锚点矩形，把浮层放在锚点下方
 ; （贴边时翻到上方）并夹紧在父矩形内。锚点找不到就退化为父矩形内居中。
 dv-overlay-anchor = (h i64, anchor-key i64) () {
     dv-overlay(h)
@@ -2473,12 +2474,12 @@ dv-hover = (h i64, slot i64) () {
 ; 在 live 的子节点里按 key 找句柄（事件命中 -> 视图节点 的反向查找）
 dv-live-by-key = (live i64, k i64) (h i64) {
     h = -1
-    n = cmp-children(live)
+    n = core.no-children(live)
     i = 0
     !! {
         (i >= n) -> { ** }
-        c = cmp-child(live, i)
-        ck = cmp-key(c)
+        c = core.no-child(live, i)
+        ck = core.no-key(c)
         (ck == k) -> {
             h = c
             **
@@ -2514,11 +2515,11 @@ dv-live-deep = (live i64, k i64) (h i64) {
                 h = f
                 done = 1
             }
-            cn = cmp-children(cur)
+            cn = core.no-children(cur)
             j = 0
             !! {
                 (j >= cn) -> { ** }
-                DV-QUEUE.push(cmp-child(cur, j))
+                DV-QUEUE.push(core.no-child(cur, j))
                 j = dv-inc(j)
             }
         }
@@ -2529,13 +2530,13 @@ dv-live-deep = (live i64, k i64) (h i64) {
 ; 在 live 的子节点里找一个 (key, kind) 匹配且本帧未认领的组件
 dv-find-free = (live i64, k i64, kd i64) (h i64) {
     h = -1
-    n = cmp-children(live)
+    n = core.no-children(live)
     i = 0
     !! {
         (i >= n) -> { ** }
-        c = cmp-child(live, i)
-        ck = cmp-key(c)
-        ckk = cmp-kind(c)
+        c = core.no-child(live, i)
+        ck = core.no-key(c)
+        ckk = core.no-kind(c)
         used = dv-is-used(c)
         ((ck == k) && (ckk == kd) && (used == 0)) -> {
             h = c
@@ -2567,14 +2568,14 @@ dv-sync = (live i64, view i64) (ops i64) {
     ; --- 2. 删除未被认领的活子节点 ---
     j = 0
     !! {
-        cn = cmp-children(live)
+        cn = core.no-children(live)
         (j >= cn) -> { ** }
-        ldel = cmp-child(live, j)
+        ldel = core.no-child(live, j)
         (ldel < 0) -> { ** }
         used = dv-is-used(ldel)
         (used != 0) -> { j = dv-inc(j) }
         (used == 0) -> {
-            okd = cmp-detach(live, ldel)
+            okd = core.no-detach(live, ldel)
             (okd == true) -> { ops = dv-inc(ops) }
             (okd == false) -> { j = dv-inc(j) }
         }
@@ -2618,7 +2619,7 @@ dv-sync = (live i64, view i64) (ops i64) {
         v = dv-child(view, i)
         m = dv-arr-getm(DV-MATCH, v)
         (m >= 0) -> {
-            cur = cmp-child(live, i)
+            cur = core.no-child(live, i)
             (cur != m) -> {
                 ordered = 0
                 **
@@ -2628,25 +2629,25 @@ dv-sync = (live i64, view i64) (ops i64) {
     }
     (ordered == 0) -> {
         !! {
-            lrm = cmp-child(live, 0)
+            lrm = core.no-child(live, 0)
             (lrm < 0) -> { ** }
-            cmp-detach(live, lrm)
+            core.no-detach(live, lrm)
         }
         i = 0
         !! {
             (i >= vn) -> { ** }
             v = dv-child(view, i)
             m = dv-arr-getm(DV-MATCH, v)
-            (m >= 0) -> { cmp-add-child(live, m) }
+            (m >= 0) -> { core.no-add-child(live, m) }
             i = dv-inc(i)
         }
     }
-    ; 标签条当前页（阶段 19）：必须放在**最后** —— CMP-COUNT 要等子节点挂好才准，
+    ; 标签条当前页（阶段 19）：必须放在**最后** —— NO-COUNT 要等子节点挂好才准，
     ; 而 dv-apply-props 跑在递归之前，那时容器可能还没孩子（tab-select 会因越界被吞）。
-    ; cs-paint-tab 画高亮读的是 tab-active(h)（= CMP-VALUE），cmp-set-value 又会把
+    ; cs-paint-tab 画高亮读的是 tab-active(h)（= NO-VALUE），no-set-value 又会把
     ; dv-value（标题条是 0）写进去，所以这里按 DV-TAB-ACT 再覆盖一次。
     ta = dv-tab-active-of(view)
-    (ta >= 0) -> { tab-select(live, ta) }
+    (ta >= 0) -> { core.tab-select(live, ta) }
 }
 
 ; 顶层入口：换帧号（让上一帧的认领标记失效），再调和
@@ -2730,13 +2731,13 @@ ED-K-DOWN = 1073741905
 ED-PRINT = ' !\"#$%&\'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~'
 
 ; 数字 token 的颜色：主题里没有「琥珀色」语义槽，先用常量（关键字 / 字符串 / 注释
-; 都走主题，换主题时只有数字不跟着变 —— 这是有意的折中，避免动 cmp-scene）
+; 都走主题，换主题时只有数字不跟着变 —— 这是有意的折中，避免动 no-scene）
 DV-C-NUM = 0xF2C14EFF
 
-dv-c-kw = () (c i64) { c = cs-theme(CS-TH-ACCENT) }
-dv-c-str = () (c i64) { c = cs-theme(CS-TH-OK) }
-dv-c-com = () (c i64) { c = cs-theme(CS-TH-MUTED) }
-dv-c-def = () (c i64) { c = cs-theme(CS-TH-FG) }
+dv-c-kw = () (c i64) { c = no-scene.cs-theme(CS-TH-ACCENT) }
+dv-c-str = () (c i64) { c = no-scene.cs-theme(CS-TH-OK) }
+dv-c-com = () (c i64) { c = no-scene.cs-theme(CS-TH-MUTED) }
+dv-c-def = () (c i64) { c = no-scene.cs-theme(CS-TH-FG) }
 dv-c-num = () (c i64) { c = DV-C-NUM }
 
 ; 字节读取：s.byte(i) 是 ?byte，越界给 0
@@ -2816,12 +2817,12 @@ dv-lex-quote = (line str, i i64, qb i64) (j i64) {
 dv-run-push = (t str, c i64) () {
     n = DV-RUN-T.len()
     (n > 0) -> {
-        pc = dv-arr-get(DV-RUN-C, cs-sub(n, 1))
+        pc = dv-arr-get(DV-RUN-C, no-scene.cs-sub(n, 1))
         (pc == c) -> {
-            pt = dv-arr-get-s(DV-RUN-T, cs-sub(n, 1))
+            pt = dv-arr-get-s(DV-RUN-T, no-scene.cs-sub(n, 1))
             pt.push-str(t)
-            DV-RUN-T.truncate(cs-sub(n, 1))
-            DV-RUN-C.truncate(cs-sub(n, 1))
+            DV-RUN-T.truncate(no-scene.cs-sub(n, 1))
+            DV-RUN-C.truncate(no-scene.cs-sub(n, 1))
             DV-RUN-T.push(pt)
             DV-RUN-C.push(c)
         }
@@ -3071,7 +3072,7 @@ dv-edit-set = (slot i64) () {
     l = dv-arr-get(DV-EDIT-L, slot)
     c = dv-arr-get(DV-EDIT-C, slot)
     (l < 0) -> { l = 0 }
-    (l >= n) -> { l = cs-sub(n, 1) }
+    (l >= n) -> { l = no-scene.cs-sub(n, 1) }
     (l < 0) -> { l = 0 }
     ln = ''
     (l < n) -> {
@@ -3120,7 +3121,7 @@ dv-edit-insert = (slot i64, ch str) () {
             pre.push-str(suf)
             dv-arr-set-s(DV-ED-LINES, l, pre)
             ; 光标前进**插入串的长度**（Tab 是 4 个空格，不是 1）
-            dv-arr-set(DV-EDIT-C, slot, cs-add(c, ch.len-bytes()))
+            dv-arr-set(DV-EDIT-C, slot, no-scene.cs-add(c, ch.len-bytes()))
         }
     }
     dv-edit-set(slot)
@@ -3141,7 +3142,7 @@ dv-edit-backspace = (slot i64) () {
                 -> ''
             }
             (c > 0) -> {
-                pre-o = a.slice-bytes(0, cs-sub(c, 1)).to-str()
+                pre-o = a.slice-bytes(0, no-scene.cs-sub(c, 1)).to-str()
                 pre str = ''
                 pre-o: {
                     ok -> pre = it
@@ -3157,20 +3158,20 @@ dv-edit-backspace = (slot i64) () {
                 }
                 pre.push-str(suf)
                 dv-arr-set-s(DV-ED-LINES, l, pre)
-                dv-arr-set(DV-EDIT-C, slot, cs-sub(c, 1))
+                dv-arr-set(DV-EDIT-C, slot, no-scene.cs-sub(c, 1))
             }
             (c <= 0) -> {
                 (l > 0) -> {
-                    pa = DV-ED-LINES[cs-sub(l, 1)]: {
+                    pa = DV-ED-LINES[no-scene.cs-sub(l, 1)]: {
                         ok -> it
 
                         -> ''
                     }
                     pl = pa.len-bytes()
                     pa.push-str(a)
-                    dv-arr-set-s(DV-ED-LINES, cs-sub(l, 1), pa)
+                    dv-arr-set-s(DV-ED-LINES, no-scene.cs-sub(l, 1), pa)
                     dv-edit-del-line(l)
-                    dv-arr-set(DV-EDIT-L, slot, cs-sub(l, 1))
+                    dv-arr-set(DV-EDIT-L, slot, no-scene.cs-sub(l, 1))
                     dv-arr-set(DV-EDIT-C, slot, pl)
                 }
             }
@@ -3226,7 +3227,7 @@ dv-edit-move = (slot i64, dl i64, dc i64) () {
     l = dv-arr-get(DV-EDIT-L, slot)
     c = dv-arr-get(DV-EDIT-C, slot)
     (l < 0) -> { l = 0 }
-    (l >= n) -> { l = cs-sub(n, 1) }
+    (l >= n) -> { l = no-scene.cs-sub(n, 1) }
     (l < 0) -> { l = 0 }
     (dc != 0) -> {
         ln = DV-ED-LINES[l]: {
@@ -3234,14 +3235,14 @@ dv-edit-move = (slot i64, dl i64, dc i64) () {
 
             -> ''
         }
-        nc = cs-add(c, dc)
+        nc = no-scene.cs-add(c, dc)
         (nc < 0) -> {
             ; 跨到上一行末尾；已经在第一行才夹到 0。
             ; 夹取必须发生在 l 自减**之前**判断，否则「从第 1 行行首左移」会被
             ; 误判成「已经在第一行」而吞掉（r33 踩过）。
             back = 0
             (l > 0) -> {
-                l = cs-sub(l, 1)
+                l = no-scene.cs-sub(l, 1)
                 pl = DV-ED-LINES[l]: {
                     ok -> it
 
@@ -3255,7 +3256,7 @@ dv-edit-move = (slot i64, dl i64, dc i64) () {
         (nc > ln.len-bytes()) -> {
             ; 跨到下一行行首；已经在最后一行才夹到行尾。
             adv = 0
-            (l < cs-sub(n, 1)) -> {
+            (l < no-scene.cs-sub(n, 1)) -> {
                 l = dv-inc(l)
                 nc = 0
                 adv = 1
@@ -3265,9 +3266,9 @@ dv-edit-move = (slot i64, dl i64, dc i64) () {
         c = nc
     }
     (dl != 0) -> {
-        nl = cs-add(l, dl)
+        nl = no-scene.cs-add(l, dl)
         (nl < 0) -> { nl = 0 }
-        (nl >= n) -> { nl = cs-sub(n, 1) }
+        (nl >= n) -> { nl = no-scene.cs-sub(n, 1) }
         (nl >= 0) -> {
             nln = DV-ED-LINES[nl]: {
                 ok -> it
@@ -3301,7 +3302,7 @@ dv-edit-key = (slot i64, kk i64) () {
         (kk == ED-K-DOWN) -> { dv-edit-move(slot, 1, 0) }
         (kk >= 32) -> {
             (kk <= 126) -> {
-                i0 = cs-sub(kk, 32)
+                i0 = no-scene.cs-sub(kk, 32)
                 ch = ED-PRINT.slice(i0, dv-inc(i0))
                 dv-edit-insert(slot, ch)
             }
@@ -3318,14 +3319,14 @@ dv-edit-follow = (S []i64, slot i64, offslot i64, n i64, viewh i64, rowh i64) (o
     l = dv-arr-get(DV-EDIT-L, slot)
     seen = dv-arr-get(DV-ED-SEEN, slot)
     (l != seen) -> {
-        st = cs-add(rowh, CS-GAP)
+        st = no-scene.cs-add(rowh, CS-GAP)
         r []i64 = with-len(2)
         dv-win-range(off, viewh, rowh, n, r)
         i0 = dv-arr-get(r, 0)
         i1 = dv-arr-get(r, 1)
-        (l < i0) -> { off = cs-sub(cs-mul(l, st), CS-PAD) }
+        (l < i0) -> { off = no-scene.cs-sub(no-scene.cs-mul(l, st), CS-PAD) }
         (l >= i1) -> {
-            off = cs-sub(cs-add(cs-mul(l, st), st), cs-sub(viewh, CS-PAD))
+            off = no-scene.cs-sub(no-scene.cs-add(no-scene.cs-mul(l, st), st), no-scene.cs-sub(viewh, CS-PAD))
         }
         (off < 0) -> { off = 0 }
         dv-arr-set(S, offslot, off)
@@ -3339,13 +3340,13 @@ dv-edit-follow = (S []i64, slot i64, offslot i64, n i64, viewh i64, rowh i64) (o
 ; ---------------------------------------------------------------------------
 dv-edit-line = (body i64, key0 i64, i i64, line str, cur i64, col i64, gutter i64, rowh i64) () {
     f = dv-on()
-    rk = cs-add(key0, cs-mul(i, ED-STRIDE))
+    rk = no-scene.cs-add(key0, no-scene.cs-mul(i, ED-STRIDE))
     row = dv-node(C-FORM, rk, '', '', 0, 0, 0, f, body)
     dv-lay(row, dv-lay-h(), 0, 0)
     dv-size(row, 0, rowh)
     ; 行号：右对齐在定宽槽里（等宽数字 -> 视觉对齐）
     ns = i.to-str()
-    g = dv-node(C-LABEL, dv-add(rk, 1), ns, '', cs-theme(CS-TH-MUTED), 0, 0, f, row)
+    g = dv-node(C-LABEL, dv-add(rk, 1), ns, '', no-scene.cs-theme(CS-TH-MUTED), 0, 0, f, row)
     dv-size(g, gutter, 0)
     dv-align(g, A-RIGHT)
     nt = dv-lex-line(line)
@@ -3362,12 +3363,12 @@ dv-edit-line = (body i64, key0 i64, i i64, line str, cur i64, col i64, gutter i6
         (j >= nt) -> { ** }
         t = dv-arr-get-s(DV-RUN-T, j)
         tl = t.len-bytes()
-        ((cc >= acc) && (cc <= cs-add(acc, tl))) -> {
+        ((cc >= acc) && (cc <= no-scene.cs-add(acc, tl))) -> {
             cj = j
-            cin = cs-sub(cc, acc)
+            cin = no-scene.cs-sub(cc, acc)
             **
         }
-        acc = cs-add(acc, tl)
+        acc = no-scene.cs-add(acc, tl)
         j = dv-inc(j)
     }
     ; 逐 token 挂 label；光标所在 token 拆成 前缀 / 光标 / 后缀
@@ -3394,29 +3395,29 @@ dv-edit-line = (body i64, key0 i64, i i64, line str, cur i64, col i64, gutter i6
                     -> _
                 }
                 (pre.len-bytes() > 0) -> {
-                    dv-node(C-LABEL, dv-add(rk, cs-add(2, j)), pre, '', c, 0, 0, f, row)
+                    dv-node(C-LABEL, dv-add(rk, no-scene.cs-add(2, j)), pre, '', c, 0, 0, f, row)
                 }
-                car = dv-node(C-SEPARATOR, dv-add(rk, 100000), '', '', cs-theme(CS-TH-ACCENT), 0, 0, f, row)
+                car = dv-node(C-SEPARATOR, dv-add(rk, 100000), '', '', no-scene.cs-theme(CS-TH-ACCENT), 0, 0, f, row)
                 dv-size(car, ED-CARET-W, rowh)
                 (suf.len-bytes() > 0) -> {
-                    dv-node(C-LABEL, dv-add(rk, cs-add(500000, j)), suf, '', c, 0, 0, f, row)
+                    dv-node(C-LABEL, dv-add(rk, no-scene.cs-add(500000, j)), suf, '', c, 0, 0, f, row)
                 }
             }
             (tl <= 0) -> {
-                car2 = dv-node(C-SEPARATOR, dv-add(rk, 100000), '', '', cs-theme(CS-TH-ACCENT), 0, 0, f, row)
+                car2 = dv-node(C-SEPARATOR, dv-add(rk, 100000), '', '', no-scene.cs-theme(CS-TH-ACCENT), 0, 0, f, row)
                 dv-size(car2, ED-CARET-W, rowh)
             }
         }
         ((cur == 0) || (j != cj)) -> {
             (tl > 0) -> {
-                dv-node(C-LABEL, dv-add(rk, cs-add(2, j)), t, '', c, 0, 0, f, row)
+                dv-node(C-LABEL, dv-add(rk, no-scene.cs-add(2, j)), t, '', c, 0, 0, f, row)
             }
         }
         j = dv-inc(j)
     }
     ; 空行：没有 token 也要有光标
     ((cur != 0) && (nt <= 0)) -> {
-        car3 = dv-node(C-SEPARATOR, dv-add(rk, 100000), '', '', cs-theme(CS-TH-ACCENT), 0, 0, f, row)
+        car3 = dv-node(C-SEPARATOR, dv-add(rk, 100000), '', '', no-scene.cs-theme(CS-TH-ACCENT), 0, 0, f, row)
         dv-size(car3, ED-CARET-W, rowh)
     }
 }
@@ -3459,8 +3460,8 @@ dv-code-editor = (S []i64, key i64, tslot i64, offslot i64, step i64, viewh i64,
     i1 = dv-arr-get(r, 1)
     ch = 0
     (n > 0) -> {
-        ch = cs-add(cs-mul(n, rowh), cs-mul(cs-sub(n, 1), CS-GAP))
-        ch = cs-add(ch, cs-mul(CS-PAD, 2))
+        ch = no-scene.cs-add(no-scene.cs-mul(n, rowh), no-scene.cs-mul(no-scene.cs-sub(n, 1), CS-GAP))
+        ch = no-scene.cs-add(ch, no-scene.cs-mul(CS-PAD, 2))
     }
     h = dv-scroll(S, key, offslot, step, parent)
     dv-size(h, 0, viewh)
@@ -3529,7 +3530,7 @@ dv-tree-flat = (S []i64, openslot i64, n i64, kids0 []i64, kids []i64, parents [
     st []i64 = with-len(n)
     sd []i64 = with-len(n)
     sp = 0
-    i = cs-sub(n, 1)
+    i = no-scene.cs-sub(n, 1)
     !! {
         (i < 0) -> { ** }
         (dv-arr-get(parents, i) < 0) -> {
@@ -3537,11 +3538,11 @@ dv-tree-flat = (S []i64, openslot i64, n i64, kids0 []i64, kids []i64, parents [
             dv-arr-set(sd, sp, 0)
             sp = dv-inc(sp)
         }
-        i = cs-sub(i, 1)
+        i = no-scene.cs-sub(i, 1)
     }
     !! {
         (sp <= 0) -> { ** }
-        sp = cs-sub(sp, 1)
+        sp = no-scene.cs-sub(sp, 1)
         d = dv-arr-get(sd, sp)
         v = dv-arr-get(st, sp)
         out.push(v)
@@ -3551,13 +3552,13 @@ dv-tree-flat = (S []i64, openslot i64, n i64, kids0 []i64, kids []i64, parents [
         k = dv-arr-get(kids, v)
         (k > 0) -> {
             (dv-arr-get(S, dv-add(openslot, v)) != 0) -> {
-                j = cs-sub(k, 1)
+                j = no-scene.cs-sub(k, 1)
                 !! {
                     (j < 0) -> { ** }
                     dv-arr-set(st, sp, dv-add(dv-arr-get(kids0, v), j))
                     dv-arr-set(sd, sp, dv-inc(d))
                     sp = dv-inc(sp)
-                    j = cs-sub(j, 1)
+                    j = no-scene.cs-sub(j, 1)
                 }
             }
         }
@@ -3569,29 +3570,29 @@ dv-tree-flat = (S []i64, openslot i64, n i64, kids0 []i64, kids []i64, parents [
 ; 选中态三处一起变：flags 带 DV-F-SEL、行底色 CS-TH-TRACK、文本主色。
 ; 箭头只在有孩子时挂动作 —— 叶子那一格是空的定宽占位，层级因此仍然对齐。
 dv-tree-row = (parent i64, key0 i64, v i64, d i64, texts []str, kids []i64, S []i64, openslot i64, selslot i64, rowh i64) (h i64) {
-    rk = dv-add(key0, cs-mul(v, TR-STRIDE))
+    rk = dv-add(key0, no-scene.cs-mul(v, TR-STRIDE))
     k = dv-arr-get(kids, v)
     f = dv-on()
     bg = 0
-    tc = cs-theme(CS-TH-FG)
+    tc = no-scene.cs-theme(CS-TH-FG)
     (dv-arr-get(S, selslot) == v) -> {
         f = dv-on-sel()
-        bg = cs-theme(CS-TH-TRACK)
-        tc = cs-theme(CS-TH-ACCENT)
+        bg = no-scene.cs-theme(CS-TH-TRACK)
+        tc = no-scene.cs-theme(CS-TH-ACCENT)
     }
     row = dv-node(C-FORM, rk, '', '', bg, v, 0, f, parent)
     dv-lay(row, dv-lay-h(), 0, 0)
     dv-size(row, 0, rowh)
     dv-act(row, DV-A-SET, selslot)
     at = ''
-    ac = cs-theme(CS-TH-MUTED)
+    ac = no-scene.cs-theme(CS-TH-MUTED)
     (k > 0) -> {
-        ac = cs-theme(CS-TH-FG)
+        ac = no-scene.cs-theme(CS-TH-FG)
         at = TR-ARROW-SHUT
         (dv-arr-get(S, dv-add(openslot, v)) != 0) -> { at = TR-ARROW-OPEN }
     }
     an = dv-node(C-LABEL, dv-add(rk, 1), at, '', ac, 0, 0, dv-on(), row)
-    dv-size(an, cs-add(cs-mul(d, TR-INDENT), TR-ARROW-W), 0)
+    dv-size(an, no-scene.cs-add(no-scene.cs-mul(d, TR-INDENT), TR-ARROW-W), 0)
     dv-align(an, dv-align-right())
     (k > 0) -> { dv-act(an, DV-A-TOGGLE, dv-add(openslot, v)) }
     t = dv-arr-get-s(texts, v)
@@ -3612,8 +3613,8 @@ dv-tree-view = (S []i64, key i64, offslot i64, step i64, viewh i64, rowh i64, n 
     i1 = dv-arr-get(r, 1)
     ch = 0
     (m > 0) -> {
-        ch = cs-add(cs-mul(m, rowh), cs-mul(cs-sub(m, 1), CS-GAP))
-        ch = cs-add(ch, cs-mul(CS-PAD, 2))
+        ch = no-scene.cs-add(no-scene.cs-mul(m, rowh), no-scene.cs-mul(no-scene.cs-sub(m, 1), CS-GAP))
+        ch = no-scene.cs-add(ch, no-scene.cs-mul(CS-PAD, 2))
     }
     h = dv-scroll(S, key, offslot, step, parent)
     dv-size(h, 0, viewh)
@@ -3694,9 +3695,9 @@ dv-pal-move = (pk i64, d i64) () {
     (m > 0) -> {
         cur = dv-arr-get(DV-PAL-CUR, pk)
         (cur < 0) -> { cur = 0 }
-        cur = cs-add(cur, d)
+        cur = no-scene.cs-add(cur, d)
         (cur < 0) -> { cur = 0 }
-        (cur >= m) -> { cur = cs-sub(m, 1) }
+        (cur >= m) -> { cur = no-scene.cs-sub(m, 1) }
         dv-arr-set(DV-PAL-CUR, pk, cur)
     }
 }
@@ -3714,7 +3715,7 @@ dv-pal-cur-key = (pk i64) (k i64) {
                 base = dv-arr-get(DV-PAL-SB, pk)
                 src = dv-arr-get(DV-PAL-SRC, dv-add(base, cur))
                 key0 = dv-arr-get(DV-PAL-KEY0, pk)
-                k = dv-add(key0, cs-mul(src, PAL-STRIDE))
+                k = dv-add(key0, no-scene.cs-mul(src, PAL-STRIDE))
             }
         }
     }
@@ -3752,7 +3753,7 @@ dv-pal-backspace = (pk i64) () {
     s = dv-bound(q)
     n = s.len-bytes()
     (n > 0) -> {
-        q2-o = s.slice-bytes(0, cs-sub(n, 1)).to-str()
+        q2-o = s.slice-bytes(0, no-scene.cs-sub(n, 1)).to-str()
         q2 str = ''
         q2-o: {
             ok -> q2 = it
@@ -3789,8 +3790,8 @@ dv-command-palette = (S []i64, key i64, openslot i64, qslot i64, offslot i64, cm
         ; 面板本体：竖排 = 查询行 + 列表；高度写死（叠加层在父矩形内居中）
         box = dv-node(C-FORM, key, '', '', 0, 0, 0, dv-on-overlay(), parent)
         dv-arr-set(DV-PAL-ROOT, box, key)
-        dv-lay(box, 0, 0, cs-mul(CS-PAD, 2))
-        dv-size(box, 0, cs-add(cs-add(cs-mul(CS-PAD, 2), PAL-ROWH), cs-add(CS-GAP, PAL-VIEW)))
+        dv-lay(box, 0, 0, no-scene.cs-mul(CS-PAD, 2))
+        dv-size(box, 0, no-scene.cs-add(no-scene.cs-add(no-scene.cs-mul(CS-PAD, 2), PAL-ROWH), no-scene.cs-add(CS-GAP, PAL-VIEW)))
         inp = dv-input(dv-add(key, 1), 'type a command', box)
         dv-bind(inp, qslot, 0)
         dv-size(inp, 0, PAL-ROWH)
@@ -3800,8 +3801,8 @@ dv-command-palette = (S []i64, key i64, openslot i64, qslot i64, offslot i64, cm
         m = dv-filter-map(qslot, n, texts, idxs)
         chh = 0
         (m > 0) -> {
-            chh = cs-add(cs-mul(m, PAL-ROWH), cs-mul(cs-sub(m, 1), CS-GAP))
-            chh = cs-add(chh, cs-mul(CS-PAD, 2))
+            chh = no-scene.cs-add(no-scene.cs-mul(m, PAL-ROWH), no-scene.cs-mul(no-scene.cs-sub(m, 1), CS-GAP))
+            chh = no-scene.cs-add(chh, no-scene.cs-mul(CS-PAD, 2))
         }
         dv-scroll-content(sc, chh)
         dv-scroll-start(sc, 0)
@@ -3810,7 +3811,7 @@ dv-command-palette = (S []i64, key i64, openslot i64, qslot i64, offslot i64, cm
         (m <= 0) -> { cur = -1 }
         (m > 0) -> {
             (cur < 0) -> { cur = 0 }
-            (cur >= m) -> { cur = cs-sub(m, 1) }
+            (cur >= m) -> { cur = no-scene.cs-sub(m, 1) }
         }
         dv-arr-set(DV-PAL-CUR, key, cur)
         dv-arr-set(DV-PAL-M, key, m)
@@ -3842,7 +3843,7 @@ dv-command-palette = (S []i64, key i64, openslot i64, qslot i64, offslot i64, cm
             src = dv-arr-get(idxs, i)
             f = dv-on()
             (i == cur) -> { f = dv-on-sel() }
-            rk = dv-add(key0, cs-mul(src, PAL-STRIDE))
+            rk = dv-add(key0, no-scene.cs-mul(src, PAL-STRIDE))
             row = dv-node(C-FORM, rk, '', '', 0, dv-arr-get(acts, src), openslot, f, sc)
             dv-lay(row, dv-lay-h(), 0, 0)
             dv-size(row, 0, PAL-ROWH)

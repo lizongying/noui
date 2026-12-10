@@ -1,0 +1,22 @@
+{
+  "title": {
+    "message": "noui",
+    "description": "The title in the navbar"
+  },
+  "item.label.文档": {
+    "message": "ドキュメント",
+    "description": "Navbar item with label 文档"
+  },
+  "item.label.组件": {
+    "message": "コンポーネント",
+    "description": "Navbar item with label 组件"
+  },
+  "item.label.WASM 演示": {
+    "message": "WASM デモ",
+    "description": "Navbar item with label WASM 演示"
+  },
+  "item.label.GitHub": {
+    "message": "GitHub",
+    "description": "Navbar item with label GitHub"
+  }
+}

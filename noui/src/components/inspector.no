@@ -1,0 +1,140 @@
+; ============================================================================
+; noui 组件 —— inspector
+;
+; 从 widgets.no 拆分：struct + new-* 构造器 + 方法式 setter/getter。
+; 引擎函数（no-* / no-*）来自 components/core.no。
+; ============================================================================
+
+# noui/src/components/core
+
+; ---------- struct ----------
+inspector {
+    h i64
+}
+
+; ---------- new-* 构造器 ----------
+new-inspector = () (out inspector) {
+    out.h = core.no-inspector()
+}
+
+; ---------- 方法式 setter / getter ----------
+; inspector
+inspector.set-key = (k i64) {
+    core.no-set-key(.h, k)
+}
+
+inspector.set-text = (s str) {
+    core.no-set-text(.h, s)
+}
+
+inspector.set-text2 = (s str) {
+    core.no-set-text2(.h, s)
+}
+
+inspector.set-color = (c i64) {
+    core.no-set-color(.h, c)
+}
+
+inspector.set-value = (v i64) {
+    core.no-set-value(.h, v)
+}
+
+inspector.set-value2 = (v i64) {
+    core.no-set-value2(.h, v)
+}
+
+inspector.set-lay = (v i64) {
+    core.no-set-lay(.h, v)
+}
+
+inspector.set-gap = (v i64) {
+    core.no-set-gap(.h, v)
+}
+
+inspector.set-pad = (v i64) {
+    core.no-set-pad(.h, v)
+}
+
+inspector.set-sw = (v i64) {
+    core.no-set-sw(.h, v)
+}
+
+inspector.set-sh = (v i64) {
+    core.no-set-sh(.h, v)
+}
+
+inspector.set-align = (v i64) {
+    core.no-set-align(.h, v)
+}
+
+inspector.set-var = (v i64) {
+    core.no-set-var(.h, v)
+}
+
+inspector.set-anchor = (k i64) {
+    core.no-set-anchor(.h, k)
+}
+
+inspector.set-scroll-max = (v i64) {
+    core.no-set-scroll-max(.h, v)
+}
+
+inspector.set-scroll-content = (v i64) {
+    core.no-set-scroll-content(.h, v)
+}
+
+inspector.set-scroll-start = (v i64) {
+    core.no-set-scroll-start(.h, v)
+}
+
+inspector.set-bounds = (x i64, y i64, w i64, ht i64) {
+    core.no-set-bounds(.h, x, y, w, ht)
+}
+
+inspector.flag-set = (bit i64) {
+    core.no-flag-set(.h, bit)
+}
+
+inspector.flag-clear = (bit i64) {
+    core.no-flag-clear(.h, bit)
+}
+
+inspector.drop-zone = (on i64) {
+    core.no-drop-zone(.h, on)
+}
+
+inspector.kind = () (k i64) {
+    k = core.no-kind(.h)
+}
+
+inspector.text = () (s str) {
+    s = core.no-text(.h)
+}
+
+inspector.text2 = () (s str) {
+    s = core.no-text2(.h)
+}
+
+inspector.color = () (c i64) {
+    c = core.no-color(.h)
+}
+
+inspector.value = () (v i64) {
+    v = core.no-value(.h)
+}
+
+inspector.value2 = () (v i64) {
+    v = core.no-value2(.h)
+}
+
+inspector.child-count = () (n i64) {
+    n = core.no-children(.h)
+}
+
+inspector.is-drop = () (yes bool) {
+    yes = core.no-is-drop(.h)
+}
+
+inspector.valid = () (ok bool) {
+    ok = core.no-valid(.h)
+}

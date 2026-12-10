@@ -27,15 +27,15 @@
 ; 运行：../bin/no run -cc ./ccwrap.sh tests/dva-valid.no
 ; ============================================================================
 # noui/src/dv-app
+# noui/src/components/root
 
 dv-app-view = () (page i64) {
     page = -1
 }
 dv-app-reduce = (S []i64, k i64) (nw i64) {
-    nw = dv-apply(S, k)
+    nw = dv.dv-apply(S, k)
 }
 dv-app-click = (S []i64, k i64, act i64, pay i64, nw i64) () {
-    _ = nw
 }
 
 print('=== dva-valid tests ===')
@@ -110,85 +110,85 @@ V-E3 = 230
 V-SUBMIT = 300
 
 ; 字符串状态池：4 个字段槽
-dv-bind-t-ensure(4)
-dv-bound-set(0, '')
-dv-bound-set(1, '')
-dv-bound-set(2, '')
-dv-bound-set(3, '')
+dv.dv-bind-t-ensure(4)
+dv.dv-bound-set(0, '')
+dv.dv-bound-set(1, '')
+dv.dv-bound-set(2, '')
+dv.dv-bound-set(3, '')
 
 ST []i64 = with-len(2)
 
 mk-page = () (p i64) {
-    dv-clear()
+    dv.dv-clear()
     show = ST[D-SHOW]: {
         ok -> it
 
         -> 0
     }
-    p = dv-form(1, -1)
-    dv-field(V-K0, V-E0, 0, 'name', 'your name', show, V-SPARS, V-KINDS, V-PARS, 0, 2, V-MSGS, p)
-    dv-field(V-K1, V-E1, 1, 'age', '18-99', show, V-SPARS, V-KINDS, V-PARS, 2, 3, V-MSGS, p)
-    dv-field(V-K2, V-E2, 2, 'code', 'has X', show, V-SPARS, V-KINDS, V-PARS, 5, 2, V-MSGS, p)
-    dv-field(V-K3, V-E3, 3, 'confirm', 'repeat name', show, V-SPARS, V-KINDS, V-PARS, 7, 1, V-MSGS, p)
+    p = dv.dv-form(1, -1)
+    dv.dv-field(V-K0, V-E0, 0, 'name', 'your name', show, V-SPARS, V-KINDS, V-PARS, 0, 2, V-MSGS, p)
+    dv.dv-field(V-K1, V-E1, 1, 'age', '18-99', show, V-SPARS, V-KINDS, V-PARS, 2, 3, V-MSGS, p)
+    dv.dv-field(V-K2, V-E2, 2, 'code', 'has X', show, V-SPARS, V-KINDS, V-PARS, 5, 2, V-MSGS, p)
+    dv.dv-field(V-K3, V-E3, 3, 'confirm', 'repeat name', show, V-SPARS, V-KINDS, V-PARS, 7, 1, V-MSGS, p)
     ; 提交按钮的可用性 = 「坏了几项」的函数（禁用态也是派生，不是手写 if）
-    bad = dv-form-bad(V-SLOTS, V-BASES, V-NS, V-SPARS, V-KINDS, V-PARS, V-NF)
-    fs = dv-on()
-    (bad > 0) -> { fs = dv-disabled() }
-    sb = dv-node(C-BUTTON, V-SUBMIT, 'submit', '', 0, 1, 0, fs, p)
-    dv-act(sb, DV-A-DELTA, D-SUB)
+    bad = dv.dv-form-bad(V-SLOTS, V-BASES, V-NS, V-SPARS, V-KINDS, V-PARS, V-NF)
+    fs = dv.dv-on()
+    (bad > 0) -> { fs = dv.dv-disabled() }
+    sb = dv.dv-node(C-BUTTON, V-SUBMIT, 'submit', '', 0, 1, 0, fs, p)
+    dv.dv-act(sb, DV-A-DELTA, D-SUB)
     p = p
 }
 
 count-kids = (h i64) (n i64) {
     n = 0
     !! {
-        c = cs-child-flow(h, n)
+        c = no-scene.cs-child-flow(h, n)
         (c < 0) -> { ** }
-        n = dv-inc(n)
+        n = dv.dv-inc(n)
     }
 }
 
 find-text = (t str) (idx i64) {
     idx = -1
-    n = cs-scene-count()
+    n = no-scene.cs-scene-count()
     i = 0
     !! {
         (i >= n) -> { ** }
-        (cs-scene-t(i) == t) -> {
+        (no-scene.cs-scene-t(i) == t) -> {
             idx = i
             **
         }
-        i = dv-inc(i)
+        i = dv.dv-inc(i)
     }
 }
 
 ; 合法的整表单
 fill-ok = () () {
-    dv-bound-set(0, 'ada')
-    dv-bound-set(1, '42')
-    dv-bound-set(2, 'X-1')
-    dv-bound-set(3, 'ada')
+    dv.dv-bound-set(0, 'ada')
+    dv.dv-bound-set(1, '42')
+    dv.dv-bound-set(2, 'X-1')
+    dv.dv-bound-set(3, 'ada')
 }
 
 ; ============================================================================
 ; 场景 V：规则 —— dv-rule-check
 ; ============================================================================
 ; 必填（trim 后非空）
-dv-bound-set(0, '')
-v1 = dv-rule-check(dv-bound(0), V-SPARS, V-KINDS, V-PARS, 0, 2) == 1
-dv-bound-set(0, '   ')
-v2 = dv-rule-check(dv-bound(0), V-SPARS, V-KINDS, V-PARS, 0, 2) == 1
-dv-bound-set(0, 'ada')
-v3 = dv-rule-check(dv-bound(0), V-SPARS, V-KINDS, V-PARS, 0, 2) == 0
+dv.dv-bound-set(0, '')
+v1 = dv.dv-rule-check(dv.dv-bound(0), V-SPARS, V-KINDS, V-PARS, 0, 2) == 1
+dv.dv-bound-set(0, '   ')
+v2 = dv.dv-rule-check(dv.dv-bound(0), V-SPARS, V-KINDS, V-PARS, 0, 2) == 1
+dv.dv-bound-set(0, 'ada')
+v3 = dv.dv-rule-check(dv.dv-bound(0), V-SPARS, V-KINDS, V-PARS, 0, 2) == 0
 
 ; 最短 2：边界上算过，差 1 算违反（第 2 条规则）
-dv-bound-set(0, 'ab')
-v4 = dv-rule-check(dv-bound(0), V-SPARS, V-KINDS, V-PARS, 0, 2) == 0
-dv-bound-set(0, 'a')
-v5 = dv-rule-check(dv-bound(0), V-SPARS, V-KINDS, V-PARS, 0, 2) == 2
+dv.dv-bound-set(0, 'ab')
+v4 = dv.dv-rule-check(dv.dv-bound(0), V-SPARS, V-KINDS, V-PARS, 0, 2) == 0
+dv.dv-bound-set(0, 'a')
+v5 = dv.dv-rule-check(dv.dv-bound(0), V-SPARS, V-KINDS, V-PARS, 0, 2) == 2
 ; 前导 / 后导空白先 trim 再量长度
-dv-bound-set(0, '  a  ')
-v6 = dv-rule-check(dv-bound(0), V-SPARS, V-KINDS, V-PARS, 0, 2) == 2
+dv.dv-bound-set(0, '  a  ')
+v6 = dv.dv-rule-check(dv.dv-bound(0), V-SPARS, V-KINDS, V-PARS, 0, 2) == 2
 
 ; 最长（单开一段规则表）
 W-K []i64 = with-len(1)
@@ -196,75 +196,75 @@ W-K[0] = DV-R-MAXL
 W-P []i64 = with-len(1)
 W-P[0] = 3
 W-S []str = with-len(0)
-dv-bound-set(0, 'abc')
-v7 = dv-rule-check(dv-bound(0), W-S, W-K, W-P, 0, 1) == 0
-dv-bound-set(0, 'abcd')
-v8 = dv-rule-check(dv-bound(0), W-S, W-K, W-P, 0, 1) == 1
+dv.dv-bound-set(0, 'abc')
+v7 = dv.dv-rule-check(dv.dv-bound(0), W-S, W-K, W-P, 0, 1) == 0
+dv.dv-bound-set(0, 'abcd')
+v8 = dv.dv-rule-check(dv.dv-bound(0), W-S, W-K, W-P, 0, 1) == 1
 
 ; 数值区间（age 字段：必填 + >=18 + <=99）
-dv-bound-set(1, '18')
-v9 = dv-rule-check(dv-bound(1), V-SPARS, V-KINDS, V-PARS, 2, 3) == 0
-dv-bound-set(1, '99')
-v10 = dv-rule-check(dv-bound(1), V-SPARS, V-KINDS, V-PARS, 2, 3) == 0
-dv-bound-set(1, '17')
-v11 = dv-rule-check(dv-bound(1), V-SPARS, V-KINDS, V-PARS, 2, 3) == 4
-dv-bound-set(1, '100')
-v12 = dv-rule-check(dv-bound(1), V-SPARS, V-KINDS, V-PARS, 2, 3) == 5
+dv.dv-bound-set(1, '18')
+v9 = dv.dv-rule-check(dv.dv-bound(1), V-SPARS, V-KINDS, V-PARS, 2, 3) == 0
+dv.dv-bound-set(1, '99')
+v10 = dv.dv-rule-check(dv.dv-bound(1), V-SPARS, V-KINDS, V-PARS, 2, 3) == 0
+dv.dv-bound-set(1, '17')
+v11 = dv.dv-rule-check(dv.dv-bound(1), V-SPARS, V-KINDS, V-PARS, 2, 3) == 4
+dv.dv-bound-set(1, '100')
+v12 = dv.dv-rule-check(dv.dv-bound(1), V-SPARS, V-KINDS, V-PARS, 2, 3) == 5
 ; 不可解析算违反（最小值那条先撞上）
-dv-bound-set(1, 'abc')
-v13 = dv-rule-check(dv-bound(1), V-SPARS, V-KINDS, V-PARS, 2, 3) == 4
-dv-bound-set(1, ' 42 ')
-v14 = dv-rule-check(dv-bound(1), V-SPARS, V-KINDS, V-PARS, 2, 3) == 0
+dv.dv-bound-set(1, 'abc')
+v13 = dv.dv-rule-check(dv.dv-bound(1), V-SPARS, V-KINDS, V-PARS, 2, 3) == 4
+dv.dv-bound-set(1, ' 42 ')
+v14 = dv.dv-rule-check(dv.dv-bound(1), V-SPARS, V-KINDS, V-PARS, 2, 3) == 0
 
 ; 与另一槽相等（confirm 字段：base 7 n 1，par = 槽 0）
-dv-bound-set(0, 'ada')
-dv-bound-set(3, 'ada')
-v15 = dv-rule-check(dv-bound(3), V-SPARS, V-KINDS, V-PARS, 7, 1) == 0
-dv-bound-set(3, 'bob')
-v16 = dv-rule-check(dv-bound(3), V-SPARS, V-KINDS, V-PARS, 7, 1) == 8
+dv.dv-bound-set(0, 'ada')
+dv.dv-bound-set(3, 'ada')
+v15 = dv.dv-rule-check(dv.dv-bound(3), V-SPARS, V-KINDS, V-PARS, 7, 1) == 0
+dv.dv-bound-set(3, 'bob')
+v16 = dv.dv-rule-check(dv.dv-bound(3), V-SPARS, V-KINDS, V-PARS, 7, 1) == 8
 
 ; 包含子串（code 字段：必填 + 含 'X'）
-dv-bound-set(2, 'X-1')
-v17 = dv-rule-check(dv-bound(2), V-SPARS, V-KINDS, V-PARS, 5, 2) == 0
-dv-bound-set(2, 'x-1')
-v18 = dv-rule-check(dv-bound(2), V-SPARS, V-KINDS, V-PARS, 5, 2) == 7
-dv-bound-set(2, '')
-v19 = dv-rule-check(dv-bound(2), V-SPARS, V-KINDS, V-PARS, 5, 2) == 6
+dv.dv-bound-set(2, 'X-1')
+v17 = dv.dv-rule-check(dv.dv-bound(2), V-SPARS, V-KINDS, V-PARS, 5, 2) == 0
+dv.dv-bound-set(2, 'x-1')
+v18 = dv.dv-rule-check(dv.dv-bound(2), V-SPARS, V-KINDS, V-PARS, 5, 2) == 7
+dv.dv-bound-set(2, '')
+v19 = dv.dv-rule-check(dv.dv-bound(2), V-SPARS, V-KINDS, V-PARS, 5, 2) == 6
 
 ; 多规则取**第一条**违反；n=0；越界 base 吞掉；未知种类忽略
-dv-bound-set(0, '')
-v20 = dv-rule-check(dv-bound(0), V-SPARS, V-KINDS, V-PARS, 0, 2) == 1
-dv-bound-set(0, 'ada')
-v21 = dv-rule-check(dv-bound(0), V-SPARS, V-KINDS, V-PARS, 0, 0) == 0
-v22 = dv-rule-check(dv-bound(0), V-SPARS, V-KINDS, V-PARS, 99, 2) == 0
+dv.dv-bound-set(0, '')
+v20 = dv.dv-rule-check(dv.dv-bound(0), V-SPARS, V-KINDS, V-PARS, 0, 2) == 1
+dv.dv-bound-set(0, 'ada')
+v21 = dv.dv-rule-check(dv.dv-bound(0), V-SPARS, V-KINDS, V-PARS, 0, 0) == 0
+v22 = dv.dv-rule-check(dv.dv-bound(0), V-SPARS, V-KINDS, V-PARS, 99, 2) == 0
 W-K2 []i64 = with-len(1)
 W-K2[0] = 99
-v23 = dv-rule-check(dv-bound(0), W-S, W-K2, W-P, 0, 1) == 0
+v23 = dv.dv-rule-check(dv.dv-bound(0), W-S, W-K2, W-P, 0, 1) == 0
 
 ; ============================================================================
 ; 场景 F：汇总 —— dv-form-bad
 ; ============================================================================
 fill-ok()
-f1 = dv-form-bad(V-SLOTS, V-BASES, V-NS, V-SPARS, V-KINDS, V-PARS, V-NF) == 0
+f1 = dv.dv-form-bad(V-SLOTS, V-BASES, V-NS, V-SPARS, V-KINDS, V-PARS, V-NF) == 0
 
-dv-bound-set(1, '')
-f2 = dv-form-bad(V-SLOTS, V-BASES, V-NS, V-SPARS, V-KINDS, V-PARS, V-NF) == 1
+dv.dv-bound-set(1, '')
+f2 = dv.dv-form-bad(V-SLOTS, V-BASES, V-NS, V-SPARS, V-KINDS, V-PARS, V-NF) == 1
 
-dv-bound-set(3, 'bob')
-f3 = dv-form-bad(V-SLOTS, V-BASES, V-NS, V-SPARS, V-KINDS, V-PARS, V-NF) == 2
+dv.dv-bound-set(3, 'bob')
+f3 = dv.dv-form-bad(V-SLOTS, V-BASES, V-NS, V-SPARS, V-KINDS, V-PARS, V-NF) == 2
 
-dv-bound-set(0, '')
-dv-bound-set(2, '')
-f4 = dv-form-bad(V-SLOTS, V-BASES, V-NS, V-SPARS, V-KINDS, V-PARS, V-NF) == 4
+dv.dv-bound-set(0, '')
+dv.dv-bound-set(2, '')
+f4 = dv.dv-form-bad(V-SLOTS, V-BASES, V-NS, V-SPARS, V-KINDS, V-PARS, V-NF) == 4
 
 ; nf = 0 -> 0；nf 超表长 -> 按表长（不会越界读出假字段）。
 ; 这里把 confirm 也置空，让它与同样为空的 name 相等 —— 于是坏项恰好 1 个，
 ; 钉住的是「超出的 nf 不会凭空多算字段」，而不是被 confirm 的连带违反干扰。
 fill-ok()
-f5 = dv-form-bad(V-SLOTS, V-BASES, V-NS, V-SPARS, V-KINDS, V-PARS, 0) == 0
-dv-bound-set(0, '')
-dv-bound-set(3, '')
-f6 = dv-form-bad(V-SLOTS, V-BASES, V-NS, V-SPARS, V-KINDS, V-PARS, 99) == 1
+f5 = dv.dv-form-bad(V-SLOTS, V-BASES, V-NS, V-SPARS, V-KINDS, V-PARS, 0) == 0
+dv.dv-bound-set(0, '')
+dv.dv-bound-set(3, '')
+f6 = dv.dv-form-bad(V-SLOTS, V-BASES, V-NS, V-SPARS, V-KINDS, V-PARS, 99) == 1
 
 ; 空规则字段（base/n 越界）不算坏
 E-SL []i64 = with-len(1)
@@ -273,120 +273,120 @@ E-B []i64 = with-len(1)
 E-B[0] = 99
 E-N []i64 = with-len(1)
 E-N[0] = 2
-dv-bound-set(0, '')
-f7 = dv-form-bad(E-SL, E-B, E-N, V-SPARS, V-KINDS, V-PARS, 1) == 0
+dv.dv-bound-set(0, '')
+f7 = dv.dv-form-bad(E-SL, E-B, E-N, V-SPARS, V-KINDS, V-PARS, 1) == 0
 
 ; ============================================================================
 ; 场景 L：视图 —— dv-field 建出什么 / 不建什么
 ; ============================================================================
-root-l = cmp-root()
+root-l = root.new-root()
 
 ; 揭示槽为 0：错误行**不存在**（值是坏的，但还没提交过，不该一片红）
 fill-ok()
-dv-bound-set(1, '')
+dv.dv-bound-set(1, '')
 ST[D-SHOW] = 0
 pl = mk-page()
-dv-render(root-l, pl)
-cs-layout(root-l, 0, 0, 40000, 30000)
-l1 = dv-live-deep(root-l, V-E1) == -1
+dv.dv-render(root-l.h, pl)
+no-scene.cs-layout(root-l.h, 0, 0, 40000, 30000)
+l1 = dv.dv-live-deep(root-l.h, V-E1) == -1
 ; 但提交按钮仍然是禁用的 —— 「不可提交」不需要等揭示
-sb1 = dv-live-deep(root-l, V-SUBMIT)
-l2 = (cmp-flags(sb1) & F-ENABLED) == 0 && (cmp-flags(sb1) & F-DISABLED) != 0
+sb1 = dv.dv-live-deep(root-l.h, V-SUBMIT)
+l2 = (core.no-flags(sb1) & F-ENABLED) == 0 && (core.no-flags(sb1) & F-DISABLED) != 0
 
 ; 揭示后：错误行出现，文案 = 该字段第一条违反规则的文案，且带危险变体
 ST[D-SHOW] = 1
 pl2 = mk-page()
-dv-render(root-l, pl2)
-cs-layout(root-l, 0, 0, 40000, 30000)
-e1 = dv-live-deep(root-l, V-E1)
-l3 = e1 >= 0 && cmp-text(e1) == 'age required' && cmp-var(e1) == dv-var-danger()
+dv.dv-render(root-l.h, pl2)
+no-scene.cs-layout(root-l.h, 0, 0, 40000, 30000)
+e1 = dv.dv-live-deep(root-l.h, V-E1)
+l3 = e1 >= 0 && core.no-text(e1) == 'age required' && core.no-var(e1) == dv.dv-var-danger()
 ; 其它合法字段仍然没有错误行
-l4 = dv-live-deep(root-l, V-E0) == -1 && dv-live-deep(root-l, V-E3) == -1
+l4 = dv.dv-live-deep(root-l.h, V-E0) == -1 && dv.dv-live-deep(root-l.h, V-E3) == -1
 
 ; 全部合法 + 揭示：所有错误行都不建
 fill-ok()
 ST[D-SHOW] = 1
 pl3 = mk-page()
-dv-render(root-l, pl3)
-cs-layout(root-l, 0, 0, 40000, 30000)
-l5 = dv-live-deep(root-l, V-E0) == -1 && dv-live-deep(root-l, V-E1) == -1 &&
-     dv-live-deep(root-l, V-E2) == -1 && dv-live-deep(root-l, V-E3) == -1
-sb3 = dv-live-deep(root-l, V-SUBMIT)
-l6 = (cmp-flags(sb3) & F-ENABLED) != 0 && (cmp-flags(sb3) & F-DISABLED) == 0
+dv.dv-render(root-l.h, pl3)
+no-scene.cs-layout(root-l.h, 0, 0, 40000, 30000)
+l5 = dv.dv-live-deep(root-l.h, V-E0) == -1 && dv.dv-live-deep(root-l.h, V-E1) == -1 &&
+     dv.dv-live-deep(root-l.h, V-E2) == -1 && dv.dv-live-deep(root-l.h, V-E3) == -1
+sb3 = dv.dv-live-deep(root-l.h, V-SUBMIT)
+l6 = (core.no-flags(sb3) & F-ENABLED) != 0 && (core.no-flags(sb3) & F-DISABLED) == 0
 
 ; 输入确实绑到了字符串槽：dv-bind-of(视图节点) 返回**槽号**（0 = 没绑）。
 ; 视图节点用 dv-node-by-key 反查（活组件池是另一套下标，不能拿句柄去问视图池）。
-vn1 = dv-node-by-key(V-K1 + 1)
-l7 = vn1 >= 0 && dv-bind-of(vn1) == 1 && dv-kind(vn1) == C-INPUT
+vn1 = dv.dv-node-by-key(V-K1 + 1)
+l7 = vn1 >= 0 && dv.dv-bind-of(vn1) == 1 && dv.dv-kind(vn1) == C-INPUT
 
 ; 流子节点：4 个字段各「标签 + 输入」= 8，加提交 = 9（全合法，无错误行）。
 ; 注意页面根表单（key=1）**不单独建活组件** —— dv-sync 直接把它的子节点挂到
 ; 窗口根上，所以数根的孩子就是数这一页的孩子。
-l8 = count-kids(root-l) == 9
+l8 = count-kids(root-l.h) == 9
 
 ; 改值重建：同一输入 key 复用同一组件对象（零结构操作地改文本）
-ia = dv-live-deep(root-l, V-K0 + 1)
-dv-bound-set(0, 'bo')
+ia = dv.dv-live-deep(root-l.h, V-K0 + 1)
+dv.dv-bound-set(0, 'bo')
 ST[D-SHOW] = 0
 pl4 = mk-page()
-dv-render(root-l, pl4)
-cs-layout(root-l, 0, 0, 40000, 30000)
-ib = dv-live-deep(root-l, V-K0 + 1)
+dv.dv-render(root-l.h, pl4)
+no-scene.cs-layout(root-l.h, 0, 0, 40000, 30000)
+ib = dv.dv-live-deep(root-l.h, V-K0 + 1)
 l9 = ia >= 0 && ia == ib
 
 ; 同状态重复 render：零操作
 pl5 = mk-page()
-dv-render(root-l, pl5)
-ops5 = dv-render(root-l, pl5)
+dv.dv-render(root-l.h, pl5)
+ops5 = dv.dv-render(root-l.h, pl5)
 l10 = ops5 == 0
 
 ; ============================================================================
 ; 场景 P：绘制 —— 错误文案真的画出来
 ; ============================================================================
-dv-bound-set(0, 'bo')
-dv-bound-set(1, '7')
+dv.dv-bound-set(0, 'bo')
+dv.dv-bound-set(1, '7')
 ST[D-SHOW] = 1
 pl6 = mk-page()
-dv-render(root-l, pl6)
-cs-layout(root-l, 0, 0, 40000, 30000)
-cs-clear()
-cs-paint(root-l)
+dv.dv-render(root-l.h, pl6)
+no-scene.cs-layout(root-l.h, 0, 0, 40000, 30000)
+no-scene.cs-clear()
+no-scene.cs-paint(root-l.h)
 p1 = find-text('age must be >= 18') >= 0
 
 ; 未揭示时场景里没有错误文案
 ST[D-SHOW] = 0
 pl7 = mk-page()
-dv-render(root-l, pl7)
-cs-layout(root-l, 0, 0, 40000, 30000)
-cs-clear()
-cs-paint(root-l)
+dv.dv-render(root-l.h, pl7)
+no-scene.cs-layout(root-l.h, 0, 0, 40000, 30000)
+no-scene.cs-clear()
+no-scene.cs-paint(root-l.h)
 p2 = find-text('age must be >= 18') == -1
 
 ; ============================================================================
 ; 场景 H：命中 —— 禁用提交不出动作；合法提交 = DELTA(D-SUB)
 ; ============================================================================
-root-h = cmp-root()
-dv-bound-set(1, '7')
-dv-bound-set(0, '')
+root-h = root.new-root()
+dv.dv-bound-set(1, '7')
+dv.dv-bound-set(0, '')
 ST[D-SHOW] = 0
 ph = mk-page()
-dv-render(root-h, ph)
-cs-layout(root-h, 0, 0, 40000, 30000)
-hh = dv-live-deep(root-h, V-SUBMIT)
-_, yh, _, _ = cs-rect(hh)
-h1 = cs-hit(root-h, 5000, dv-add(yh, 1000)) == hh
-am1, py1 = dv-dispatch(V-SUBMIT)
+dv.dv-render(root-h.h, ph)
+no-scene.cs-layout(root-h.h, 0, 0, 40000, 30000)
+hh = dv.dv-live-deep(root-h.h, V-SUBMIT)
+_, yh, _, _ = no-scene.cs-rect(hh)
+h1 = no-scene.cs-hit(root-h.h, 5000, dv.dv-add(yh, 1000)) == hh
+am1, py1 = dv.dv-dispatch(V-SUBMIT)
 h2 = am1 == 0 && py1 == 0
 
 fill-ok()
 ST[D-SHOW] = 1
 ph2 = mk-page()
-dv-render(root-h, ph2)
-cs-layout(root-h, 0, 0, 40000, 30000)
-hh2 = dv-live-deep(root-h, V-SUBMIT)
-_, yh2, _, _ = cs-rect(hh2)
-h3 = cs-hit(root-h, 5000, dv-add(yh2, 1000)) == hh2
-am2, py2 = dv-dispatch(V-SUBMIT)
+dv.dv-render(root-h.h, ph2)
+no-scene.cs-layout(root-h.h, 0, 0, 40000, 30000)
+hh2 = dv.dv-live-deep(root-h.h, V-SUBMIT)
+_, yh2, _, _ = no-scene.cs-rect(hh2)
+h3 = no-scene.cs-hit(root-h.h, 5000, dv.dv-add(yh2, 1000)) == hh2
+am2, py2 = dv.dv-dispatch(V-SUBMIT)
 h4 = am2 == DV-A-DELTA && py2 == D-SUB
 
 ; ============================================================================

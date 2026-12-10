@@ -1,0 +1,14 @@
+{
+  "version.label": {
+    "message": "Next",
+    "description": "The label for version current"
+  },
+  "sidebar.docsSidebar.category.组件": {
+    "message": "コンポーネント",
+    "description": "The label for category '组件' in sidebar 'docsSidebar'"
+  },
+  "sidebar.docsSidebar.category.进阶": {
+    "message": "上級",
+    "description": "The label for category '进阶' in sidebar 'docsSidebar'"
+  }
+}

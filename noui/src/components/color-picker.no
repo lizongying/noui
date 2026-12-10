@@ -1,0 +1,140 @@
+; ============================================================================
+; noui 组件 —— color-picker
+;
+; 从 widgets.no 拆分：struct + new-* 构造器 + 方法式 setter/getter。
+; 引擎函数（no-* / no-*）来自 components/core.no。
+; ============================================================================
+
+# noui/src/components/core
+
+; ---------- struct ----------
+color-picker {
+    h i64
+}
+
+; ---------- new-* 构造器 ----------
+new-color-picker = () (out color-picker) {
+    out.h = core.no-color-picker()
+}
+
+; ---------- 方法式 setter / getter ----------
+; color-picker
+color-picker.set-key = (k i64) {
+    core.no-set-key(.h, k)
+}
+
+color-picker.set-text = (s str) {
+    core.no-set-text(.h, s)
+}
+
+color-picker.set-text2 = (s str) {
+    core.no-set-text2(.h, s)
+}
+
+color-picker.set-color = (c i64) {
+    core.no-set-color(.h, c)
+}
+
+color-picker.set-value = (v i64) {
+    core.no-set-value(.h, v)
+}
+
+color-picker.set-value2 = (v i64) {
+    core.no-set-value2(.h, v)
+}
+
+color-picker.set-lay = (v i64) {
+    core.no-set-lay(.h, v)
+}
+
+color-picker.set-gap = (v i64) {
+    core.no-set-gap(.h, v)
+}
+
+color-picker.set-pad = (v i64) {
+    core.no-set-pad(.h, v)
+}
+
+color-picker.set-sw = (v i64) {
+    core.no-set-sw(.h, v)
+}
+
+color-picker.set-sh = (v i64) {
+    core.no-set-sh(.h, v)
+}
+
+color-picker.set-align = (v i64) {
+    core.no-set-align(.h, v)
+}
+
+color-picker.set-var = (v i64) {
+    core.no-set-var(.h, v)
+}
+
+color-picker.set-anchor = (k i64) {
+    core.no-set-anchor(.h, k)
+}
+
+color-picker.set-scroll-max = (v i64) {
+    core.no-set-scroll-max(.h, v)
+}
+
+color-picker.set-scroll-content = (v i64) {
+    core.no-set-scroll-content(.h, v)
+}
+
+color-picker.set-scroll-start = (v i64) {
+    core.no-set-scroll-start(.h, v)
+}
+
+color-picker.set-bounds = (x i64, y i64, w i64, ht i64) {
+    core.no-set-bounds(.h, x, y, w, ht)
+}
+
+color-picker.flag-set = (bit i64) {
+    core.no-flag-set(.h, bit)
+}
+
+color-picker.flag-clear = (bit i64) {
+    core.no-flag-clear(.h, bit)
+}
+
+color-picker.drop-zone = (on i64) {
+    core.no-drop-zone(.h, on)
+}
+
+color-picker.kind = () (k i64) {
+    k = core.no-kind(.h)
+}
+
+color-picker.text = () (s str) {
+    s = core.no-text(.h)
+}
+
+color-picker.text2 = () (s str) {
+    s = core.no-text2(.h)
+}
+
+color-picker.color = () (c i64) {
+    c = core.no-color(.h)
+}
+
+color-picker.value = () (v i64) {
+    v = core.no-value(.h)
+}
+
+color-picker.value2 = () (v i64) {
+    v = core.no-value2(.h)
+}
+
+color-picker.child-count = () (n i64) {
+    n = core.no-children(.h)
+}
+
+color-picker.is-drop = () (yes bool) {
+    yes = core.no-is-drop(.h)
+}
+
+color-picker.valid = () (ok bool) {
+    ok = core.no-valid(.h)
+}

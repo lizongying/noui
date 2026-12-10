@@ -2,7 +2,7 @@
 ; noui 窗口端到端表单 demo（阶段 9）—— 用 src/app.no 装配层串起全流程
 ;
 ; 流水线：app-init（SDL/窗口/字体/根组件）
-;   -> cmp-* 组装表单组件树（输入框 / 下拉 / 滑杆 / 勾选 / 开关 / 按钮 / 弹窗）
+;   -> no-* 组装表单组件树（输入框 / 下拉 / 滑杆 / 勾选 / 开关 / 按钮 / 弹窗）
 ;   -> cs-layout 布局 -> cs-paint 摊平 Scene -> app-frame 上屏
 ;   -> app-poll 事件泵：hover 高亮 / 点击 / 键盘输入 / ESC 退出
 ;
@@ -12,7 +12,7 @@
 ; 运行：../bin/no run -cc ./ccwrap.sh tests/main-form.no
 ; ============================================================================
 # noui/src/app
-
+# noui/src/components/toggle
 ; ---- 键盘字符表（顶层 str 全局）----
 FORM-AZ = 'abcdefghijklmnopqrstuvwxyz'
 FORM-DIG = '0123456789'
@@ -26,108 +26,108 @@ form-frames = 0
 ; ============================================================================
 ; 初始化
 ; ============================================================================
-ok = app-init('noui form')
+ok = app.app-init('noui form')
 (ok == 0) -> {
 
 ; ---- 组装组件树 ----
-root = app-root()
+root = app.app-root()
 
-title = cmp-label('noui form')
-hint = cmp-label('click / type / ESC quit')
-inp = cmp-input('name')
-sel = cmp-select('type')
-o0 = select-add-option(sel, 'personal')
-o1 = select-add-option(sel, 'team')
-o2 = select-add-option(sel, 'enterprise')
-sld = cmp-slider(0, 100)
-cmp-set-value(sld, 40)
-chk = cmp-checkbox('agree')
-sw = cmp-switch()
-cmp-flag-set(sw, F-CHECKED)
-submit = cmp-button('submit')
-reset = cmp-button('reset')
+title = label.new-label('noui form')
+hint = label.new-label('click / type / ESC quit')
+inp = input.new-input('name')
+sel = select.new-select('type')
+o0 = core.select-add-option(sel.h, 'personal')
+o1 = core.select-add-option(sel.h, 'team')
+o2 = core.select-add-option(sel.h, 'enterprise')
+sld = slider.new-slider(0, 100)
+sld.set-value(40)
+chk = checkbox.new-checkbox('agree')
+sw = toggle.new-switch()
+sw.flag-set(F-CHECKED)
+submit = button.new-button('submit')
+reset = button.new-button('reset')
 
-cmp-add-child(root, title)
-cmp-add-child(root, inp)
-cmp-add-child(root, sel)
-cmp-add-child(root, sld)
-cmp-add-child(root, chk)
-cmp-add-child(root, sw)
-cmp-add-child(root, submit)
-cmp-add-child(root, reset)
-cmp-add-child(root, hint)
+core.no-add-child(root, title.h)
+core.no-add-child(root, inp.h)
+core.no-add-child(root, sel.h)
+core.no-add-child(root, sld.h)
+core.no-add-child(root, chk.h)
+core.no-add-child(root, sw.h)
+core.no-add-child(root, submit.h)
+core.no-add-child(root, reset.h)
+core.no-add-child(root, hint.h)
 
 ; 弹窗（叠加层，不进 root；open 时才画 / 才参与命中）
-dlg = cmp-dialog('submit')
-dlab = cmp-label('summary')
-dok = cmp-button('ok')
-dcancel = cmp-button('cancel')
-cmp-add-child(dlg, dlab)
-cmp-add-child(dlg, dok)
-cmp-add-child(dlg, dcancel)
+dlg = dialog.new-dialog('submit')
+dlab = label.new-label('summary')
+dok = button.new-button('ok')
+dcancel = button.new-button('cancel')
+core.no-add-child(dlg.h, dlab.h)
+core.no-add-child(dlg.h, dok.h)
+core.no-add-child(dlg.h, dcancel.h)
 
 ; ============================================================================
 ; 主循环
 ; ============================================================================
 !! {
-    t, mx, my = app-poll()
+    t, mx, my = app.app-poll()
 
     ; ---- 鼠标移动：hover 高亮 ----
     (t == 3) -> {
-        mxf = fx(mx)
-        myf = fx(my)
-        app-hover(root, mxf, myf)
+        mxf = app.fx(mx)
+        myf = app.fx(my)
+        app.app-hover(root, mxf, myf)
     }
 
     ; ---- 左键按下 ----
     (t == 2) -> {
-        cxf = fx(mx)
-        cyf = fx(my)
+        cxf = app.fx(mx)
+        cyf = app.fx(my)
 
         ; 弹窗开着时先点弹窗；点不中则不穿透到主树
         hit = -1
-        (dialog-is-open(dlg)) -> {
-            hit = cs-hit(dlg, cxf, cyf)
+        (core.dialog-is-open(dlg.h)) -> {
+            hit = no-scene.cs-hit(dlg.h, cxf, cyf)
             (hit < 0) -> { hit = -2 }
         }
-        (hit == -1) -> { hit = cs-hit(root, cxf, cyf) }
+        (hit == -1) -> { hit = no-scene.cs-hit(root, cxf, cyf) }
 
         ; 输入框聚焦 / 失焦
-        (hit == inp) -> { input-focus(inp, true) }
-        (hit != inp) -> { input-focus(inp, false) }
+        (hit == inp.h) -> { core.input-focus(inp.h, true) }
+        (hit != inp.h) -> { core.input-focus(inp.h, false) }
 
         ; 弹窗按钮
-        (hit == dok) -> {
-            dialog-confirm(dlg)
-            cmp-set-text(dlab, 'submitted!')
+        (hit == dok.h) -> {
+            core.dialog-confirm(dlg.h)
+            dlab.set-text('submitted!')
         }
-        (hit == dcancel) -> { dialog-close(dlg) }
+        (hit == dcancel.h) -> { core.dialog-close(dlg.h) }
 
         ; 下拉：点开 / 收起；展开时把命中的选项句柄翻译回下标
-        (hit == sel) -> {
-            (cmp-has(sel, F-OPEN)) -> { select-close(sel) }
-            (!cmp-has(sel, F-OPEN)) -> { select-open(sel) }
+        (hit == sel.h) -> {
+            (core.no-has(sel.h, F-OPEN)) -> { core.select-close(sel.h) }
+            (!core.no-has(sel.h, F-OPEN)) -> { core.select-open(sel.h) }
         }
-        (cmp-has(sel, F-OPEN)) -> {
-            oi = select-index-of(sel, hit)
-            (oi >= 0) -> { select-choose(sel, oi) }
+        (core.no-has(sel.h, F-OPEN)) -> {
+            oi = core.select-index-of(sel.h, hit)
+            (oi >= 0) -> { core.select-choose(sel.h, oi) }
         }
-        (hit == sld) -> {
-            slx, sly, slw, slh = cs-rect(sld)
-            dv = slider-value-at(sld, cxf, slx, slw)
-            slider-set(sld, dv)
+        (hit == sld.h) -> {
+            slx, sly, slw, slh = no-scene.cs-rect(sld.h)
+            dv = core.slider-value-at(sld.h, cxf, slx, slw)
+            core.slider-set(sld.h, dv)
         }
-        (hit == chk) -> { checkbox-toggle(chk) }
-        (hit == sw) -> { switch-toggle(sw) }
-        (hit == submit) -> { dialog-open(dlg) }
-        (hit == reset) -> {
-            input-clear(inp)
-            cmp-set-value(sel, -1)
-            cmp-set-text(sel, '')
-            select-close(sel)
-            slider-set(sld, 40)
-            cmp-flag-clear(chk, F-CHECKED)
-            cmp-flag-set(sw, F-CHECKED)
+        (hit == chk.h) -> { core.checkbox-toggle(chk.h) }
+        (hit == sw.h) -> { core.switch-toggle(sw.h) }
+        (hit == submit.h) -> { core.dialog-open(dlg.h) }
+        (hit == reset.h) -> {
+            core.input-clear(inp.h)
+            sel.set-value(-1)
+            sel.set-text('')
+            core.select-close(sel.h)
+            core.slider-set(sld.h, 40)
+            chk.flag-clear(F-CHECKED)
+            sw.flag-set(F-CHECKED)
         }
     }
 
@@ -135,56 +135,56 @@ cmp-add-child(dlg, dcancel)
     (t == 4) -> {
         k = mx.to-i64()
         (k == 113) -> { APP-QUIT[0] = 1 }
-        (cmp-has(inp, F-FOCUSED)) -> {
-            (k == 8) -> { input-backspace(inp) }
-            (k == 13) -> { dialog-open(dlg) }
-            (k == 32) -> { input-append(inp, ' ') }
+        (core.no-has(inp.h, F-FOCUSED)) -> {
+            (k == 8) -> { core.input-backspace(inp.h) }
+            (k == 13) -> { core.dialog-open(dlg.h) }
+            (k == 32) -> { core.input-append(inp.h, ' ') }
             (k >= 48) -> {
                 (k <= 57) -> {
-                    i0 = cs-sub(k, 48)
-                    ch = FORM-DIG.slice(i0, cs-inc(i0))
-                    input-append(inp, ch)
+                    i0 = no-scene.cs-sub(k, 48)
+                    ch = FORM-DIG.slice(i0, no-scene.cs-inc(i0))
+                    core.input-append(inp.h, ch)
                 }
             }
             (k >= 97) -> {
                 (k <= 122) -> {
-                    i0 = cs-sub(k, 97)
-                    ch = FORM-AZ.slice(i0, cs-inc(i0))
-                    input-append(inp, ch)
+                    i0 = no-scene.cs-sub(k, 97)
+                    ch = FORM-AZ.slice(i0, no-scene.cs-inc(i0))
+                    core.input-append(inp.h, ch)
                 }
             }
         }
     }
 
     ; ---- 退出条件 ----
-    (app-quit()) -> { ** }
-    (app-should-quit()) -> { ** }
+    (app.app-quit()) -> { ** }
+    (app.app-should-quit()) -> { ** }
 
     ; ---- 状态 -> 组件（插值不支持函数调用，先取局部）----
-    nm = input-value(inp)
-    tp = cmp-text(sel)
-    ct = slider-value(sld)
-    ag = checkbox-checked(chk)
-    nt = switch-on(sw)
-    cmp-set-text(dlab, 'name={nm} type={tp} count={ct}')
-    cmp-set-text(hint, 'agree={ag} notify={nt}')
+    nm = core.input-value(inp.h)
+    tp = core.no-text(sel.h)
+    ct = core.slider-value(sld.h)
+    ag = core.checkbox-checked(chk.h)
+    nt = core.switch-on(sw.h)
+    dlab.set-text('name={nm} type={tp} count={ct}')
+    hint.set-text('agree={ag} notify={nt}')
 
     ; ---- 布局 -> 摊平 -> 上屏 ----
-    cs-layout(root, 0, 0, app-win-wf(), app-win-hf())
-    cs-layout(dlg, 16000, 12000, 24000, 17000)
-    cs-clear()
-    cs-paint(root)
-    (dialog-is-open(dlg)) -> { cs-paint(dlg) }
-    app-frame()
-    app-delay(16)
+    no-scene.cs-layout(root, 0, 0, app.app-win-wf(), app.app-win-hf())
+    no-scene.cs-layout(dlg.h, 16000, 12000, 24000, 17000)
+    no-scene.cs-clear()
+    no-scene.cs-paint(root)
+    (core.dialog-is-open(dlg.h)) -> { no-scene.cs-paint(dlg.h) }
+    app.app-frame()
+    app.app-delay(16)
 
-    form-frames = cs-inc(form-frames)
+    form-frames = no-scene.cs-inc(form-frames)
     (FORM-MAX-FRAMES > 0) -> {
         (form-frames >= FORM-MAX-FRAMES) -> { ** }
     }
 }
 
-app-shutdown()
+app.app-shutdown()
 print('bye')
 
 }

@@ -1,0 +1,140 @@
+; ============================================================================
+; noui 组件 —— otp-input
+;
+; 从 widgets.no 拆分：struct + new-* 构造器 + 方法式 setter/getter。
+; 引擎函数（no-* / no-*）来自 components/core.no。
+; ============================================================================
+
+# noui/src/components/core
+
+; ---------- struct ----------
+otp-input {
+    h i64
+}
+
+; ---------- new-* 构造器 ----------
+new-otp-input = (slots i64) (out otp-input) {
+    out.h = core.no-otp-input(slots)
+}
+
+; ---------- 方法式 setter / getter ----------
+; otp-input
+otp-input.set-key = (k i64) {
+    core.no-set-key(.h, k)
+}
+
+otp-input.set-text = (s str) {
+    core.no-set-text(.h, s)
+}
+
+otp-input.set-text2 = (s str) {
+    core.no-set-text2(.h, s)
+}
+
+otp-input.set-color = (c i64) {
+    core.no-set-color(.h, c)
+}
+
+otp-input.set-value = (v i64) {
+    core.no-set-value(.h, v)
+}
+
+otp-input.set-value2 = (v i64) {
+    core.no-set-value2(.h, v)
+}
+
+otp-input.set-lay = (v i64) {
+    core.no-set-lay(.h, v)
+}
+
+otp-input.set-gap = (v i64) {
+    core.no-set-gap(.h, v)
+}
+
+otp-input.set-pad = (v i64) {
+    core.no-set-pad(.h, v)
+}
+
+otp-input.set-sw = (v i64) {
+    core.no-set-sw(.h, v)
+}
+
+otp-input.set-sh = (v i64) {
+    core.no-set-sh(.h, v)
+}
+
+otp-input.set-align = (v i64) {
+    core.no-set-align(.h, v)
+}
+
+otp-input.set-var = (v i64) {
+    core.no-set-var(.h, v)
+}
+
+otp-input.set-anchor = (k i64) {
+    core.no-set-anchor(.h, k)
+}
+
+otp-input.set-scroll-max = (v i64) {
+    core.no-set-scroll-max(.h, v)
+}
+
+otp-input.set-scroll-content = (v i64) {
+    core.no-set-scroll-content(.h, v)
+}
+
+otp-input.set-scroll-start = (v i64) {
+    core.no-set-scroll-start(.h, v)
+}
+
+otp-input.set-bounds = (x i64, y i64, w i64, ht i64) {
+    core.no-set-bounds(.h, x, y, w, ht)
+}
+
+otp-input.flag-set = (bit i64) {
+    core.no-flag-set(.h, bit)
+}
+
+otp-input.flag-clear = (bit i64) {
+    core.no-flag-clear(.h, bit)
+}
+
+otp-input.drop-zone = (on i64) {
+    core.no-drop-zone(.h, on)
+}
+
+otp-input.kind = () (k i64) {
+    k = core.no-kind(.h)
+}
+
+otp-input.text = () (s str) {
+    s = core.no-text(.h)
+}
+
+otp-input.text2 = () (s str) {
+    s = core.no-text2(.h)
+}
+
+otp-input.color = () (c i64) {
+    c = core.no-color(.h)
+}
+
+otp-input.value = () (v i64) {
+    v = core.no-value(.h)
+}
+
+otp-input.value2 = () (v i64) {
+    v = core.no-value2(.h)
+}
+
+otp-input.child-count = () (n i64) {
+    n = core.no-children(.h)
+}
+
+otp-input.is-drop = () (yes bool) {
+    yes = core.no-is-drop(.h)
+}
+
+otp-input.valid = () (ok bool) {
+    ok = core.no-valid(.h)
+}

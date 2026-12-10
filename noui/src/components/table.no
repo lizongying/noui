@@ -1,0 +1,140 @@
+; ============================================================================
+; noui 组件 —— table
+;
+; 从 widgets.no 拆分：struct + new-* 构造器 + 方法式 setter/getter。
+; 引擎函数（no-* / no-*）来自 components/core.no。
+; ============================================================================
+
+# noui/src/components/core
+
+; ---------- struct ----------
+table {
+    h i64
+}
+
+; ---------- new-* 构造器 ----------
+new-table = (cols i64, rows i64) (out table) {
+    out.h = core.no-table(cols, rows)
+}
+
+; ---------- 方法式 setter / getter ----------
+; table
+table.set-key = (k i64) {
+    core.no-set-key(.h, k)
+}
+
+table.set-text = (s str) {
+    core.no-set-text(.h, s)
+}
+
+table.set-text2 = (s str) {
+    core.no-set-text2(.h, s)
+}
+
+table.set-color = (c i64) {
+    core.no-set-color(.h, c)
+}
+
+table.set-value = (v i64) {
+    core.no-set-value(.h, v)
+}
+
+table.set-value2 = (v i64) {
+    core.no-set-value2(.h, v)
+}
+
+table.set-lay = (v i64) {
+    core.no-set-lay(.h, v)
+}
+
+table.set-gap = (v i64) {
+    core.no-set-gap(.h, v)
+}
+
+table.set-pad = (v i64) {
+    core.no-set-pad(.h, v)
+}
+
+table.set-sw = (v i64) {
+    core.no-set-sw(.h, v)
+}
+
+table.set-sh = (v i64) {
+    core.no-set-sh(.h, v)
+}
+
+table.set-align = (v i64) {
+    core.no-set-align(.h, v)
+}
+
+table.set-var = (v i64) {
+    core.no-set-var(.h, v)
+}
+
+table.set-anchor = (k i64) {
+    core.no-set-anchor(.h, k)
+}
+
+table.set-scroll-max = (v i64) {
+    core.no-set-scroll-max(.h, v)
+}
+
+table.set-scroll-content = (v i64) {
+    core.no-set-scroll-content(.h, v)
+}
+
+table.set-scroll-start = (v i64) {
+    core.no-set-scroll-start(.h, v)
+}
+
+table.set-bounds = (x i64, y i64, w i64, ht i64) {
+    core.no-set-bounds(.h, x, y, w, ht)
+}
+
+table.flag-set = (bit i64) {
+    core.no-flag-set(.h, bit)
+}
+
+table.flag-clear = (bit i64) {
+    core.no-flag-clear(.h, bit)
+}
+
+table.drop-zone = (on i64) {
+    core.no-drop-zone(.h, on)
+}
+
+table.kind = () (k i64) {
+    k = core.no-kind(.h)
+}
+
+table.text = () (s str) {
+    s = core.no-text(.h)
+}
+
+table.text2 = () (s str) {
+    s = core.no-text2(.h)
+}
+
+table.color = () (c i64) {
+    c = core.no-color(.h)
+}
+
+table.value = () (v i64) {
+    v = core.no-value(.h)
+}
+
+table.value2 = () (v i64) {
+    v = core.no-value2(.h)
+}
+
+table.child-count = () (n i64) {
+    n = core.no-children(.h)
+}
+
+table.is-drop = () (yes bool) {
+    yes = core.no-is-drop(.h)
+}
+
+table.valid = () (ok bool) {
+    ok = core.no-valid(.h)
+}

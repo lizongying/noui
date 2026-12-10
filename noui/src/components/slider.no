@@ -1,0 +1,140 @@
+; ============================================================================
+; noui 组件 —— slider
+;
+; 从 widgets.no 拆分：struct + new-* 构造器 + 方法式 setter/getter。
+; 引擎函数（no-* / no-*）来自 components/core.no。
+; ============================================================================
+
+# noui/src/components/core
+
+; ---------- struct ----------
+slider {
+    h i64
+}
+
+; ---------- new-* 构造器 ----------
+new-slider = (min i64, max i64) (out slider) {
+    out.h = core.no-slider(min, max)
+}
+
+; ---------- 方法式 setter / getter ----------
+; slider
+slider.set-key = (k i64) {
+    core.no-set-key(.h, k)
+}
+
+slider.set-text = (s str) {
+    core.no-set-text(.h, s)
+}
+
+slider.set-text2 = (s str) {
+    core.no-set-text2(.h, s)
+}
+
+slider.set-color = (c i64) {
+    core.no-set-color(.h, c)
+}
+
+slider.set-value = (v i64) {
+    core.no-set-value(.h, v)
+}
+
+slider.set-value2 = (v i64) {
+    core.no-set-value2(.h, v)
+}
+
+slider.set-lay = (v i64) {
+    core.no-set-lay(.h, v)
+}
+
+slider.set-gap = (v i64) {
+    core.no-set-gap(.h, v)
+}
+
+slider.set-pad = (v i64) {
+    core.no-set-pad(.h, v)
+}
+
+slider.set-sw = (v i64) {
+    core.no-set-sw(.h, v)
+}
+
+slider.set-sh = (v i64) {
+    core.no-set-sh(.h, v)
+}
+
+slider.set-align = (v i64) {
+    core.no-set-align(.h, v)
+}
+
+slider.set-var = (v i64) {
+    core.no-set-var(.h, v)
+}
+
+slider.set-anchor = (k i64) {
+    core.no-set-anchor(.h, k)
+}
+
+slider.set-scroll-max = (v i64) {
+    core.no-set-scroll-max(.h, v)
+}
+
+slider.set-scroll-content = (v i64) {
+    core.no-set-scroll-content(.h, v)
+}
+
+slider.set-scroll-start = (v i64) {
+    core.no-set-scroll-start(.h, v)
+}
+
+slider.set-bounds = (x i64, y i64, w i64, ht i64) {
+    core.no-set-bounds(.h, x, y, w, ht)
+}
+
+slider.flag-set = (bit i64) {
+    core.no-flag-set(.h, bit)
+}
+
+slider.flag-clear = (bit i64) {
+    core.no-flag-clear(.h, bit)
+}
+
+slider.drop-zone = (on i64) {
+    core.no-drop-zone(.h, on)
+}
+
+slider.kind = () (k i64) {
+    k = core.no-kind(.h)
+}
+
+slider.text = () (s str) {
+    s = core.no-text(.h)
+}
+
+slider.text2 = () (s str) {
+    s = core.no-text2(.h)
+}
+
+slider.color = () (c i64) {
+    c = core.no-color(.h)
+}
+
+slider.value = () (v i64) {
+    v = core.no-value(.h)
+}
+
+slider.value2 = () (v i64) {
+    v = core.no-value2(.h)
+}
+
+slider.child-count = () (n i64) {
+    n = core.no-children(.h)
+}
+
+slider.is-drop = () (yes bool) {
+    yes = core.no-is-drop(.h)
+}
+
+slider.valid = () (ok bool) {
+    ok = core.no-valid(.h)
+}

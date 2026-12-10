@@ -2,7 +2,7 @@
 ; noui 窗口端到端声明式 demo（阶段 10~24）—— src/dv.no 视图层 + src/dv-app.no 装配层
 ;
 ; 与 tests/main-form.no 的对照：
-;   main-form：命令式，顶层标量存状态，主循环直接 cmp-add-child / cmp-set-*，
+;   main-form：命令式，顶层标量存状态，主循环直接 no-add-child / no-set-*，
 ;             事件靠 key 的 if-else 链翻译；
 ;   main-dv  ：声明式，整个 main 只有几行 ——
 ;       1) dva-run(DEMO, title, 900) 接管主循环（轮询 / 命中 / 归约 / 焦点 / 键盘 /
@@ -42,7 +42,7 @@
 ;     + 内容容器」，返回内容容器。当前页就是状态槽（视图每帧读出来当 active），
 ;     点第 i 个标题 = SET slot = i —— 复用现有归约，主循环一行没改。
 ;     选中态用 flags（dv-on-sel）表达；调和末尾再把 active 同步到 C-TAB 自己的
-;     CMP-VALUE，因为 cs-paint-tab 画高亮读的是 tab-active(h)。
+;     NO-VALUE，因为 cs-paint-tab 画高亮读的是 tab-active(h)。
 ;     页面内容按 active 条件挂进返回的容器：切页 = 换子树，容器同 key 复用。
 ;     越界的 active 在 dv-tabs 里收敛到最后一页，避免标题条悄悄跳回第 0 页。
 ;     demo 右栏底部有一条三页标签。
@@ -58,7 +58,7 @@
 ;     demo 右栏顶部就是这条三行多选 + all / none 两个按钮。
 ;
 ; 阶段 21 加的声明式下拉（选项 / 选中 / 展开都是数据）：
-;     命令式用法要 cmp-select + 逐个 select-add-option + select-open/close +
+;     命令式用法要 no-select + 逐个 select-add-option + select-open/close +
 ;     select-choose 四步；声明式层补 dv-select-from(S, parent, key, selslot,
 ;     openslot, labels, ph, base) 一次建出「字段 + n 个常驻选项」：
 ;       字段挂 DV-A-TOGGLE(openslot)（点字段 = 展开 / 收起）；
@@ -88,7 +88,7 @@
 ;     读出来当组件 value，布局据此把内容整体上移（子节点不拉伸，保持自身高度），
 ;     step 放 value2 当滚轮每格步长。偏移的真源是状态槽 —— 布局只做「夹紧后排版」，
 ;     不写回状态；写回发生在事件侧：滚轮命中 -> 顺着父链找到滚动容器 -> 拿
-;     cmp-scroll-max（布局算出的「内容高 - 视口高」）夹紧 -> dva-set 回同一个槽。
+;     no-scroll-max（布局算出的「内容高 - 视口高」）夹紧 -> dva-set 回同一个槽。
 ;     绘制层给滚动容器的每条指令带上裁剪矩形（cs-emit-clip），视口外的内容直接不画；
 ;     命中层把视口外的点直接判不命中，视口内的点按全局坐标直接命中（子节点矩形本身
 ;     已带 -off 偏移，不用再换算一次）。
@@ -98,7 +98,7 @@
 ;     dv-list-view(S, key, offslot, step, viewh, rowh, n, texts, vals, acts, pays,
 ;                  key0, parent) 一行原语 = 滚动容器 + 定高 + 声明内容高 + 可见窗口：
 ;     内容高 = n*rowh + (n-1)*间隙 + 2*内边距，经 dv-scroll-content 声明给布局，
-;     所以 cmp-scroll-max 不依赖「所有行都在场」；布局按 index*行距 定位可见行
+;     所以 no-scroll-max 不依赖「所有行都在场」；布局按 index*行距 定位可见行
 ;     （首个挂载子的绝对行号由 dv-scroll-start 声明，否则会全被排到窗口顶部）。
 ;     行 key = key0 + 绝对行号，所以滚动时同一行 key 不变 -> 组件对象跨滚动复用。
 ;     demo 右栏顶部就是这条 20 行、视口 160px 的虚拟列表：内容 736px，
@@ -456,7 +456,7 @@ dv-demo-fill-table = () () {
     i = 0
     !! {
         (i >= DEMO-SCROLL-N) -> { ** }
-        DEMO-TABLE-CELLS[cs-mul(i, 2)] = DEMO-SCROLL[i]: {
+        DEMO-TABLE-CELLS[no-scene.cs-mul(i, 2)] = DEMO-SCROLL[i]: {
             ok -> it
 
             -> ''
@@ -466,8 +466,8 @@ dv-demo-fill-table = () () {
 
             -> 0
         }
-        DEMO-TABLE-CELLS[cs-add(cs-mul(i, 2), 1)] = kv.to-str()
-        i = dv-inc(i)
+        DEMO-TABLE-CELLS[no-scene.cs-add(no-scene.cs-mul(i, 2), 1)] = kv.to-str()
+        i = dv.dv-inc(i)
     }
 }
 dv-demo-fill-table()
@@ -548,7 +548,7 @@ dv-demo-bump = () (n i64) {
 
         -> 0
     }
-    n = dv-add(c, 1)
+    n = dv.dv-add(c, 1)
     DEMO[D-CLICKS] = n
 }
 
@@ -559,13 +559,13 @@ dv-demo-sel-count = () (n i64) {
     i = 0
     !! {
         (i >= DEMO-SEL-N) -> { ** }
-        v = DEMO[dv-add(D-SEL0, i)]: {
+        v = DEMO[dv.dv-add(D-SEL0, i)]: {
             ok -> it
 
             -> 0
         }
-        (v != 0) -> { n = dv-inc(n) }
-        i = dv-inc(i)
+        (v != 0) -> { n = dv.dv-inc(n) }
+        i = dv.dv-inc(i)
     }
 }
 
@@ -582,24 +582,24 @@ dv-demo-opt = (i i64) (s str) {
 ; 顺序表（阶段 26）：mode 槽 -> 混合行表。dv-order-list 内部就是这一套，
 ; 阶段 28 抽成 demo 侧的纯函数，好让只吃 plan 的表格（dv-table-list）复用。
 dv-demo-order-plan = (S []i64) (plan []i64) {
-    mode = dv-arr-get(S, D-SORT)
+    mode = dv.dv-arr-get(S, D-SORT)
     idxs []i64 = with-len(0)
     grp = 0
     {
-        (mode == 1) -> { idxs = dv-sort-map(1, DEMO-SCROLL-N, DEMO-SCROLL-KEY) }
-        (mode == 2) -> { idxs = dv-sort-map(2, DEMO-SCROLL-N, DEMO-SCROLL-KEY) }
+        (mode == 1) -> { idxs = dv.dv-sort-map(1, DEMO-SCROLL-N, DEMO-SCROLL-KEY) }
+        (mode == 2) -> { idxs = dv.dv-sort-map(2, DEMO-SCROLL-N, DEMO-SCROLL-KEY) }
         (mode == 3) -> {
-            idxs = dv-sort-map(1, DEMO-SCROLL-N, DEMO-SCROLL-GRP)
+            idxs = dv.dv-sort-map(1, DEMO-SCROLL-N, DEMO-SCROLL-GRP)
             grp = 1
         }
         (mode == 4) -> {
-            idxs = dv-sort-map(2, DEMO-SCROLL-N, DEMO-SCROLL-GRP)
+            idxs = dv.dv-sort-map(2, DEMO-SCROLL-N, DEMO-SCROLL-GRP)
             grp = 1
         }
-        -> { idxs = dv-sort-map(0, DEMO-SCROLL-N, DEMO-SCROLL-KEY) }
+        -> { idxs = dv.dv-sort-map(0, DEMO-SCROLL-N, DEMO-SCROLL-KEY) }
     }
     out []i64 = with-len(0)
-    m = dv-group-plan(grp, idxs.len(), DEMO-SCROLL-GRP, idxs, out)
+    m = dv.dv-group-plan(grp, idxs.len(), DEMO-SCROLL-GRP, idxs, out)
     plan = out
 }
 
@@ -607,7 +607,7 @@ dv-demo-order-plan = (S []i64) (plan []i64) {
 ; 声明式视图：状态 -> 视图树（长什么样 + 点了意味着什么，都是数据）
 ; ============================================================================
 dv-demo-view = () (page i64) {
-    dv-clear()
+    dv.dv-clear()
 
     ; 先读状态（下标读统一走 match 解包）
     ag = DEMO[D-AGREE]: {
@@ -671,7 +671,7 @@ dv-demo-view = () (page i64) {
         -> 0
     }
     ; 受控输入的字符串状态（dv-bind 的归约目标）
-    tx = dv-bound(D-TEXT)
+    tx = dv.dv-bound(D-TEXT)
     ; 多选列表的选中数（阶段 20）：页头回显也由状态推导
     ns = dv-demo-sel-count()
     ; 滚动偏移（阶段 23）：页头回显「滚到哪了」—— 几何也是状态
@@ -733,16 +733,16 @@ dv-demo-view = () (page i64) {
         -> 0
     }
 
-    page = dv-form(1, -1)
+    page = dv.dv-form(1, -1)
 
     ; 页头（全宽）：标题 / 输入框 / 两行状态摘要
     ; 标题用 dv-align 声明居中（0 = 按 kind 默认，这里是覆盖）
-    t = dv-label(2, 'noui declarative', page)
-    dv-align(t, dv-align-center())
-    inp = dv-input(3, 'type here', page)
-    dv-bind(inp, D-TEXT, 0)            ; 受控输入：输入框文本 = DV-BIND-T[D-TEXT]
-    dv-label(15, format('agree={ag} notify={nt} count={ct} vsub={vs}'), page)
-    dv-label(18, format('clicks={ck} rows={nl} typed={tx} dlg={dl} pop={pp} tip={tp} tab={tab} sel={ns} pick={ch} tst={tt} scrl={so} sort={sr} lsc={lco} dock={dk} edoff={edo} tsel={tsl} toff={tof} pal={pc}'), page)
+    t = dv.dv-label(2, 'noui declarative', page)
+    dv.dv-align(t, dv.dv-align-center())
+    inp = dv.dv-input(3, 'type here', page)
+    dv.dv-bind(inp, D-TEXT, 0)            ; 受控输入：输入框文本 = DV-BIND-T[D-TEXT]
+    dv.dv-label(15, format('agree={ag} notify={nt} count={ct} vsub={vs}'), page)
+    dv.dv-label(18, format('clicks={ck} rows={nl} typed={tx} dlg={dl} pop={pp} tip={tp} tab={tab} sel={ns} pick={ch} tst={tt} scrl={so} sort={sr} lsc={lco} dock={dk} edoff={edo} tsel={tsl} toff={tof} pal={pc}'), page)
 
     ; ---- 两栏：布局也是数据（dv-lay / dv-size 挂在视图节点上）----
     ; 阶段 29 把这一行从 dv-row 换成 dv-dock-split：两栏之间那条 8px 的间隙就是
@@ -750,111 +750,111 @@ dv-demo-view = () (page i64) {
     ; 整行吃掉页头以下的剩余高度（L-H | L-GROW），间隙即命中区。
     ; 阶段 28 把右栏让给两列表格：左屏 22000 时右栏内容宽 252px，表格内容盒 228px，
     ; 两列 100 + 96 正好放得下（表宽 = 24 + 100 + 96 + 8 = 228）。
-    cols = dv-dock-split(DEMO-DOCK-KEY, D-DOCK, DEMO-DOCK-MIN, DEMO-DOCK-MAX, DEMO-DOCK-GAP, page)
-    dv-lay(cols, dv-lay-h-grow(), DEMO-DOCK-GAP, 0)
+    cols = dv.dv-dock-split(DEMO-DOCK-KEY, D-DOCK, DEMO-DOCK-MIN, DEMO-DOCK-MAX, DEMO-DOCK-GAP, page)
+    dv.dv-lay(cols, dv.dv-lay-h-grow(), DEMO-DOCK-GAP, 0)
     ; 左栏改成滚动容器（阶段 27）：窗口只有 420px 高，左栏控件本来就装不下，
     ; 加了校验表单更装不下。dv-scroll 的偏移真源是状态槽 D-LSCROLL ——
-    ; 滚轮命中后 dva-wheel 顺着父链找到本容器，拿 cmp-scroll-max 夹紧写回；
+    ; 滚轮命中后 dva-wheel 顺着父链找到本容器，拿 no-scroll-max 夹紧写回；
     ; 布局把内容整体上移、绘制按视口裁剪，所以「滚到哪了」也是 UI = f(state)。
-    lc = dv-scroll(DEMO, 91, D-LSCROLL, 400, cols)
-    dv-size(lc, dk, 0)
-    rc = dv-fill(92, cols)
+    lc = dv.dv-scroll(DEMO, 91, D-LSCROLL, 400, cols)
+    dv.dv-size(lc, dk, 0)
+    rc = dv.dv-fill(92, cols)
 
     ; ---- 校验表单（阶段 27）：规则是数据，校验是纯函数 ----
     ; dv-field = 标签 + 输入框 + （揭示后）一行错误文案；规则查的是 dv-bind 的那份
     ; 字符串状态，所以「输入框里写了什么」和「合法吗」都在 UI = f(state) 里。
     ; 揭示是单独一根轴（D-VSHOW）：不合格不会自动蹦错误，点提交才揭示。
-    vf = dv-form(310, lc)
-    dv-field(200, 400, D-VN, 'name', 'your name', vsh, V-SPARS, V-KINDS, V-PARS, 0, 2, V-MSGS, vf)
-    dv-field(210, 410, D-VA, 'age', '18-99', vsh, V-SPARS, V-KINDS, V-PARS, 2, 3, V-MSGS, vf)
-    dv-field(220, 420, D-VC, 'code', 'contains X', vsh, V-SPARS, V-KINDS, V-PARS, 5, 2, V-MSGS, vf)
-    dv-field(230, 430, D-VF, 'confirm', 'same as name', vsh, V-SPARS, V-KINDS, V-PARS, 7, 1, V-MSGS, vf)
+    vf = dv.dv-form(310, lc)
+    dv.dv-field(200, 400, D-VN, 'name', 'your name', vsh, V-SPARS, V-KINDS, V-PARS, 0, 2, V-MSGS, vf)
+    dv.dv-field(210, 410, D-VA, 'age', '18-99', vsh, V-SPARS, V-KINDS, V-PARS, 2, 3, V-MSGS, vf)
+    dv.dv-field(220, 420, D-VC, 'code', 'contains X', vsh, V-SPARS, V-KINDS, V-PARS, 5, 2, V-MSGS, vf)
+    dv.dv-field(230, 430, D-VF, 'confirm', 'same as name', vsh, V-SPARS, V-KINDS, V-PARS, 7, 1, V-MSGS, vf)
     ; 状态行：违规数每帧重算（纯函数），提交数是状态槽 —— 两者都是状态的函数
-    vbd = dv-form-bad(V-SLOTS, V-BASES, V-NS, V-SPARS, V-KINDS, V-PARS, V-NF)
+    vbd = dv.dv-form-bad(V-SLOTS, V-BASES, V-NS, V-SPARS, V-KINDS, V-PARS, V-NF)
     vbv = DEMO[D-VSUB]: {
         ok -> it
 
         -> 0
     }
-    dv-label(301, format('bad={vbd} submits={vbv}'), vf)
-    vsb = dv-node(C-BUTTON, 300, 'submit', '', 0, 0, 0, dv-on(), vf)
-    dv-variant(vsb, dv-var-primary())          ; 变体：主色
-    dv-act(vsb, DV-A-CLICK, DEMO-CMD-SUBMIT)
+    dv.dv-label(301, format('bad={vbd} submits={vbv}'), vf)
+    vsb = dv.dv-node(C-BUTTON, 300, 'submit', '', 0, 0, 0, dv.dv-on(), vf)
+    dv.dv-variant(vsb, dv.dv-var-primary())          ; 变体：主色
+    dv.dv-act(vsb, DV-A-CLICK, DEMO-CMD-SUBMIT)
 
     ; 左栏：交互控件。下拉（阶段 21）：选项数组 / 选中 / 展开都是数据 ——
     ; dv-select-from 一次建出「字段 + 3 个常驻选项」：字段挂 TOGGLE(展开槽)，
     ; 选项挂 CHOOSE(选中槽)（选中并收起，一次写两个槽）。
     ; 字段文案由 labels[DEMO[D-CHOICE]] 派生，所以「显示什么」也是状态的函数。
-    dv-select-from(DEMO, lc, 4, D-CHOICE, D-SOPEN, DEMO-OPTS, 'pick', 4)
+    dv.dv-select-from(DEMO, lc, 4, D-CHOICE, D-SOPEN, DEMO-OPTS, 'pick', 4)
 
     ; 滑杆：value = 状态，min/max 走 value2；拖动是 CHANGE 动作（几何换算留命令式）
-    sld = dv-node(C-SLIDER, 8, '', '', 0, ct, 100, dv-on(), lc)
-    dv-act(sld, DV-A-CHANGE, 0)
+    sld = dv.dv-node(C-SLIDER, 8, '', '', 0, ct, 100, dv.dv-on(), lc)
+    dv.dv-act(sld, DV-A-CHANGE, 0)
 
     ; 勾选框 / 开关 / 条件块：状态 -> flags 位；点击 = TOGGLE 状态槽
-    fa = dv-on()
-    (ag != 0) -> { fa = dv-on-chk() }
-    chk = dv-node(C-CHECKBOX, 9, 'agree', '', 0, 0, 0, fa, lc)
-    dv-act(chk, DV-A-TOGGLE, D-AGREE)
+    fa = dv.dv-on()
+    (ag != 0) -> { fa = dv.dv-on-chk() }
+    chk = dv.dv-node(C-CHECKBOX, 9, 'agree', '', 0, 0, 0, fa, lc)
+    dv.dv-act(chk, DV-A-TOGGLE, D-AGREE)
 
-    fn = dv-on()
-    (nt != 0) -> { fn = dv-on-chk() }
-    sw = dv-node(C-SWITCH, 10, '', '', 0, 0, 0, fn, lc)
-    dv-act(sw, DV-A-TOGGLE, D-NOTIFY)
+    fn = dv.dv-on()
+    (nt != 0) -> { fn = dv.dv-on-chk() }
+    sw = dv.dv-node(C-SWITCH, 10, '', '', 0, 0, 0, fn, lc)
+    dv.dv-act(sw, DV-A-TOGGLE, D-NOTIFY)
 
-    b11 = dv-button(11, 'toggle extra', lc)
-    dv-variant(b11, dv-var-primary())          ; 变体：主色
-    dv-act(b11, DV-A-TOGGLE, D-SHOW)
+    b11 = dv.dv-button(11, 'toggle extra', lc)
+    dv.dv-variant(b11, dv.dv-var-primary())          ; 变体：主色
+    dv.dv-act(b11, DV-A-TOGGLE, D-SHOW)
 
     ; 通知（阶段 22）：存活不是布尔，是「触发于哪一帧」。
     ; value = dv-frame()（建视图时的帧），点击 = SET D-TOAST = 当前帧；
     ; dv-toast 每帧拿 dv-frame() 和它比，过期就整棵子树不建 —— 没有定时器、没有事件。
-    b77 = dv-node(C-BUTTON, 77, 'notify', '', 0, dv-frame(), 0, dv-on(), lc)
-    dv-variant(b77, dv-var-primary())          ; 变体：主色
-    dv-act(b77, DV-A-SET, D-TOAST)
+    b77 = dv.dv-node(C-BUTTON, 77, 'notify', '', 0, dv.dv-frame(), 0, dv.dv-on(), lc)
+    dv.dv-variant(b77, dv.dv-var-primary())          ; 变体：主色
+    dv.dv-act(b77, DV-A-SET, D-TOAST)
 
     ; 行数加减：DELTA（value = 步长，value2 = 上限 DEMO-MAX-ROWS）
     ; 禁用态也是派生（阶段 18）：视图每帧读状态重建，flags 少一个 DV-F-EN 就禁用 ——
     ; 绘制画成灰色，点击不出动作（dv-dispatch 拦掉），快捷键与焦点同样尊重它。
     ; 与 dv-cond 对照：dv-cond 是「不存在」，禁用是「在原地但点不动」。
-    fa = dv-on()
-    (nl >= DEMO-MAX-ROWS) -> { fa = dv-disabled() }
-    fd = dv-on()
-    (nl <= 0) -> { fd = dv-disabled() }
-    b16 = dv-node(C-BUTTON, 16, 'add row', '', 0, 1, 3, fa, lc)
-    dv-variant(b16, dv-var-ghost())            ; 变体：幽灵
-    dv-act(b16, DV-A-DELTA, D-LIST)
+    fa = dv.dv-on()
+    (nl >= DEMO-MAX-ROWS) -> { fa = dv.dv-disabled() }
+    fd = dv.dv-on()
+    (nl <= 0) -> { fd = dv.dv-disabled() }
+    b16 = dv.dv-node(C-BUTTON, 16, 'add row', '', 0, 1, 3, fa, lc)
+    dv.dv-variant(b16, dv.dv-var-ghost())            ; 变体：幽灵
+    dv.dv-act(b16, DV-A-DELTA, D-LIST)
     ; 禁用节点照样能被 hover（阶段 18 有意保留命中）—— 禁用原因就靠 tooltip 解释
-    dv-hover(b16, D-TIP2)
-    b17 = dv-node(C-BUTTON, 17, 'del row', '', 0, -1, 3, fd, lc)
-    dv-variant(b17, dv-var-secondary())        ; 变体：次要
-    dv-act(b17, DV-A-DELTA, D-LIST)
+    dv.dv-hover(b16, D-TIP2)
+    b17 = dv.dv-node(C-BUTTON, 17, 'del row', '', 0, -1, 3, fd, lc)
+    dv.dv-variant(b17, dv.dv-var-secondary())        ; 变体：次要
+    dv.dv-act(b17, DV-A-DELTA, D-LIST)
 
     ; 重置要一次写多个槽，归约器表达不了 —— 保留为一个显式命令
-    b12 = dv-button(12, 'reset', lc)
-    dv-variant(b12, dv-var-danger())           ; 变体：危险
-    dv-act(b12, DV-A-CLICK, DEMO-CMD-RESET)
-    dv-hotkey(b12, 114, DV-A-CLICK, DEMO-CMD-RESET)   ; 快捷键：r = 重置（无输入焦点时）
+    b12 = dv.dv-button(12, 'reset', lc)
+    dv.dv-variant(b12, dv.dv-var-danger())           ; 变体：危险
+    dv.dv-act(b12, DV-A-CLICK, DEMO-CMD-RESET)
+    dv.dv-hotkey(b12, 114, DV-A-CLICK, DEMO-CMD-RESET)   ; 快捷键：r = 重置（无输入焦点时）
 
     ; 开对话框：DV-A-SET 把 D-DIALOG 写成 1 —— 「开关」就是同一个状态槽的 1/0
-    b19 = dv-node(C-BUTTON, 19, 'dialog', '', 0, 1, 0, dv-on(), lc)
-    dv-variant(b19, dv-var-primary())          ; 变体：主色
-    dv-act(b19, DV-A-SET, D-DIALOG)
+    b19 = dv.dv-node(C-BUTTON, 19, 'dialog', '', 0, 1, 0, dv.dv-on(), lc)
+    dv.dv-variant(b19, dv.dv-var-primary())          ; 变体：主色
+    dv.dv-act(b19, DV-A-SET, D-DIALOG)
     ; hover 也是状态：鼠标停在本按钮上 -> 装配层把 D-TIP 写成 1（dva-sync-hover）
-    dv-hover(b19, D-TIP)
+    dv.dv-hover(b19, D-TIP)
 
     ; 开锚定浮层：DV-A-SET 把 D-POP 写成 1（锚点就是本按钮的 key=70）
-    b70 = dv-node(C-BUTTON, 70, 'popover', '', 0, 1, 0, dv-on(), lc)
-    dv-variant(b70, dv-var-ghost())            ; 变体：幽灵
-    dv-act(b70, DV-A-SET, D-POP)
+    b70 = dv.dv-node(C-BUTTON, 70, 'popover', '', 0, 1, 0, dv.dv-on(), lc)
+    dv.dv-variant(b70, dv.dv-var-ghost())            ; 变体：幽灵
+    dv.dv-act(b70, DV-A-SET, D-POP)
 
     ; 条件节点：状态为 0 时整棵子树不出现在视图里
-    extra = dv-cond(13, sh, lc)
-    (extra >= 0) -> { dv-label(14, 'extra line', extra) }
+    extra = dv.dv-cond(13, sh, lc)
+    (extra >= 0) -> { dv.dv-label(14, 'extra line', extra) }
 
     ; 重复行：行数由状态决定，key 稳定 -> 只增删差量；
     ; 每行挂 (DV-A-ITEM, 行号) —— 点任意一行 = 删掉这一行（平行数组 -> 列表项）
-    dv-repeat-items(lc, 80, nl, C-LABEL, DEMO-ROWS, DEMO-ROW-VALS, DEMO-ROW-ACTS, DEMO-ROW-PAYS)
+    dv.dv-repeat-items(lc, 80, nl, C-LABEL, DEMO-ROWS, DEMO-ROW-VALS, DEMO-ROW-ACTS, DEMO-ROW-PAYS)
 
     ; ---- 代码编辑器（阶段30）：多行编辑 + 行号 + 语法高亮 + 光标 ----
     ; 一行原语 dv-code-editor：文本槽 / 偏移槽 / 行高 / 视口高 / 行号槽宽 /
@@ -863,10 +863,10 @@ dv-demo-view = () (page i64) {
     ; dv-scroll 里只挂可见的那几行 —— 零内核改动（不新增组件种类）。
     ; 点进去就能敲字（'q' 也打得出来，编辑器算「正在敲字」）；滚轮滚的是偏移槽，
     ; 光标没动时窗口不会被拽回。演示文本就是一段 noui 代码，着色看得最清楚。
-    dv-label(88, 'editor', lc)
-    ed = dv-code-editor(DEMO, DEMO-ED-KEY, D-ED-TEXT, D-ED-OFF, DEMO-ED-STEP,
+    dv.dv-label(88, 'editor', lc)
+    ed = dv.dv-code-editor(DEMO, DEMO-ED-KEY, D-ED-TEXT, D-ED-OFF, DEMO-ED-STEP,
         DEMO-ED-VIEW, DEMO-ED-ROW, DEMO-ED-GUTTER, DEMO-ED-KEY0, lc)
-    dv-size(ed, dk, DEMO-ED-VIEW)
+    dv.dv-size(ed, dk, DEMO-ED-VIEW)
 
     ; ---- 声明式树（阶段31）：一行式树视图 = 滚动容器 + 可见窗口那几行 ----
     ; 每行 = C-FORM + 「缩进 + 箭头」右对齐标签 + 文本标签：选中态三处一起变
@@ -874,17 +874,17 @@ dv-demo-view = () (page i64) {
     ; 行挂 DV-A-SET(D-TSEL)。展开 / 收起 / 选中 / 滚动四根轴全是既有状态池。
     ; 「全部展开 / 全部收起」是新动作 DV-A-FILL：一个动作码 + 三个操作数
     ; （起始槽 / 个数 / 值），归约器一次写 13 个槽 —— 应用层不写循环。
-    dv-label(89, 'tree', lc)
-    tr = dv-tree-view(DEMO, DEMO-TREE-KEY, D-TOFF, DEMO-TREE-STEP, DEMO-TREE-VIEW,
+    dv.dv-label(89, 'tree', lc)
+    tr = dv.dv-tree-view(DEMO, DEMO-TREE-KEY, D-TOFF, DEMO-TREE-STEP, DEMO-TREE-VIEW,
         DEMO-TREE-ROW, DEMO-TREE-N, DEMO-TREE-TEXTS, DEMO-TREE-K0, DEMO-TREE-KN,
         DEMO-TREE-PAR, D-TOPEN, D-TSEL, DEMO-TREE-KEY0, lc)
-    dv-size(tr, dk, DEMO-TREE-VIEW)
-    bea = dv-node(C-BUTTON, 86, 'expand all', '', 0, 1, DEMO-TREE-N, dv-on(), lc)
-    dv-variant(bea, dv-var-ghost())            ; 变体：幽灵
-    dv-act(bea, DV-A-FILL, D-TOPEN)
-    bca = dv-node(C-BUTTON, 87, 'collapse all', '', 0, 0, DEMO-TREE-N, dv-on(), lc)
-    dv-variant(bca, dv-var-ghost())            ; 变体：幽灵
-    dv-act(bca, DV-A-FILL, D-TOPEN)
+    dv.dv-size(tr, dk, DEMO-TREE-VIEW)
+    bea = dv.dv-node(C-BUTTON, 86, 'expand all', '', 0, 1, DEMO-TREE-N, dv.dv-on(), lc)
+    dv.dv-variant(bea, dv.dv-var-ghost())            ; 变体：幽灵
+    dv.dv-act(bea, DV-A-FILL, D-TOPEN)
+    bca = dv.dv-node(C-BUTTON, 87, 'collapse all', '', 0, 0, DEMO-TREE-N, dv.dv-on(), lc)
+    dv.dv-variant(bca, dv.dv-var-ghost())            ; 变体：幽灵
+    dv.dv-act(bca, DV-A-FILL, D-TOPEN)
 
     ; ---- 命令面板（阶段32）：模态叠加层 + 查询输入 + 虚拟列表 ----
     ; 开 = D-PAL-OPEN 为 1（和对话框 / 浮层同一个「开关 = 视图里有没有这个节点」套路）；
@@ -892,11 +892,11 @@ dv-demo-view = () (page i64) {
     ; 所以按 p 打开后直接敲字就在过滤，回车执行当前行，ESC 关掉。
     ; 执行 = DV-A-RUN：value = 命令码写进 D-PAL-CMD，value2 = D-PAL-OPEN 写 0 ——
     ; 一个动作同时「记住命令」和「关面板」，归约器一次写两个槽，应用层不写分支。
-    bpal = dv-node(C-BUTTON, 83, 'palette', '', 0, 1, 0, dv-on(), lc)
-    dv-variant(bpal, dv-var-primary())         ; 变体：主色
-    dv-act(bpal, DV-A-SET, D-PAL-OPEN)
-    dv-hotkey(bpal, 112, DV-A-SET, D-PAL-OPEN) ; 快捷键：p = 打开命令面板（无输入焦点时）
-    dv-command-palette(DEMO, DEMO-PAL-KEY, D-PAL-OPEN, D-PAL-Q, D-PAL-OFF, D-PAL-CMD,
+    bpal = dv.dv-node(C-BUTTON, 83, 'palette', '', 0, 1, 0, dv.dv-on(), lc)
+    dv.dv-variant(bpal, dv.dv-var-primary())         ; 变体：主色
+    dv.dv-act(bpal, DV-A-SET, D-PAL-OPEN)
+    dv.dv-hotkey(bpal, 112, DV-A-SET, D-PAL-OPEN) ; 快捷键：p = 打开命令面板（无输入焦点时）
+    dv.dv-command-palette(DEMO, DEMO-PAL-KEY, D-PAL-OPEN, D-PAL-Q, D-PAL-OFF, D-PAL-CMD,
         DEMO-PAL-N, DEMO-PAL-TEXTS, DEMO-PAL-ACTS, DEMO-PAL-KEY0, page)
 
     ; ---- 模态对话框（阶段15）：开关 = 视图里有没有这个节点 ----
@@ -904,12 +904,12 @@ dv-demo-view = () (page i64) {
     ; 命中时先于其它子节点、点不穿；绘制时最后画（盖在最上面）。
     ; 开 = D-DIALOG 为 1（b19 写的）；关 = ok / cancel 把同一个槽写回 0。
     (dl != 0) -> {
-        dlg = dv-node(C-DIALOG, 60, 'modal', '', 0, 0, 0, dv-on-overlay(), page)
-        dv-node(C-LABEL, 61, 'click outside is blocked', '', 0, 0, 0, dv-on(), dlg)
-        dok = dv-node(C-BUTTON, 62, 'ok', '', 0, 0, 0, dv-on(), dlg)
-        dv-act(dok, DV-A-SET, D-DIALOG)
-        dcan = dv-node(C-BUTTON, 63, 'cancel', '', 0, 0, 0, dv-on(), dlg)
-        dv-act(dcan, DV-A-SET, D-DIALOG)
+        dlg = dv.dv-node(C-DIALOG, 60, 'modal', '', 0, 0, 0, dv.dv-on-overlay(), page)
+        dv.dv-node(C-LABEL, 61, 'click outside is blocked', '', 0, 0, 0, dv.dv-on(), dlg)
+        dok = dv.dv-node(C-BUTTON, 62, 'ok', '', 0, 0, 0, dv.dv-on(), dlg)
+        dv.dv-act(dok, DV-A-SET, D-DIALOG)
+        dcan = dv.dv-node(C-BUTTON, 63, 'cancel', '', 0, 0, 0, dv.dv-on(), dlg)
+        dv.dv-act(dcan, DV-A-SET, D-DIALOG)
     }
 
     ; ---- 锚定浮层（阶段 16）：叠加层 + 一个锚点 key ----
@@ -917,12 +917,12 @@ dv-demo-view = () (page i64) {
     ; 下方放不下就翻到上方，最后夹紧在窗口矩形内；绘制最后画、命中先于其它子节点。
     ; 锚点找不到（例如触发按钮还没进活树）就退化为窗口内居中。
     (pp != 0) -> {
-        pop = dv-node(C-POPOVER, 71, 'menu', '', 0, 0, 0, dv-on-overlay(), page)
-        dv-overlay-anchor(pop, 70)
-        dv-node(C-LABEL, 72, 'item one', '', 0, 0, 0, dv-on(), pop)
-        dv-node(C-LABEL, 73, 'item two', '', 0, 0, 0, dv-on(), pop)
-        pclose = dv-node(C-BUTTON, 74, 'close', '', 0, 0, 0, dv-on(), pop)
-        dv-act(pclose, DV-A-SET, D-POP)
+        pop = dv.dv-node(C-POPOVER, 71, 'menu', '', 0, 0, 0, dv.dv-on-overlay(), page)
+        dv.dv-overlay-anchor(pop, 70)
+        dv.dv-node(C-LABEL, 72, 'item one', '', 0, 0, 0, dv.dv-on(), pop)
+        dv.dv-node(C-LABEL, 73, 'item two', '', 0, 0, 0, dv.dv-on(), pop)
+        pclose = dv.dv-node(C-BUTTON, 74, 'close', '', 0, 0, 0, dv.dv-on(), pop)
+        dv.dv-act(pclose, DV-A-SET, D-POP)
     }
 
     ; ---- hover 提示（阶段 17）：非模态叠加层（点得穿）+ 锚在触发节点上 ----
@@ -930,8 +930,8 @@ dv-demo-view = () (page i64) {
     ; 绘制仍最后画、自身仍可被命中，但没接住点击就继续找下面的内容。
     ; 触发不是「点」，是 hover：D-TIP 由装配层按命中 key 每帧归约（dv-hover(b19, D-TIP)）。
     (tp != 0) -> {
-        tip = dv-node(C-LABEL, 75, 'modal: click outside is blocked', '', 0, 0, 0, dv-on-tip(), page)
-        dv-overlay-anchor(tip, 19)
+        tip = dv.dv-node(C-LABEL, 75, 'modal: click outside is blocked', '', 0, 0, 0, dv.dv-on-tip(), page)
+        dv.dv-overlay-anchor(tip, 19)
     }
     ; 禁用原因提示：停在禁用的 add row 上 -> 浮层说明「到上限了」
     tq = DEMO[D-TIP2]: {
@@ -940,15 +940,15 @@ dv-demo-view = () (page i64) {
         -> 0
     }
     (tq != 0) -> {
-        tip2 = dv-node(C-LABEL, 76, 'at the row cap', '', 0, 0, 0, dv-on-tip(), page)
-        dv-overlay-anchor(tip2, 16)
+        tip2 = dv.dv-node(C-LABEL, 76, 'at the row cap', '', 0, 0, 0, dv.dv-on-tip(), page)
+        dv.dv-overlay-anchor(tip2, 16)
     }
 
     ; ---- 通知（阶段 22）：非模态叠加层，存活 = 触发帧 + ttl > 当前帧 ----
     ; 与 tooltip 同档（dv-on-tip：仍最后画、自身可命中，但点得穿），区别是驱动它的
     ; 不是 hover 而是时间：建不建只看 dv-toast-alive，所以「过期」是下一帧视图重建的
     ; 自然结果 —— 槽里存的是触发帧，0 = 没有通知（帧计数从 1 起，不会假活）。
-    dv-toast(DEMO, page, 78, D-TOAST, 'saved', DEMO-TOAST-TTL, 79)
+    dv.dv-toast(DEMO, page, 78, D-TOAST, 'saved', DEMO-TOAST-TTL, 79)
 
     ; ---- 虚拟表格（阶段 24~28）：表头 + 可见窗口的行，一行 N 列 ----
     ; dv-table-list = dv-order-list 的「每行 N 列」版：表头（逐列定宽）挂在滚动容器
@@ -963,83 +963,83 @@ dv-demo-view = () (page i64) {
     ;     组标题 key = 9000 + 组号 —— 换模式 / 滚窗口都按源行号复用组件；
     ;   - 偏移的真源仍是状态槽 DEMO[D-SCROLL]（写回在事件侧 dva-wheel）。
     tplan = dv-demo-order-plan(DEMO)
-    dsc = dv-table-list(DEMO, 55, DEMO-TABLE-HDR-K, D-SCROLL, DEMO-SCROLL-STEP, DEMO-SCROLL-VIEW, DEMO-SCROLL-ROWH,
+    dsc = dv.dv-table-list(DEMO, 55, DEMO-TABLE-HDR-K, D-SCROLL, DEMO-SCROLL-STEP, DEMO-SCROLL-VIEW, DEMO-SCROLL-ROWH,
         tplan, DEMO-TABLE-NC, DEMO-TABLE-COLW, DEMO-TABLE-HEADERS, DEMO-SCROLL-GNAME, DEMO-TABLE-CELLS,
         DEMO-TABLE-ACTS, DEMO-TABLE-PAYS, DEMO-TABLE-ROW-K, DEMO-TABLE-CELL-K, DEMO-TABLE-GRP-K, CS-TH-MUTED, rc)
 
     ; 排序模式下拉（阶段 26）：和左栏的 pick 同一个原语 dv-select-from ——
     ; 选项数组 / 选中 / 展开都是数据，字段文案 = SORT-OPTS[DEMO[D-SORT]]。
-    dv-select-from(DEMO, rc, 56, D-SORT, D-SOPEN2, SORT-OPTS, 'order', 57)
+    dv.dv-select-from(DEMO, rc, 56, D-SORT, D-SOPEN2, SORT-OPTS, 'order', 57)
 
     ; ---- 右栏：组件目录速写（命名构造器 + 新 flags 位）----
     ; ---- 多选列表（阶段 20）：列表项的 flags 也是数据 ----
     ; 每项的选中态不是手写 if，而是 dv-sel-flags(DEMO, D-SEL0, 3) —— 状态槽非 0
     ; 就带 DV-F-SEL，下一帧活树就画成选中（C-RADIO 画 F-SELECTED 时用 CS-TH-OK）。
     ; 点第 i 项 = TOGGLE 自己的槽（pays 平行数组给出槽号），走的还是同一条归约路径。
-    dv-repeat-items-f(rc, 53, DEMO-SEL-N, C-RADIO, DEMO-SEL, DEMO-SEL-VALS, DEMO-SEL-ACTS, DEMO-SEL-PAYS, dv-sel-flags(DEMO, D-SEL0, DEMO-SEL-N))
-    ball = dv-node(C-BUTTON, 51, 'all', '', 0, 0, 0, dv-on(), rc)
-    dv-variant(ball, dv-var-ghost())           ; 变体：幽灵
-    dv-act(ball, DV-A-CLICK, DEMO-CMD-ALL)
-    bnone = dv-node(C-BUTTON, 52, 'none', '', 0, 0, 0, dv-on(), rc)
-    dv-variant(bnone, dv-var-ghost())          ; 变体：幽灵
-    dv-act(bnone, DV-A-CLICK, DEMO-CMD-NONE)
+    dv.dv-repeat-items-f(rc, 53, DEMO-SEL-N, C-RADIO, DEMO-SEL, DEMO-SEL-VALS, DEMO-SEL-ACTS, DEMO-SEL-PAYS, dv.dv-sel-flags(DEMO, D-SEL0, DEMO-SEL-N))
+    ball = dv.dv-node(C-BUTTON, 51, 'all', '', 0, 0, 0, dv.dv-on(), rc)
+    dv.dv-variant(ball, dv.dv-var-ghost())           ; 变体：幽灵
+    dv.dv-act(ball, DV-A-CLICK, DEMO-CMD-ALL)
+    bnone = dv.dv-node(C-BUTTON, 52, 'none', '', 0, 0, 0, dv.dv-on(), rc)
+    dv.dv-variant(bnone, dv.dv-var-ghost())          ; 变体：幽灵
+    dv.dv-act(bnone, DV-A-CLICK, DEMO-CMD-NONE)
 
     ; 单选组：选中项由状态决定（state -> flags），点击 = SET D-CHOICE。
     ; 文案从 DEMO-OPTS 数组里读（和左栏下拉同一份数据）—— 标签不必是字面量。
-    f0 = dv-on()
-    (ch == 0) -> { f0 = dv-on-sel() }
-    r0 = dv-node(C-RADIO, 25, dv-demo-opt(0), '', 0, 0, 0, f0, rc)
-    dv-act(r0, DV-A-SET, D-CHOICE)
-    f1 = dv-on()
-    (ch == 1) -> { f1 = dv-on-sel() }
-    r1 = dv-node(C-RADIO, 26, dv-demo-opt(1), '', 0, 1, 0, f1, rc)
-    dv-act(r1, DV-A-SET, D-CHOICE)
-    f2 = dv-on()
-    (ch == 2) -> { f2 = dv-on-sel() }
-    r2 = dv-node(C-RADIO, 27, dv-demo-opt(2), '', 0, 2, 0, f2, rc)
-    dv-act(r2, DV-A-SET, D-CHOICE)
+    f0 = dv.dv-on()
+    (ch == 0) -> { f0 = dv.dv-on-sel() }
+    r0 = dv.dv-node(C-RADIO, 25, dv-demo-opt(0), '', 0, 0, 0, f0, rc)
+    dv.dv-act(r0, DV-A-SET, D-CHOICE)
+    f1 = dv.dv-on()
+    (ch == 1) -> { f1 = dv.dv-on-sel() }
+    r1 = dv.dv-node(C-RADIO, 26, dv-demo-opt(1), '', 0, 1, 0, f1, rc)
+    dv.dv-act(r1, DV-A-SET, D-CHOICE)
+    f2 = dv.dv-on()
+    (ch == 2) -> { f2 = dv.dv-on-sel() }
+    r2 = dv.dv-node(C-RADIO, 27, dv-demo-opt(2), '', 0, 2, 0, f2, rc)
+    dv.dv-act(r2, DV-A-SET, D-CHOICE)
 
-    dv-icon(20, 'star', rc)
-    bdg = dv-badge(21, 'new', rc)
-    dv-variant(bdg, dv-var-primary())          ; 变体：主色徽章
-    tg = dv-tag(22, 'declarative', rc)
-    dv-variant(tg, dv-var-secondary())         ; 变体：次要标签
-    dv-kbd(23, 'Ctrl', rc)
-    dv-separator(24, rc)
-    dv-progress(28, rc)
-    dv-pagination(29, 12, rc)
-    dv-rating(30, 5, rc)
+    dv.dv-icon(20, 'star', rc)
+    bdg = dv.dv-badge(21, 'new', rc)
+    dv.dv-variant(bdg, dv.dv-var-primary())          ; 变体：主色徽章
+    tg = dv.dv-tag(22, 'declarative', rc)
+    dv.dv-variant(tg, dv.dv-var-secondary())         ; 变体：次要标签
+    dv.dv-kbd(23, 'Ctrl', rc)
+    dv.dv-separator(24, rc)
+    dv.dv-progress(28, rc)
+    dv.dv-pagination(29, 12, rc)
+    dv.dv-rating(30, 5, rc)
 
     ; 折叠面板：展开态由 flags 描述（OPEN 位）
-    dv-collapsible(31, 'more', rc)
-    dv-node(C-COLLAPSIBLE, 32, 'less', '', 0, 0, 0, dv-on-open(), rc)
+    dv.dv-collapsible(31, 'more', rc)
+    dv.dv-node(C-COLLAPSIBLE, 32, 'less', '', 0, 0, 0, dv.dv-on-open(), rc)
 
-    dv-tooltip(33, 'hint', rc)
-    dv-alert(34, 'heads up', rc)
-    dv-table(35, 3, 2, rc)
-    dv-text-node(36, 'raw text', rc)
+    dv.dv-tooltip(33, 'hint', rc)
+    dv.dv-alert(34, 'heads up', rc)
+    dv.dv-table(35, 3, 2, rc)
+    dv.dv-text-node(36, 'raw text', rc)
 
     ; 一个「激活态」标签：ACT 位
-    dv-node(C-LABEL, 37, 'active', '', 0, 0, 0, dv-on-act(), rc)
+    dv.dv-node(C-LABEL, 37, 'active', '', 0, 0, 0, dv.dv-on-act(), rc)
 
     ; ---- 标签页（阶段 19）：dv-tabs 一次建出「标题条 + n 个标题 + 内容容器」----
     ; active 就是状态槽 D-TAB（视图每帧读出来传进去）；点第 i 个标题 = SET D-TAB = i，
     ; 走的还是同一条归约路径（dv-apply），主循环里没有一行 if-else。
-    ; 选中态用 flags（dv-on-sel），调和末尾再把 active 同步到 C-TAB 的 CMP-VALUE
+    ; 选中态用 flags（dv-on-sel），调和末尾再把 active 同步到 C-TAB 的 NO-VALUE
     ; 供 cs-paint-tab 画高亮；越界的 active 收敛到最后一页。
     ; 页面内容按 active 条件挂进返回的容器 —— 切页 = 换子树，容器同 key 复用。
-    tb = dv-tabs(rc, tab, D-TAB, DEMO-TABS, 40)
+    tb = dv.dv-tabs(rc, tab, D-TAB, DEMO-TABS, 40)
     (tab == 0) -> {
-        dv-label(45, 'page alpha: the view is a function of state', tb)
-        dv-node(C-LABEL, 48, 'click beta above', '', 0, 0, 0, dv-on(), tb)
+        dv.dv-label(45, 'page alpha: the view is a function of state', tb)
+        dv.dv-node(C-LABEL, 48, 'click beta above', '', 0, 0, 0, dv.dv-on(), tb)
     }
     (tab == 1) -> {
-        dv-label(46, 'page beta: headers are data too', tb)
-        dv-progress(49, tb)
+        dv.dv-label(46, 'page beta: headers are data too', tb)
+        dv.dv-progress(49, tb)
     }
     (tab == 2) -> {
-        dv-label(47, 'page gamma: switching pages swaps the subtree', tb)
-        dv-badge(50, 'tab', tb)
+        dv.dv-label(47, 'page gamma: switching pages swaps the subtree', tb)
+        dv.dv-badge(50, 'tab', tb)
     }
 }
 
@@ -1051,7 +1051,7 @@ dv-app-view = () (page i64) {
 }
 
 dv-app-reduce = (S []i64, k i64) (nw i64) {
-    nw = dv-apply(S, k)
+    nw = dv.dv-apply(S, k)
 }
 
 dv-app-click = (S []i64, k i64, act i64, pay i64, nw i64) () {
@@ -1061,49 +1061,49 @@ dv-app-click = (S []i64, k i64, act i64, pay i64, nw i64) () {
 
     ; 归约器表达不了的（一次写多个槽）：显式命令（数组参数只能 place-match 写）
     (pay == DEMO-CMD-RESET) -> {
-        dva-set(S, D-AGREE, 0)
-        dva-set(S, D-NOTIFY, 0)
-        dva-set(S, D-COUNT, 40)
-        dva-set(S, D-CHOICE, 0)
-        dva-set(S, D-SOPEN, 0)         ; 下拉收起（阶段 21）
-        dva-set(S, D-TOAST, 0)         ; 通知立即过期（阶段 22：触发帧写回 0）
-        dva-set(S, D-SCROLL, 0)        ; 滚动回到顶（阶段 23）
-        dva-set(S, D-SHOW, 0)
-        dva-set(S, D-LIST, 2)
-        dva-set(S, D-DIALOG, 0)        ; 关对话框 = 视图里不再建那个叠加层节点
-        dva-set(S, D-POP, 0)           ; 关锚定浮层 = 视图里不再建那个锚定节点
-        dva-set(S, D-TIP, 0)           ; 关 hover 提示（鼠标还停着的话下一帧会被 sync-hover 写回 1）
-        dva-set(S, D-TIP2, 0)          ; 关禁用原因提示
-        dva-set(S, D-TAB, 0)           ; 标签页回到第一页
-        dva-set(S, D-SEL0, 0)          ; 多选列表清空（阶段 20）
-        dva-set(S, dv-add(D-SEL0, 1), 0)
-        dva-set(S, dv-add(D-SEL0, 2), 0)
-        dv-bound-set(D-TEXT, '')       ; 字符串状态也在 reset 里清零（下一帧推回输入框）
-        dva-set(S, D-SORT, 0)          ; 排序回到源序（阶段 26）
-        dva-set(S, D-SOPEN2, 0)        ; 排序下拉收起（阶段 26）
-        dva-set(S, D-VSHOW, 0)         ; 校验表单收起错误行（阶段 27）
-        dva-set(S, D-VSUB, 0)          ; 提交计数清零（阶段 27）
-        dva-set(S, D-LSCROLL, 0)       ; 左栏滚回顶（阶段 27）
-        dv-bound-set(D-VN, '')         ; 四个字段重新置空（下一帧推回输入框）
-        dv-bound-set(D-VA, '')
-        dv-bound-set(D-VC, '')
-        dv-bound-set(D-VF, '')
-        dva-set(S, D-TOPEN, 1)         ; 树回到「根 + src 展开」（阶段31）
-        dva-set(S, dv-add(D-TOPEN, 1), 1)
+        dv-app.dva-set(S, D-AGREE, 0)
+        dv-app.dva-set(S, D-NOTIFY, 0)
+        dv-app.dva-set(S, D-COUNT, 40)
+        dv-app.dva-set(S, D-CHOICE, 0)
+        dv-app.dva-set(S, D-SOPEN, 0)         ; 下拉收起（阶段 21）
+        dv-app.dva-set(S, D-TOAST, 0)         ; 通知立即过期（阶段 22：触发帧写回 0）
+        dv-app.dva-set(S, D-SCROLL, 0)        ; 滚动回到顶（阶段 23）
+        dv-app.dva-set(S, D-SHOW, 0)
+        dv-app.dva-set(S, D-LIST, 2)
+        dv-app.dva-set(S, D-DIALOG, 0)        ; 关对话框 = 视图里不再建那个叠加层节点
+        dv-app.dva-set(S, D-POP, 0)           ; 关锚定浮层 = 视图里不再建那个锚定节点
+        dv-app.dva-set(S, D-TIP, 0)           ; 关 hover 提示（鼠标还停着的话下一帧会被 sync-hover 写回 1）
+        dv-app.dva-set(S, D-TIP2, 0)          ; 关禁用原因提示
+        dv-app.dva-set(S, D-TAB, 0)           ; 标签页回到第一页
+        dv-app.dva-set(S, D-SEL0, 0)          ; 多选列表清空（阶段 20）
+        dv-app.dva-set(S, dv.dv-add(D-SEL0, 1), 0)
+        dv-app.dva-set(S, dv.dv-add(D-SEL0, 2), 0)
+        dv.dv-bound-set(D-TEXT, '')       ; 字符串状态也在 reset 里清零（下一帧推回输入框）
+        dv-app.dva-set(S, D-SORT, 0)          ; 排序回到源序（阶段 26）
+        dv-app.dva-set(S, D-SOPEN2, 0)        ; 排序下拉收起（阶段 26）
+        dv-app.dva-set(S, D-VSHOW, 0)         ; 校验表单收起错误行（阶段 27）
+        dv-app.dva-set(S, D-VSUB, 0)          ; 提交计数清零（阶段 27）
+        dv-app.dva-set(S, D-LSCROLL, 0)       ; 左栏滚回顶（阶段 27）
+        dv.dv-bound-set(D-VN, '')         ; 四个字段重新置空（下一帧推回输入框）
+        dv.dv-bound-set(D-VA, '')
+        dv.dv-bound-set(D-VC, '')
+        dv.dv-bound-set(D-VF, '')
+        dv-app.dva-set(S, D-TOPEN, 1)         ; 树回到「根 + src 展开」（阶段31）
+        dv-app.dva-set(S, dv.dv-add(D-TOPEN, 1), 1)
         ti = 2
         !! {
             (ti >= DEMO-TREE-N) -> { ** }
-            dva-set(S, dv-add(D-TOPEN, ti), 0)
-            ti = dv-inc(ti)
+            dv-app.dva-set(S, dv.dv-add(D-TOPEN, ti), 0)
+            ti = dv.dv-inc(ti)
         }
-        dva-set(S, D-TSEL, -1)         ; 树取消选中（阶段31）
-        dva-set(S, D-TOFF, 0)          ; 树滚回顶（阶段31）
-        dva-set(S, D-PAL-OPEN, 0)      ; 关命令面板（阶段32）
-        dva-set(S, D-PAL-CMD, 0)       ; 清空最近命令码（阶段32）
-        dv-bound-set(D-PAL-Q, '')      ; 查询串清空（下一帧推回输入框）
-        dv-pal-reset(DEMO-PAL-KEY)     ; 游标回 0（面板自己那本跨帧的账）
-        dva-set(S, D-ED-OFF, 0)        ; 编辑器滚回顶（阶段30）
-        dv-bound-set(D-ED-TEXT, DEMO-ED-CODE)   ; 文本也回到初始那段（下一帧推回视图）
+        dv-app.dva-set(S, D-TSEL, -1)         ; 树取消选中（阶段31）
+        dv-app.dva-set(S, D-TOFF, 0)          ; 树滚回顶（阶段31）
+        dv-app.dva-set(S, D-PAL-OPEN, 0)      ; 关命令面板（阶段32）
+        dv-app.dva-set(S, D-PAL-CMD, 0)       ; 清空最近命令码（阶段32）
+        dv.dv-bound-set(D-PAL-Q, '')      ; 查询串清空（下一帧推回输入框）
+        dv.dv-pal-reset(DEMO-PAL-KEY)     ; 游标回 0（面板自己那本跨帧的账）
+        dv-app.dva-set(S, D-ED-OFF, 0)        ; 编辑器滚回顶（阶段30）
+        dv.dv-bound-set(D-ED-TEXT, DEMO-ED-CODE)   ; 文本也回到初始那段（下一帧推回视图）
         dv-demo-bump()
     }
 
@@ -1113,8 +1113,8 @@ dv-app-click = (S []i64, k i64, act i64, pay i64, nw i64) () {
         ia = 0
         !! {
             (ia >= DEMO-SEL-N) -> { ** }
-            dva-set(S, dv-add(D-SEL0, ia), 1)
-            ia = dv-inc(ia)
+            dv-app.dva-set(S, dv.dv-add(D-SEL0, ia), 1)
+            ia = dv.dv-inc(ia)
         }
         dv-demo-bump()
     }
@@ -1122,8 +1122,8 @@ dv-app-click = (S []i64, k i64, act i64, pay i64, nw i64) () {
         ib = 0
         !! {
             (ib >= DEMO-SEL-N) -> { ** }
-            dva-set(S, dv-add(D-SEL0, ib), 0)
-            ib = dv-inc(ib)
+            dv-app.dva-set(S, dv.dv-add(D-SEL0, ib), 0)
+            ib = dv.dv-inc(ib)
         }
         dv-demo-bump()
     }
@@ -1131,9 +1131,9 @@ dv-app-click = (S []i64, k i64, act i64, pay i64, nw i64) () {
     ; 校验表单提交（阶段 27）：校验是纯函数 —— 不合格就揭示错误行（D-VSHOW = 1），
     ; 合格就计数 + 弹通知。两件事一次做完，归约器表达不了 -> 显式命令（和 reset 同套路）。
     (pay == DEMO-CMD-SUBMIT) -> {
-        bad = dv-form-bad(V-SLOTS, V-BASES, V-NS, V-SPARS, V-KINDS, V-PARS, V-NF)
+        bad = dv.dv-form-bad(V-SLOTS, V-BASES, V-NS, V-SPARS, V-KINDS, V-PARS, V-NF)
         (bad > 0) -> {
-            dva-set(S, D-VSHOW, 1)
+            dv-app.dva-set(S, D-VSHOW, 1)
         }
         (bad == 0) -> {
             vbv = S[D-VSUB]: {
@@ -1141,8 +1141,8 @@ dv-app-click = (S []i64, k i64, act i64, pay i64, nw i64) () {
 
                 -> 0
             }
-            dva-set(S, D-VSUB, dv-inc(vbv))
-            dva-set(S, D-TOAST, dv-frame())   ; 复用通知：'saved' 也就是「表单已提交」
+            dv-app.dva-set(S, D-VSUB, dv.dv-inc(vbv))
+            dv-app.dva-set(S, D-TOAST, dv.dv-frame())   ; 复用通知：'saved' 也就是「表单已提交」
         }
         dv-demo-bump()
     }
@@ -1151,7 +1151,7 @@ dv-app-click = (S []i64, k i64, act i64, pay i64, nw i64) () {
     ; 「命令码 + 关面板」两个槽）。归约器表达不了「顺带弹个通知」，所以留一条显式
     ; 命令补上 —— 点行和回车走的是同一条 DV-A-RUN，都会经过这里。
     (pay == D-PAL-CMD) -> {
-        dva-set(S, D-TOAST, dv-frame())
+        dv-app.dva-set(S, D-TOAST, dv.dv-frame())
     }
 
     ; 列表项点击（阶段 14）：pay = 行号 -> 删掉这一行。
@@ -1163,9 +1163,9 @@ dv-app-click = (S []i64, k i64, act i64, pay i64, nw i64) () {
 
             -> 0
         }
-        nn = dv-rows-del(DEMO-ROWS, nlc, pay)
+        nn = dv.dv-rows-del(DEMO-ROWS, nlc, pay)
         (nn != nlc) -> {
-            dva-set(S, D-LIST, nn)
+            dv-app.dva-set(S, D-LIST, nn)
             dv-demo-bump()
         }
     }
@@ -1174,12 +1174,12 @@ dv-app-click = (S []i64, k i64, act i64, pay i64, nw i64) () {
     ; 只认 C-SLIDER —— 滚动容器也挂 DV-A-CHANGE（载荷是偏移槽），它的几何在装配层
     ; 的 dva-wheel 里；不拦住的话点一下滚动空白就会把滑杆值写坏。
     (act == DV-A-CHANGE) -> {
-        live = dv-live-deep(dva-root(), k)
+        live = dv.dv-live-deep(dv-app.dva-root(), k)
         (live >= 0) -> {
-            (cmp-kind(live) == C-SLIDER) -> {
-                rx, ry, rw, rh = cs-rect(live)
-                v = slider-value-at(live, dva-px(), rx, rw)
-                dva-set(S, D-COUNT, v)
+            (core.no-kind(live) == C-SLIDER) -> {
+                rx, ry, rw, rh = no-scene.cs-rect(live)
+                v = core.slider-value-at(live, dv-app.dva-px(), rx, rw)
+                dv-app.dva-set(S, D-COUNT, v)
             }
         }
     }
@@ -1191,26 +1191,26 @@ dv-app-click = (S []i64, k i64, act i64, pay i64, nw i64) () {
 ; 主题：调色板是数据，dva-run 之前设一次（全局，不随每帧 dv-clear() 清空）。
 ; 默认值 = 旧常量，这里整体换成一套偏紫的深色，窗口底色 / hover / 焦点描边 /
 ; 勾选 / 轨道 / 浮层 / 输入底 / 次要文本全部跟着走。
-dv-theme-set(CS-TH-BG, 0x14161FFF)
-dv-theme-set(CS-TH-FG, 0xF2F4F8FF)
-dv-theme-set(CS-TH-ACCENT, 0x7C5CFFFF)
-dv-theme-set(CS-TH-FIELD, 0x1B1E2AFF)
-dv-theme-set(CS-TH-TRACK, 0x2E3242FF)
-dv-theme-set(CS-TH-MUTED, 0x8B93A7FF)
-dv-theme-set(CS-TH-TIP, 0x232636FF)
-dv-theme-set(CS-TH-OK, 0x4CC9A0FF)
-dv-theme-set(CS-TH-DANGER, 0xE05560FF)
+dv.dv-theme-set(CS-TH-BG, 0x14161FFF)
+dv.dv-theme-set(CS-TH-FG, 0xF2F4F8FF)
+dv.dv-theme-set(CS-TH-ACCENT, 0x7C5CFFFF)
+dv.dv-theme-set(CS-TH-FIELD, 0x1B1E2AFF)
+dv.dv-theme-set(CS-TH-TRACK, 0x2E3242FF)
+dv.dv-theme-set(CS-TH-MUTED, 0x8B93A7FF)
+dv.dv-theme-set(CS-TH-TIP, 0x232636FF)
+dv.dv-theme-set(CS-TH-OK, 0x4CC9A0FF)
+dv.dv-theme-set(CS-TH-DANGER, 0xE05560FF)
 
 ; 受控输入的字符串状态池：声明用几个槽（不清空，跨帧存在）
-dv-bind-t-ensure(8)
-dv-bound-set(D-TEXT, '')
-dv-bound-set(D-QUERY, '')
-dv-bound-set(D-VN, '')
-dv-bound-set(D-VA, '')
-dv-bound-set(D-VC, '')
-dv-bound-set(D-VF, '')
-dv-bound-set(D-ED-TEXT, DEMO-ED-CODE)   ; 代码编辑器（阶段30）的初始文本
-dv-bound-set(D-PAL-Q, '')               ; 命令面板（阶段32）初始无查询
+dv.dv-bind-t-ensure(8)
+dv.dv-bound-set(D-TEXT, '')
+dv.dv-bound-set(D-QUERY, '')
+dv.dv-bound-set(D-VN, '')
+dv.dv-bound-set(D-VA, '')
+dv.dv-bound-set(D-VC, '')
+dv.dv-bound-set(D-VF, '')
+dv.dv-bound-set(D-ED-TEXT, DEMO-ED-CODE)   ; 代码编辑器（阶段30）的初始文本
+dv.dv-bound-set(D-PAL-Q, '')               ; 命令面板（阶段32）初始无查询
 
 DEMO[D-COUNT] = 40
 DEMO[D-LIST] = 2
@@ -1218,11 +1218,11 @@ DEMO[D-DOCK] = DEMO-DOCK-DEF
 DEMO[D-TOPEN] = 1             ; 树（阶段31）：根展开
 DEMO[D-TOPEN + 1] = 1         ; src 展开（其余节点默认收起）
 DEMO[D-TSEL] = -1             ; 没选中任何节点
-dva-run(DEMO, 'noui declarative', DEMO-MAX-FRAMES)
+dv-app.dva-run(DEMO, 'noui declarative', DEMO-MAX-FRAMES)
 
-fr = dva-frames()
-ops = dva-ops()
-cks = dva-clicks()
+fr = dv-app.dva-frames()
+ops = dv-app.dva-ops()
+cks = dv-app.dva-clicks()
 nlr = DEMO[D-LIST]: {
     ok -> it
 

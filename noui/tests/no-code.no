@@ -1,0 +1,254 @@
+; ============================================================================
+; noui 代码 / 主题测试（阶段 48）—— src/components.no + src/no-scene.no
+;
+; 缺口：组件目录第 72 行给 C-HIGHLIGHTER 承诺「code, language」、第 80 行给
+; C-THEME 承诺「palette, size, mode」，但命令式侧两者都只有一个构造函数 ——
+; 代码 / 语言 / 缩进、主题名 / 模式 / 密度 / 强调色都没有 API，渲染还落在通用
+; `rect + text` 兜底里。阶段 48 补：
+;   - highlighter：TEXT = 代码，TEXT2 = 语言，VALUE = 缩进（每级空格数）；
+;     hl-code / hl-set-code / hl-lang / hl-set-lang / hl-tab / hl-set-tab
+;     + hl-lines / hl-line-start / hl-line-len-b / hl-line / hl-expand-len
+;     / hl-max-len + cs-paint-highlighter（字段底 + 行号槽 + 逐 token 着色，
+;     着色直接复用编辑器的 ed-lex-line）。
+;   - theme：TEXT = 名字，VALUE = 模式（0 亮 / 1 暗），VALUE2 = 密度（0/1/2），
+;     COLOR = 强调色；th-name / th-set-name / th-mode / th-set-mode
+;     / th-density / th-set-density / th-accent / th-set-accent / th-swatch
+;     / th-mode-name / th-bg / th-fg / th-muted / th-swatch-color
+;     / th-swatch-label + cs-paint-theme（字段底 + 名字 / 模式 + 四块色板）。
+;
+; 行几何复用 textarea 的「'\n' 分行」算法（阶段39），着色复用编辑器的
+; ed-lex-line（阶段38）—— 不重造轮子。
+;
+; 运行：cd noui && ../bin/no build -cc ./ccwrap.sh -o dist/no-code tests/no-code.no
+;       ./dist/no-code
+; ============================================================================
+# noui/src/no-scene
+# noui/src/components/root
+
+no-scene.cs-theme-init()
+
+cs-has-text = (t str) (yes bool) {
+    yes = false
+    n = no-scene.cs-scene-count()
+    i = 0
+    !! {
+        (i >= n) -> { ** }
+        (yes) -> { ** }
+        (no-scene.cs-scene-t(i) == t) -> { yes = true }
+        i = no-scene.cs-inc(i)
+    }
+    yes = yes
+}
+
+cs-text-color-at = (t str, x i64, y i64) (c i64) {
+    c = -1
+    n = no-scene.cs-scene-count()
+    i = 0
+    !! {
+        (i >= n) -> { ** }
+        (c >= 0) -> { ** }
+        ((no-scene.cs-scene-kind(i) == CS-TEXT) && (no-scene.cs-scene-t(i) == t) && (no-scene.cs-scene-x(i) == x) && (no-scene.cs-scene-y(i) == y)) -> { c = no-scene.cs-scene-c(i) }
+        i = no-scene.cs-inc(i)
+    }
+    c = c
+}
+
+cs-rect-color-at = (x i64, y i64, w i64, ht i64) (c i64) {
+    c = -1
+    n = no-scene.cs-scene-count()
+    i = 0
+    !! {
+        (i >= n) -> { ** }
+        (c >= 0) -> { ** }
+        ((no-scene.cs-scene-kind(i) == CS-RECT) && (no-scene.cs-scene-x(i) == x) && (no-scene.cs-scene-y(i) == y) && (no-scene.cs-scene-w(i) == w) && (no-scene.cs-scene-h(i) == ht)) -> { c = no-scene.cs-scene-c(i) }
+        i = no-scene.cs-inc(i)
+    }
+    c = c
+}
+
+; ============================================================================
+; 1. highlighter：构造默认
+; ============================================================================
+HC = highlighter.new-highlighter('let x = 1')
+t1 = core.no-kind(HC.h) == C-HIGHLIGHTER
+t2 = core.hl-code(HC.h) == 'let x = 1'
+t3 = core.hl-lang(HC.h) == ''
+t4 = core.hl-tab(HC.h) == 4
+t5 = core.hl-lines(HC.h) == 1
+t6 = core.hl-line(HC.h, 0) == 'let x = 1'
+; 越界行号夹到最后一行（同 textarea 的 ta-line-start 语义）
+t7 = core.hl-line(HC.h, 7) == 'let x = 1'
+
+; ============================================================================
+; 2. highlighter：多行切分
+; ============================================================================
+core.hl-set-code(HC.h, 'let a = 1\nlet b = 2')
+t8 = core.hl-lines(HC.h) == 2
+t9 = core.hl-line(HC.h, 0) == 'let a = 1'
+t10 = core.hl-line(HC.h, 1) == 'let b = 2'
+core.hl-set-code(HC.h, '')
+t11 = core.hl-lines(HC.h) == 1
+t12 = core.hl-line(HC.h, 0) == ''
+core.hl-set-code(HC.h, 'a\n')
+t13 = core.hl-lines(HC.h) == 2
+
+; ============================================================================
+; 3. highlighter：缩进折算（tab -> hl-tab 个空格）
+; ============================================================================
+core.hl-set-code(HC.h, '\tlet')
+t14 = core.hl-expand-len(HC.h, 0) == 7
+core.hl-set-tab(HC.h, 2)
+t15 = core.hl-expand-len(HC.h, 0) == 5
+t16 = core.hl-max-len(HC.h) == 5
+core.hl-set-tab(HC.h, 8)
+t17 = core.hl-expand-len(HC.h, 0) == 11
+core.hl-set-tab(HC.h, 99)
+t18 = core.hl-tab(HC.h) == 8
+core.hl-set-tab(HC.h, -1)
+t19 = core.hl-tab(HC.h) == 0
+core.hl-set-tab(HC.h, 4)
+
+; ============================================================================
+; 4. highlighter：语言 + disabled 写无效
+; ============================================================================
+core.hl-set-lang(HC.h, 'nolang')
+t20 = core.hl-lang(HC.h) == 'nolang'
+HC.flag-set(F-DISABLED)
+core.hl-set-code(HC.h, 'zzz')
+t21 = core.hl-code(HC.h) == '\tlet'
+core.hl-set-lang(HC.h, 'x')
+t22 = core.hl-lang(HC.h) == 'nolang'
+core.hl-set-tab(HC.h, 1)
+t23 = core.hl-tab(HC.h) == 4
+HC.flag-clear(F-DISABLED)
+
+; ============================================================================
+; 5. highlighter：测算（宽 = 左右内边距 + 行号槽 + 最长行；高 = 内边距 + 行数*行高）
+; ============================================================================
+core.hl-set-code(HC.h, 'let x = 1')
+core.hl-set-lang(HC.h, '')
+aw, ah = no-scene.cs-measure(HC.h)
+t24 = aw == 13600 && ah == 4800
+core.hl-set-lang(HC.h, 'nolang')
+bw, bh = no-scene.cs-measure(HC.h)
+t25 = bw == 19200 && bh == 4800
+core.hl-set-lang(HC.h, '')
+t26 = core.hl-pad() == 1200 && core.hl-gutter() == 4000 && core.hl-gap() == 800
+
+; ============================================================================
+; 6. highlighter：渲染
+; ============================================================================
+root-box = root.new-root()
+core.no-add-child(root-box.h, HC.h)
+no-scene.cs-clear()
+no-scene.cs-layout(root-box.h, 0, 0, 90000, 40000)
+no-scene.cs-paint(root-box.h)
+hx, hy, hw, hh = no-scene.cs-rect(HC.h)
+t27 = cs-rect-color-at(hx, hy, hw, hh) == no-scene.cs-theme(CS-TH-FIELD)
+; 行号右对齐进行号槽：hx + 1200 + 4000 - 800
+t28 = cs-text-color-at('1', no-scene.cs-add(hx, 4400), no-scene.cs-add(hy, 1200)) == no-scene.cs-theme(CS-TH-MUTED)
+; token：'let' 是关键字（accent），' x = ' 是默认色，'1' 是数字色
+t29 = cs-text-color-at('let', no-scene.cs-add(hx, 5200), no-scene.cs-add(hy, 1200)) == no-scene.cs-theme(CS-TH-ACCENT)
+t30 = cs-text-color-at(' x = ', no-scene.cs-add(hx, 7600), no-scene.cs-add(hy, 1200)) == no-scene.cs-theme(CS-TH-FG)
+t31 = cs-text-color-at('1', no-scene.cs-add(hx, 11600), no-scene.cs-add(hy, 1200)) == 0xF2C14EFF
+; 语言列：measure 留了 800 + 6*800
+core.hl-set-lang(HC.h, 'nolang')
+no-scene.cs-clear()
+no-scene.cs-layout(root-box.h, 0, 0, 90000, 40000)
+no-scene.cs-paint(root-box.h)
+hx, hy, hw, hh = no-scene.cs-rect(HC.h)
+t32 = cs-text-color-at('nolang', no-scene.cs-add(hx, 13200), no-scene.cs-add(hy, 1200)) == no-scene.cs-theme(CS-TH-ACCENT)
+
+; ============================================================================
+; 7. theme：构造默认 + API
+; ============================================================================
+TH = theme.new-theme()
+t33 = core.no-kind(TH.h) == C-THEME
+t34 = core.th-name(TH.h) == 'noui'
+t35 = core.th-mode(TH.h) == 0
+t36 = core.th-density(TH.h) == 1
+t37 = core.th-accent(TH.h) == 0x4A90E2FF
+t38 = core.th-swatch(TH.h) == 4800
+t39 = core.th-mode-name(TH.h) == 'light'
+t40 = core.th-bg(TH.h) == 0xFFFFFFFF
+t41 = core.th-fg(TH.h) == 0x22222AFF
+t42 = core.th-muted(TH.h) == 0x666670FF
+t43 = core.th-swatch-color(TH.h, 0) == 0xFFFFFFFF && core.th-swatch-color(TH.h, 1) == 0x22222AFF
+t44 = core.th-swatch-color(TH.h, 2) == 0x4A90E2FF && core.th-swatch-color(TH.h, 3) == 0x666670FF
+t45 = core.th-swatch-label(0) == 'BG' && core.th-swatch-label(1) == 'FG'
+t46 = core.th-swatch-label(2) == 'ACCENT' && core.th-swatch-label(3) == 'MUTED'
+
+; ============================================================================
+; 8. theme：写 + 夹紧 + disabled
+; ============================================================================
+core.th-set-mode(TH.h, 1)
+t47 = core.th-mode(TH.h) == 1 && core.th-mode-name(TH.h) == 'dark'
+t48 = core.th-bg(TH.h) == 0x1E1E28FF && core.th-fg(TH.h) == 0xE8E8F0FF && core.th-muted(TH.h) == 0x9AA0B4FF
+core.th-set-mode(TH.h, 5)
+t49 = core.th-mode(TH.h) == 1
+core.th-set-mode(TH.h, -1)
+t50 = core.th-mode(TH.h) == 0
+core.th-set-density(TH.h, 0)
+t51 = core.th-swatch(TH.h) == 3600
+core.th-set-density(TH.h, 2)
+t52 = core.th-swatch(TH.h) == 6000
+core.th-set-density(TH.h, 9)
+t53 = core.th-swatch(TH.h) == 6000
+core.th-set-density(TH.h, -4)
+t54 = core.th-swatch(TH.h) == 3600
+core.th-set-accent(TH.h, 0x50C878FF)
+t55 = core.th-accent(TH.h) == 0x50C878FF && core.th-swatch-color(TH.h, 2) == 0x50C878FF
+core.th-set-name(TH.h, 'midnight')
+t56 = core.th-name(TH.h) == 'midnight'
+TH.flag-set(F-DISABLED)
+core.th-set-mode(TH.h, 1)
+t57 = core.th-mode(TH.h) == 0
+core.th-set-density(TH.h, 2)
+t58 = core.th-swatch(TH.h) == 3600
+core.th-set-accent(TH.h, 0xFF)
+t59 = core.th-accent(TH.h) == 0x50C878FF
+core.th-set-name(TH.h, 'x')
+t60 = core.th-name(TH.h) == 'midnight'
+TH.flag-clear(F-DISABLED)
+
+; ============================================================================
+; 9. theme：测算（宽 = 内边距*2 + 4 板 + 3 间隙；高 = 内边距*2 + 标题 + 间隙 + 板 + 间隙 + 标签）
+; ============================================================================
+core.th-set-mode(TH.h, 0)
+core.th-set-density(TH.h, 1)
+cw, ch = no-scene.cs-measure(TH.h)
+t61 = cw == 24000 && ch == 12800
+core.th-set-density(TH.h, 2)
+dw, dh = no-scene.cs-measure(TH.h)
+t62 = dw == 28800 && dh == 14000
+core.th-set-density(TH.h, 0)
+ew, eh = no-scene.cs-measure(TH.h)
+t63 = ew == 19200 && eh == 11600
+core.th-set-density(TH.h, 1)
+
+; ============================================================================
+; 10. theme：渲染
+; ============================================================================
+root2 = root.new-root()
+core.no-add-child(root2.h, TH.h)
+no-scene.cs-clear()
+no-scene.cs-layout(root2.h, 0, 0, 90000, 40000)
+no-scene.cs-paint(root2.h)
+tx, ty, tw, thh = no-scene.cs-rect(TH.h)
+t64 = cs-rect-color-at(tx, ty, tw, thh) == no-scene.cs-theme(CS-TH-FIELD)
+t65 = cs-text-color-at('midnight', no-scene.cs-add(tx, 1200), no-scene.cs-add(ty, 1200)) == no-scene.cs-theme(CS-TH-FG)
+t66 = cs-text-color-at('light', no-scene.cs-sub(no-scene.cs-sub(no-scene.cs-add(tx, tw), 1200), 4000), no-scene.cs-add(ty, 1200)) == no-scene.cs-theme(CS-TH-MUTED)
+; 四块色板：x = tx + 1200 + i*(4800+800)，y = ty + 1200 + 2400 + 800
+t67 = cs-rect-color-at(no-scene.cs-add(tx, 1200), no-scene.cs-add(ty, 4400), 4800, 4800) == 0xFFFFFFFF
+t68 = cs-rect-color-at(no-scene.cs-add(tx, 6800), no-scene.cs-add(ty, 4400), 4800, 4800) == 0x22222AFF
+t69 = cs-rect-color-at(no-scene.cs-add(tx, 12400), no-scene.cs-add(ty, 4400), 4800, 4800) == 0x50C878FF
+t70 = cs-rect-color-at(no-scene.cs-add(tx, 18000), no-scene.cs-add(ty, 4400), 4800, 4800) == 0x666670FF
+t71 = cs-text-color-at('BG', no-scene.cs-add(tx, 1200), no-scene.cs-add(ty, 10000)) == no-scene.cs-theme(CS-TH-MUTED)
+t72 = cs-text-color-at('ACCENT', no-scene.cs-add(tx, 12400), no-scene.cs-add(ty, 10000)) == no-scene.cs-theme(CS-TH-MUTED)
+
+; ============================================================================
+; 汇总
+; ============================================================================
+ok = t1 && t2 && t3 && t4 && t5 && t6 && t7 && t8 && t9 && t10 && t11 && t12 && t13 && t14 && t15 && t16 && t17 && t18 && t19 && t20 && t21 && t22 && t23 && t24 && t25 && t26 && t27 && t28 && t29 && t30 && t31 && t32 && t33 && t34 && t35 && t36 && t37 && t38 && t39 && t40 && t41 && t42 && t43 && t44 && t45 && t46 && t47 && t48 && t49 && t50 && t51 && t52 && t53 && t54 && t55 && t56 && t57 && t58 && t59 && t60 && t61 && t62 && t63 && t64 && t65 && t66 && t67 && t68 && t69 && t70 && t71 && t72
+(ok) -> { print('ALL CODE TESTS PASSED') }
+(!ok) -> { print('SOME TESTS FAILED'); exit(1) }

@@ -1,0 +1,291 @@
+; 阶段56：C-ACCORDION（手风琴）无窗口断言
+; 纯逻辑：构造默认 / 组池（扁平只增 + 基址）/ 正文行 / 展开切换 / 多句柄隔离 /
+;          disabled 空操作 / 测算 intrinsic / 渲染几何（FIELD 底、展开符 ACCENT、
+;          组标题 FG、展开组正文 MUTED、组间 TRACK 分隔线）
+; ============================================================================
+# noui/src/no-scene
+# noui/src/components/root
+
+; ============================================================================
+; 辅助：场景遍历
+; ============================================================================
+cs-rect-color-at = (x i64, y i64, w i64, ht i64) (c i64) {
+    c = -1
+    n = no-scene.cs-scene-count()
+    i = 0
+    !! {
+        (i >= n) -> { ** }
+        (c >= 0) -> { ** }
+        ((no-scene.cs-scene-kind(i) == CS-RECT) && (no-scene.cs-scene-x(i) == x) && (no-scene.cs-scene-y(i) == y) && (no-scene.cs-scene-w(i) == w) && (no-scene.cs-scene-h(i) == ht)) -> { c = no-scene.cs-scene-c(i) }
+        i = no-scene.cs-inc(i)
+    }
+    c = c
+}
+
+cs-text-color-at = (t str, x i64, y i64) (c i64) {
+    c = -1
+    n = no-scene.cs-scene-count()
+    i = 0
+    !! {
+        (i >= n) -> { ** }
+        (c >= 0) -> { ** }
+        ((no-scene.cs-scene-kind(i) == CS-TEXT) && (no-scene.cs-scene-t(i) == t) && (no-scene.cs-scene-x(i) == x) && (no-scene.cs-scene-y(i) == y)) -> { c = no-scene.cs-scene-c(i) }
+        i = no-scene.cs-inc(i)
+    }
+    c = c
+}
+
+cs-text-count = () (n i64) {
+    n = 0
+    m = no-scene.cs-scene-count()
+    i = 0
+    !! {
+        (i >= m) -> { ** }
+        (no-scene.cs-scene-kind(i) == CS-TEXT) -> { n = no-scene.cs-inc(n) }
+        i = no-scene.cs-inc(i)
+    }
+    n = n
+}
+
+cs-text-n = (t str) (n i64) {
+    n = 0
+    m = no-scene.cs-scene-count()
+    i = 0
+    !! {
+        (i >= m) -> { ** }
+        ((no-scene.cs-scene-kind(i) == CS-TEXT) && (no-scene.cs-scene-t(i) == t)) -> { n = no-scene.cs-inc(n) }
+        i = no-scene.cs-inc(i)
+    }
+    n = n
+}
+
+; ============================================================================
+; 1. 构造默认
+;    空组 / 越界读空串 / 未被 disabled
+; ============================================================================
+ac = accordion.new-accordion()
+
+t1 = core.no-kind(ac.h) == C-ACCORDION
+t2 = core.ac-count(ac.h) == 0
+t3 = core.ac-title(ac.h, 0) == ''
+t4 = core.ac-expanded(ac.h, 0) == 0
+t5 = core.ac-body-count(ac.h, 0) == 0
+t6 = core.ac-body-line(ac.h, 0, 0) == ''
+t7 = core.ac-open-count(ac.h) == 0
+
+; ============================================================================
+; 2. 组池：追加（收起 / 展开）+ 正文行
+;    sec0 'alpha' 收起无正文
+;    sec1 'beta'  展开 + 1 行正文
+;    sec2 'gamma' 收起 + 1 行正文（收起时不画）
+; ============================================================================
+core.ac-add(ac.h, 'alpha')
+t8 = core.ac-count(ac.h) == 1
+t9 = core.ac-title(ac.h, 0) == 'alpha'
+t10 = core.ac-expanded(ac.h, 0) == 0
+t11 = core.ac-body-count(ac.h, 0) == 0
+
+core.ac-add-open(ac.h, 'beta')
+t12 = core.ac-count(ac.h) == 2
+t13 = core.ac-title(ac.h, 1) == 'beta'
+t14 = core.ac-expanded(ac.h, 1) == 1
+
+core.ac-add-body(ac.h, 1, 'beta line one')
+t15 = core.ac-body-count(ac.h, 1) == 1
+t16 = core.ac-body-line(ac.h, 1, 0) == 'beta line one'
+
+core.ac-add(ac.h, 'gamma')
+t17 = core.ac-count(ac.h) == 3
+core.ac-add-body(ac.h, 2, 'gamma hidden')
+t18 = core.ac-body-count(ac.h, 2) == 1
+t19 = core.ac-body-line(ac.h, 2, 0) == 'gamma hidden'
+t20 = core.ac-open-count(ac.h) == 1
+t21 = core.ac-expanded(ac.h, 2) == 0
+
+; 越界读：空串 / 0
+t22 = core.ac-title(ac.h, 3) == ''
+t23 = core.ac-body-count(ac.h, 3) == 0
+t24 = core.ac-body-line(ac.h, 1, 1) == ''
+t25 = core.ac-body-line(ac.h, 1, -1) == ''
+
+; ============================================================================
+; 3. 改写 / 展开切换
+; ============================================================================
+core.ac-set-title(ac.h, 0, 'alpha2')
+t26 = core.ac-title(ac.h, 0) == 'alpha2'
+core.ac-toggle(ac.h, 0)
+t27 = core.ac-expanded(ac.h, 0) == 1
+core.ac-toggle(ac.h, 0)
+t28 = core.ac-expanded(ac.h, 0) == 0
+core.ac-expand(ac.h, 2)
+t29 = core.ac-expanded(ac.h, 2) == 1
+core.ac-collapse(ac.h, 2)
+t30 = core.ac-expanded(ac.h, 2) == 0
+core.ac-set-expanded(ac.h, 1, 5)
+t31 = core.ac-expanded(ac.h, 1) == 1
+core.ac-set-expanded(ac.h, 1, 0)
+t32 = core.ac-expanded(ac.h, 1) == 0
+; 越界写不影响
+core.ac-set-title(ac.h, 9, 'x')
+t33 = core.ac-title(ac.h, 2) == 'gamma'
+core.ac-add-body(ac.h, 9, 'x')
+t34 = core.ac-body-count(ac.h, 2) == 1
+t35 = core.ac-open-count(ac.h) == 0
+
+; ============================================================================
+; 4. 多句柄隔离（扁平池 + 每句柄基址）
+; ============================================================================
+a2 = accordion.new-accordion()
+a3 = accordion.new-accordion()
+core.ac-add(a2.h, 'one')
+core.ac-add(a2.h, 'two')
+core.ac-add-open(a3.h, 'three')
+core.ac-add-body(a3.h, 0, 'body3')
+
+t36 = core.ac-count(a2.h) == 2
+t37 = core.ac-count(a3.h) == 1
+t38 = core.ac-title(a2.h, 1) == 'two'
+t39 = core.ac-expanded(a3.h, 0) == 1
+t40 = core.ac-body-line(a3.h, 0, 0) == 'body3'
+
+core.ac-clear(a2.h)
+t41 = core.ac-count(a2.h) == 0
+t42 = core.ac-count(a3.h) == 1
+t43 = core.ac-title(a3.h, 0) == 'three'
+core.ac-add(a2.h, 'again')
+t44 = core.ac-count(a2.h) == 1
+t45 = core.ac-title(a2.h, 0) == 'again'
+
+; ============================================================================
+; 5. disabled：写操作一律空操作
+; ============================================================================
+a3.flag-set(F-DISABLED)
+core.ac-add(a3.h, 'no')
+core.ac-add-body(a3.h, 0, 'no')
+core.ac-set-title(a3.h, 0, 'no')
+core.ac-toggle(a3.h, 0)
+core.ac-clear(a3.h)
+t46 = core.ac-count(a3.h) == 1
+t47 = core.ac-title(a3.h, 0) == 'three'
+t48 = core.ac-body-count(a3.h, 0) == 1
+a3.flag-clear(F-DISABLED)
+t49 = core.no-has(a3.h, F-DISABLED) == 0
+
+; ============================================================================
+; 6. 测算 intrinsic
+;    宽 = 2*CS-PAD + 展开符宽 800 + 符后间隙 800 + 内容列
+;        （内容列 = max(最长组标题, 展开组里最长正文行)，下限 CS-MIN-LEAF-W）
+;    高 = 2*CS-PAD + Σ(组头 4000 + 展开组正文行数*2400) + (N-1)*100，
+;        下限 CS-BTN-H
+;    m：3 组，标题 5000/3200/5000，正文 'beta line one' 13 字 = 10400
+;       → 宽 2400+800+800+10400 = 14400
+;       → 高 2400 + (4000) + (4000+2400) + (4000) + 2*100 = 17000
+; ============================================================================
+m = accordion.new-accordion().h
+core.ac-add(m, 'alpha')
+core.ac-add-open(m, 'beta')
+core.ac-add-body(m, 1, 'beta line one')
+core.ac-add(m, 'gamma')
+core.ac-add-body(m, 2, 'gamma hidden')
+m1w, m1h = no-scene.cs-measure(m)
+t50 = m1w == 14400
+t51 = m1h == 17000
+
+; 收起 sec1：正文不再计入宽高 → 宽 8000、高 14600
+core.ac-collapse(m, 1)
+m2w, m2h = no-scene.cs-measure(m)
+t52 = m2w == 8000
+t53 = m2h == 14600
+
+; 空：宽 4000 → 夹 6400；高 2400 → 夹 4000
+e1 = accordion.new-accordion()
+m3w, m3h = no-scene.cs-measure(e1.h)
+t54 = m3w == 6400
+t55 = m3h == 4000
+
+; 单组展开 + 2 行正文：内容列 max(800, 3200, 1600) = 3200 → 宽 7200；
+; 高 2400 + 4000 + 4800 = 11200
+e2 = accordion.new-accordion()
+core.ac-add-open(e2.h, 'x')
+core.ac-add-body(e2.h, 0, 'aaaa')
+core.ac-add-body(e2.h, 0, 'bb')
+m4w, m4h = no-scene.cs-measure(e2.h)
+t56 = m4w == 7200
+t57 = m4h == 11200
+
+; 固定尺寸覆盖仍然生效
+core.no-set-sw(m, 20000)
+core.no-set-sh(m, 9000)
+m5w, m5h = no-scene.cs-measure(m)
+t58 = m5w == 20000
+t59 = m5h == 9000
+core.no-set-sw(m, 0)
+core.no-set-sh(m, 0)
+
+; ============================================================================
+; 7. 渲染
+;     外层 16800 → 内容宽 14400（正好等于 intrinsic）
+;     面板 (1200,1200,14400,17000) FIELD
+;     组头高 4000、文字垂直居中（ty = 组头顶 + 800）
+;     sec0 顶 2400：'>' (2400,3200) ACCENT、'alpha' (4000,3200) FG
+;     分隔线 (1200,6400,14400,100)
+;     sec1 顶 6500：'-' (2400,7300)、'beta' (4000,7300)；
+;       正文顶 10500 → 'beta line one' (4000,10500) MUTED
+;     分隔线 (1200,12900,14400,100)
+;     sec2 顶 13000：'>' (2400,13800)、'gamma' (4000,13800)
+; ============================================================================
+no-scene.cs-clear()
+r = accordion.new-accordion()
+core.ac-add(r.h, 'alpha')
+core.ac-add-open(r.h, 'beta')
+core.ac-add-body(r.h, 1, 'beta line one')
+core.ac-add(r.h, 'gamma')
+core.ac-add-body(r.h, 2, 'gamma hidden')
+r1 = root.new-root()
+core.no-add-child(r1.h, r.h)
+no-scene.cs-layout(r1.h, 0, 0, 16800, 20000)
+no-scene.cs-paint(r1.h)
+
+t60 = cs-rect-color-at(1200, 1200, 14400, 17000) == no-scene.cs-theme(CS-TH-FIELD)
+t61 = cs-text-color-at('>', 2400, 3200) == no-scene.cs-theme(CS-TH-ACCENT)
+t62 = cs-text-color-at('alpha', 4000, 3200) == no-scene.cs-theme(CS-TH-FG)
+t63 = cs-rect-color-at(1200, 6400, 14400, 100) == no-scene.cs-theme(CS-TH-TRACK)
+t64 = cs-text-color-at('-', 2400, 7300) == no-scene.cs-theme(CS-TH-ACCENT)
+t65 = cs-text-color-at('beta', 4000, 7300) == no-scene.cs-theme(CS-TH-FG)
+t66 = cs-text-color-at('beta line one', 4000, 10500) == no-scene.cs-theme(CS-TH-MUTED)
+t67 = cs-rect-color-at(1200, 12900, 14400, 100) == no-scene.cs-theme(CS-TH-TRACK)
+t68 = cs-text-color-at('>', 2400, 13800) == no-scene.cs-theme(CS-TH-ACCENT)
+t69 = cs-text-color-at('gamma', 4000, 13800) == no-scene.cs-theme(CS-TH-FG)
+t70 = cs-text-n('gamma hidden') == 0
+t71 = cs-text-n('beta line one') == 1
+t72 = cs-text-count() == 7
+
+; 空组：只有底色，没有任何文本
+no-scene.cs-clear()
+e3 = accordion.new-accordion()
+r2 = root.new-root()
+core.no-add-child(r2.h, e3.h)
+no-scene.cs-layout(r2.h, 0, 0, 20800, 40000)
+no-scene.cs-paint(r2.h)
+t73 = cs-text-count() == 0
+t74 = cs-rect-color-at(1200, 1200, 18400, 4000) == no-scene.cs-theme(CS-TH-FIELD)
+
+; ============================================================================
+; 8. 汇总
+; ============================================================================
+ok = 1
+ok = ok & t1 & t2 & t3 & t4 & t5 & t6 & t7
+ok = ok & t8 & t9 & t10 & t11 & t12 & t13 & t14 & t15 & t16 & t17 & t18 & t19 & t20
+ok = ok & t21 & t22 & t23 & t24 & t25 & t26 & t27 & t28 & t29 & t30
+ok = ok & t31 & t32 & t33 & t34 & t35 & t36 & t37 & t38 & t39 & t40
+ok = ok & t41 & t42 & t43 & t44 & t45 & t46 & t47 & t48 & t49
+ok = ok & t50 & t51 & t52 & t53 & t54 & t55 & t56 & t57 & t58 & t59
+ok = ok & t60 & t61 & t62 & t63 & t64 & t65 & t66 & t67 & t68 & t69 & t70 & t71 & t72 & t73 & t74
+
+(ok == 1) -> {
+    print('ALL ACCORDION TESTS PASSED')
+}
+(ok == 0) -> {
+    print('SOME ACCORDION TESTS FAILED')
+    exit(1)
+}

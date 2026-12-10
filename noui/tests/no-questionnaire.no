@@ -1,0 +1,258 @@
+; 阶段65：C-QUESTIONNAIRE（题池）无窗口断言
+; 纯逻辑：默认 / 题池读写 / 必答与进度 / 多句柄隔离 /
+;          disabled 空操作 / 测算 intrinsic / 渲染几何
+; ============================================================================
+# noui/src/no-scene
+# noui/src/components/root
+
+; ============================================================================
+; 辅助：场景遍历
+; ============================================================================
+cs-rect-color-at = (x i64, y i64, w i64, ht i64) (c i64) {
+    c = -1
+    n = no-scene.cs-scene-count()
+    i = 0
+    !! {
+        (i >= n) -> { ** }
+        (c >= 0) -> { ** }
+        ((no-scene.cs-scene-kind(i) == CS-RECT) && (no-scene.cs-scene-x(i) == x) && (no-scene.cs-scene-y(i) == y) && (no-scene.cs-scene-w(i) == w) && (no-scene.cs-scene-h(i) == ht)) -> { c = no-scene.cs-scene-c(i) }
+        i = no-scene.cs-inc(i)
+    }
+    c = c
+}
+
+cs-text-color-at = (t str, x i64, y i64) (c i64) {
+    c = -1
+    n = no-scene.cs-scene-count()
+    i = 0
+    !! {
+        (i >= n) -> { ** }
+        (c >= 0) -> { ** }
+        ((no-scene.cs-scene-kind(i) == CS-TEXT) && (no-scene.cs-scene-t(i) == t) && (no-scene.cs-scene-x(i) == x) && (no-scene.cs-scene-y(i) == y)) -> { c = no-scene.cs-scene-c(i) }
+        i = no-scene.cs-inc(i)
+    }
+    c = c
+}
+
+cs-text-count = () (n i64) {
+    n = 0
+    m = no-scene.cs-scene-count()
+    i = 0
+    !! {
+        (i >= m) -> { ** }
+        (no-scene.cs-scene-kind(i) == CS-TEXT) -> { n = no-scene.cs-inc(n) }
+        i = no-scene.cs-inc(i)
+    }
+    n = n
+}
+
+; ============================================================================
+; 1. 构造默认：0 题、越界读空串、未 disabled、不是视觉容器
+; ============================================================================
+qa = questionnaire.new-questionnaire()
+
+t1 = core.no-kind(qa.h) == C-QUESTIONNAIRE
+t2 = core.qa-count(qa.h) == 0
+t3 = core.qa-prompt(qa.h, 0) == ''
+t4 = core.qa-answer(qa.h, 0) == ''
+t5 = core.qa-required(qa.h, 0) == 0
+t6 = core.qa-prompt(qa.h, -1) == ''
+t7 = core.qa-answer(qa.h, 9) == ''
+t8 = core.no-has(qa.h, F-DISABLED) == 0
+t9 = no-scene.cs-is-container(core.no-kind(qa.h)) == 0
+t10 = core.qa-answered(qa.h) == 0
+t11 = core.qa-progress(qa.h) == 0
+t12 = core.qa-complete(qa.h) == 1
+
+; ============================================================================
+; 2. 题池读写
+; ============================================================================
+core.qa-add(qa.h, 'name?', '')
+core.qa-add(qa.h, 'quest?', 'lin')
+t13 = core.qa-count(qa.h) == 2
+t14 = core.qa-prompt(qa.h, 0) == 'name?'
+t15 = core.qa-answer(qa.h, 0) == ''
+t16 = core.qa-answer(qa.h, 1) == 'lin'
+t17 = core.qa-prompt(qa.h, 2) == ''
+
+core.qa-set-prompt(qa.h, 1, 'quest2')
+t18 = core.qa-prompt(qa.h, 1) == 'quest2'
+core.qa-set-answer(qa.h, 0, 'ada')
+t19 = core.qa-answer(qa.h, 0) == 'ada'
+core.qa-set-prompt(qa.h, 7, 'x')
+core.qa-set-answer(qa.h, -1, 'x')
+t20 = core.qa-count(qa.h) == 2
+
+; ============================================================================
+; 3. 必答 / 进度 / 完成度
+; ============================================================================
+core.qa-set-required(qa.h, 0, 1)
+t21 = core.qa-required(qa.h, 0) == 1
+t22 = core.qa-required(qa.h, 1) == 0
+t23 = core.qa-answered(qa.h) == 2
+t24 = core.qa-progress(qa.h) == 100
+t25 = core.qa-complete(qa.h) == 1
+
+core.qa-set-answer(qa.h, 1, '')
+t26 = core.qa-answered(qa.h) == 1
+t27 = core.qa-progress(qa.h) == 50
+t28 = core.qa-complete(qa.h) == 1
+
+core.qa-set-required(qa.h, 1, 1)
+t29 = core.qa-complete(qa.h) == 0
+
+core.qa-clear(qa.h)
+t30 = core.qa-count(qa.h) == 0
+t31 = core.qa-progress(qa.h) == 0
+t32 = core.qa-complete(qa.h) == 1
+
+; ============================================================================
+; 4. 多句柄隔离
+; ============================================================================
+q2 = questionnaire.new-questionnaire()
+q3 = questionnaire.new-questionnaire()
+core.qa-add(q2.h, 'aa', 'bb')
+core.qa-add(q3.h, 'cc', 'dd')
+core.qa-add(q3.h, 'ee', 'ff')
+
+t33 = core.qa-count(q2.h) == 1
+t34 = core.qa-count(q3.h) == 2
+t35 = core.qa-prompt(q2.h, 0) == 'aa'
+t36 = core.qa-answer(q3.h, 1) == 'ff'
+
+core.qa-clear(q2.h)
+t37 = core.qa-count(q2.h) == 0
+t38 = core.qa-count(q3.h) == 2
+core.qa-add(q2.h, 'again', '')
+t39 = core.qa-prompt(q2.h, 0) == 'again'
+t40 = core.qa-answer(q3.h, 0) == 'dd'
+
+; ============================================================================
+; 5. disabled：写操作一律空操作
+; ============================================================================
+q3.flag-set(F-DISABLED)
+core.qa-add(q3.h, 'no', 'no')
+core.qa-set-prompt(q3.h, 0, 'no')
+core.qa-set-answer(q3.h, 0, 'no')
+core.qa-set-required(q3.h, 0, 1)
+core.qa-clear(q3.h)
+t41 = core.qa-count(q3.h) == 2
+t42 = core.qa-prompt(q3.h, 0) == 'cc'
+t43 = core.qa-answer(q3.h, 0) == 'dd'
+t44 = core.qa-required(q3.h, 0) == 0
+q3.flag-clear(F-DISABLED)
+
+; ============================================================================
+; 6. 测算 intrinsic
+;    空：宽下限 6400、高下限 CS-BTN-H(4000)
+;    宽 = 2*CS-PAD + max(题干, 答案)，高 = 2*CS-PAD + N*2*CS-LINE-H + (N-1)*gap
+; ============================================================================
+e1 = questionnaire.new-questionnaire()
+m1w, m1h = no-scene.cs-measure(e1.h)
+t45 = m1w == 6400
+t46 = m1h == 4000
+
+; 单题：题干 'q'(800)、答案 'a'(800) → 宽 2400+800=3200 夹 6400；高 2400+4800=7200
+e2 = questionnaire.new-questionnaire()
+core.qa-add(e2.h, 'q', 'a')
+m2w, m2h = no-scene.cs-measure(e2.h)
+t47 = m2w == 6400
+t48 = m2h == 7200
+
+; 长答案 'abcdefghij'(8000)：宽 2400+8000=10400；高 7200
+e3 = questionnaire.new-questionnaire()
+core.qa-add(e3.h, 'q', 'abcdefghij')
+m3w, m3h = no-scene.cs-measure(e3.h)
+t49 = m3w == 10400
+t50 = m3h == 7200
+
+; 两题：题干 'name?'(4000)/'quest?'(4800)、答案 'ada'(2400)/'lin'(2400)
+;   宽 = 2400 + 4800 = 7200；高 = 2400 + 2*4800 + 800 = 12800
+p1 = questionnaire.new-questionnaire()
+core.qa-add(p1.h, 'name?', 'ada')
+core.qa-add(p1.h, 'quest?', 'lin')
+m4w, m4h = no-scene.cs-measure(p1.h)
+t51 = m4w == 7200
+t52 = m4h == 12800
+
+; 固定尺寸覆盖仍然生效
+p1.set-sw(20000)
+p1.set-sh(9000)
+m5w, m5h = no-scene.cs-measure(p1.h)
+t53 = m5w == 20000
+t54 = m5h == 9000
+p1.set-sw(0)
+p1.set-sh(0)
+
+; ============================================================================
+; 7. 渲染
+;     外层 18000 → 内容宽 15600（intrinsic 7200，叶子横向被拉伸到父内容宽）
+;     面板 (1200,1200,15600,12800) FIELD
+;     第 0 题（必答）：标记方块 (1200+1200, by+1200+800, 800, 800) TRACK
+;                     题干 @ (1200+1200+1600, by+1200) FG
+;     第 0 题答案 @ (bx+1200, by+1200+2400) ACCENT
+;     第 1 题题干 @ (bx+1200, by+1200+2400+2400+800) FG
+;     第 1 题答案 @ 再 +2400 ACCENT
+;     文本指令共 4 条
+; ============================================================================
+no-scene.cs-clear()
+r = questionnaire.new-questionnaire()
+core.qa-add(r.h, 'name?', 'ada')
+core.qa-add(r.h, 'quest?', 'lin')
+core.qa-set-required(r.h, 0, 1)
+rr = root.new-root()
+core.no-add-child(rr.h, r.h)
+no-scene.cs-layout(rr.h, 0, 0, 18000, 20000)
+no-scene.cs-paint(rr.h)
+
+p0 = 1200
+lh = 2400
+gap = 800
+
+bx, by, bw, bh = no-scene.cs-rect(r.h)
+tx = no-scene.cs-add(bx, p0)
+qy0 = no-scene.cs-add(by, p0)
+ay0 = no-scene.cs-add(qy0, lh)
+qy1 = no-scene.cs-add(no-scene.cs-add(ay0, lh), gap)
+ay1 = no-scene.cs-add(qy1, lh)
+
+t55 = cs-rect-color-at(bx, by, bw, bh) == no-scene.cs-theme(CS-TH-FIELD)
+t56 = cs-rect-color-at(tx, no-scene.cs-add(qy0, 800), 800, 800) == no-scene.cs-theme(CS-TH-TRACK)
+t57 = cs-text-color-at('name?', no-scene.cs-add(tx, 1600), qy0) == no-scene.cs-theme(CS-TH-FG)
+t58 = cs-text-color-at('ada', tx, ay0) == no-scene.cs-theme(CS-TH-ACCENT)
+t59 = cs-text-color-at('quest?', tx, qy1) == no-scene.cs-theme(CS-TH-FG)
+t60 = cs-text-color-at('lin', tx, ay1) == no-scene.cs-theme(CS-TH-ACCENT)
+t61 = cs-text-count() == 4
+
+; 取消必答：标记方块消失
+core.qa-set-required(r.h, 0, 0)
+no-scene.cs-clear()
+no-scene.cs-layout(rr.h, 0, 0, 18000, 20000)
+no-scene.cs-paint(rr.h)
+t62 = cs-rect-color-at(tx, no-scene.cs-add(qy0, 800), 800, 800) == -1
+
+; 清空：只剩 root 背景矩形，没有文本
+core.qa-clear(r.h)
+no-scene.cs-clear()
+no-scene.cs-layout(rr.h, 0, 0, 18000, 20000)
+no-scene.cs-paint(rr.h)
+t63 = cs-text-count() == 0
+
+; ============================================================================
+; 8. 汇总
+; ============================================================================
+ok = 1
+ok = ok & t1 & t2 & t3 & t4 & t5 & t6 & t7 & t8 & t9 & t10 & t11 & t12
+ok = ok & t13 & t14 & t15 & t16 & t17 & t18 & t19 & t20
+ok = ok & t21 & t22 & t23 & t24 & t25 & t26 & t27 & t28 & t29
+ok = ok & t30 & t31 & t32 & t33 & t34 & t35 & t36 & t37 & t38 & t39 & t40
+ok = ok & t41 & t42 & t43 & t44
+ok = ok & t45 & t46 & t47 & t48 & t49 & t50 & t51 & t52 & t53 & t54
+ok = ok & t55 & t56 & t57 & t58 & t59 & t60 & t61 & t62 & t63
+(ok == 1) -> {
+    print('ALL QUESTIONNAIRE TESTS PASSED')
+}
+(ok == 0) -> {
+    print('SOME QUESTIONNAIRE TESTS FAILED')
+    exit(1)
+}

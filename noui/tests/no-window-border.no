@@ -1,0 +1,201 @@
+; ============================================================================
+; noui 纯逻辑：window-border（窗口描边容器，阶段 75）—— C-WINDOW-BORDER
+;
+;   # /noui/src/app          （组件目录 + no-scene 渲染层）
+;
+;   只 import app：`src/app.no` 聚合 components / no-scene，可直跑（无窗口）。
+;   构建运行：
+;     cd noui && ../bin/no build -cc ./ccwrap.sh -o dist/_t tests/no-window-border.no
+;     DYLD_LIBRARY_PATH=... SDL_VIDEODRIVER=dummy ... ./dist/_t
+; ============================================================================
+# noui/src/app
+# noui/src/components/root
+
+root-box = root.new-root()
+wb = window-border.new-window-border()
+core.no-add-child(root-box.h, wb.h)
+inner = label.new-label('inner')
+core.no-add-child(wb.h, inner.h)
+r = label.new-label('r')
+core.no-add-child(root-box.h, r.h)
+
+; ---- 场景辅助 ----
+cs-rect-color-at = (x i64, y i64, w i64, ht i64) (c i64) {
+    c = -1
+    n = no-scene.cs-scene-count()
+    i = 0
+    !! {
+        (i >= n) -> { ** }
+        (c >= 0) -> { ** }
+        ((no-scene.cs-scene-kind(i) == CS-RECT) && (no-scene.cs-scene-x(i) == x) && (no-scene.cs-scene-y(i) == y) && (no-scene.cs-scene-w(i) == w) && (no-scene.cs-scene-h(i) == ht)) -> { c = no-scene.cs-scene-c(i) }
+        i = no-scene.cs-inc(i)
+    }
+    c = c
+}
+cs-rect-count-color = (c i64) (n i64) {
+    n = 0
+    m = no-scene.cs-scene-count()
+    i = 0
+    !! {
+        (i >= m) -> { ** }
+        ((no-scene.cs-scene-kind(i) == CS-RECT) && (no-scene.cs-scene-c(i) == c)) -> { n = no-scene.cs-inc(n) }
+        i = no-scene.cs-inc(i)
+    }
+    n = n
+}
+cs-text-count = () (n i64) {
+    n = 0
+    m = no-scene.cs-scene-count()
+    i = 0
+    !! {
+        (i >= m) -> { ** }
+        (no-scene.cs-scene-kind(i) == CS-TEXT) -> { n = no-scene.cs-inc(n) }
+        i = no-scene.cs-inc(i)
+    }
+    n = n
+}
+
+; ============================================================================
+; 1. 默认状态
+; ============================================================================
+u1 = core.no-kind(wb.h) == C-WINDOW-BORDER
+u2 = core.wb-radius(wb.h) == 0
+u3 = core.wb-width(wb.h) == 0
+u4 = core.no-has(wb.h, F-DISABLED) == 0
+u5 = no-scene.cs-is-container(core.no-kind(wb.h)) == 1
+u6 = no-scene.cs-is-container(C-WINDOW-BORDER) == 1
+
+; ============================================================================
+; 2. 圆角 / 边框厚度读写（负数夹到 0）
+; ============================================================================
+core.wb-set-radius(wb.h, 800)
+u7 = core.wb-radius(wb.h) == 800
+core.wb-set-radius(wb.h, -3)
+u8 = core.wb-radius(wb.h) == 0
+core.wb-set-width(wb.h, 400)
+u9 = core.wb-width(wb.h) == 400
+core.wb-set-width(wb.h, -1)
+u10 = core.wb-width(wb.h) == 0
+
+; ============================================================================
+; 3. 多句柄隔离
+; ============================================================================
+wb2 = window-border.new-window-border()
+core.wb-set-radius(wb2.h, 500)
+core.wb-set-width(wb2.h, 200)
+u11 = core.wb-radius(wb.h) == 0
+u12 = core.wb-width(wb.h) == 0
+u13 = core.wb-radius(wb2.h) == 500
+u14 = core.wb-width(wb2.h) == 200
+
+; ============================================================================
+; 4. disabled：写操作全空操作
+; ============================================================================
+wb2.flag-set(F-DISABLED)
+core.wb-set-radius(wb2.h, 9)
+core.wb-set-width(wb2.h, 9)
+core.wb-reset(wb2.h)
+u15 = core.wb-radius(wb2.h) == 500
+u16 = core.wb-width(wb2.h) == 200
+wb2.flag-clear(F-DISABLED)
+
+; ============================================================================
+; 5. reset 归位
+; ============================================================================
+core.wb-set-radius(wb.h, 777)
+core.wb-set-width(wb.h, 55)
+core.wb-reset(wb.h)
+u17 = core.wb-radius(wb.h) == 0
+u18 = core.wb-width(wb.h) == 0
+
+; ============================================================================
+; 6. 测算：空盒也要有「窗口」尺寸；有子节点走内容盒
+; ============================================================================
+wbe = window-border.new-window-border()
+mw, mh = no-scene.cs-measure(wbe.h)
+u19 = mw == CS-MIN-LEAF-W
+u20 = mh == CS-BTN-H
+cw, ch = no-scene.cs-measure(wb.h)
+u21 = cw > CS-MIN-LEAF-W
+u22 = ch > CS-BTN-H
+
+; ============================================================================
+; 7. 渲染：直角描边（宽 400，色 = 组件默认 0x3A3A4AFF）
+;     root 内容宽 15600；面板高 = 2*CS-PAD + CS-LINE-H = 4800
+; ============================================================================
+core.wb-set-width(wb.h, 400)
+no-scene.cs-layout(root-box.h, 0, 0, 18000, 20000)
+no-scene.cs-clear()
+no-scene.cs-paint(root-box.h)
+bx, by, bw, bh = no-scene.cs-rect(wb.h)
+u23 = bx == 1200
+u24 = by == 1200
+u25 = bw == 15600
+u26 = bh == 4800
+u27 = cs-rect-color-at(bx, by, bw, bh) == no-scene.cs-theme(CS-TH-FIELD)
+u28 = cs-rect-count-color(0x3A3A4AFF) == 4
+u29 = cs-rect-color-at(1200, 1200, 15600, 400) == 0x3A3A4AFF
+u30 = cs-rect-color-at(1200, 5600, 15600, 400) == 0x3A3A4AFF
+u31 = cs-rect-color-at(1200, 1200, 400, 4800) == 0x3A3A4AFF
+u32 = cs-rect-color-at(16400, 1200, 400, 4800) == 0x3A3A4AFF
+u33 = cs-text-count() == 2
+
+; ============================================================================
+; 8. 渲染：圆角 800 —— 四边在角部各让出 800
+; ============================================================================
+core.wb-set-radius(wb.h, 800)
+no-scene.cs-clear()
+no-scene.cs-layout(root-box.h, 0, 0, 18000, 20000)
+no-scene.cs-paint(root-box.h)
+u34 = cs-rect-count-color(0x3A3A4AFF) == 4
+u35 = cs-rect-color-at(2000, 1200, 14000, 400) == 0x3A3A4AFF
+u36 = cs-rect-color-at(2000, 5600, 14000, 400) == 0x3A3A4AFF
+u37 = cs-rect-color-at(1200, 2000, 400, 3200) == 0x3A3A4AFF
+u38 = cs-rect-color-at(16400, 2000, 400, 3200) == 0x3A3A4AFF
+
+; ============================================================================
+; 9. 渲染：半径超过半宽时夹紧，仍画出四条边
+; ============================================================================
+core.wb-set-radius(wb.h, 999999)
+no-scene.cs-clear()
+no-scene.cs-layout(root-box.h, 0, 0, 18000, 20000)
+no-scene.cs-paint(root-box.h)
+u39 = cs-rect-count-color(0x3A3A4AFF) == 4
+core.wb-set-radius(wb.h, 0)
+
+; ============================================================================
+; 10. 渲染：宽度 0 = 不画框，只剩 FIELD 面板
+; ============================================================================
+core.wb-set-width(wb.h, 0)
+no-scene.cs-clear()
+no-scene.cs-layout(root-box.h, 0, 0, 18000, 20000)
+no-scene.cs-paint(root-box.h)
+u40 = cs-rect-count-color(0x3A3A4AFF) == 0
+u41 = cs-rect-color-at(bx, by, bw, bh) == no-scene.cs-theme(CS-TH-FIELD)
+u42 = cs-text-count() == 2
+
+; ============================================================================
+; 11. 空盒渲染：不挂子节点也有面 + 框（root2 对照）
+; ============================================================================
+root2 = root.new-root()
+wbe2 = window-border.new-window-border()
+core.no-add-child(root2.h, wbe2.h)
+core.wb-set-width(wbe2.h, 300)
+no-scene.cs-clear()
+no-scene.cs-layout(root2.h, 0, 0, 18000, 20000)
+no-scene.cs-paint(root2.h)
+ex, ey, ew, eh = no-scene.cs-rect(wbe2.h)
+u43 = ew == 15600
+u44 = eh == 4000
+u45 = cs-rect-color-at(ex, ey, ew, eh) == no-scene.cs-theme(CS-TH-FIELD)
+u46 = cs-rect-count-color(0x3A3A4AFF) == 4
+u47 = cs-rect-color-at(ex, ey, ew, 300) == 0x3A3A4AFF
+u48 = cs-rect-color-at(no-scene.cs-add(ex, no-scene.cs-sub(ew, 300)), ey, 300, eh) == 0x3A3A4AFF
+u49 = cs-text-count() == 0
+
+; ============================================================================
+; 汇总
+; ============================================================================
+all = u1 & u2 & u3 & u4 & u5 & u6 & u7 & u8 & u9 & u10 & u11 & u12 & u13 & u14 & u15 & u16 & u17 & u18 & u19 & u20 & u21 & u22 & u23 & u24 & u25 & u26 & u27 & u28 & u29 & u30 & u31 & u32 & u33 & u34 & u35 & u36 & u37 & u38 & u39 & u40 & u41 & u42 & u43 & u44 & u45 & u46 & u47 & u48 & u49
+(all) -> { print('ALL WINDOW-BORDER TESTS PASSED') }
+(!(all)) -> { print('FAIL: window-border mismatch') }

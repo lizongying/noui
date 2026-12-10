@@ -1,0 +1,175 @@
+; ============================================================================
+; noui 输入框「富文本 / 语法高亮」测试（阶段 38）—— src/components.no + src/no-scene.no
+;
+; 缺口：命令式侧的 C-INPUT 一直只是个空壳构造（no-input 只 no-alloc 一个节点），
+; 没有光标概念（只能 append / 删末字符），也没有富文本 —— 组件目录里最后一条
+; 「功能对等长期项」就是它。阶段 38 补：
+;   - 光标按句柄存 INP-CAR（字节下标）：input-caret / -set-caret / -move。
+;   - 定点编辑：input-insert（光标处插入）/ input-delete（向前删）/
+;     input-backspace（删光标前一个，caret=0 无操作）；append 保持旧语义
+;     （追加到末尾并把光标推过去），input-set 整段替换后光标落末尾。
+;   - 语法高亮开关 input-syntax / -syntax-mode；段由组件模块的
+;     input-lex-build 用 ed-lex-line 就地 token 化后摊平进只增池
+;     INP-SG / INP-SGC（渲染层只读，避免跨模块 vec.push）。
+;   - 渲染层新增 cs-paint-input（纯文本 / 高亮两条路径），C-INPUT 改走它。
+;
+; 运行：cd noui && ../bin/no build -cc ./ccwrap.sh -o dist/no-input tests/no-input.no
+;       ./dist/no-input
+; ============================================================================
+# noui/src/no-scene
+# noui/src/components/root
+
+no-scene.cs-theme-init()
+
+FG = 0xE8E8F0FF
+
+; 把所有高亮段拼回字符串（验证 token 化无损）
+inp-join = (h i64, n i64) (s str) {
+    s = ''
+    j = 0
+    !! {
+        (j >= n) -> { ** }
+        s.push-str(core.input-lex-seg(h, j))
+        j = core.ct-inc(j)
+    }
+    s = s
+}
+
+; Scene 里是否有某色的文本指令
+cs-has-col = (c i64) (yes bool) {
+    yes = false
+    n = no-scene.cs-scene-count()
+    i = 0
+    !! {
+        (i >= n) -> { ** }
+        (yes) -> { ** }
+        ((no-scene.cs-scene-kind(i) == CS-TEXT) && (no-scene.cs-scene-c(i) == c)) -> { yes = true }
+        i = no-scene.cs-inc(i)
+    }
+    yes = yes
+}
+
+; Scene 里是否有某段文本
+cs-has-text = (t str) (yes bool) {
+    yes = false
+    n = no-scene.cs-scene-count()
+    i = 0
+    !! {
+        (i >= n) -> { ** }
+        (yes) -> { ** }
+        (no-scene.cs-scene-t(i) == t) -> { yes = true }
+        i = no-scene.cs-inc(i)
+    }
+    yes = yes
+}
+
+; ---- 1. 构造 / placeholder / 初始光标 ----
+inp = input.new-input('name')
+i1 = core.input-value(inp.h) == '' && core.input-placeholder(inp.h) == 'name' && core.input-caret(inp.h) == 0
+
+; ---- 2. append：值追加到末尾，光标跟着到末尾 ----
+core.input-append(inp.h, 'a')
+core.input-append(inp.h, 'b')
+i2 = core.input-value(inp.h) == 'ab' && core.input-caret(inp.h) == 2
+
+; ---- 3. set-caret 夹紧 ----
+core.input-set-caret(inp.h, -5)
+i3 = core.input-caret(inp.h) == 0
+core.input-set-caret(inp.h, 99)
+i4 = core.input-caret(inp.h) == 2
+
+; ---- 4. insert 在光标处（中段） ----
+core.input-set-caret(inp.h, 1)
+core.input-insert(inp.h, 'X')
+i5 = core.input-value(inp.h) == 'aXb' && core.input-caret(inp.h) == 2
+
+; ---- 5. backspace 删光标前一个；caret=0 无操作 ----
+core.input-backspace(inp.h)
+i6 = core.input-value(inp.h) == 'ab' && core.input-caret(inp.h) == 1
+core.input-set-caret(inp.h, 0)
+core.input-backspace(inp.h)
+i7 = core.input-value(inp.h) == 'ab' && core.input-caret(inp.h) == 0
+
+; ---- 6. delete 向前删 ----
+core.input-set-caret(inp.h, 1)
+core.input-delete(inp.h)
+i8 = core.input-value(inp.h) == 'a' && core.input-caret(inp.h) == 1
+
+; ---- 7. move 夹紧 ----
+core.input-set-caret(inp.h, 0)
+core.input-move(inp.h, -3)
+i9 = core.input-caret(inp.h) == 0
+core.input-move(inp.h, 4)
+i10 = core.input-caret(inp.h) == 1
+
+; ---- 8. set / clear 重置光标 ----
+core.input-set(inp.h, 'hello')
+i11 = core.input-value(inp.h) == 'hello' && core.input-caret(inp.h) == 5
+core.input-clear(inp.h)
+i12 = core.input-value(inp.h) == '' && core.input-caret(inp.h) == 0
+
+; ---- 9. disabled：写操作全无效 ----
+inp2 = input.new-input('x')
+inp2.flag-set(F-DISABLED)
+core.input-append(inp2.h, 'a')
+core.input-insert(inp2.h, 'b')
+core.input-delete(inp2.h)
+core.input-backspace(inp2.h)
+i13 = core.input-value(inp2.h) == '' && core.input-caret(inp2.h) == 0
+
+; ---- 10. 高亮：token 化 / 颜色 / 无损拼接 ----
+src = 'a = 1 ; hi'
+core.input-set(inp.h, src)
+core.input-syntax(inp.h, true)
+i14 = core.input-syntax-mode(inp.h) == 1
+n = core.input-lex-build(inp.h)
+i15 = n == 4
+i16 = core.input-lex-seg(inp.h, 0) == 'a = ' && core.input-lex-color(inp.h, 0) == core.no-color(inp.h)
+i17 = core.input-lex-seg(inp.h, 1) == '1' && core.input-lex-color(inp.h, 1) == ED-C-NUM
+i18 = core.input-lex-seg(inp.h, 2) == ' ' && core.input-lex-color(inp.h, 2) == core.no-color(inp.h)
+i19 = core.input-lex-seg(inp.h, 3) == '; hi' && core.input-lex-color(inp.h, 3) == INP-C-COM
+i20 = inp-join(inp.h, n) == src
+core.input-syntax(inp.h, false)
+i21 = core.input-syntax-mode(inp.h) == 0
+core.input-syntax(inp.h, true)
+
+; ---- 11. 渲染：纯文本一条文本 vs 高亮四条 ----
+root-box = root.new-root()
+core.input-set(inp.h, src)
+core.no-add-child(root-box.h, inp.h)
+
+core.input-syntax(inp.h, false)
+no-scene.cs-clear()
+no-scene.cs-layout(root-box.h, 0, 0, 16000, 8000)
+no-scene.cs-paint(root-box.h)
+plain-n = no-scene.cs-scene-count()
+i22 = plain-n > 0 && cs-has-text('a = 1 ; hi')
+
+core.input-syntax(inp.h, true)
+no-scene.cs-clear()
+no-scene.cs-layout(root-box.h, 0, 0, 16000, 8000)
+no-scene.cs-paint(root-box.h)
+lex-n = no-scene.cs-scene-count()
+i23 = lex-n > plain-n
+i24 = cs-has-col(INP-C-COM) && cs-has-col(ED-C-NUM)
+
+; ---- 12. 光标落进 token（聚焦 + 中段 caret）/ 光标在末尾 ----
+core.input-focus(inp.h, true)
+core.input-set-caret(inp.h, 5)
+no-scene.cs-clear()
+no-scene.cs-layout(root-box.h, 0, 0, 16000, 8000)
+no-scene.cs-paint(root-box.h)
+i25 = no-scene.cs-scene-count() > 0 && cs-has-col(INP-C-COM)
+core.input-set-caret(inp.h, 8)
+no-scene.cs-clear()
+no-scene.cs-layout(root-box.h, 0, 0, 16000, 8000)
+no-scene.cs-paint(root-box.h)
+i26 = no-scene.cs-scene-count() > 0
+
+all-ok = i1 && i2 && i3 && i4 && i5 && i6 && i7 && i8 && i9 && i10 && i11 && i12 && i13 && i14 && i15 && i16 && i17 && i18 && i19 && i20 && i21 && i22 && i23 && i24 && i25 && i26
+print('edit={i1}{i2}{i3}{i4}{i5}{i6}{i7}{i8}{i9}{i10}{i11}{i12}{i13}')
+print('lex={i14}{i15}{i16}{i17}{i18}{i19}{i20}{i21}')
+print('paint={i22}{i23}{i24}{i25}{i26} plain={plain-n} lex={lex-n}')
+print('all-ok={all-ok}')
+(all-ok) -> { print('ALL INPUT TESTS PASSED') }
+(!all-ok) -> { print('SOME TESTS FAILED') exit(1) }

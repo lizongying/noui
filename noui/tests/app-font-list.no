@@ -23,54 +23,54 @@ ONE = 1
 print('=== app-font-list tests ===')
 
 ; ---- 1) 内置默认候选 ----
-r1 = app-font-defaults-count() == 5
-e0 = app-font-default-at(0) == '/System/Library/Fonts/Supplemental/Arial.ttf'
-e1 = app-font-default-at(1) == '/System/Library/Fonts/Helvetica.ttc'
-e2 = app-font-default-at(2) == '/System/Library/Fonts/PingFang.ttc'
-e3 = app-font-default-at(3) == '/Library/Fonts/Arial.ttf'
-e4 = app-font-default-at(4) == '/System/Library/Fonts/Menlo.ttc'
+r1 = app.app-font-defaults-count() == 5
+e0 = app.app-font-default-at(0) == '/System/Library/Fonts/Supplemental/Arial.ttf'
+e1 = app.app-font-default-at(1) == '/System/Library/Fonts/Helvetica.ttc'
+e2 = app.app-font-default-at(2) == '/System/Library/Fonts/Hiragino Sans GB.ttc'
+e3 = app.app-font-default-at(3) == '/Library/Fonts/Arial.ttf'
+e4 = app.app-font-default-at(4) == '/System/Library/Fonts/Menlo.ttc'
 r1 = r1 && e0 && e1 && e2 && e3 && e4
 
 ; ---- 2) 声明候选：增 / 查 / 清 ----
-app-font-clear-cands()
-r2a = app-font-cand-count() == ZERO
-app-font-add('/tmp/__noui_no_such_font__.ttf')
-p1 = app-font-cand(0)
-r2b = app-font-cand-count() == ONE && p1 == '/tmp/__noui_no_such_font__.ttf'
-app-font-clear-cands()
-r2 = r2a && r2b && app-font-cand-count() == ZERO
+app.app-font-clear-cands()
+r2a = app.app-font-cand-count() == ZERO
+app.app-font-add('/tmp/__noui_no_such_font__.ttf')
+p1 = app.app-font-cand(0)
+r2b = app.app-font-cand-count() == ONE && p1 == '/tmp/__noui_no_such_font__.ttf'
+app.app-font-clear-cands()
+r2 = r2a && r2b && app.app-font-cand-count() == ZERO
 
 ; ---- 3) try-all：只有坏候选 -> 返回 0，不记路径 ----
-app-font-clear-cands()
-app-font-add('/tmp/__noui_no_such_font__.ttf')
-ok3 = app-font-try-all(16.0)
-pp3 = app-font-path()
+app.app-font-clear-cands()
+app.app-font-add('/tmp/__noui_no_such_font__.ttf')
+ok3 = app.app-font-try-all(16.0)
+pp3 = app.app-font-path()
 r3 = ok3 == ZERO && pp3 == ''
 
 ; ---- 4) 没有已知路径时 reopen 安全返回 0 ----
-r4 = app-font-reopen() == ZERO
+r4 = app.app-font-reopen() == ZERO
 
 ; ---- 5) 扩容：无条数上限，一次声明 32 条全部收下且可回读 ----
-app-font-clear-cands()
+app.app-font-clear-cands()
 big = '/tmp/__noui_bulk_font__.ttf'
 add-ok = 0
 i <- [0..32): {
-    v = app-font-add(big)
+    v = app.app-font-add(big)
     add-ok = add-ok + v
 }
-cn = app-font-cand-count()
+cn = app.app-font-cand-count()
 r5x = add-ok == 32 && cn == 32 &&
-      app-font-cand(0) == big && app-font-cand(31) == big
-r5y = app-font-add('') == ZERO
+      app.app-font-cand(0) == big && app.app-font-cand(31) == big
+r5y = app.app-font-add('') == ZERO
 
 ; ---- 5c) 单条长度无上限：1200+ 字符的路径照收（旧定长表会静默截断）----
 ; 追加在第 5 项的 32 条之后，应变成 33；读完立即清空，不影响集成测试。
 lp = '/tmp/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.ttf'
 n-long = 0
-v = app-font-add(lp)
-n-long = app-font-cand-count()
-app-font-clear-cands()
-r5z = v == ONE && n-long == 33 && app-font-cand-count() == ZERO
+v = app.app-font-add(lp)
+n-long = app.app-font-cand-count()
+app.app-font-clear-cands()
+r5z = v == ONE && n-long == 33 && app.app-font-cand-count() == ZERO
 
 ; ---- 5d) 重开保持相对字号（阶段88）：先以 20pt init，scale=2000 应得 40pt。
 ;      旧实现硬编码 16pt × scale，会丢掉应用声明的字号比例。字体缺失的环境
@@ -84,17 +84,17 @@ r5w = true
 (_noui-font-cands-clear())
 
 ; ---- 6) 集成：app-init 用默认候选；路径 / 可用性一致；reopen 保持可用 ----
-app-init('font-list')
-rdy = app-font-ready()
-pp = app-font-path()
+app.app-init('font-list')
+rdy = app.app-font-ready()
+pp = app.app-font-path()
 r5a = (pp != '') == (rdy != ZERO)
-sz = app-font-size()
+sz = app.app-font-size()
 r5b = (sz > 0.0) || (rdy == ZERO)
-rok = app-font-reopen()
+rok = app.app-font-reopen()
 r5c = (rdy == ZERO) || (rok != ZERO)
-r5d = app-font-ready() == rdy
+r5d = app.app-font-ready() == rdy
 r5 = r5a && r5b && r5c && r5d
-app-shutdown()
+app.app-shutdown()
 
 all-ok = r1 && r2 && r3 && r4 && r5x && r5y && r5z && r5 && r5w
 print('defaults={r1} declare={r2} bogus={r3} noreopen={r4} bulk={r5x}{r5y} longpath={r5z} init={r5}')

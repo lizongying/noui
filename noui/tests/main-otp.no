@@ -1,7 +1,7 @@
 ; ============================================================================
 ; noui 窗口 demo：OTP 数字验证码输入（阶段 41）
 ;
-; 流水线：app-init -> cmp-otp-input（6 槽 + 4 槽两个）
+; 流水线：app-init -> no-otp-input（6 槽 + 4 槽两个）
 ;   -> 点任意槽 = 把活动槽移过去；键盘在活动槽写数字（otp-put 自动跳下一空槽）
 ;   -> 退格 / 前删 / 左右移活动槽；c 清空；r 重置；q / ESC 退出
 ;   -> cs-layout / cs-paint（C-OTP-INPUT 走 cs-paint-otp：每槽一格 + 数字居中 +
@@ -25,62 +25,62 @@ ot-cur = -1
 ; ============================================================================
 ; 初始化
 ; ============================================================================
-ok = app-init('noui otp')
+ok = app.app-init('noui otp')
 (ok == 0) -> {
 
 ; ---- 组装组件树 ----
-root = app-root()
+root = app.app-root()
 
-title = cmp-label('noui otp: 6 / 4 digit code inputs')
-hint = cmp-label('click a cell; type digits; bksp / del; arrows move; c clear; r reset; q quit')
-stat = cmp-label('')
+title = label.new-label('noui otp: 6 / 4 digit code inputs')
+hint = label.new-label('click a cell; type digits; bksp / del; arrows move; c clear; r reset; q quit')
+stat = label.new-label('')
 
-otp = cmp-otp-input(6)
-otp2 = cmp-otp-input(4)
+otp = otp-input.new-otp-input(6)
+otp2 = otp-input.new-otp-input(4)
 
-cmp-add-child(root, title)
-cmp-add-child(root, otp)
-cmp-add-child(root, otp2)
-cmp-add-child(root, stat)
-cmp-add-child(root, hint)
+core.no-add-child(root, title.h)
+core.no-add-child(root, otp.h)
+core.no-add-child(root, otp2.h)
+core.no-add-child(root, stat.h)
+core.no-add-child(root, hint.h)
 
-otp-set(otp, '123456')
-otp-set(otp2, '2468')
-input-focus(otp, true)
-ot-cur = otp
+core.otp-set(otp.h, '123456')
+core.otp-set(otp2.h, '2468')
+core.input-focus(otp.h, true)
+ot-cur = otp.h
 
 ; ============================================================================
 ; 主循环
 ; ============================================================================
 !! {
-    t, mx, my = app-poll()
+    t, mx, my = app.app-poll()
 
     ; ---- 鼠标移动：hover ----
-    (t == 3) -> { app-hover(root, fx(mx), fx(my)) }
+    (t == 3) -> { app.app-hover(root, app.fx(mx), app.fx(my)) }
 
     ; ---- 左键：点槽 = 活动槽移过去 ----
     (t == 2) -> {
-        px = fx(mx)
-        py = fx(my)
-        hit = cs-hit(root, px, py)
-        (hit == otp) -> {
-            ox, oy, ow, oh = cs-rect(otp)
-            s = otp-hit(otp, px, py, ox, oy, ow, oh)
-            (s >= 0) -> { otp-cur-set(otp, s) }
-            input-focus(otp, true)
-            ot-cur = otp
+        px = app.fx(mx)
+        py = app.fx(my)
+        hit = no-scene.cs-hit(root, px, py)
+        (hit == otp.h) -> {
+            ox, oy, ow, oh = no-scene.cs-rect(otp.h)
+            s = core.otp-hit(otp.h, px, py, ox, oy, ow, oh)
+            (s >= 0) -> { core.otp-cur-set(otp.h, s) }
+            core.input-focus(otp.h, true)
+            ot-cur = otp.h
         }
-        (hit == otp2) -> {
-            ox, oy, ow, oh = cs-rect(otp2)
-            s = otp-hit(otp2, px, py, ox, oy, ow, oh)
-            (s >= 0) -> { otp-cur-set(otp2, s) }
-            input-focus(otp2, true)
-            ot-cur = otp2
+        (hit == otp2.h) -> {
+            ox, oy, ow, oh = no-scene.cs-rect(otp2.h)
+            s = core.otp-hit(otp2.h, px, py, ox, oy, ow, oh)
+            (s >= 0) -> { core.otp-cur-set(otp2.h, s) }
+            core.input-focus(otp2.h, true)
+            ot-cur = otp2.h
         }
-        (hit != otp) -> { input-focus(otp, false) }
-        (hit != otp2) -> { input-focus(otp2, false) }
-        (hit != otp && hit != otp2) -> { ot-cur = -1 }
-        ot-clicks = cs-inc(ot-clicks)
+        (hit != otp.h) -> { core.input-focus(otp.h, false) }
+        (hit != otp2.h) -> { core.input-focus(otp2.h, false) }
+        (hit != otp.h && hit != otp2.h) -> { ot-cur = -1 }
+        ot-clicks = no-scene.cs-inc(ot-clicks)
     }
 
     ; ---- 键盘 ----
@@ -89,77 +89,77 @@ ot-cur = otp
         (k == 27) -> { APP-QUIT[0] = 1 }
         (k == 113) -> { APP-QUIT[0] = 1 }
         (k == 99) -> {
-            (ot-cur == otp2) -> { otp-clear(otp2) }
-            (ot-cur != otp2) -> { otp-clear(otp) }
+            (ot-cur == otp2.h) -> { core.otp-clear(otp2.h) }
+            (ot-cur != otp2.h) -> { core.otp-clear(otp.h) }
         }
         (k == 114) -> {
-            otp-set(otp, '123456')
-            otp-set(otp2, '2468')
-            input-focus(otp, true)
-            ot-cur = otp
+            core.otp-set(otp.h, '123456')
+            core.otp-set(otp2.h, '2468')
+            core.input-focus(otp.h, true)
+            ot-cur = otp.h
         }
-        (ot-cur == otp2) -> {
-            (k == 8) -> { otp-backspace(otp2) }
-            (k == 127) -> { otp-delete(otp2) }
-            (k == ED-K-LEFT) -> { otp-left(otp2) }
-            (k == ED-K-RIGHT) -> { otp-right(otp2) }
-            (k == ED-K-UP) -> { otp-right(otp2) }
-            (k == ED-K-DOWN) -> { otp-left(otp2) }
+        (ot-cur == otp2.h) -> {
+            (k == 8) -> { core.otp-backspace(otp2.h) }
+            (k == 127) -> { core.otp-delete(otp2.h) }
+            (k == ED-K-LEFT) -> { core.otp-left(otp2.h) }
+            (k == ED-K-RIGHT) -> { core.otp-right(otp2.h) }
+            (k == ED-K-UP) -> { core.otp-right(otp2.h) }
+            (k == ED-K-DOWN) -> { core.otp-left(otp2.h) }
             ((k >= 48) && (k <= 57)) -> {
-                otp-put(otp2, cs-sub(k, 48))
+                core.otp-put(otp2.h, no-scene.cs-sub(k, 48))
             }
         }
-        (ot-cur != otp2) -> {
-            (k == 8) -> { otp-backspace(otp) }
-            (k == 127) -> { otp-delete(otp) }
-            (k == ED-K-LEFT) -> { otp-left(otp) }
-            (k == ED-K-RIGHT) -> { otp-right(otp) }
-            (k == ED-K-UP) -> { otp-right(otp) }
-            (k == ED-K-DOWN) -> { otp-left(otp) }
+        (ot-cur != otp2.h) -> {
+            (k == 8) -> { core.otp-backspace(otp.h) }
+            (k == 127) -> { core.otp-delete(otp.h) }
+            (k == ED-K-LEFT) -> { core.otp-left(otp.h) }
+            (k == ED-K-RIGHT) -> { core.otp-right(otp.h) }
+            (k == ED-K-UP) -> { core.otp-right(otp.h) }
+            (k == ED-K-DOWN) -> { core.otp-left(otp.h) }
             ((k >= 48) && (k <= 57)) -> {
-                otp-put(otp, cs-sub(k, 48))
+                core.otp-put(otp.h, no-scene.cs-sub(k, 48))
             }
         }
-        ot-keys = cs-inc(ot-keys)
+        ot-keys = no-scene.cs-inc(ot-keys)
     }
 
     ; ---- 退出条件 ----
-    (app-quit()) -> { ** }
-    (app-should-quit()) -> { ** }
+    (app.app-quit()) -> { ** }
+    (app.app-should-quit()) -> { ** }
 
     ; ---- 状态 -> 组件（插值不支持函数调用，先取局部）----
-    v1 = otp-value(otp)
-    c1 = otp-cur(otp)
-    f1 = otp-filled(otp)
-    n1 = otp-slots(otp)
-    v2 = otp-value(otp2)
-    c2 = otp-cur(otp2)
-    f2 = otp-filled(otp2)
-    cmp-set-text(stat, '6-slot: {v1} (cur {c1}, filled {f1}/{n1}) | 4-slot: {v2} (cur {c2}, filled {f2}/4)')
+    v1 = core.otp-value(otp.h)
+    c1 = core.otp-cur(otp.h)
+    f1 = core.otp-filled(otp.h)
+    n1 = core.otp-slots(otp.h)
+    v2 = core.otp-value(otp2.h)
+    c2 = core.otp-cur(otp2.h)
+    f2 = core.otp-filled(otp2.h)
+    stat.set-text('6-slot: {v1} (cur {c1}, filled {f1}/{n1}) | 4-slot: {v2} (cur {c2}, filled {f2}/4)')
 
     ; ---- 布局 -> 摊平 -> 上屏 ----
-    cs-layout(root, 0, 0, app-win-wf(), app-win-hf())
-    cs-clear()
-    cs-paint(root)
-    sc = cs-scene-count()
-    app-frame()
-    app-delay(16)
+    no-scene.cs-layout(root, 0, 0, app.app-win-wf(), app.app-win-hf())
+    no-scene.cs-clear()
+    no-scene.cs-paint(root)
+    sc = no-scene.cs-scene-count()
+    app.app-frame()
+    app.app-delay(16)
 
-    ot-frames = cs-inc(ot-frames)
+    ot-frames = no-scene.cs-inc(ot-frames)
     (OT-MAX-FRAMES > 0) -> {
         (ot-frames >= OT-MAX-FRAMES) -> { ** }
     }
 }
 
-app-shutdown()
+app.app-shutdown()
 
 fr = ot-frames
 kk = ot-keys
 ck = ot-clicks
-v1 = otp-value(otp)
-c1 = otp-cur(otp)
-v2 = otp-value(otp2)
-c2 = otp-cur(otp2)
+v1 = core.otp-value(otp.h)
+c1 = core.otp-cur(otp.h)
+v2 = core.otp-value(otp2.h)
+c2 = core.otp-cur(otp2.h)
 print('bye frames={fr} keys={kk} clicks={ck} otp={v1} cur={c1} otp2={v2} cur2={c2}')
 (sc > 0) -> { print('otp render OK') }
 (sc <= 0) -> { print('FAIL: empty scene') }

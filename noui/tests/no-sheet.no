@@ -1,0 +1,290 @@
+; 阶段70：C-SHEET（可停靠四边的抽屉面板）无窗口断言
+; 纯逻辑：默认 / 标题读写 / 展开位 / 停靠边夹紧 /
+;          多句柄隔离 / disabled 空操作 / 测算 intrinsic / 渲染几何与配色
+; ============================================================================
+# noui/src/no-scene
+# noui/src/components/root
+
+; ============================================================================
+; 辅助：场景遍历
+; ============================================================================
+cs-rect-color-at = (x i64, y i64, w i64, ht i64) (c i64) {
+    c = -1
+    n = no-scene.cs-scene-count()
+    i = 0
+    !! {
+        (i >= n) -> { ** }
+        (c >= 0) -> { ** }
+        ((no-scene.cs-scene-kind(i) == CS-RECT) && (no-scene.cs-scene-x(i) == x) && (no-scene.cs-scene-y(i) == y) && (no-scene.cs-scene-w(i) == w) && (no-scene.cs-scene-h(i) == ht)) -> { c = no-scene.cs-scene-c(i) }
+        i = no-scene.cs-inc(i)
+    }
+    c = c
+}
+
+cs-text-color-at = (t str, x i64, y i64) (c i64) {
+    c = -1
+    n = no-scene.cs-scene-count()
+    i = 0
+    !! {
+        (i >= n) -> { ** }
+        (c >= 0) -> { ** }
+        ((no-scene.cs-scene-kind(i) == CS-TEXT) && (no-scene.cs-scene-t(i) == t) && (no-scene.cs-scene-x(i) == x) && (no-scene.cs-scene-y(i) == y)) -> { c = no-scene.cs-scene-c(i) }
+        i = no-scene.cs-inc(i)
+    }
+    c = c
+}
+
+cs-text-count = () (n i64) {
+    n = 0
+    m = no-scene.cs-scene-count()
+    i = 0
+    !! {
+        (i >= m) -> { ** }
+        (no-scene.cs-scene-kind(i) == CS-TEXT) -> { n = no-scene.cs-inc(n) }
+        i = no-scene.cs-inc(i)
+    }
+    n = n
+}
+
+; ============================================================================
+; 1. 构造默认：未展开 / 停靠左 / 标题取构造参数 / 未 disabled / 不是视觉容器
+; ============================================================================
+sh = sheet.new-sheet('sheet')
+
+u1 = core.no-kind(sh.h) == C-SHEET
+u2 = core.sht-open(sh.h) == 0
+u3 = core.sht-side(sh.h) == 0
+u4 = core.no-text(sh.h) == 'sheet'
+u5 = core.no-has(sh.h, F-DISABLED) == 0
+u6 = no-scene.cs-is-container(core.no-kind(sh.h)) == 0
+
+; ============================================================================
+; 2. 标题读写（走 NO-TEXT）
+; ============================================================================
+core.sht-set-title(sh.h, 'detail panel')
+u7 = core.sht-title(sh.h) == 'detail panel'
+core.sht-set-title(sh.h, '')
+u8 = core.sht-title(sh.h) == ''
+core.sht-set-title(sh.h, 'sheet')
+
+; ============================================================================
+; 3. 展开位
+; ============================================================================
+core.sht-show(sh.h)
+u9 = core.sht-open(sh.h) == 1
+core.sht-hide(sh.h)
+u10 = core.sht-open(sh.h) == 0
+core.sht-toggle(sh.h)
+u11 = core.sht-open(sh.h) == 1
+core.sht-toggle(sh.h)
+u12 = core.sht-open(sh.h) == 0
+core.sht-set-open(sh.h, 1)
+u13 = core.sht-open(sh.h) == 1
+core.sht-set-open(sh.h, 0)
+u14 = core.sht-open(sh.h) == 0
+
+; ============================================================================
+; 4. 停靠边 + 夹紧
+; ============================================================================
+core.sht-set-side(sh.h, 1)
+u15 = core.sht-side(sh.h) == 1
+core.sht-set-side(sh.h, 2)
+u16 = core.sht-side(sh.h) == 2
+core.sht-set-side(sh.h, 3)
+u17 = core.sht-side(sh.h) == 3
+core.sht-set-side(sh.h, 0)
+u18 = core.sht-side(sh.h) == 0
+core.sht-set-side(sh.h, -5)
+u19 = core.sht-side(sh.h) == 0
+core.sht-set-side(sh.h, 9)
+u20 = core.sht-side(sh.h) == 3
+core.sht-set-side(sh.h, 7)
+u21 = core.sht-side(sh.h) == 3
+core.sht-set-side(sh.h, 0)
+
+; ============================================================================
+; 5. 多句柄隔离
+; ============================================================================
+s2 = sheet.new-sheet('one')
+s3 = sheet.new-sheet('two')
+core.sht-show(s2.h)
+core.sht-set-side(s3.h, 2)
+s3.set-text('other')
+u22 = core.sht-open(s2.h) == 1
+u23 = core.sht-open(s3.h) == 0
+u24 = core.sht-side(s2.h) == 0
+u25 = core.sht-side(s3.h) == 2
+u26 = core.no-text(s2.h) == 'one'
+u27 = core.no-text(s3.h) == 'other'
+
+; ============================================================================
+; 6. disabled：写操作一律空操作
+; ============================================================================
+s3.flag-set(F-DISABLED)
+core.sht-show(s3.h)
+core.sht-set-open(s3.h, 1)
+core.sht-toggle(s3.h)
+core.sht-set-side(s3.h, 1)
+core.sht-set-title(s3.h, 'nope')
+u28 = core.sht-open(s3.h) == 0
+u29 = core.sht-side(s3.h) == 2
+u30 = core.sht-title(s3.h) == 'other'
+s3.flag-clear(F-DISABLED)
+
+; ============================================================================
+; 7. 测算 intrinsic
+;    宽 = 2*sht-pad + max(标题宽, sht-min-w)，下限 CS-MIN-LEAF-W(6400)
+;    高 = 2*sht-pad + CS-LINE-H(4800)，展开再加 sht-body-h(8000) → 12800
+; ============================================================================
+m1 = sheet.new-sheet('')
+v1w, v1h = no-scene.cs-measure(m1.h)
+u31 = v1w == 6400
+u32 = v1h == 4800
+
+m2 = sheet.new-sheet('sheet')
+v2w, v2h = no-scene.cs-measure(m2.h)
+u33 = v2w == 6400
+u34 = v2h == 4800
+
+m3 = sheet.new-sheet('abcdefghij')
+v3w, v3h = no-scene.cs-measure(m3.h)
+u35 = v3w == 10400
+u36 = v3h == 4800
+
+core.sht-show(m3.h)
+v4w, v4h = no-scene.cs-measure(m3.h)
+u37 = v4w == 10400
+u38 = v4h == 12800
+
+; 停靠边不影响测算
+core.sht-set-side(m3.h, 3)
+v5w, v5h = no-scene.cs-measure(m3.h)
+u39 = v5w == 10400
+u40 = v5h == 12800
+
+; 固定尺寸覆盖仍然生效
+m3.set-sw(20000)
+m3.set-sh(9000)
+v6w, v6h = no-scene.cs-measure(m3.h)
+u41 = v6w == 20000
+u42 = v6h == 9000
+m3.set-sw(0)
+m3.set-sh(0)
+
+; ============================================================================
+; 8. 渲染：默认（收起、停靠左）
+;    root 18000 → 内容宽 15600；面板 (1200,1200,15600,4800) FIELD
+;    抓杆 (1200,1200,1200,4800) ACCENT；标题 @ (1200+1200+1200, 1200+1200) MUTED
+; ============================================================================
+no-scene.cs-clear()
+r = sheet.new-sheet('sheet')
+rt = root.new-root()
+core.no-add-child(rt.h, r.h)
+no-scene.cs-layout(rt.h, 0, 0, 18000, 20000)
+no-scene.cs-paint(rt.h)
+
+p0 = 1200
+bw = 1200
+lh = 2400
+
+bx, by, bw2, bh = no-scene.cs-rect(r.h)
+u43 = cs-rect-color-at(bx, by, bw2, bh) == no-scene.cs-theme(CS-TH-FIELD)
+u44 = cs-rect-color-at(bx, by, bw, bh) == no-scene.cs-theme(CS-TH-ACCENT)
+u45 = cs-text-color-at('sheet', no-scene.cs-add(no-scene.cs-add(bx, p0), bw), no-scene.cs-add(by, p0)) == no-scene.cs-theme(CS-TH-MUTED)
+u46 = cs-text-count() == 1
+u47 = bw2 == 15600
+u48 = bh == 4800
+
+; 展开：面板变高，抓杆跟着拉长，标题转 FG
+core.sht-show(r.h)
+no-scene.cs-clear()
+no-scene.cs-layout(rt.h, 0, 0, 18000, 20000)
+no-scene.cs-paint(rt.h)
+bx, by, bw2, bh = no-scene.cs-rect(r.h)
+u49 = bh == 12800
+u50 = cs-rect-color-at(bx, by, bw, bh) == no-scene.cs-theme(CS-TH-ACCENT)
+u51 = cs-text-color-at('sheet', no-scene.cs-add(no-scene.cs-add(bx, p0), bw), no-scene.cs-add(by, p0)) == no-scene.cs-theme(CS-TH-FG)
+
+; 停靠右：抓杆贴右端，标题不再给抓杆让位
+core.sht-set-side(r.h, 1)
+no-scene.cs-clear()
+no-scene.cs-layout(rt.h, 0, 0, 18000, 20000)
+no-scene.cs-paint(rt.h)
+bx, by, bw2, bh = no-scene.cs-rect(r.h)
+rbx = no-scene.cs-sub(no-scene.cs-add(bx, bw2), bw)
+u52 = cs-rect-color-at(rbx, by, bw, bh) == no-scene.cs-theme(CS-TH-ACCENT)
+u53 = cs-rect-color-at(bx, by, bw, bh) == -1
+u54 = cs-text-color-at('sheet', no-scene.cs-add(bx, p0), no-scene.cs-add(by, p0)) == no-scene.cs-theme(CS-TH-FG)
+
+; 停靠上：抓杆横在顶部
+core.sht-set-side(r.h, 2)
+no-scene.cs-clear()
+no-scene.cs-layout(rt.h, 0, 0, 18000, 20000)
+no-scene.cs-paint(rt.h)
+bx, by, bw2, bh = no-scene.cs-rect(r.h)
+u55 = cs-rect-color-at(bx, by, bw2, bw) == no-scene.cs-theme(CS-TH-ACCENT)
+u56 = cs-rect-color-at(bx, no-scene.cs-sub(no-scene.cs-add(by, bh), bw), bw2, bw) == -1
+
+; 停靠下：抓杆横在底部
+core.sht-set-side(r.h, 3)
+no-scene.cs-clear()
+no-scene.cs-layout(rt.h, 0, 0, 18000, 20000)
+no-scene.cs-paint(rt.h)
+bx, by, bw2, bh = no-scene.cs-rect(r.h)
+rby = no-scene.cs-sub(no-scene.cs-add(by, bh), bw)
+u57 = cs-rect-color-at(bx, rby, bw2, bw) == no-scene.cs-theme(CS-TH-ACCENT)
+u58 = cs-rect-color-at(bx, by, bw2, bw) == -1
+
+; 改标题：文案跟着换
+core.sht-set-side(r.h, 0)
+core.sht-set-title(r.h, 'detail panel')
+no-scene.cs-clear()
+no-scene.cs-layout(rt.h, 0, 0, 18000, 20000)
+no-scene.cs-paint(rt.h)
+u59 = cs-text-color-at('detail panel', no-scene.cs-add(no-scene.cs-add(bx, p0), bw), no-scene.cs-add(by, p0)) == no-scene.cs-theme(CS-TH-FG)
+u60 = cs-text-color-at('sheet', no-scene.cs-add(no-scene.cs-add(bx, p0), bw), no-scene.cs-add(by, p0)) == -1
+
+; 清空标题：只剩 FIELD 底 + 抓杆；空串也会发一条文本指令
+core.sht-set-title(r.h, '')
+no-scene.cs-clear()
+no-scene.cs-layout(rt.h, 0, 0, 18000, 20000)
+no-scene.cs-paint(rt.h)
+u61 = cs-rect-color-at(bx, by, bw2, bh) == no-scene.cs-theme(CS-TH-FIELD)
+u62 = cs-text-count() == 1
+
+; disabled 时渲染不变
+core.sht-set-side(r.h, 0)
+core.sht-set-title(r.h, 'sheet')
+core.sht-show(r.h)
+r.flag-set(F-DISABLED)
+core.sht-hide(r.h)
+core.sht-set-side(r.h, 3)
+core.sht-set-title(r.h, 'nope')
+no-scene.cs-clear()
+no-scene.cs-layout(rt.h, 0, 0, 18000, 20000)
+no-scene.cs-paint(rt.h)
+bx, by, bw2, bh = no-scene.cs-rect(r.h)
+u63 = core.sht-open(r.h) == 1
+u64 = core.sht-side(r.h) == 0
+u65 = cs-text-color-at('sheet', no-scene.cs-add(no-scene.cs-add(bx, p0), bw), no-scene.cs-add(by, p0)) == no-scene.cs-theme(CS-TH-FG)
+u66 = cs-text-color-at('nope', no-scene.cs-add(no-scene.cs-add(bx, p0), bw), no-scene.cs-add(by, p0)) == -1
+r.flag-clear(F-DISABLED)
+
+; ============================================================================
+; 汇总
+; ============================================================================
+ok = u1 & u2 & u3 & u4 & u5 & u6 & u7 & u8 & u9 & u10 & u11
+ok = ok & u12 & u13 & u14 & u15 & u16 & u17 & u18 & u19 & u20 & u21
+ok = ok & u22 & u23 & u24 & u25 & u26 & u27 & u28 & u29 & u30 & u31
+ok = ok & u32 & u33 & u34 & u35 & u36 & u37 & u38 & u39 & u40 & u41
+ok = ok & u42 & u43 & u44 & u45 & u46 & u47 & u48 & u49 & u50 & u51
+ok = ok & u52 & u53 & u54 & u55 & u56 & u57 & u58 & u59 & u60 & u61
+ok = ok & u62 & u63 & u64 & u65 & u66
+
+(ok == 1) -> {
+    print('ALL SHEET TESTS PASSED')
+}
+(ok == 0) -> {
+    print('SOME SHEET TESTS FAILED')
+    exit(1)
+}

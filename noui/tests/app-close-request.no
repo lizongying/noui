@@ -14,33 +14,33 @@
 
 print('=== app-close-request tests ===')
 
-ok = app-init('close-req')
-r0 = ok == 0 && app-window-count() == 1
+ok = app.app-init('close-req')
+r0 = ok == 0 && app.app-window-count() == 1
 
-w2 = app-window-create-extra('second', 320, 240)
-r1 = w2 > 0 && app-window-count() == 2
+w2 = app.app-window-create-extra('second', 320, 240)
+r1 = w2 > 0 && app.app-window-count() == 2
 
 ; 类型 25 的关窗请求：注入 -> 轮询应原样取出，来源窗 = 最后 attach 的次窗
-app-event-push(25)
-t1, x1, y1 = app-poll()
-r2 = t1 == 25 && app-event-window() == w2
+app.app-event-push(25)
+t1, x1, y1 = app.app-poll()
+r2 = t1 == 25 && app.app-event-window() == w2
 
 ; 关掉这一扇：还剩一窗，不该退出
-q1 = app-handle-close()
-r3 = q1 == 0 && app-window-count() == 1
+q1 = app.app-handle-close()
+r3 = q1 == 0 && app.app-window-count() == 1
 
 ; 最后一扇再请求关闭：应为退出
-app-event-push(25)
-t2, x2, y2 = app-poll()
+app.app-event-push(25)
+t2, x2, y2 = app.app-poll()
 r4 = t2 == 25
-q2 = app-handle-close()
-r5 = q2 == 1 && app-window-count() == 0
+q2 = app.app-handle-close()
+r5 = q2 == 1 && app.app-window-count() == 0
 
 ; 没有窗口时的迟到请求：直接按「该退出」处理，不再误关别人的窗
-q3 = app-handle-close()
+q3 = app.app-handle-close()
 r6 = q3 == 1
 
-app-shutdown()
+app.app-shutdown()
 
 all-ok = r0 && r1 && r2 && r3 && r4 && r5 && r6
 print('init={r0} extra={r1} event={r2} close-one={r3} last-event={r4} last-close={r5} late={r6}')

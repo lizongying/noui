@@ -19,25 +19,25 @@
 print('=== app-gpu tests ===')
 
 ; ---- 1) 开关与状态 ----
-r1 = app-gpu-mode() == 0
-r2 = app-gpu-active() == 0
+r1 = app.app-gpu-mode() == 0
+r2 = app.app-gpu-active() == 0
 
-app-use-gpu(1)
-r3 = app-gpu-mode() == 1
-r4 = app-gpu-active() == 0
+app.app-use-gpu(1)
+r3 = app.app-gpu-mode() == 1
+r4 = app.app-gpu-active() == 0
 
-app-use-gpu(0)
-r5 = app-gpu-mode() == 0
+app.app-use-gpu(0)
+r5 = app.app-gpu-mode() == 0
 
 ; ---- 2) 颜色通道拆解：0xRRGGBBAA，alpha 是最低字节 ----
 c = 0x2A2A38FF
-r6 = col-r(c) == 0x2A && col-g(c) == 0x2A && col-b(c) == 0x38 && col-a(c) == 0xFF
+r6 = app.col-r(c) == 0x2A && app.col-g(c) == 0x2A && app.col-b(c) == 0x38 && app.col-a(c) == 0xFF
 d = 0x11223344
-r7 = col-r(d) == 0x11 && col-g(d) == 0x22 && col-b(d) == 0x33 && col-a(d) == 0x44
+r7 = app.col-r(d) == 0x11 && app.col-g(d) == 0x22 && app.col-b(d) == 0x33 && app.col-a(d) == 0x44
 
 ; ---- 3) 真机冒烟（可选） ----
-app-use-gpu(1)
-ok = app-init('gpu-tex')
+app.app-use-gpu(1)
+ok = app.app-init('gpu-tex')
 r8 = true
 r9 = true
 r10 = true
@@ -45,8 +45,8 @@ r11 = true
 r12 = true
 r13 = true
 (ok == 0) -> {
-    app-frame()
-    r8 = app-gpu-active() == 1
+    app.app-frame()
+    r8 = app.app-gpu-active() == 1
 
     ; 字体由 app-init 打开（GPU 后端走 _noui-gpu-font-init）
     r9 = _noui-gpu-font-active() == 1
@@ -63,19 +63,19 @@ r13 = true
     r11 = t1 > 0 && t1 == t2 && t3 > 0 && t3 != t1
 
     ; 全图元绘制冒烟：圆角 / 投影 / 文字 / 图片 / 旋转翻转图片
-    cs-clear()
-    cs-emit-fill(0, 0, 56000, 42000, 0x2A2A38FF)
-    cs-emit-shadow(3000, 1700, 20000, 11000, 800, 500, 0x00000090)
-    cs-emit-round(3000, 1700, 20000, 11000, 800, 0x50C878FF)
-    cs-emit-rect(2600, 3200, 9000, 5000, 0x9AA0B4FF)
-    cs-emit-text(400, 400, 0xFFFFFFFF, 'GPU texture')
-    cs-emit-img(2600, 3000, 800, 600, iid)
-    cs-emit-img-rot(4400, 3000, 800, 600, iid, 4500, 3)
-    app-draw-scene()
+    no-scene.cs-clear()
+    no-scene.cs-emit-fill(0, 0, 56000, 42000, 0x2A2A38FF)
+    no-scene.cs-emit-shadow(3000, 1700, 20000, 11000, 800, 500, 0x00000090)
+    no-scene.cs-emit-round(3000, 1700, 20000, 11000, 800, 0x50C878FF)
+    no-scene.cs-emit-rect(2600, 3200, 9000, 5000, 0x9AA0B4FF)
+    no-scene.cs-emit-text(400, 400, 0xFFFFFFFF, 'GPU texture')
+    no-scene.cs-emit-img(2600, 3000, 800, 600, iid)
+    no-scene.cs-emit-img-rot(4400, 3000, 800, 600, iid, 4500, 3)
+    app.app-draw-scene()
     r12 = true
 
-    app-shutdown()
-    r13 = app-gpu-active() == 0
+    app.app-shutdown()
+    r13 = app.app-gpu-active() == 0
     print('gpu live smoke: textures + all prims ok')
 }
 (ok != 0) -> {
@@ -87,7 +87,7 @@ r13 = true
     _noui-gpu-draw-tex(0.0, 0.0, 1.0, 1.0, 1, 255, 255, 255, 255)
     _noui-gpu-draw-tex-rot(0.0, 0.0, 1.0, 1.0, 1, 0.0, 3)
     r12 = true
-    app-shutdown()
+    app.app-shutdown()
     print('gpu device unavailable here (dummy driver?), graceful failure ok={ok}')
 }
 

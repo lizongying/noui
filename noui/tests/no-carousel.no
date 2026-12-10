@@ -1,0 +1,282 @@
+; 阶段57：C-CAROUSEL（走马灯）无窗口断言
+; 纯逻辑：构造默认 / 幻灯片池（扁平只增 + 基址）/ 当前张读写 / 多句柄隔离 /
+;          disabled 空操作 / 测算 intrinsic / 渲染几何（FIELD 底、左右箭头、
+;          当前幻灯片文案、TRACK 分隔线、圆点行）
+; ============================================================================
+# noui/src/no-scene
+# noui/src/components/root
+
+; ============================================================================
+; 辅助：场景遍历
+; ============================================================================
+cs-rect-color-at = (x i64, y i64, w i64, ht i64) (c i64) {
+    c = -1
+    n = no-scene.cs-scene-count()
+    i = 0
+    !! {
+        (i >= n) -> { ** }
+        (c >= 0) -> { ** }
+        ((no-scene.cs-scene-kind(i) == CS-RECT) && (no-scene.cs-scene-x(i) == x) && (no-scene.cs-scene-y(i) == y) && (no-scene.cs-scene-w(i) == w) && (no-scene.cs-scene-h(i) == ht)) -> { c = no-scene.cs-scene-c(i) }
+        i = no-scene.cs-inc(i)
+    }
+    c = c
+}
+
+cs-text-color-at = (t str, x i64, y i64) (c i64) {
+    c = -1
+    n = no-scene.cs-scene-count()
+    i = 0
+    !! {
+        (i >= n) -> { ** }
+        (c >= 0) -> { ** }
+        ((no-scene.cs-scene-kind(i) == CS-TEXT) && (no-scene.cs-scene-t(i) == t) && (no-scene.cs-scene-x(i) == x) && (no-scene.cs-scene-y(i) == y)) -> { c = no-scene.cs-scene-c(i) }
+        i = no-scene.cs-inc(i)
+    }
+    c = c
+}
+
+cs-text-count = () (n i64) {
+    n = 0
+    m = no-scene.cs-scene-count()
+    i = 0
+    !! {
+        (i >= m) -> { ** }
+        (no-scene.cs-scene-kind(i) == CS-TEXT) -> { n = no-scene.cs-inc(n) }
+        i = no-scene.cs-inc(i)
+    }
+    n = n
+}
+
+cs-text-n = (t str) (n i64) {
+    n = 0
+    m = no-scene.cs-scene-count()
+    i = 0
+    !! {
+        (i >= m) -> { ** }
+        ((no-scene.cs-scene-kind(i) == CS-TEXT) && (no-scene.cs-scene-t(i) == t)) -> { n = no-scene.cs-inc(n) }
+        i = no-scene.cs-inc(i)
+    }
+    n = n
+}
+
+; ============================================================================
+; 1. 构造默认
+;    空池 / 越界读空串 / 当前张 0 / 未被 disabled
+; ============================================================================
+cr = carousel.new-carousel()
+
+t1 = core.no-kind(cr.h) == C-CAROUSEL
+t2 = core.cr-count(cr.h) == 0
+t3 = core.cr-slide(cr.h, 0) == ''
+t4 = core.cr-current(cr.h) == 0
+t5 = core.no-has(cr.h, F-DISABLED) == 0
+
+; ============================================================================
+; 2. 幻灯片池：追加 + 当前张
+;    s0 'one' / s1 'two' / s2 'three'
+; ============================================================================
+i0 = core.cr-add(cr.h, 'one')
+t6 = i0 == 0
+t7 = core.cr-count(cr.h) == 1
+t8 = core.cr-slide(cr.h, 0) == 'one'
+t9 = core.cr-current(cr.h) == 0
+
+i1 = core.cr-add(cr.h, 'two')
+t10 = i1 == 1
+i2 = core.cr-add(cr.h, 'three')
+t11 = i2 == 2
+t12 = core.cr-count(cr.h) == 3
+t13 = core.cr-slide(cr.h, 1) == 'two'
+t14 = core.cr-slide(cr.h, 2) == 'three'
+
+; 越界读：空串
+t15 = core.cr-slide(cr.h, 3) == ''
+t16 = core.cr-slide(cr.h, -1) == ''
+
+; ============================================================================
+; 3. 改写 / 当前张读写
+; ============================================================================
+core.cr-set-slide(cr.h, 0, 'ONE')
+t17 = core.cr-slide(cr.h, 0) == 'ONE'
+core.cr-set-current(cr.h, 2)
+t18 = core.cr-current(cr.h) == 2
+core.cr-select(cr.h, 1)
+t19 = core.cr-current(cr.h) == 1
+core.cr-next(cr.h)
+t20 = core.cr-current(cr.h) == 2
+core.cr-next(cr.h)
+t21 = core.cr-current(cr.h) == 0
+core.cr-prev(cr.h)
+t22 = core.cr-current(cr.h) == 2
+core.cr-prev(cr.h)
+t23 = core.cr-current(cr.h) == 1
+
+; 越界写不影响
+core.cr-set-slide(cr.h, 9, 'x')
+t24 = core.cr-slide(cr.h, 2) == 'three'
+core.cr-set-current(cr.h, 9)
+t25 = core.cr-current(cr.h) == 1
+core.cr-set-current(cr.h, -1)
+t26 = core.cr-current(cr.h) == 1
+
+; ============================================================================
+; 4. 多句柄隔离（扁平池 + 每句柄基址）
+; ============================================================================
+c2 = carousel.new-carousel()
+c3 = carousel.new-carousel()
+core.cr-add(c2.h, 'aa')
+core.cr-add(c2.h, 'bb')
+core.cr-add(c3.h, 'cc')
+core.cr-set-current(c3.h, 0)
+
+t27 = core.cr-count(c2.h) == 2
+t28 = core.cr-count(c3.h) == 1
+t29 = core.cr-slide(c2.h, 1) == 'bb'
+t30 = core.cr-slide(c3.h, 0) == 'cc'
+t31 = core.cr-current(c3.h) == 0
+
+core.cr-clear(c2.h)
+t32 = core.cr-count(c2.h) == 0
+t33 = core.cr-count(c3.h) == 1
+t34 = core.cr-slide(c3.h, 0) == 'cc'
+t35 = core.cr-current(c3.h) == 0
+core.cr-add(c2.h, 'again')
+t36 = core.cr-count(c2.h) == 1
+t37 = core.cr-slide(c2.h, 0) == 'again'
+t38 = core.cr-current(c2.h) == 0
+
+; ============================================================================
+; 5. disabled：写操作一律空操作
+; ============================================================================
+c3.flag-set(F-DISABLED)
+r1 = core.cr-add(c3.h, 'no')
+core.cr-set-slide(c3.h, 0, 'no')
+core.cr-set-current(c3.h, 0)
+core.cr-next(c3.h)
+core.cr-prev(c3.h)
+core.cr-clear(c3.h)
+t39 = r1 == -1
+t40 = core.cr-count(c3.h) == 1
+t41 = core.cr-slide(c3.h, 0) == 'cc'
+t42 = core.cr-current(c3.h) == 0
+c3.flag-clear(F-DISABLED)
+t43 = core.no-has(c3.h, F-DISABLED) == 0
+
+; ============================================================================
+; 6. 测算 intrinsic
+;    宽 = 2*CS-PAD + 2*箭头 800 + 2*间隙 800 + 最长幻灯片文案，
+;        下限 CS-MIN-LEAF-W
+;    高 = 2*CS-PAD + CS-BTN-H + CS-SEP-H + CS-LINE-H = 2400+4000+100+2400 = 8900
+;    m：3 张，文案 2400/2400/4000 → 宽 2400+1600+1600+4000 = 9600
+; ============================================================================
+m = carousel.new-carousel().h
+core.cr-add(m, 'one')
+core.cr-add(m, 'two')
+core.cr-add(m, 'three')
+m1w, m1h = no-scene.cs-measure(m)
+t44 = m1w == 9600
+t45 = m1h == 8900
+
+; 空：宽 2400+1600+1600+0 = 5600 → 夹 6400；高 8900
+e1 = carousel.new-carousel()
+m2w, m2h = no-scene.cs-measure(e1.h)
+t46 = m2w == 6400
+t47 = m2h == 8900
+
+; 单张 'x'（800）：宽 2400+1600+1600+800 = 6400
+e2 = carousel.new-carousel()
+core.cr-add(e2.h, 'x')
+m3w, m3h = no-scene.cs-measure(e2.h)
+t48 = m3w == 6400
+t49 = m3h == 8900
+
+; 长文案 'abcdefghij'（10 字 = 8000）：宽 2400+1600+1600+8000 = 13600
+e3 = carousel.new-carousel()
+core.cr-add(e3.h, 'abcdefghij')
+m4w, m4h = no-scene.cs-measure(e3.h)
+t50 = m4w == 13600
+t51 = m4h == 8900
+
+; 固定尺寸覆盖仍然生效
+core.no-set-sw(m, 20000)
+core.no-set-sh(m, 9000)
+m5w, m5h = no-scene.cs-measure(m)
+t52 = m5w == 20000
+t53 = m5h == 9000
+core.no-set-sw(m, 0)
+core.no-set-sh(m, 0)
+
+; ============================================================================
+; 7. 渲染
+;     外层 12000 → 内容宽 9600（正好等于 intrinsic）
+;     面板 (1200,1200,9600,8900) FIELD
+;     上带顶 2400、高 4000，文字垂直居中（ty = 2400+800 = 3200）
+;     左箭头 (2400,3200)（cur=0 → MUTED）、右箭头 (8800,3200) ACCENT
+;     当前文案 'ONE'（2400）居中在 (4000,2400,4000,4000) → (4800,3200) FG
+;     分隔线 (1200,6400,9600,100)
+;     圆点行顶 6500，点高 800 垂直居中 → y=7300；三点总宽 4000，起始 x=4000
+;       dot0 (4000,7300,800,800) ACCENT / dot1 (5600,7300) / dot2 (7200,7300)
+; ============================================================================
+no-scene.cs-clear()
+r = carousel.new-carousel()
+core.cr-add(r.h, 'one')
+core.cr-add(r.h, 'two')
+core.cr-add(r.h, 'three')
+core.cr-set-slide(r.h, 0, 'ONE')
+r1 = root.new-root().h
+core.no-add-child(r1, r.h)
+no-scene.cs-layout(r1, 0, 0, 12000, 20000)
+no-scene.cs-paint(r1)
+
+t54 = cs-rect-color-at(1200, 1200, 9600, 8900) == no-scene.cs-theme(CS-TH-FIELD)
+t55 = cs-text-color-at('<', 2400, 3200) == no-scene.cs-theme(CS-TH-MUTED)
+t56 = cs-text-color-at('>', 8800, 3200) == no-scene.cs-theme(CS-TH-ACCENT)
+t57 = cs-text-color-at('ONE', 4800, 3200) == no-scene.cs-theme(CS-TH-FG)
+t58 = cs-rect-color-at(1200, 6400, 9600, 100) == no-scene.cs-theme(CS-TH-TRACK)
+t59 = cs-rect-color-at(4000, 7300, 800, 800) == no-scene.cs-theme(CS-TH-ACCENT)
+t60 = cs-rect-color-at(5600, 7300, 800, 800) == no-scene.cs-theme(CS-TH-TRACK)
+t61 = cs-rect-color-at(7200, 7300, 800, 800) == no-scene.cs-theme(CS-TH-TRACK)
+t62 = cs-text-n('ONE') == 1
+t63 = cs-text-count() == 3
+
+; 翻到末张：右箭头转 MUTED、左箭头 ACCENT、文案 'three'、dot2 ACCENT
+core.cr-set-current(r.h, 2)
+no-scene.cs-clear()
+no-scene.cs-layout(r1, 0, 0, 12000, 20000)
+no-scene.cs-paint(r1)
+t64 = cs-text-color-at('<', 2400, 3200) == no-scene.cs-theme(CS-TH-ACCENT)
+t65 = cs-text-color-at('>', 8800, 3200) == no-scene.cs-theme(CS-TH-MUTED)
+t66 = cs-text-color-at('three', 4000, 3200) == no-scene.cs-theme(CS-TH-FG)
+t67 = cs-rect-color-at(4000, 7300, 800, 800) == no-scene.cs-theme(CS-TH-TRACK)
+t68 = cs-rect-color-at(7200, 7300, 800, 800) == no-scene.cs-theme(CS-TH-ACCENT)
+
+; 空池：只有底色，没有任何文本 / 圆点
+no-scene.cs-clear()
+e4 = carousel.new-carousel()
+r2 = root.new-root()
+core.no-add-child(r2.h, e4.h)
+no-scene.cs-layout(r2.h, 0, 0, 8800, 40000)
+no-scene.cs-paint(r2.h)
+t69 = cs-text-count() == 0
+t70 = cs-rect-color-at(1200, 1200, 6400, 8900) == no-scene.cs-theme(CS-TH-FIELD)
+
+; ============================================================================
+; 8. 汇总
+; ============================================================================
+ok = 1
+ok = ok & t1 & t2 & t3 & t4 & t5
+ok = ok & t6 & t7 & t8 & t9 & t10 & t11 & t12 & t13 & t14 & t15 & t16
+ok = ok & t17 & t18 & t19 & t20 & t21 & t22 & t23 & t24 & t25 & t26
+ok = ok & t27 & t28 & t29 & t30 & t31 & t32 & t33 & t34 & t35 & t36 & t37 & t38
+ok = ok & t39 & t40 & t41 & t42 & t43
+ok = ok & t44 & t45 & t46 & t47 & t48 & t49 & t50 & t51 & t52 & t53
+ok = ok & t54 & t55 & t56 & t57 & t58 & t59 & t60 & t61 & t62 & t63
+ok = ok & t64 & t65 & t66 & t67 & t68 & t69 & t70
+
+(ok == 1) -> {
+    print('ALL CAROUSEL TESTS PASSED')
+}
+(ok == 0) -> {
+    print('SOME CAROUSEL TESTS FAILED')
+    exit(1)
+}

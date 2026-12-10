@@ -1,0 +1,140 @@
+; ============================================================================
+; noui 组件 —— scroll
+;
+; 从 widgets.no 拆分：struct + new-* 构造器 + 方法式 setter/getter。
+; 引擎函数（no-* / no-*）来自 components/core.no。
+; ============================================================================
+
+# noui/src/components/core
+
+; ---------- struct ----------
+scroll {
+    h i64
+}
+
+; ---------- new-* 构造器 ----------
+new-scroll = () (out scroll) {
+    out.h = core.no-scroll()
+}
+
+; ---------- 方法式 setter / getter ----------
+; scroll
+scroll.set-key = (k i64) {
+    core.no-set-key(.h, k)
+}
+
+scroll.set-text = (s str) {
+    core.no-set-text(.h, s)
+}
+
+scroll.set-text2 = (s str) {
+    core.no-set-text2(.h, s)
+}
+
+scroll.set-color = (c i64) {
+    core.no-set-color(.h, c)
+}
+
+scroll.set-value = (v i64) {
+    core.no-set-value(.h, v)
+}
+
+scroll.set-value2 = (v i64) {
+    core.no-set-value2(.h, v)
+}
+
+scroll.set-lay = (v i64) {
+    core.no-set-lay(.h, v)
+}
+
+scroll.set-gap = (v i64) {
+    core.no-set-gap(.h, v)
+}
+
+scroll.set-pad = (v i64) {
+    core.no-set-pad(.h, v)
+}
+
+scroll.set-sw = (v i64) {
+    core.no-set-sw(.h, v)
+}
+
+scroll.set-sh = (v i64) {
+    core.no-set-sh(.h, v)
+}
+
+scroll.set-align = (v i64) {
+    core.no-set-align(.h, v)
+}
+
+scroll.set-var = (v i64) {
+    core.no-set-var(.h, v)
+}
+
+scroll.set-anchor = (k i64) {
+    core.no-set-anchor(.h, k)
+}
+
+scroll.set-scroll-max = (v i64) {
+    core.no-set-scroll-max(.h, v)
+}
+
+scroll.set-scroll-content = (v i64) {
+    core.no-set-scroll-content(.h, v)
+}
+
+scroll.set-scroll-start = (v i64) {
+    core.no-set-scroll-start(.h, v)
+}
+
+scroll.set-bounds = (x i64, y i64, w i64, ht i64) {
+    core.no-set-bounds(.h, x, y, w, ht)
+}
+
+scroll.flag-set = (bit i64) {
+    core.no-flag-set(.h, bit)
+}
+
+scroll.flag-clear = (bit i64) {
+    core.no-flag-clear(.h, bit)
+}
+
+scroll.drop-zone = (on i64) {
+    core.no-drop-zone(.h, on)
+}
+
+scroll.kind = () (k i64) {
+    k = core.no-kind(.h)
+}
+
+scroll.text = () (s str) {
+    s = core.no-text(.h)
+}
+
+scroll.text2 = () (s str) {
+    s = core.no-text2(.h)
+}
+
+scroll.color = () (c i64) {
+    c = core.no-color(.h)
+}
+
+scroll.value = () (v i64) {
+    v = core.no-value(.h)
+}
+
+scroll.value2 = () (v i64) {
+    v = core.no-value2(.h)
+}
+
+scroll.child-count = () (n i64) {
+    n = core.no-children(.h)
+}
+
+scroll.is-drop = () (yes bool) {
+    yes = core.no-is-drop(.h)
+}
+
+scroll.valid = () (ok bool) {
+    ok = core.no-valid(.h)
+}

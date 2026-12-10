@@ -31,7 +31,7 @@ no add noui:v0.1.10@github.com/lizongying/noui
 # noui/src/components
 # noui/src/dv
 
-btn = cmp-button('Hello noui')
+btn = no-button('Hello noui')
 ```
 
 ## 目录结构

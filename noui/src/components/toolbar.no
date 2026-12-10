@@ -1,0 +1,140 @@
+; ============================================================================
+; noui 组件 —— toolbar
+;
+; 从 widgets.no 拆分：struct + new-* 构造器 + 方法式 setter/getter。
+; 引擎函数（no-* / no-*）来自 components/core.no。
+; ============================================================================
+
+# noui/src/components/core
+
+; ---------- struct ----------
+toolbar {
+    h i64
+}
+
+; ---------- new-* 构造器 ----------
+new-toolbar = () (out toolbar) {
+    out.h = core.no-toolbar()
+}
+
+; ---------- 方法式 setter / getter ----------
+; toolbar
+toolbar.set-key = (k i64) {
+    core.no-set-key(.h, k)
+}
+
+toolbar.set-text = (s str) {
+    core.no-set-text(.h, s)
+}
+
+toolbar.set-text2 = (s str) {
+    core.no-set-text2(.h, s)
+}
+
+toolbar.set-color = (c i64) {
+    core.no-set-color(.h, c)
+}
+
+toolbar.set-value = (v i64) {
+    core.no-set-value(.h, v)
+}
+
+toolbar.set-value2 = (v i64) {
+    core.no-set-value2(.h, v)
+}
+
+toolbar.set-lay = (v i64) {
+    core.no-set-lay(.h, v)
+}
+
+toolbar.set-gap = (v i64) {
+    core.no-set-gap(.h, v)
+}
+
+toolbar.set-pad = (v i64) {
+    core.no-set-pad(.h, v)
+}
+
+toolbar.set-sw = (v i64) {
+    core.no-set-sw(.h, v)
+}
+
+toolbar.set-sh = (v i64) {
+    core.no-set-sh(.h, v)
+}
+
+toolbar.set-align = (v i64) {
+    core.no-set-align(.h, v)
+}
+
+toolbar.set-var = (v i64) {
+    core.no-set-var(.h, v)
+}
+
+toolbar.set-anchor = (k i64) {
+    core.no-set-anchor(.h, k)
+}
+
+toolbar.set-scroll-max = (v i64) {
+    core.no-set-scroll-max(.h, v)
+}
+
+toolbar.set-scroll-content = (v i64) {
+    core.no-set-scroll-content(.h, v)
+}
+
+toolbar.set-scroll-start = (v i64) {
+    core.no-set-scroll-start(.h, v)
+}
+
+toolbar.set-bounds = (x i64, y i64, w i64, ht i64) {
+    core.no-set-bounds(.h, x, y, w, ht)
+}
+
+toolbar.flag-set = (bit i64) {
+    core.no-flag-set(.h, bit)
+}
+
+toolbar.flag-clear = (bit i64) {
+    core.no-flag-clear(.h, bit)
+}
+
+toolbar.drop-zone = (on i64) {
+    core.no-drop-zone(.h, on)
+}
+
+toolbar.kind = () (k i64) {
+    k = core.no-kind(.h)
+}
+
+toolbar.text = () (s str) {
+    s = core.no-text(.h)
+}
+
+toolbar.text2 = () (s str) {
+    s = core.no-text2(.h)
+}
+
+toolbar.color = () (c i64) {
+    c = core.no-color(.h)
+}
+
+toolbar.value = () (v i64) {
+    v = core.no-value(.h)
+}
+
+toolbar.value2 = () (v i64) {
+    v = core.no-value2(.h)
+}
+
+toolbar.child-count = () (n i64) {
+    n = core.no-children(.h)
+}
+
+toolbar.is-drop = () (yes bool) {
+    yes = core.no-is-drop(.h)
+}
+
+toolbar.valid = () (ok bool) {
+    ok = core.no-valid(.h)
+}

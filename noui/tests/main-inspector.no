@@ -1,7 +1,7 @@
 ; ============================================================================
 ; noui 窗口 demo：对象检查器（阶段 61）—— C-INSPECTOR
 ;
-; 流水线：app-init -> cmp-inspector -> in-set-target / in-add / in-set-label /
+; 流水线：app-init -> no-inspector -> in-set-target / in-add / in-set-label /
 ;          in-set-value / in-clear 写入
 ;   -> cs-layout / cs-paint（走 cs-measure 的 C-INSPECTOR 分支 +
 ;      cs-paint-inspector）：FIELD 底 + 目标行「ACCENT 标记条 + FG 目标名」+
@@ -57,60 +57,60 @@ ins-cand-val = (i i64) (s str) {
 
 ; ---- 重建默认（收尾自检也用它）----
 ins-build-default = (h i64) () {
-    in-set-target(h, 'widget')
-    in-clear(h)
-    in-add(h, 'name', 'alpha')
-    in-add(h, 'kind', 'button')
-    in-add(h, 'size', '120x40')
+    core.in-set-target(h, 'widget')
+    core.in-clear(h)
+    core.in-add(h, 'name', 'alpha')
+    core.in-add(h, 'kind', 'button')
+    core.in-add(h, 'size', '120x40')
 }
 
 ; ---- 场景文本查找（收尾自检用）----
 find-text = (t str, x i64, y i64) (yes i64) {
     yes = 0
-    n = cs-scene-count()
+    n = no-scene.cs-scene-count()
     i = 0
     !! {
         (i >= n) -> { ** }
-        ((cs-scene-kind(i) == CS-TEXT) && (cs-scene-t(i) == t) && (cs-scene-x(i) == x) && (cs-scene-y(i) == y)) -> { yes = 1 }
-        i = cs-inc(i)
+        ((no-scene.cs-scene-kind(i) == CS-TEXT) && (no-scene.cs-scene-t(i) == t) && (no-scene.cs-scene-x(i) == x) && (no-scene.cs-scene-y(i) == y)) -> { yes = 1 }
+        i = no-scene.cs-inc(i)
     }
     yes = yes
 }
 
 find-text-color = (t str, x i64, y i64) (c i64) {
     c = -1
-    n = cs-scene-count()
+    n = no-scene.cs-scene-count()
     i = 0
     !! {
         (i >= n) -> { ** }
         (c >= 0) -> { ** }
-        ((cs-scene-kind(i) == CS-TEXT) && (cs-scene-t(i) == t) && (cs-scene-x(i) == x) && (cs-scene-y(i) == y)) -> { c = cs-scene-c(i) }
-        i = cs-inc(i)
+        ((no-scene.cs-scene-kind(i) == CS-TEXT) && (no-scene.cs-scene-t(i) == t) && (no-scene.cs-scene-x(i) == x) && (no-scene.cs-scene-y(i) == y)) -> { c = no-scene.cs-scene-c(i) }
+        i = no-scene.cs-inc(i)
     }
     c = c
 }
 
 find-rect-color = (x i64, y i64, w i64, ht i64) (c i64) {
     c = -1
-    n = cs-scene-count()
+    n = no-scene.cs-scene-count()
     i = 0
     !! {
         (i >= n) -> { ** }
         (c >= 0) -> { ** }
-        ((cs-scene-kind(i) == CS-RECT) && (cs-scene-x(i) == x) && (cs-scene-y(i) == y) && (cs-scene-w(i) == w) && (cs-scene-h(i) == ht)) -> { c = cs-scene-c(i) }
-        i = cs-inc(i)
+        ((no-scene.cs-scene-kind(i) == CS-RECT) && (no-scene.cs-scene-x(i) == x) && (no-scene.cs-scene-y(i) == y) && (no-scene.cs-scene-w(i) == w) && (no-scene.cs-scene-h(i) == ht)) -> { c = no-scene.cs-scene-c(i) }
+        i = no-scene.cs-inc(i)
     }
     c = c
 }
 
 cs-text-count = () (n i64) {
     n = 0
-    m = cs-scene-count()
+    m = no-scene.cs-scene-count()
     i = 0
     !! {
         (i >= m) -> { ** }
-        (cs-scene-kind(i) == CS-TEXT) -> { n = cs-inc(n) }
-        i = cs-inc(i)
+        (no-scene.cs-scene-kind(i) == CS-TEXT) -> { n = no-scene.cs-inc(n) }
+        i = no-scene.cs-inc(i)
     }
     n = n
 }
@@ -118,35 +118,35 @@ cs-text-count = () (n i64) {
 ; ============================================================================
 ; 初始化
 ; ============================================================================
-ok = app-init('noui inspector')
+ok = app.app-init('noui inspector')
 (ok == 0) -> {
 
-root = app-root()
+root = app.app-root()
 
-title = cmp-label('noui 阶段61: inspector')
-hint = cmp-label('a=add-field t=target e=erase r=rebuild d=disable q quit')
-stat = cmp-label('')
-stat2 = cmp-label('')
+title = label.new-label('noui 阶段61: inspector')
+hint = label.new-label('a=add-field t=target e=erase r=rebuild d=disable q quit')
+stat = label.new-label('')
+stat2 = label.new-label('')
 
-ins = cmp-inspector()
-ins-build-default(ins)
+ins = inspector.new-inspector()
+ins-build-default(ins.h)
 
-cmp-add-child(root, title)
-cmp-add-child(root, ins)
-cmp-add-child(root, stat)
-cmp-add-child(root, stat2)
-cmp-add-child(root, hint)
+core.no-add-child(root, title.h)
+core.no-add-child(root, ins.h)
+core.no-add-child(root, stat.h)
+core.no-add-child(root, stat2.h)
+core.no-add-child(root, hint.h)
 
 ; ============================================================================
 ; 主循环
 ; ============================================================================
 !! {
-    t, mx, my = app-poll()
+    t, mx, my = app.app-poll()
 
-    (t == 3) -> { app-hover(root, fx(mx), fx(my)) }
+    (t == 3) -> { app.app-hover(root, app.fx(mx), app.fx(my)) }
 
     ; ---- 左键：检查器是展示件，只计数 ----
-    (t == 2) -> { rt-clicks = cs-inc(rt-clicks) }
+    (t == 2) -> { rt-clicks = no-scene.cs-inc(rt-clicks) }
 
     ; ---- 键盘 ----
     (t == 4) -> {
@@ -157,52 +157,52 @@ cmp-add-child(root, hint)
 
         ; a：追加一个字段
         (k == 97) -> {
-            n = in-count(ins)
-            j = ct-rem(n, 7)
-            in-add(ins, ins-cand-lab(j), ins-cand-val(j))
+            n = core.in-count(ins.h)
+            j = core.ct-rem(n, 7)
+            core.in-add(ins.h, ins-cand-lab(j), ins-cand-val(j))
         }
         ; t：换目标名
         (k == 116) -> {
-            n = in-count(ins)
-            in-set-target(ins, ins-cand-target(ct-rem(n, 7)))
+            n = core.in-count(ins.h)
+            core.in-set-target(ins.h, ins-cand-target(core.ct-rem(n, 7)))
         }
         ; e：清空字段
-        (k == 101) -> { in-clear(ins) }
+        (k == 101) -> { core.in-clear(ins.h) }
         ; r：重建默认
-        (k == 114) -> { ins-build-default(ins) }
+        (k == 114) -> { ins-build-default(ins.h) }
         ; d：切换 disabled（写操作应变空操作）
         (k == 100) -> {
-            v = cmp-has(ins, F-DISABLED)
-            (v != 0) -> { cmp-flag-clear(ins, F-DISABLED) }
-            (v == 0) -> { cmp-flag-set(ins, F-DISABLED) }
+            v = core.no-has(ins.h, F-DISABLED)
+            (v != 0) -> { ins.flag-clear(F-DISABLED) }
+            (v == 0) -> { ins.flag-set(F-DISABLED) }
         }
-        rt-keys = cs-inc(rt-keys)
+        rt-keys = no-scene.cs-inc(rt-keys)
     }
 
-    (app-quit()) -> { ** }
-    (app-should-quit()) -> { ** }
+    (app.app-quit()) -> { ** }
+    (app.app-should-quit()) -> { ** }
 
     ; ---- 状态 -> 标签 ----
-    cn = in-count(ins)
-    tg = in-target(ins)
-    dis = cmp-has(ins, F-DISABLED)
-    cmp-set-text(stat, 'target={tg} fields={cn} disabled={dis}')
+    cn = core.in-count(ins.h)
+    tg = core.in-target(ins.h)
+    dis = core.no-has(ins.h, F-DISABLED)
+    stat.set-text('target={tg} fields={cn} disabled={dis}')
     (cn > 0) -> {
-        li = cs-sub(cn, 1)
-        cmp-set-text(stat2, 'last={in-label(ins, li)}={in-value(ins, li)}')
+        li = no-scene.cs-sub(cn, 1)
+        stat2.set-text('last={core.in-label(ins, li)}={core.in-value(ins, li)}')
     }
-    (cn <= 0) -> { cmp-set-text(stat2, 'no fields') }
+    (cn <= 0) -> { stat2.set-text('no fields') }
 
     ; ---- 布局 -> 摊平 -> 上屏 ----
-    cs-layout(root, 0, 0, app-win-wf(), app-win-hf())
-    cs-clear()
-    cs-paint(root)
-    sc = cs-scene-count()
+    no-scene.cs-layout(root, 0, 0, app.app-win-wf(), app.app-win-hf())
+    no-scene.cs-clear()
+    no-scene.cs-paint(root)
+    sc = no-scene.cs-scene-count()
 
-    app-frame()
-    app-delay(16)
+    app.app-frame()
+    app.app-delay(16)
 
-    rt-frames = cs-inc(rt-frames)
+    rt-frames = no-scene.cs-inc(rt-frames)
     (RT-MAX-FRAMES > 0) -> {
         (rt-frames >= RT-MAX-FRAMES) -> { ** }
     }
@@ -215,12 +215,12 @@ cmp-add-child(root, hint)
 ;   分隔线 i = 字段行 i 顶 + 2400 / 标签列宽 = 最长标签 = 3200（默认三条）
 ;   文字垂直居中：行高 == CS-LINE-H，文字 y = 行顶
 ; ============================================================================
-cmp-flag-clear(ins, F-DISABLED)
-ins-build-default(ins)
+ins.flag-clear(F-DISABLED)
+ins-build-default(ins.h)
 
-cs-layout(root, 0, 0, app-win-wf(), app-win-hf())
-cs-clear()
-cs-paint(root)
+no-scene.cs-layout(root, 0, 0, app.app-win-wf(), app.app-win-hf())
+no-scene.cs-clear()
+no-scene.cs-paint(root)
 
 p0 = 1200
 mw0 = 800
@@ -230,63 +230,63 @@ sep0 = 100
 rowstep = 2500
 labw = 3200
 
-bx, by, bw, bh = cs-rect(ins)
-mx0 = cs-add(bx, p0)
-cx0 = cs-add(cs-add(cs-add(bx, p0), mw0), gg0)
-vx0 = cs-add(cx0, cs-add(labw, gg0))
-ty0 = cs-add(by, p0)
-ry0 = cs-add(ty0, lh0)
-ry1 = cs-add(ry0, rowstep)
-ry2 = cs-add(ry1, rowstep)
-sy0 = cs-add(ry0, lh0)
-sy1 = cs-add(ry1, lh0)
+bx, by, bw, bh = no-scene.cs-rect(ins.h)
+mx0 = no-scene.cs-add(bx, p0)
+cx0 = no-scene.cs-add(no-scene.cs-add(no-scene.cs-add(bx, p0), mw0), gg0)
+vx0 = no-scene.cs-add(cx0, no-scene.cs-add(labw, gg0))
+ty0 = no-scene.cs-add(by, p0)
+ry0 = no-scene.cs-add(ty0, lh0)
+ry1 = no-scene.cs-add(ry0, rowstep)
+ry2 = no-scene.cs-add(ry1, rowstep)
+sy0 = no-scene.cs-add(ry0, lh0)
+sy1 = no-scene.cs-add(ry1, lh0)
 
-c1 = in-count(ins) == 3
-c2 = in-target(ins) == 'widget'
-c3 = in-label(ins, 0) == 'name'
-c4 = in-value(ins, 0) == 'alpha'
-c5 = find-rect-color(bx, by, bw, bh) == cs-theme(CS-TH-FIELD)
-c6 = find-rect-color(mx0, ty0, mw0, lh0) == cs-theme(CS-TH-ACCENT)
+c1 = core.in-count(ins.h) == 3
+c2 = core.in-target(ins.h) == 'widget'
+c3 = core.in-label(ins.h, 0) == 'name'
+c4 = core.in-value(ins.h, 0) == 'alpha'
+c5 = find-rect-color(bx, by, bw, bh) == no-scene.cs-theme(CS-TH-FIELD)
+c6 = find-rect-color(mx0, ty0, mw0, lh0) == no-scene.cs-theme(CS-TH-ACCENT)
 c7 = find-text('widget', cx0, ty0) == 1
-c8 = find-text-color('widget', cx0, ty0) == cs-theme(CS-TH-FG)
+c8 = find-text-color('widget', cx0, ty0) == no-scene.cs-theme(CS-TH-FG)
 c9 = find-text('name', cx0, ry0) == 1
-c10 = find-text-color('name', cx0, ry0) == cs-theme(CS-TH-MUTED)
+c10 = find-text-color('name', cx0, ry0) == no-scene.cs-theme(CS-TH-MUTED)
 c11 = find-text('alpha', vx0, ry0) == 1
-c12 = find-text-color('alpha', vx0, ry0) == cs-theme(CS-TH-FG)
-c13 = find-rect-color(bx, sy0, bw, sep0) == cs-theme(CS-TH-TRACK)
+c12 = find-text-color('alpha', vx0, ry0) == no-scene.cs-theme(CS-TH-FG)
+c13 = find-rect-color(bx, sy0, bw, sep0) == no-scene.cs-theme(CS-TH-TRACK)
 c14 = find-text('kind', cx0, ry1) == 1
-c15 = find-text-color('kind', cx0, ry1) == cs-theme(CS-TH-MUTED)
+c15 = find-text-color('kind', cx0, ry1) == no-scene.cs-theme(CS-TH-MUTED)
 c16 = find-text('button', vx0, ry1) == 1
-c17 = find-text-color('button', vx0, ry1) == cs-theme(CS-TH-FG)
-c18 = find-rect-color(bx, sy1, bw, sep0) == cs-theme(CS-TH-TRACK)
+c17 = find-text-color('button', vx0, ry1) == no-scene.cs-theme(CS-TH-FG)
+c18 = find-rect-color(bx, sy1, bw, sep0) == no-scene.cs-theme(CS-TH-TRACK)
 c19 = find-text('size', cx0, ry2) == 1
-c20 = find-text-color('size', cx0, ry2) == cs-theme(CS-TH-MUTED)
+c20 = find-text-color('size', cx0, ry2) == no-scene.cs-theme(CS-TH-MUTED)
 c21 = find-text('120x40', vx0, ry2) == 1
-c22 = find-text-color('120x40', vx0, ry2) == cs-theme(CS-TH-FG)
+c22 = find-text-color('120x40', vx0, ry2) == no-scene.cs-theme(CS-TH-FG)
 ; 场景里还有 title / hint / stat / stat2 四条标签文本，所以总数要算上
 c23 = cs-text-count() == 11
 
 ; 换目标名：目标行文本跟着换
-in-set-target(ins, 'abcdefghij')
-cs-clear()
-cs-layout(root, 0, 0, app-win-wf(), app-win-hf())
-cs-paint(root)
+core.in-set-target(ins.h, 'abcdefghij')
+no-scene.cs-clear()
+no-scene.cs-layout(root, 0, 0, app.app-win-wf(), app.app-win-hf())
+no-scene.cs-paint(root)
 c24 = find-text('abcdefghij', cx0, ty0) == 1
-c25 = find-text-color('abcdefghij', cx0, ty0) == cs-theme(CS-TH-FG)
+c25 = find-text-color('abcdefghij', cx0, ty0) == no-scene.cs-theme(CS-TH-FG)
 
 ; 清空字段：只剩目标行一条文本，标记条仍在
-in-clear(ins)
-cs-clear()
-cs-layout(root, 0, 0, app-win-wf(), app-win-hf())
-cs-paint(root)
+core.in-clear(ins.h)
+no-scene.cs-clear()
+no-scene.cs-layout(root, 0, 0, app.app-win-wf(), app.app-win-hf())
+no-scene.cs-paint(root)
 c26 = cs-text-count() == 5
-c27 = find-rect-color(mx0, ty0, mw0, lh0) == cs-theme(CS-TH-ACCENT)
+c27 = find-rect-color(mx0, ty0, mw0, lh0) == no-scene.cs-theme(CS-TH-ACCENT)
 
 fr = rt-frames
 kk = rt-keys
 ck = rt-clicks
-tg2 = in-target(ins)
-nf = in-count(ins)
+tg2 = core.in-target(ins.h)
+nf = core.in-count(ins.h)
 print('bye frames={fr} keys={kk} clicks={ck} target={tg2} fields={nf} w={bw} h={bh}')
 (c1 && c2 && c3 && c4 && c5 && c6 && c7 && c8 && c9 && c10 && c11 && c12 && c13 && c14 && c15 && c16 && c17 && c18 && c19 && c20 && c21 && c22 && c23 && c24 && c25 && c26 && c27) -> {
     print('inspector render OK')
@@ -297,6 +297,6 @@ print('bye frames={fr} keys={kk} clicks={ck} target={tg2} fields={nf} w={bw} h={
 (sc > 0) -> { print('scene OK') }
 (sc <= 0) -> { print('FAIL: empty scene') }
 
-app-shutdown()
+app.app-shutdown()
 }
 (ok != 0) -> { print('app-init failed: {ok}') }

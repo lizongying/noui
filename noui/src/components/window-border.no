@@ -1,0 +1,140 @@
+; ============================================================================
+; noui 组件 —— window-border
+;
+; 从 widgets.no 拆分：struct + new-* 构造器 + 方法式 setter/getter。
+; 引擎函数（no-* / no-*）来自 components/core.no。
+; ============================================================================
+
+# noui/src/components/core
+
+; ---------- struct ----------
+window-border {
+    h i64
+}
+
+; ---------- new-* 构造器 ----------
+new-window-border = () (out window-border) {
+    out.h = core.no-window-border()
+}
+
+; ---------- 方法式 setter / getter ----------
+; window-border
+window-border.set-key = (k i64) {
+    core.no-set-key(.h, k)
+}
+
+window-border.set-text = (s str) {
+    core.no-set-text(.h, s)
+}
+
+window-border.set-text2 = (s str) {
+    core.no-set-text2(.h, s)
+}
+
+window-border.set-color = (c i64) {
+    core.no-set-color(.h, c)
+}
+
+window-border.set-value = (v i64) {
+    core.no-set-value(.h, v)
+}
+
+window-border.set-value2 = (v i64) {
+    core.no-set-value2(.h, v)
+}
+
+window-border.set-lay = (v i64) {
+    core.no-set-lay(.h, v)
+}
+
+window-border.set-gap = (v i64) {
+    core.no-set-gap(.h, v)
+}
+
+window-border.set-pad = (v i64) {
+    core.no-set-pad(.h, v)
+}
+
+window-border.set-sw = (v i64) {
+    core.no-set-sw(.h, v)
+}
+
+window-border.set-sh = (v i64) {
+    core.no-set-sh(.h, v)
+}
+
+window-border.set-align = (v i64) {
+    core.no-set-align(.h, v)
+}
+
+window-border.set-var = (v i64) {
+    core.no-set-var(.h, v)
+}
+
+window-border.set-anchor = (k i64) {
+    core.no-set-anchor(.h, k)
+}
+
+window-border.set-scroll-max = (v i64) {
+    core.no-set-scroll-max(.h, v)
+}
+
+window-border.set-scroll-content = (v i64) {
+    core.no-set-scroll-content(.h, v)
+}
+
+window-border.set-scroll-start = (v i64) {
+    core.no-set-scroll-start(.h, v)
+}
+
+window-border.set-bounds = (x i64, y i64, w i64, ht i64) {
+    core.no-set-bounds(.h, x, y, w, ht)
+}
+
+window-border.flag-set = (bit i64) {
+    core.no-flag-set(.h, bit)
+}
+
+window-border.flag-clear = (bit i64) {
+    core.no-flag-clear(.h, bit)
+}
+
+window-border.drop-zone = (on i64) {
+    core.no-drop-zone(.h, on)
+}
+
+window-border.kind = () (k i64) {
+    k = core.no-kind(.h)
+}
+
+window-border.text = () (s str) {
+    s = core.no-text(.h)
+}
+
+window-border.text2 = () (s str) {
+    s = core.no-text2(.h)
+}
+
+window-border.color = () (c i64) {
+    c = core.no-color(.h)
+}
+
+window-border.value = () (v i64) {
+    v = core.no-value(.h)
+}
+
+window-border.value2 = () (v i64) {
+    v = core.no-value2(.h)
+}
+
+window-border.child-count = () (n i64) {
+    n = core.no-children(.h)
+}
+
+window-border.is-drop = () (yes bool) {
+    yes = core.no-is-drop(.h)
+}
+
+window-border.valid = () (ok bool) {
+    ok = core.no-valid(.h)
+}

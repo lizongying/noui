@@ -1,0 +1,140 @@
+; ============================================================================
+; noui 组件 —— link
+;
+; 从 widgets.no 拆分：struct + new-* 构造器 + 方法式 setter/getter。
+; 引擎函数（no-* / no-*）来自 components/core.no。
+; ============================================================================
+
+# noui/src/components/core
+
+; ---------- struct ----------
+link {
+    h i64
+}
+
+; ---------- new-* 构造器 ----------
+new-link = (text str) (out link) {
+    out.h = core.no-link(text)
+}
+
+; ---------- 方法式 setter / getter ----------
+; link
+link.set-key = (k i64) {
+    core.no-set-key(.h, k)
+}
+
+link.set-text = (s str) {
+    core.no-set-text(.h, s)
+}
+
+link.set-text2 = (s str) {
+    core.no-set-text2(.h, s)
+}
+
+link.set-color = (c i64) {
+    core.no-set-color(.h, c)
+}
+
+link.set-value = (v i64) {
+    core.no-set-value(.h, v)
+}
+
+link.set-value2 = (v i64) {
+    core.no-set-value2(.h, v)
+}
+
+link.set-lay = (v i64) {
+    core.no-set-lay(.h, v)
+}
+
+link.set-gap = (v i64) {
+    core.no-set-gap(.h, v)
+}
+
+link.set-pad = (v i64) {
+    core.no-set-pad(.h, v)
+}
+
+link.set-sw = (v i64) {
+    core.no-set-sw(.h, v)
+}
+
+link.set-sh = (v i64) {
+    core.no-set-sh(.h, v)
+}
+
+link.set-align = (v i64) {
+    core.no-set-align(.h, v)
+}
+
+link.set-var = (v i64) {
+    core.no-set-var(.h, v)
+}
+
+link.set-anchor = (k i64) {
+    core.no-set-anchor(.h, k)
+}
+
+link.set-scroll-max = (v i64) {
+    core.no-set-scroll-max(.h, v)
+}
+
+link.set-scroll-content = (v i64) {
+    core.no-set-scroll-content(.h, v)
+}
+
+link.set-scroll-start = (v i64) {
+    core.no-set-scroll-start(.h, v)
+}
+
+link.set-bounds = (x i64, y i64, w i64, ht i64) {
+    core.no-set-bounds(.h, x, y, w, ht)
+}
+
+link.flag-set = (bit i64) {
+    core.no-flag-set(.h, bit)
+}
+
+link.flag-clear = (bit i64) {
+    core.no-flag-clear(.h, bit)
+}
+
+link.drop-zone = (on i64) {
+    core.no-drop-zone(.h, on)
+}
+
+link.kind = () (k i64) {
+    k = core.no-kind(.h)
+}
+
+link.text = () (s str) {
+    s = core.no-text(.h)
+}
+
+link.text2 = () (s str) {
+    s = core.no-text2(.h)
+}
+
+link.color = () (c i64) {
+    c = core.no-color(.h)
+}
+
+link.value = () (v i64) {
+    v = core.no-value(.h)
+}
+
+link.value2 = () (v i64) {
+    v = core.no-value2(.h)
+}
+
+link.child-count = () (n i64) {
+    n = core.no-children(.h)
+}
+
+link.is-drop = () (yes bool) {
+    yes = core.no-is-drop(.h)
+}
+
+link.valid = () (ok bool) {
+    ok = core.no-valid(.h)
+}

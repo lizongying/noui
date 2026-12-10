@@ -17,17 +17,16 @@
 # noui/src/dv-app
 
 dv-app-view = () (page i64) {
-    p = dv-form(1, -1)
-    b = dv-node(C-BUTTON, 7, 'go', '', 0, 0, 0, dv-on(), p)
-    dv-act(b, DV-A-TOGGLE, 3)
-    dv-lay(b, dv-lay-grow(), 0, 0)
+    p = dv.dv-form(1, -1)
+    b = dv.dv-node(C-BUTTON, 7, 'go', '', 0, 0, 0, dv.dv-on(), p)
+    dv.dv-act(b, DV-A-TOGGLE, 3)
+    dv.dv-lay(b, dv.dv-lay-grow(), 0, 0)
     page = p
 }
 dv-app-reduce = (S []i64, k i64) (nw i64) {
-    nw = dv-apply(S, k)
+    nw = dv.dv-apply(S, k)
 }
 dv-app-click = (S []i64, k i64, act i64, pay i64, nw i64) () {
-    _ = nw
 }
 
 B256 = 256
@@ -40,41 +39,41 @@ ZERO = 0
 print('=== dva-touch tests ===')
 
 ; ---- 1) aux 分流（纯函数，不碰平台）----
-r1 = app-is-contact(13) == 1 && app-is-contact(14) == 1 &&
-     app-is-contact(15) == 1 && app-is-contact(16) == 1 &&
-     app-is-contact(17) == 1 && app-is-contact(18) == 1 &&
-     app-is-contact(23) == 1
-r2 = app-is-contact(2) == 0 && app-is-contact(5) == 0 &&
-     app-is-contact(7) == 0 && app-is-contact(19) == 0
-r3 = app-is-mods(2) == 1 && app-is-mods(6) == 1 &&
-     app-is-mods(10) == 1 && app-is-mods(4) == 1 && app-is-mods(12) == 1
-r4 = app-is-mods(5) == 0 && app-is-mods(13) == 0 && app-is-mods(24) == 0
-r5 = dva-touch() == 0
+r1 = app.app-is-contact(13) == 1 && app.app-is-contact(14) == 1 &&
+     app.app-is-contact(15) == 1 && app.app-is-contact(16) == 1 &&
+     app.app-is-contact(17) == 1 && app.app-is-contact(18) == 1 &&
+     app.app-is-contact(23) == 1
+r2 = app.app-is-contact(2) == 0 && app.app-is-contact(5) == 0 &&
+     app.app-is-contact(7) == 0 && app.app-is-contact(19) == 0
+r3 = app.app-is-mods(2) == 1 && app.app-is-mods(6) == 1 &&
+     app.app-is-mods(10) == 1 && app.app-is-mods(4) == 1 && app.app-is-mods(12) == 1
+r4 = app.app-is-mods(5) == 0 && app.app-is-mods(13) == 0 && app.app-is-mods(24) == 0
+r5 = dv-app.dva-touch() == 0
 
 ; ---- 2) 手指按下：注入 -> 主循环命中 -> 归约 + 置接触标记 ----
 ; 第 1 帧还没有组件树（poll 在建视图之前），所以用一条无害的移动事件占位，
 ; 真正的按下在第 2 帧才被消费。
 S1 []i64 = [0, 0, 0, 0]
-c0 = dva-clicks()
-app-event-push(15 + 280 * B256 + 210 * B32 + 200 * B56)   ; finger motion（占位）
-app-event-push(13 + 280 * B256 + 210 * B32 + 200 * B56)   ; finger down
-dva-run(S1, 'touch-finger', 4)
+c0 = dv-app.dva-clicks()
+app.app-event-push(15 + 280 * B256 + 210 * B32 + 200 * B56)   ; finger motion（占位）
+app.app-event-push(13 + 280 * B256 + 210 * B32 + 200 * B56)   ; finger down
+dv-app.dva-run(S1, 'touch-finger', 4)
 r6 = S1[3] == ONE
-r7 = dva-clicks() == c0 + 1
-r8 = dva-touch() == 1
+r7 = dv-app.dva-clicks() == c0 + 1
+r8 = dv-app.dva-touch() == 1
 
 ; ---- 3) 压感笔：按下命中 -> 笔移动 -> 笔轴 -> 抬起清零 ----
 S2 []i64 = [0, 0, 0, 0]
-c1 = dva-clicks()
-app-event-push(15 + 280 * B256 + 210 * B32 + 255 * B56)   ; finger motion（占位）
-app-event-push(16 + 280 * B256 + 210 * B32 + 255 * B56)   ; pen down
-app-event-push(18 + 260 * B256 + 200 * B32 + 180 * B56)   ; pen motion
-app-event-push(23 + 260 * B256 + 200 * B32 + 90 * B56)    ; pen axis
-app-event-push(17 + 260 * B256 + 200 * B32)               ; pen up
-dva-run(S2, 'touch-pen', 7)
+c1 = dv-app.dva-clicks()
+app.app-event-push(15 + 280 * B256 + 210 * B32 + 255 * B56)   ; finger motion（占位）
+app.app-event-push(16 + 280 * B256 + 210 * B32 + 255 * B56)   ; pen down
+app.app-event-push(18 + 260 * B256 + 200 * B32 + 180 * B56)   ; pen motion
+app.app-event-push(23 + 260 * B256 + 200 * B32 + 90 * B56)    ; pen axis
+app.app-event-push(17 + 260 * B256 + 200 * B32)               ; pen up
+dv-app.dva-run(S2, 'touch-pen', 7)
 r9 = S2[3] == ONE
-r10 = dva-clicks() == c1 + 1
-r11 = dva-touch() == 0
+r10 = dv-app.dva-clicks() == c1 + 1
+r11 = dv-app.dva-touch() == 0
 
 all-ok = r1 && r2 && r3 && r4 && r5 && r6 && r7 && r8 && r9 && r10 && r11
 print('aux-contact={r1}{r2} aux-mods={r3}{r4} touch0={r5} finger={r6}{r7}{r8} pen={r9}{r10}{r11}')

@@ -1,0 +1,140 @@
+; ============================================================================
+; noui 组件 —— root
+;
+; 从 widgets.no 拆分：struct + new-* 构造器 + 方法式 setter/getter。
+; 引擎函数（no-* / no-*）来自 components/core.no。
+; ============================================================================
+
+# noui/src/components/core
+
+; ---------- struct ----------
+root {
+    h i64
+}
+
+; ---------- new-* 构造器 ----------
+new-root = () (out root) {
+    out.h = core.no-root()
+}
+
+; ---------- 方法式 setter / getter ----------
+; root
+root.set-key = (k i64) {
+    core.no-set-key(.h, k)
+}
+
+root.set-text = (s str) {
+    core.no-set-text(.h, s)
+}
+
+root.set-text2 = (s str) {
+    core.no-set-text2(.h, s)
+}
+
+root.set-color = (c i64) {
+    core.no-set-color(.h, c)
+}
+
+root.set-value = (v i64) {
+    core.no-set-value(.h, v)
+}
+
+root.set-value2 = (v i64) {
+    core.no-set-value2(.h, v)
+}
+
+root.set-lay = (v i64) {
+    core.no-set-lay(.h, v)
+}
+
+root.set-gap = (v i64) {
+    core.no-set-gap(.h, v)
+}
+
+root.set-pad = (v i64) {
+    core.no-set-pad(.h, v)
+}
+
+root.set-sw = (v i64) {
+    core.no-set-sw(.h, v)
+}
+
+root.set-sh = (v i64) {
+    core.no-set-sh(.h, v)
+}
+
+root.set-align = (v i64) {
+    core.no-set-align(.h, v)
+}
+
+root.set-var = (v i64) {
+    core.no-set-var(.h, v)
+}
+
+root.set-anchor = (k i64) {
+    core.no-set-anchor(.h, k)
+}
+
+root.set-scroll-max = (v i64) {
+    core.no-set-scroll-max(.h, v)
+}
+
+root.set-scroll-content = (v i64) {
+    core.no-set-scroll-content(.h, v)
+}
+
+root.set-scroll-start = (v i64) {
+    core.no-set-scroll-start(.h, v)
+}
+
+root.set-bounds = (x i64, y i64, w i64, ht i64) {
+    core.no-set-bounds(.h, x, y, w, ht)
+}
+
+root.flag-set = (bit i64) {
+    core.no-flag-set(.h, bit)
+}
+
+root.flag-clear = (bit i64) {
+    core.no-flag-clear(.h, bit)
+}
+
+root.drop-zone = (on i64) {
+    core.no-drop-zone(.h, on)
+}
+
+root.kind = () (k i64) {
+    k = core.no-kind(.h)
+}
+
+root.text = () (s str) {
+    s = core.no-text(.h)
+}
+
+root.text2 = () (s str) {
+    s = core.no-text2(.h)
+}
+
+root.color = () (c i64) {
+    c = core.no-color(.h)
+}
+
+root.value = () (v i64) {
+    v = core.no-value(.h)
+}
+
+root.value2 = () (v i64) {
+    v = core.no-value2(.h)
+}
+
+root.child-count = () (n i64) {
+    n = core.no-children(.h)
+}
+
+root.is-drop = () (yes bool) {
+    yes = core.no-is-drop(.h)
+}
+
+root.valid = () (ok bool) {
+    ok = core.no-valid(.h)
+}

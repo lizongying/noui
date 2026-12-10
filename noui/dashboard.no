@@ -1,0 +1,846 @@
+; ============================================================================
+; noui 组件 Dashboard —— 全部真实组件，分类分组，滚动浏览，点击交互
+; 由 noui/tmp/gen_dashboard.py 从 docs/src/data/components.json 生成，勿手改
+; 运行：cd noui && ./run.sh
+; ============================================================================
+# noui/src/app
+# noui/src/i18n
+# noui/src/components/toggle
+#{c}
+_noui-set-cursor = (pointer i32)
+
+#{c}
+_noui-should-quit = () (yes i32)
+
+; 组件句柄 / kind 平行池（顶层主循环访问，符合 MIR 约束）
+DH []i64 = with-len(0)
+DK []i64 = with-len(0)
+
+; dashboard 状态
+DB-CLICKS = 0
+DB-HOVER = -1
+DB-WHEEL = 0
+DB-FRAMES = 0
+DB-MAX-FRAMES = 0   ; >0 时无头收尾用
+
+; ---- 国际化：语言表 + 可翻译文本池 ----
+DB-LANGS []str = with-len(0)
+DB-T-H []i64 = with-len(0)
+DB-T-K []str = with-len(0)
+
+; 注册文案：zh / ja / ko / en
+    i18n.i18n-set('zh', 'languages', '中文')
+    i18n.i18n-set('zh', 'title', 'noui · 组件仪表盘')
+    i18n.i18n-set('zh', 'hint', '滚轮=浏览  点击=交互  L=语言  ESC=退出')
+    i18n.i18n-set('zh', 'layout-head', '── 布局专题 · 容器嵌套演示 ──')
+    i18n.i18n-set('zh', 'layout-grid', 'C-GRID · 网格（横向排列）')
+    i18n.i18n-set('zh', 'layout-dock', 'C-DOCK · 停靠容器（纵向堆叠）')
+    i18n.i18n-set('zh', 'layout-res', 'C-RESIZABLE · 可调整大小')
+    i18n.i18n-set('zh', 'layout-sz', 'C-SIZING · 尺寸约束')
+    i18n.i18n-set('zh', 'layout-sty', 'C-STYLED · 样式容器')
+    i18n.i18n-set('zh', 'layout-h', 'L-H · 横向流布局')
+    i18n.i18n-set('zh', 'layout-grow', 'L-GROW · 剩余空间分配')
+    i18n.i18n-set('zh', 'layout-ns', 'C-SCROLL · 嵌套滚动（视口 100px）')
+    i18n.i18n-set('zh', 'cat-basic', '基础')
+    i18n.i18n-set('zh', 'cat-form', '表单')
+    i18n.i18n-set('zh', 'cat-nav', '导航')
+    i18n.i18n-set('zh', 'cat-overlay', '覆盖层')
+    i18n.i18n-set('zh', 'cat-data', '数据')
+    i18n.i18n-set('zh', 'cat-layout', '布局')
+    i18n.i18n-set('ja', 'languages', '日本語')
+    i18n.i18n-set('ja', 'title', 'noui · コンポーネント一覧')
+    i18n.i18n-set('ja', 'hint', 'ホイール=スクロール  クリック=操作  L=言語  ESC=終了')
+    i18n.i18n-set('ja', 'layout-head', '── レイアウト特集 · コンテナ入れ子 ──')
+    i18n.i18n-set('ja', 'layout-grid', 'C-GRID · グリッド（横並び）')
+    i18n.i18n-set('ja', 'layout-dock', 'C-DOCK · ドッキング（縦並び）')
+    i18n.i18n-set('ja', 'layout-res', 'C-RESIZABLE · サイズ変更可能')
+    i18n.i18n-set('ja', 'layout-sz', 'C-SIZING · サイズ制約')
+    i18n.i18n-set('ja', 'layout-sty', 'C-STYLED · スタイル付きコンテナ')
+    i18n.i18n-set('ja', 'layout-h', 'L-H · 横方向フロー')
+    i18n.i18n-set('ja', 'layout-grow', 'L-GROW · 残り領域の割当て')
+    i18n.i18n-set('ja', 'layout-ns', 'C-SCROLL · 入れ子スクロール（視口 100px）')
+    i18n.i18n-set('ja', 'cat-basic', '基本')
+    i18n.i18n-set('ja', 'cat-form', 'フォーム')
+    i18n.i18n-set('ja', 'cat-nav', 'ナビゲーション')
+    i18n.i18n-set('ja', 'cat-overlay', 'オーバーレイ')
+    i18n.i18n-set('ja', 'cat-data', 'データ')
+    i18n.i18n-set('ja', 'cat-layout', 'レイアウト')
+    i18n.i18n-set('ko', 'languages', '한국어')
+    i18n.i18n-set('ko', 'title', 'noui · 컴포넌트 대시보드')
+    i18n.i18n-set('ko', 'hint', '휠=스크롤  클릭=상호작용  L=언어  ESC=종료')
+    i18n.i18n-set('ko', 'layout-head', '── 레이아웃 특집 · 컨테이너 중첩 ──')
+    i18n.i18n-set('ko', 'layout-grid', 'C-GRID · 그리드（가로 배열）')
+    i18n.i18n-set('ko', 'layout-dock', 'C-DOCK · 도킹（세로 배열）')
+    i18n.i18n-set('ko', 'layout-res', 'C-RESIZABLE · 크기 조절 가능')
+    i18n.i18n-set('ko', 'layout-sz', 'C-SIZING · 크기 제약')
+    i18n.i18n-set('ko', 'layout-sty', 'C-STYLED · 스타일 컨테이너')
+    i18n.i18n-set('ko', 'layout-h', 'L-H · 가로 흐름 레이아웃')
+    i18n.i18n-set('ko', 'layout-grow', 'L-GROW · 남은 공간 분배')
+    i18n.i18n-set('ko', 'layout-ns', 'C-SCROLL · 중첩 스크롤 (뷰포트 100px)')
+    i18n.i18n-set('ko', 'cat-basic', '기본')
+    i18n.i18n-set('ko', 'cat-form', '폼')
+    i18n.i18n-set('ko', 'cat-nav', '내비게이션')
+    i18n.i18n-set('ko', 'cat-overlay', '오버레이')
+    i18n.i18n-set('ko', 'cat-data', '데이터')
+    i18n.i18n-set('ko', 'cat-layout', '레이아웃')
+    i18n.i18n-set('en', 'languages', 'English')
+    i18n.i18n-set('en', 'title', 'noui · Component Dashboard')
+    i18n.i18n-set('en', 'hint', 'wheel=scroll  click=interact  L=language  ESC=quit')
+    i18n.i18n-set('en', 'layout-head', '── Layout Showcase · Nested Containers ──')
+    i18n.i18n-set('en', 'layout-grid', 'C-GRID · Grid (horizontal)')
+    i18n.i18n-set('en', 'layout-dock', 'C-DOCK · Dock (vertical)')
+    i18n.i18n-set('en', 'layout-res', 'C-RESIZABLE · Resizable')
+    i18n.i18n-set('en', 'layout-sz', 'C-SIZING · Sizing')
+    i18n.i18n-set('en', 'layout-sty', 'C-STYLED · Styled')
+    i18n.i18n-set('en', 'layout-h', 'L-H · Horizontal flow')
+    i18n.i18n-set('en', 'layout-grow', 'L-GROW · Remaining space')
+    i18n.i18n-set('en', 'layout-ns', 'C-SCROLL · Nested scroll (100px viewport)')
+    i18n.i18n-set('en', 'cat-basic', 'Basic')
+    i18n.i18n-set('en', 'cat-form', 'Form')
+    i18n.i18n-set('en', 'cat-nav', 'Navigation')
+    i18n.i18n-set('en', 'cat-overlay', 'Overlay')
+    i18n.i18n-set('en', 'cat-data', 'Data')
+    i18n.i18n-set('en', 'cat-layout', 'Layout')
+    i18n.i18n-default('zh')
+    DB-LANGS.push('zh')
+    DB-LANGS.push('ja')
+    DB-LANGS.push('ko')
+    DB-LANGS.push('en')
+
+; 切换语言：L 键（108）循环 zh -> ja -> ko -> en，实时刷新已登记的文本
+db-switch-lang = () {
+    idx0 = i18n.i18n-index(DB-LANGS)
+    nxt = no-scene.cs-inc(idx0)
+    (nxt >= DB-LANGS.len()) -> { nxt = 0 }
+    lang = DB-LANGS[nxt]: {
+        ok -> it
+        -> 'zh'
+    }
+    i18n.i18n-locale(lang)
+    i = 0
+    n = DB-T-H.len()
+    !! {
+        (i >= n) -> { ** }
+        h = DB-T-H[i]: {
+            ok -> it
+            -> -1
+        }
+        (h >= 0) -> {
+            k = DB-T-K[i]: {
+                ok -> it
+                -> ''
+            }
+            core.no-set-text(h, i18n.i18n-t(k))
+        }
+        i = no-scene.cs-inc(i)
+    }
+}
+
+; ============================================================================
+; 交互分派：按命中组件的 kind 执行对应动作
+; ============================================================================
+db-act = (h i64) {
+    k = core.no-kind(h)
+    (k == C-BUTTON) -> { core.button-click(h) }
+    (k == C-CHECKBOX) -> { core.checkbox-toggle(h) }
+    (k == C-RADIO) -> { core.radio-select(h) }
+    (k == C-SWITCH) -> { core.switch-toggle(h) }
+    (k == C-SELECT) -> { core.select-open(h) }
+    (k == C-TAB) -> { core.tab-next(h) }
+    (k == C-PAGINATION) -> { core.pagination-next(h) }
+    (k == C-SLIDER) -> { core.slider-step(h, 1) }
+    (k == C-DIALOG) -> { core.dialog-open(h) }
+    (k == C-RATING) -> { core.rating-set(h, 4) }
+    (k == C-COLLAPSIBLE) -> { core.cl-toggle(h) }
+    (k == C-SHEET) -> { core.sht-toggle(h) }
+    (k == C-CAROUSEL) -> { core.cr-next(h) }
+}
+
+; 指针：仅在 hover 目标变化时调 FFI，按钮类显示小手
+db-cursor = (h i64) {
+    k = core.no-kind(h)
+    hand = 0
+    (k == C-BUTTON) -> { hand = 1 }
+    (k == C-CHECKBOX) -> { hand = 1 }
+    (k == C-RADIO) -> { hand = 1 }
+    (k == C-SWITCH) -> { hand = 1 }
+    (k == C-SELECT) -> { hand = 1 }
+    (k == C-LINK) -> { hand = 1 }
+    (k == C-TAB) -> { hand = 1 }
+    (k == C-PAGINATION) -> { hand = 1 }
+    (k == C-SLIDER) -> { hand = 1 }
+    (k == C-DIALOG) -> { hand = 1 }
+    (k == C-RATING) -> { hand = 1 }
+    (k == C-COLLAPSIBLE) -> { hand = 1 }
+    (k == C-CAROUSEL) -> { hand = 1 }
+    _noui-set-cursor(hand)
+}
+
+; ============================================================================
+; 构建组件树
+; ============================================================================
+ok = app.app-init('noui · component dashboard')
+(ok == 0) -> {
+    _noui-window-set-resizable(1)
+    _noui-window-set-size(1000, 720)
+    root = app.app-root()
+    app.app-set-bg(0x14141cff)
+    scroll = scroll.new-scroll()
+    ; 必须固定视口高度，否则 scroll 被内容撑满 -> maxoff=0 -> 滚不动
+    ; 720px = 初始窗口高度；窗口最大化后视口不变，但内容仍可滚完
+    scroll.set-sh(72000)
+    core.no-add-child(root, scroll.h)
+
+    title = label.new-label(i18n.i18n-t('title'))
+    hint = label.new-label(i18n.i18n-t('hint'))
+    DB-T-H.push(title.h)
+    DB-T-K.push('title')
+    DB-T-H.push(hint.h)
+    DB-T-K.push('hint')
+    core.no-add-child(scroll.h, title.h)
+    core.no-add-child(scroll.h, hint.h)
+
+    i18n.i18n-set('zh', 'cat-basic', '── 基础  ·  14 components ──')
+    i18n.i18n-set('ja', 'cat-basic', '── 基本  ·  14 components ──')
+    i18n.i18n-set('ko', 'cat-basic', '── 기본  ·  14 components ──')
+    i18n.i18n-set('en', 'cat-basic', '── Basic  ·  14 components ──')
+    ; ---- 基础（14） ----
+    g-basic = label.new-label(i18n.i18n-t('cat-basic'))
+    DB-T-H.push(g-basic.h)
+    DB-T-K.push('cat-basic')
+    core.no-add-child(scroll.h, g-basic.h)
+    h0 = label.new-label('Label')
+    DH.push(h0.h)
+    DK.push(C-LABEL)
+    core.no-add-child(scroll.h, h0.h)
+    h1 = button.new-button('Button')
+    DH.push(h1.h)
+    DK.push(C-BUTTON)
+    core.no-add-child(scroll.h, h1.h)
+    h2 = badge.new-badge('Badge')
+    DH.push(h2.h)
+    DK.push(C-BADGE)
+    core.no-add-child(scroll.h, h2.h)
+    h3 = tag.new-tag('Tag')
+    DH.push(h3.h)
+    DK.push(C-TAG)
+    core.no-add-child(scroll.h, h3.h)
+    h4 = icon.new-icon('star')
+    DH.push(h4.h)
+    DK.push(C-ICON)
+    core.no-add-child(scroll.h, h4.h)
+    h5 = kbd.new-kbd('Ctrl+K')
+    DH.push(h5.h)
+    DK.push(C-KBD)
+    core.no-add-child(scroll.h, h5.h)
+    h6 = link.new-link('Link')
+    DH.push(h6.h)
+    DK.push(C-LINK)
+    core.no-add-child(scroll.h, h6.h)
+    h7 = separator.new-separator()
+    DH.push(h7.h)
+    DK.push(C-SEPARATOR)
+    core.no-add-child(scroll.h, h7.h)
+    h8 = avatar.new-avatar('AL')
+    DH.push(h8.h)
+    DK.push(C-AVATAR)
+    core.no-add-child(scroll.h, h8.h)
+    h9 = empty.new-empty('Nothing here')
+    DH.push(h9.h)
+    DK.push(C-EMPTY)
+    core.no-add-child(scroll.h, h9.h)
+    h10 = spinner.new-spinner()
+    DH.push(h10.h)
+    DK.push(C-SPINNER)
+    core.no-add-child(scroll.h, h10.h)
+    h11 = marker.new-marker('Marker')
+    DH.push(h11.h)
+    DK.push(C-MARKER)
+    core.no-add-child(scroll.h, h11.h)
+    h12 = date-picker.new-date-picker()
+    DH.push(h12.h)
+    DK.push(C-DATE-PICKER)
+    core.no-add-child(scroll.h, h12.h)
+    h13 = editor.new-editor()
+    DH.push(h13.h)
+    DK.push(C-EDITOR)
+    core.no-add-child(scroll.h, h13.h)
+
+    i18n.i18n-set('zh', 'cat-form', '── 表单  ·  15 components ──')
+    i18n.i18n-set('ja', 'cat-form', '── フォーム  ·  15 components ──')
+    i18n.i18n-set('ko', 'cat-form', '── 폼  ·  15 components ──')
+    i18n.i18n-set('en', 'cat-form', '── Form  ·  15 components ──')
+    ; ---- 表单（15） ----
+    g-form = label.new-label(i18n.i18n-t('cat-form'))
+    DB-T-H.push(g-form.h)
+    DB-T-K.push('cat-form')
+    core.no-add-child(scroll.h, g-form.h)
+    h14 = checkbox.new-checkbox('Checkbox')
+    DH.push(h14.h)
+    DK.push(C-CHECKBOX)
+    core.no-add-child(scroll.h, h14.h)
+    h15 = radio.new-radio('Radio')
+    DH.push(h15.h)
+    DK.push(C-RADIO)
+    core.no-add-child(scroll.h, h15.h)
+    h16 = toggle.new-switch()
+    DH.push(h16.h)
+    DK.push(C-SWITCH)
+    core.no-add-child(scroll.h, h16.h)
+    h17 = input.new-input('Type here')
+    DH.push(h17.h)
+    DK.push(C-INPUT)
+    core.no-add-child(scroll.h, h17.h)
+    h18 = textarea.new-textarea('Multiline')
+    DH.push(h18.h)
+    DK.push(C-TEXTAREA)
+    core.no-add-child(scroll.h, h18.h)
+    h19 = number-input.new-number-input()
+    DH.push(h19.h)
+    DK.push(C-NUMBER-INPUT)
+    core.no-add-child(scroll.h, h19.h)
+    h20 = otp-input.new-otp-input(4)
+    DH.push(h20.h)
+    DK.push(C-OTP-INPUT)
+    core.no-add-child(scroll.h, h20.h)
+    h21 = search.new-search()
+    DH.push(h21.h)
+    DK.push(C-SEARCH)
+    core.no-add-child(scroll.h, h21.h)
+    h22 = select.new-select('Pick one')
+    DH.push(h22.h)
+    DK.push(C-SELECT)
+    core.no-add-child(scroll.h, h22.h)
+    h23 = combobox.new-combobox()
+    DH.push(h23.h)
+    DK.push(C-COMBOBOX)
+    core.no-add-child(scroll.h, h23.h)
+    h24 = slider.new-slider(0, 100)
+    DH.push(h24.h)
+    DK.push(C-SLIDER)
+    core.no-add-child(scroll.h, h24.h)
+    h25 = stepper.new-stepper()
+    DH.push(h25.h)
+    DK.push(C-STEPPER)
+    core.no-add-child(scroll.h, h25.h)
+    h26 = color-picker.new-color-picker()
+    DH.push(h26.h)
+    DK.push(C-COLOR-PICKER)
+    core.no-add-child(scroll.h, h26.h)
+    h27 = form.new-form()
+    DH.push(h27.h)
+    DK.push(C-FORM)
+    core.no-add-child(scroll.h, h27.h)
+    h28 = questionnaire.new-questionnaire()
+    DH.push(h28.h)
+    DK.push(C-QUESTIONNAIRE)
+    core.no-add-child(scroll.h, h28.h)
+
+    i18n.i18n-set('zh', 'cat-nav', '── 导航  ·  10 components ──')
+    i18n.i18n-set('ja', 'cat-nav', '── ナビゲーション  ·  10 components ──')
+    i18n.i18n-set('ko', 'cat-nav', '── 내비게이션  ·  10 components ──')
+    i18n.i18n-set('en', 'cat-nav', '── Navigation  ·  10 components ──')
+    ; ---- 导航（10） ----
+    g-nav = label.new-label(i18n.i18n-t('cat-nav'))
+    DB-T-H.push(g-nav.h)
+    DB-T-K.push('cat-nav')
+    core.no-add-child(scroll.h, g-nav.h)
+    h29 = tab.new-tab()
+    DH.push(h29.h)
+    DK.push(C-TAB)
+    core.no-add-child(scroll.h, h29.h)
+    h30 = breadcrumb.new-breadcrumb()
+    DH.push(h30.h)
+    DK.push(C-BREADCRUMB)
+    core.no-add-child(scroll.h, h30.h)
+    h31 = sidebar.new-sidebar()
+    DH.push(h31.h)
+    DK.push(C-SIDEBAR)
+    core.no-add-child(scroll.h, h31.h)
+    h32 = menu.new-menu()
+    DH.push(h32.h)
+    DK.push(C-MENU)
+    core.no-add-child(scroll.h, h32.h)
+    h33 = pagination.new-pagination(5)
+    DH.push(h33.h)
+    DK.push(C-PAGINATION)
+    core.no-add-child(scroll.h, h33.h)
+    h34 = toolbar.new-toolbar()
+    DH.push(h34.h)
+    DK.push(C-TOOLBAR)
+    core.no-add-child(scroll.h, h34.h)
+    h35 = title-bar.new-title-bar('Title')
+    DH.push(h35.h)
+    DK.push(C-TITLE-BAR)
+    core.no-add-child(scroll.h, h35.h)
+    h36 = status-bar.new-status-bar()
+    DH.push(h36.h)
+    DK.push(C-STATUS-BAR)
+    core.no-add-child(scroll.h, h36.h)
+    h37 = command.new-command()
+    DH.push(h37.h)
+    DK.push(C-COMMAND)
+    core.no-add-child(scroll.h, h37.h)
+    h38 = history.new-history()
+    DH.push(h38.h)
+    DK.push(C-HISTORY)
+    core.no-add-child(scroll.h, h38.h)
+
+    i18n.i18n-set('zh', 'cat-overlay', '── 覆盖层  ·  18 components ──')
+    i18n.i18n-set('ja', 'cat-overlay', '── オーバーレイ  ·  18 components ──')
+    i18n.i18n-set('ko', 'cat-overlay', '── 오버레이  ·  18 components ──')
+    i18n.i18n-set('en', 'cat-overlay', '── Overlay  ·  18 components ──')
+    ; ---- 覆盖层（18） ----
+    g-overlay = label.new-label(i18n.i18n-t('cat-overlay'))
+    DB-T-H.push(g-overlay.h)
+    DB-T-K.push('cat-overlay')
+    core.no-add-child(scroll.h, g-overlay.h)
+    h39 = dialog.new-dialog('Dialog')
+    DH.push(h39.h)
+    DK.push(C-DIALOG)
+    core.no-add-child(scroll.h, h39.h)
+    h40 = popover.new-popover()
+    DH.push(h40.h)
+    DK.push(C-POPOVER)
+    core.no-add-child(scroll.h, h40.h)
+    h41 = tooltip.new-tooltip('Tooltip')
+    DH.push(h41.h)
+    DK.push(C-TOOLTIP)
+    core.no-add-child(scroll.h, h41.h)
+    h42 = hover-card.new-hover-card()
+    DH.push(h42.h)
+    DK.push(C-HOVER-CARD)
+    core.no-add-child(scroll.h, h42.h)
+    h43 = notification.new-notification('Saved')
+    DH.push(h43.h)
+    DK.push(C-NOTIFICATION)
+    core.no-add-child(scroll.h, h43.h)
+    h44 = alert.new-alert('Notice')
+    DH.push(h44.h)
+    DK.push(C-ALERT)
+    core.no-add-child(scroll.h, h44.h)
+    h45 = message.new-message('Hello')
+    DH.push(h45.h)
+    DK.push(C-MESSAGE)
+    core.no-add-child(scroll.h, h45.h)
+    h46 = message-scroller.new-message-scroller()
+    DH.push(h46.h)
+    DK.push(C-MESSAGE-SCROLLER)
+    core.no-add-child(scroll.h, h46.h)
+    h47 = sheet.new-sheet('Sheet')
+    DH.push(h47.h)
+    DK.push(C-SHEET)
+    core.no-add-child(scroll.h, h47.h)
+    h48 = progress.new-progress()
+    DH.push(h48.h)
+    DK.push(C-PROGRESS)
+    core.no-add-child(scroll.h, h48.h)
+    h49 = skeleton.new-skeleton()
+    DH.push(h49.h)
+    DK.push(C-SKELETON)
+    core.no-add-child(scroll.h, h49.h)
+    h50 = shimmer.new-shimmer()
+    DH.push(h50.h)
+    DK.push(C-SHIMMER)
+    core.no-add-child(scroll.h, h50.h)
+    h51 = bubble.new-bubble('Bubble')
+    DH.push(h51.h)
+    DK.push(C-BUBBLE)
+    core.no-add-child(scroll.h, h51.h)
+    h52 = speech.new-speech('Speech')
+    DH.push(h52.h)
+    DK.push(C-SPEECH)
+    core.no-add-child(scroll.h, h52.h)
+    h53 = inspector.new-inspector()
+    DH.push(h53.h)
+    DK.push(C-INSPECTOR)
+    core.no-add-child(scroll.h, h53.h)
+    h54 = window-border.new-window-border()
+    DH.push(h54.h)
+    DK.push(C-WINDOW-BORDER)
+    core.no-add-child(scroll.h, h54.h)
+    h55 = native-menu.new-native-menu()
+    DH.push(h55.h)
+    DK.push(C-NATIVE-MENU)
+    core.no-add-child(scroll.h, h55.h)
+    h56 = attachment.new-attachment('file.txt')
+    DH.push(h56.h)
+    DK.push(C-ATTACHMENT)
+    core.no-add-child(scroll.h, h56.h)
+
+    i18n.i18n-set('zh', 'cat-data', '── 数据  ·  16 components ──')
+    i18n.i18n-set('ja', 'cat-data', '── データ  ·  16 components ──')
+    i18n.i18n-set('ko', 'cat-data', '── 데이터  ·  16 components ──')
+    i18n.i18n-set('en', 'cat-data', '── Data  ·  16 components ──')
+    ; ---- 数据（16） ----
+    g-data = label.new-label(i18n.i18n-t('cat-data'))
+    DB-T-H.push(g-data.h)
+    DB-T-K.push('cat-data')
+    core.no-add-child(scroll.h, g-data.h)
+    h57 = table.new-table(3, 3)
+    DH.push(h57.h)
+    DK.push(C-TABLE)
+    core.no-add-child(scroll.h, h57.h)
+    h58 = list.new-list()
+    DH.push(h58.h)
+    DK.push(C-LIST)
+    core.no-add-child(scroll.h, h58.h)
+    h59 = virtual-list.new-virtual-list(20)
+    DH.push(h59.h)
+    DK.push(C-VIRTUAL-LIST)
+    core.no-add-child(scroll.h, h59.h)
+    h60 = tree.new-tree()
+    DH.push(h60.h)
+    DK.push(C-TREE)
+    core.no-add-child(scroll.h, h60.h)
+    h61 = accordion.new-accordion()
+    DH.push(h61.h)
+    DK.push(C-ACCORDION)
+    core.no-add-child(scroll.h, h61.h)
+    h62 = carousel.new-carousel()
+    DH.push(h62.h)
+    DK.push(C-CAROUSEL)
+    core.no-add-child(scroll.h, h62.h)
+    h63 = chart.new-chart()
+    DH.push(h63.h)
+    DK.push(C-CHART)
+    core.no-add-child(scroll.h, h63.h)
+    h64 = plot.new-plot()
+    DH.push(h64.h)
+    DK.push(C-PLOT)
+    core.no-add-child(scroll.h, h64.h)
+    h65 = rating.new-rating(5)
+    DH.push(h65.h)
+    DK.push(C-RATING)
+    core.no-add-child(scroll.h, h65.h)
+    h66 = description-list.new-description-list()
+    DH.push(h66.h)
+    DK.push(C-DESCRIPTION-LIST)
+    core.no-add-child(scroll.h, h66.h)
+    h67 = group-box.new-group-box('Group')
+    DH.push(h67.h)
+    DK.push(C-GROUP-BOX)
+    core.no-add-child(scroll.h, h67.h)
+    h68 = collapsible.new-collapsible('More')
+    DH.push(h68.h)
+    DK.push(C-COLLAPSIBLE)
+    core.no-add-child(scroll.h, h68.h)
+    h69 = diff.new-diff()
+    DH.push(h69.h)
+    DK.push(C-DIFF)
+    core.no-add-child(scroll.h, h69.h)
+    h70 = highlighter.new-highlighter('let x = 1')
+    DH.push(h70.h)
+    DK.push(C-HIGHLIGHTER)
+    core.no-add-child(scroll.h, h70.h)
+    h71 = clipboard.new-clipboard()
+    DH.push(h71.h)
+    DK.push(C-CLIPBOARD)
+    core.no-add-child(scroll.h, h71.h)
+    h72 = scroll.new-scroll()
+    DH.push(h72.h)
+    DK.push(C-SCROLL)
+    core.no-add-child(scroll.h, h72.h)
+
+    i18n.i18n-set('zh', 'cat-layout', '── 布局  ·  9 components ──')
+    i18n.i18n-set('ja', 'cat-layout', '── レイアウト  ·  9 components ──')
+    i18n.i18n-set('ko', 'cat-layout', '── 레이아웃  ·  9 components ──')
+    i18n.i18n-set('en', 'cat-layout', '── Layout  ·  9 components ──')
+    ; ---- 布局（9） ----
+    g-layout = label.new-label(i18n.i18n-t('cat-layout'))
+    DB-T-H.push(g-layout.h)
+    DB-T-K.push('cat-layout')
+    core.no-add-child(scroll.h, g-layout.h)
+    h73 = resizable.new-resizable()
+    DH.push(h73.h)
+    DK.push(C-RESIZABLE)
+    core.no-add-child(scroll.h, h73.h)
+    h74 = dock.new-dock()
+    DH.push(h74.h)
+    DK.push(C-DOCK)
+    core.no-add-child(scroll.h, h74.h)
+    h75 = grid.new-grid(2, 2)
+    DH.push(h75.h)
+    DK.push(C-GRID)
+    core.no-add-child(scroll.h, h75.h)
+    h76 = text-node.new-text-node('Text')
+    DH.push(h76.h)
+    DK.push(C-TEXT)
+    core.no-add-child(scroll.h, h76.h)
+    h77 = theme.new-theme()
+    DH.push(h77.h)
+    DK.push(C-THEME)
+    core.no-add-child(scroll.h, h77.h)
+    h78 = sizing.new-sizing()
+    DH.push(h78.h)
+    DK.push(C-SIZING)
+    core.no-add-child(scroll.h, h78.h)
+    h79 = styled.new-styled()
+    DH.push(h79.h)
+    DK.push(C-STYLED)
+    core.no-add-child(scroll.h, h79.h)
+    h80 = searchable-list.new-searchable-list()
+    DH.push(h80.h)
+    DK.push(C-SEARCHABLE-LIST)
+    core.no-add-child(scroll.h, h80.h)
+    h81 = index-path.new-index-path()
+    DH.push(h81.h)
+    DK.push(C-INDEX-PATH)
+    core.no-add-child(scroll.h, h81.h)
+
+    DB-COMPONENTS = 82
+    print('components: ' - DB-COMPONENTS.to-str())
+
+    ; ---- 布局专题：真实容器 + 子节点（不是孤立控件）----
+    ; ① 全部构造（不挂载）
+    lay-head = label.new-label(i18n.i18n-t('layout-head'))
+    DB-T-H.push(lay-head.h)
+    DB-T-K.push('layout-head')
+    lay-gb-grid = group-box.new-group-box(i18n.i18n-t('layout-grid'))
+    DB-T-H.push(lay-gb-grid.h)
+    DB-T-K.push('layout-grid')
+    lay-gb-dock = group-box.new-group-box(i18n.i18n-t('layout-dock'))
+    DB-T-H.push(lay-gb-dock.h)
+    DB-T-K.push('layout-dock')
+    lay-gb-res = group-box.new-group-box(i18n.i18n-t('layout-res'))
+    DB-T-H.push(lay-gb-res.h)
+    DB-T-K.push('layout-res')
+    lay-gb-sz = group-box.new-group-box(i18n.i18n-t('layout-sz'))
+    DB-T-H.push(lay-gb-sz.h)
+    DB-T-K.push('layout-sz')
+    lay-gb-sty = group-box.new-group-box(i18n.i18n-t('layout-sty'))
+    DB-T-H.push(lay-gb-sty.h)
+    DB-T-K.push('layout-sty')
+    lay-gb-h = group-box.new-group-box(i18n.i18n-t('layout-h'))
+    DB-T-H.push(lay-gb-h.h)
+    DB-T-K.push('layout-h')
+    lay-gb-grow = group-box.new-group-box(i18n.i18n-t('layout-grow'))
+    DB-T-H.push(lay-gb-grow.h)
+    DB-T-K.push('layout-grow')
+    lay-gb-ns = group-box.new-group-box(i18n.i18n-t('layout-ns'))
+    DB-T-H.push(lay-gb-ns.h)
+    DB-T-K.push('layout-ns')
+    lay-grid = grid.new-grid(2, 2)
+    lay-grid.set-gap(600)
+    lay-grid.set-pad(800)
+    lay-grid-b1 = button.new-button('G1')
+    lay-grid-b2 = button.new-button('G2')
+    lay-grid-b3 = button.new-button('G3')
+    lay-grid-b4 = button.new-button('G4')
+    lay-dock = dock.new-dock()
+    lay-dock.set-pad(800)
+    lay-dock-a = button.new-button('Dock A')
+    lay-dock-b = button.new-button('Dock B')
+    lay-dock-label = label.new-label('Dock 内容区')
+    lay-res = resizable.new-resizable()
+    lay-res.set-sw(40000)
+    lay-res.set-sh(6000)
+    lay-res-b = button.new-button('Resize me')
+    lay-sz = sizing.new-sizing()
+    core.szg-set-size(lay-sz.h, 36000, 5000)
+    lay-sz-b = button.new-button('Fixed 360x50')
+    lay-sty = styled.new-styled()
+    lay-sty.set-pad(1200)
+    lay-sty-label = label.new-label('Styled content')
+    lay-sty-b = button.new-button('Styled button')
+    lay-hbox = styled.new-styled()
+    lay-hbox.set-lay(L-H)
+    lay-hbox.set-gap(600)
+    lay-h-b1 = button.new-button('H1')
+    lay-h-b2 = button.new-button('H2')
+    lay-h-b3 = button.new-button('H3')
+    lay-gbox = styled.new-styled()
+    lay-gbox.set-lay(L-H)
+    lay-gbox.set-gap(600)
+    lay-grow-fixed = button.new-button('fixed')
+    lay-grow-grow = button.new-button('grow')
+    lay-grow-grow.set-lay(L-GROW)
+    lay-nscroll = scroll.new-scroll()
+    lay-nscroll.set-sh(10000)
+    lay-nscroll.set-sw(40000)
+    lay-ns-label1 = label.new-label('inner line 1')
+    lay-ns-label2 = label.new-label('inner line 2')
+    lay-ns-label3 = label.new-label('inner line 3')
+    lay-ns-label4 = label.new-label('inner line 4')
+    lay-ns-label5 = label.new-label('inner line 5')
+
+    ; ② scroll 的直接子一次挂完（连续块）
+    core.no-add-child(scroll.h, lay-head.h)
+    core.no-add-child(scroll.h, lay-gb-grid.h)
+    core.no-add-child(scroll.h, lay-gb-dock.h)
+    core.no-add-child(scroll.h, lay-gb-res.h)
+    core.no-add-child(scroll.h, lay-gb-sz.h)
+    core.no-add-child(scroll.h, lay-gb-sty.h)
+    core.no-add-child(scroll.h, lay-gb-h.h)
+    core.no-add-child(scroll.h, lay-gb-grow.h)
+    core.no-add-child(scroll.h, lay-gb-ns.h)
+
+    ; ③ 每个 group-box 的子（各 1 个，天然连续）
+    core.no-add-child(lay-gb-grid.h, lay-grid.h)
+    core.no-add-child(lay-gb-dock.h, lay-dock.h)
+    core.no-add-child(lay-gb-res.h, lay-res.h)
+    core.no-add-child(lay-gb-sz.h, lay-sz.h)
+    core.no-add-child(lay-gb-sty.h, lay-sty.h)
+    core.no-add-child(lay-gb-h.h, lay-hbox.h)
+    core.no-add-child(lay-gb-grow.h, lay-gbox.h)
+    core.no-add-child(lay-gb-ns.h, lay-nscroll.h)
+
+    ; ④ 内部容器的叶子：每个父的子一次挂完
+    core.no-add-child(lay-grid.h, lay-grid-b1.h)
+    core.no-add-child(lay-grid.h, lay-grid-b2.h)
+    core.no-add-child(lay-grid.h, lay-grid-b3.h)
+    core.no-add-child(lay-grid.h, lay-grid-b4.h)
+    core.no-add-child(lay-dock.h, lay-dock-a.h)
+    core.no-add-child(lay-dock.h, lay-dock-b.h)
+    core.no-add-child(lay-dock.h, lay-dock-label.h)
+    core.no-add-child(lay-res.h, lay-res-b.h)
+    core.no-add-child(lay-sz.h, lay-sz-b.h)
+    core.no-add-child(lay-sty.h, lay-sty-label.h)
+    core.no-add-child(lay-sty.h, lay-sty-b.h)
+    core.no-add-child(lay-hbox.h, lay-h-b1.h)
+    core.no-add-child(lay-hbox.h, lay-h-b2.h)
+    core.no-add-child(lay-hbox.h, lay-h-b3.h)
+    core.no-add-child(lay-gbox.h, lay-grow-fixed.h)
+    core.no-add-child(lay-gbox.h, lay-grow-grow.h)
+    core.no-add-child(lay-nscroll.h, lay-ns-label1.h)
+    core.no-add-child(lay-nscroll.h, lay-ns-label2.h)
+    core.no-add-child(lay-nscroll.h, lay-ns-label3.h)
+    core.no-add-child(lay-nscroll.h, lay-ns-label4.h)
+    core.no-add-child(lay-nscroll.h, lay-ns-label5.h)
+
+    ; ---- 自检：布局 + 摊平后注入一次点击，验证命中与交互链路 ----
+    no-scene.cs-layout(root, 0, 0, app.app-win-wf(), app.app-win-hf())
+    no-scene.cs-clear()
+    no-scene.cs-paint(root)
+    print('scene ops=' - no-scene.cs-scene-count().to-str() - ' scroll max=' - core.no-scroll-max(scroll.h).to-str())
+    probe-h = DH[0]
+    px, py, pw, ph = no-scene.cs-rect(probe-h)
+    cx100 = px + pw / 2
+    cy100 = py + ph / 2
+    cx = cx100 / 100
+    cy = cy100 / 100
+    app.app-event-push(2 + cx * 256 + cy * 4294967296)
+    t0, ex, ey = app.app-poll()
+    (t0 == 2) -> {
+        hit = no-scene.cs-hit(root, app.fx(ex), app.fx(ey))
+        (hit > 0) -> {
+            db-act(hit)
+            DB-CLICKS = no-scene.cs-inc(DB-CLICKS)
+        }
+        print('probe hit=' - hit.to-str() - ' clicks=' - DB-CLICKS.to-str())
+    }
+
+    ; 自检：先把偏移设到中间，再注入滚轮 +1，验证方向（自然滚动：内容跟着手指向下走）
+    scroll.set-value(12000)
+    no-scene.cs-layout(root, 0, 0, app.app-win-wf(), app.app-win-hf())
+    wx0 = DH[0]
+    rx0, ry0, rw0, rh0 = no-scene.cs-rect(wx0)
+    app.app-event-push(5 + 0 * 256 + 0 * 4294967296 + 1 * 72057594037927936)
+    wt, wex, wey = app.app-poll()
+    (wt == 5) -> {
+        wd = app.app-wheel()
+        wstep = no-scene.cs-mul(wd, -2400)
+        woff = no-scene.cs-add(core.no-value(scroll.h), wstep)
+        wmax = core.no-scroll-max(scroll.h)
+        (woff < 0) -> { woff = 0 }
+        (woff > wmax) -> { woff = wmax }
+        scroll.set-value(woff)
+        no-scene.cs-layout(root, 0, 0, app.app-win-wf(), app.app-win-hf())
+        rx1, ry1, rw1, rh1 = no-scene.cs-rect(wx0)
+        print('wheel d=' - wd.to-str() - ' off=' - woff.to-str() - ' y: ' - ry0.to-str() - '->' - ry1.to-str())
+    }
+    scroll.set-value(0)
+
+    ; 自检：注入 L 键（108）验证语言切换 + 文本刷新
+    print('lang before=' - i18n.i18n-current())
+    app.app-event-push(4 + 108 * 256)
+    kt, kx, ky = app.app-poll()
+    (kt == 4) -> {
+        db-switch-lang()
+        print('lang after=' - i18n.i18n-current() - ' title=' - i18n.i18n-t('title'))
+        print('ui title=' - core.no-text(title.h) - ' ui hint=' - core.no-text(hint.h))
+    }
+    i18n.i18n-locale('zh')
+
+    ; ============================================================================
+    ; 主循环：事件 -> hover -> 交互 -> 布局 -> 绘制
+    ; ============================================================================
+    !! {
+        ; poll 直到无事件
+        !! {
+            t, mx, my = app.app-poll()
+            (t == 0) -> { ** }
+
+            ; 鼠标移动：命中 + hover 高亮 + 指针
+            (t == 3) -> {
+                hv = app.app-hover(root, app.fx(mx), app.fx(my))
+                (hv != DB-HOVER) -> {
+                    DB-HOVER = hv
+                    db-cursor(hv)
+                }
+            }
+
+            ; 左键按下：命中组件 -> 分派交互
+            (t == 2) -> {
+                hv = no-scene.cs-hit(root, app.fx(mx), app.fx(my))
+                (hv > 0) -> {
+                    db-act(hv)
+                    DB-CLICKS = no-scene.cs-inc(DB-CLICKS)
+                }
+            }
+
+            ; 滚轮：真正改 scroll 偏移（布局侧 off = no-value(scroll)）
+            (t == 5) -> {
+                d = app.app-wheel()
+                DB-WHEEL = d
+                step = no-scene.cs-mul(d, -2400)
+                off0 = core.no-value(scroll.h)
+                off1 = no-scene.cs-add(off0, step)
+                maxoff = core.no-scroll-max(scroll.h)
+                (off1 < 0) -> { off1 = 0 }
+                (off1 > maxoff) -> { off1 = maxoff }
+                scroll.set-value(off1)
+            }
+
+            ; 键盘：上下箭头 / PageUp/Down 也滚动（方便无滚轮体验）
+            (t == 4) -> {
+                k = mx.to-i64()
+                off0 = core.no-value(scroll.h)
+                maxoff = core.no-scroll-max(scroll.h)
+                delta = 0
+                (k == 82) -> { delta = -2400 }
+                (k == 81) -> { delta = 2400 }
+                (k == 108) -> { db-switch-lang() }
+                (k == 78) -> { delta = -12000 }
+                (k == 79) -> { delta = 12000 }
+                ((delta != 0) && (k != 27)) -> {
+                    off1 = no-scene.cs-add(off0, delta)
+                    (off1 < 0) -> { off1 = 0 }
+                    (off1 > maxoff) -> { off1 = maxoff }
+                    scroll.set-value(off1)
+                }
+            }
+        }
+
+        ((app.app-quit()) || (_noui-should-quit() == 1)) -> { ** }
+
+        ; 布局 -> 摊平场景 -> 上屏（app-frame 只画场景池，必须先 cs-paint）
+        no-scene.cs-layout(root, 0, 0, app.app-win-wf(), app.app-win-hf())
+        no-scene.cs-clear()
+        no-scene.cs-paint(root)
+        app.app-frame()
+
+        (DB-FRAMES == 0) -> {
+            print('first frame scene ops=' - no-scene.cs-scene-count().to-str())
+        }
+        fr = no-scene.cs-inc(DB-FRAMES)
+        DB-FRAMES = fr
+        ((DB-MAX-FRAMES > 0) && (fr >= DB-MAX-FRAMES)) -> { ** }
+    }
+
+    app.app-shutdown()
+    print('bye frames={fr}')
+}
+(ok != 0) -> {
+    print('app-init failed: {ok}')
+}

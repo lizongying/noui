@@ -6,200 +6,200 @@ sidebar_position: 4
 
 共 **18** 个组件。每个示例都可直接放入 Nolang 源文件（先导入 `# noui/src/components`）。
 
-## cmp-dialog
+## no-dialog
 
 - kind：`C-DIALOG`
-- 构造：`cmp-dialog(title str)`
+- 构造：`no-dialog(title str)`
 - 能力：open, title, actions
 
 ```no
-h = cmp-dialog('title')
-cmp-set-color(h, 0x4A90E2FF)
+h = no-dialog('title')
+no-set-color(h, 0x4A90E2FF)
 ```
 
-## cmp-popover
+## no-popover
 
 - kind：`C-POPOVER`
-- 构造：`cmp-popover()`
+- 构造：`no-popover()`
 - 能力：open, side, title, body
 
 ```no
-h = cmp-popover()
-cmp-set-color(h, 0x4A90E2FF)
+h = no-popover()
+no-set-color(h, 0x4A90E2FF)
 ```
 
-## cmp-tooltip
+## no-tooltip
 
 - kind：`C-TOOLTIP`
-- 构造：`cmp-tooltip(text str)`
+- 构造：`no-tooltip(text str)`
 - 能力：visible, text
 
 ```no
-h = cmp-tooltip('text')
-cmp-set-color(h, 0x4A90E2FF)
+h = no-tooltip('text')
+no-set-color(h, 0x4A90E2FF)
 ```
 
-## cmp-hover-card
+## no-hover-card
 
 - kind：`C-HOVER-CARD`
-- 构造：`cmp-hover-card()`
+- 构造：`no-hover-card()`
 - 能力：visible, content
 
 ```no
-h = cmp-hover-card()
-cmp-set-color(h, 0x4A90E2FF)
+h = no-hover-card()
+no-set-color(h, 0x4A90E2FF)
 ```
 
-## cmp-notification
+## no-notification
 
 - kind：`C-NOTIFICATION`
-- 构造：`cmp-notification(text str)`
+- 构造：`no-notification(text str)`
 - 能力：level, timeout
 
 ```no
-h = cmp-notification('text')
-cmp-set-color(h, 0x4A90E2FF)
+h = no-notification('text')
+no-set-color(h, 0x4A90E2FF)
 ```
 
-## cmp-alert
+## no-alert
 
 - kind：`C-ALERT`
-- 构造：`cmp-alert(text str)`
+- 构造：`no-alert(text str)`
 - 能力：level, closable
 
 ```no
-h = cmp-alert('text')
-cmp-set-color(h, 0x4A90E2FF)
+h = no-alert('text')
+no-set-color(h, 0x4A90E2FF)
 ```
 
-## cmp-message
+## no-message
 
 - kind：`C-MESSAGE`
-- 构造：`cmp-message(text str)`
+- 构造：`no-message(text str)`
 - 能力：level
 
 ```no
-h = cmp-message('text')
-cmp-set-color(h, 0x4A90E2FF)
+h = no-message('text')
+no-set-color(h, 0x4A90E2FF)
 ```
 
-## cmp-message-scroller
+## no-message-scroller
 
 - kind：`C-MESSAGE-SCROLLER`
-- 构造：`cmp-message-scroller()`
+- 构造：`no-message-scroller()`
 - 能力：messages, scroll
 
 ```no
-h = cmp-message-scroller()
-cmp-set-color(h, 0x4A90E2FF)
+h = no-message-scroller()
+no-set-color(h, 0x4A90E2FF)
 ```
 
-## cmp-sheet
+## no-sheet
 
 - kind：`C-SHEET`
-- 构造：`cmp-sheet(title str)`
+- 构造：`no-sheet(title str)`
 - 能力：open, side, title
 
 ```no
-h = cmp-sheet('title')
-cmp-set-color(h, 0x4A90E2FF)
+h = no-sheet('title')
+no-set-color(h, 0x4A90E2FF)
 ```
 
-## cmp-progress
+## no-progress
 
 - kind：`C-PROGRESS`
-- 构造：`cmp-progress()`
+- 构造：`no-progress()`
 - 能力：value, max, indeterminate
 
 ```no
-h = cmp-progress()
-cmp-set-color(h, 0x4A90E2FF)
+h = no-progress()
+no-set-color(h, 0x4A90E2FF)
 ```
 
-## cmp-skeleton
+## no-skeleton
 
 - kind：`C-SKELETON`
-- 构造：`cmp-skeleton()`
+- 构造：`no-skeleton()`
 - 能力：lines, animated
 
 ```no
-h = cmp-skeleton()
-cmp-set-color(h, 0x4A90E2FF)
+h = no-skeleton()
+no-set-color(h, 0x4A90E2FF)
 ```
 
-## cmp-shimmer
+## no-shimmer
 
 - kind：`C-SHIMMER`
-- 构造：`cmp-shimmer()`
+- 构造：`no-shimmer()`
 - 能力：duration, band, color, phase
 
 ```no
-h = cmp-shimmer()
-cmp-set-color(h, 0x4A90E2FF)
+h = no-shimmer()
+no-set-color(h, 0x4A90E2FF)
 ```
 
-## cmp-bubble
+## no-bubble
 
 - kind：`C-BUBBLE`
-- 构造：`cmp-bubble(text str)`
+- 构造：`no-bubble(text str)`
 - 能力：text, position
 
 ```no
-h = cmp-bubble('text')
-cmp-set-color(h, 0x4A90E2FF)
+h = no-bubble('text')
+no-set-color(h, 0x4A90E2FF)
 ```
 
-## cmp-speech
+## no-speech
 
 - kind：`C-SPEECH`
-- 构造：`cmp-speech(text str)`
+- 构造：`no-speech(text str)`
 - 能力：text, lang
 
 ```no
-h = cmp-speech('text')
-cmp-set-color(h, 0x4A90E2FF)
+h = no-speech('text')
+no-set-color(h, 0x4A90E2FF)
 ```
 
-## cmp-inspector
+## no-inspector
 
 - kind：`C-INSPECTOR`
-- 构造：`cmp-inspector()`
+- 构造：`no-inspector()`
 - 能力：target, fields
 
 ```no
-h = cmp-inspector()
-cmp-set-color(h, 0x4A90E2FF)
+h = no-inspector()
+no-set-color(h, 0x4A90E2FF)
 ```
 
-## cmp-window-border
+## no-window-border
 
 - kind：`C-WINDOW-BORDER`
-- 构造：`cmp-window-border()`
+- 构造：`no-window-border()`
 - 能力：radii, width
 
 ```no
-h = cmp-window-border()
-cmp-set-color(h, 0x4A90E2FF)
+h = no-window-border()
+no-set-color(h, 0x4A90E2FF)
 ```
 
-## cmp-native-menu
+## no-native-menu
 
 - kind：`C-NATIVE-MENU`
-- 构造：`cmp-native-menu()`
+- 构造：`no-native-menu()`
 - 能力：items
 
 ```no
-h = cmp-native-menu()
-cmp-set-color(h, 0x4A90E2FF)
+h = no-native-menu()
+no-set-color(h, 0x4A90E2FF)
 ```
 
-## cmp-attachment
+## no-attachment
 
 - kind：`C-ATTACHMENT`
-- 构造：`cmp-attachment(name str)`
+- 构造：`no-attachment(name str)`
 - 能力：name, size
 
 ```no
-h = cmp-attachment('name')
-cmp-set-color(h, 0x4A90E2FF)
+h = no-attachment('name')
+no-set-color(h, 0x4A90E2FF)
 ```

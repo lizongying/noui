@@ -89,7 +89,7 @@ WebAssembly.instantiate(fs.readFileSync('static/wasm/noui-demo.wasm'),{env:{
 
 - 演示复刻了 noui 的**绘制 FFI 形态**（标量参数、颜色编码、组件 id），后端换成 Canvas 2D。
 - 组件视觉由 `docs/wasm/noui-demo.c` 直接绘制；真实应用的组件由 `noui/src/components.no` 构造、
-  `cmp-scene.no` 生成指令，再交给 SDL3 shim。
+  `no-scene.no` 生成指令，再交给 SDL3 shim。
 - 调用代码示例来自 `noui/src/components.no` 的实际构造函数。
 - 完整窗口 demo 仍需本地构建：[安装](./installation.md)。
 

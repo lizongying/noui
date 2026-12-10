@@ -1,7 +1,7 @@
 ; ============================================================================
 ; noui 窗口 demo：工具栏（阶段 68）—— C-TOOLBAR
 ;
-; 流水线：app-init -> cmp-toolbar -> tlb-add / tlb-set-item / tlb-select /
+; 流水线：app-init -> no-toolbar -> tlb-add / tlb-set-item / tlb-select /
 ;          tlb-select-next / tlb-select-prev / tlb-clear 写入
 ;   -> cs-layout / cs-paint（走 cs-measure 的 C-TOOLBAR 分支 +
 ;      cs-paint-toolbar）：FIELD 底 + 一条横排 chip
@@ -33,60 +33,60 @@ tl-cand-label = (i i64) (s str) {
 
 ; ---- 重建默认（收尾自检也用它）----
 tl-build-default = (h i64) () {
-    tlb-clear(h)
-    tlb-add(h, 'file')
-    tlb-add(h, 'edit')
-    tlb-add(h, 'view')
-    tlb-select(h, 0)
+    core.tlb-clear(h)
+    core.tlb-add(h, 'file')
+    core.tlb-add(h, 'edit')
+    core.tlb-add(h, 'view')
+    core.tlb-select(h, 0)
 }
 
 ; ---- 场景查找（收尾自检用）----
 find-text = (t str, x i64, y i64) (yes i64) {
     yes = 0
-    n = cs-scene-count()
+    n = no-scene.cs-scene-count()
     i = 0
     !! {
         (i >= n) -> { ** }
-        ((cs-scene-kind(i) == CS-TEXT) && (cs-scene-t(i) == t) && (cs-scene-x(i) == x) && (cs-scene-y(i) == y)) -> { yes = 1 }
-        i = cs-inc(i)
+        ((no-scene.cs-scene-kind(i) == CS-TEXT) && (no-scene.cs-scene-t(i) == t) && (no-scene.cs-scene-x(i) == x) && (no-scene.cs-scene-y(i) == y)) -> { yes = 1 }
+        i = no-scene.cs-inc(i)
     }
     yes = yes
 }
 
 find-text-color = (t str, x i64, y i64) (c i64) {
     c = -1
-    n = cs-scene-count()
+    n = no-scene.cs-scene-count()
     i = 0
     !! {
         (i >= n) -> { ** }
         (c >= 0) -> { ** }
-        ((cs-scene-kind(i) == CS-TEXT) && (cs-scene-t(i) == t) && (cs-scene-x(i) == x) && (cs-scene-y(i) == y)) -> { c = cs-scene-c(i) }
-        i = cs-inc(i)
+        ((no-scene.cs-scene-kind(i) == CS-TEXT) && (no-scene.cs-scene-t(i) == t) && (no-scene.cs-scene-x(i) == x) && (no-scene.cs-scene-y(i) == y)) -> { c = no-scene.cs-scene-c(i) }
+        i = no-scene.cs-inc(i)
     }
     c = c
 }
 
 find-rect-color = (x i64, y i64, w i64, ht i64) (c i64) {
     c = -1
-    n = cs-scene-count()
+    n = no-scene.cs-scene-count()
     i = 0
     !! {
         (i >= n) -> { ** }
         (c >= 0) -> { ** }
-        ((cs-scene-kind(i) == CS-RECT) && (cs-scene-x(i) == x) && (cs-scene-y(i) == y) && (cs-scene-w(i) == w) && (cs-scene-h(i) == ht)) -> { c = cs-scene-c(i) }
-        i = cs-inc(i)
+        ((no-scene.cs-scene-kind(i) == CS-RECT) && (no-scene.cs-scene-x(i) == x) && (no-scene.cs-scene-y(i) == y) && (no-scene.cs-scene-w(i) == w) && (no-scene.cs-scene-h(i) == ht)) -> { c = no-scene.cs-scene-c(i) }
+        i = no-scene.cs-inc(i)
     }
     c = c
 }
 
 cs-text-count = () (n i64) {
     n = 0
-    m = cs-scene-count()
+    m = no-scene.cs-scene-count()
     i = 0
     !! {
         (i >= m) -> { ** }
-        (cs-scene-kind(i) == CS-TEXT) -> { n = cs-inc(n) }
-        i = cs-inc(i)
+        (no-scene.cs-scene-kind(i) == CS-TEXT) -> { n = no-scene.cs-inc(n) }
+        i = no-scene.cs-inc(i)
     }
     n = n
 }
@@ -94,35 +94,35 @@ cs-text-count = () (n i64) {
 ; ============================================================================
 ; 初始化
 ; ============================================================================
-ok = app-init('noui toolbar')
+ok = app.app-init('noui toolbar')
 (ok == 0) -> {
 
-root = app-root()
+root = app.app-root()
 
-title = cmp-label('noui 阶段68: toolbar')
-hint = cmp-label('a=add n=next p=prev x=item0 c=clear r=rebuild d=disable q quit')
-stat = cmp-label('')
-stat2 = cmp-label('')
+title = label.new-label('noui 阶段68: toolbar')
+hint = label.new-label('a=add n=next p=prev x=item0 c=clear r=rebuild d=disable q quit')
+stat = label.new-label('')
+stat2 = label.new-label('')
 
-tl = cmp-toolbar()
-tl-build-default(tl)
+tl = toolbar.new-toolbar()
+tl-build-default(tl.h)
 
-cmp-add-child(root, title)
-cmp-add-child(root, tl)
-cmp-add-child(root, stat)
-cmp-add-child(root, stat2)
-cmp-add-child(root, hint)
+core.no-add-child(root, title.h)
+core.no-add-child(root, tl.h)
+core.no-add-child(root, stat.h)
+core.no-add-child(root, stat2.h)
+core.no-add-child(root, hint.h)
 
 ; ============================================================================
 ; 主循环
 ; ============================================================================
 !! {
-    t, mx, my = app-poll()
+    t, mx, my = app.app-poll()
 
-    (t == 3) -> { app-hover(root, fx(mx), fx(my)) }
+    (t == 3) -> { app.app-hover(root, app.fx(mx), app.fx(my)) }
 
     ; ---- 左键：展示件，只计数 ----
-    (t == 2) -> { rt-clicks = cs-inc(rt-clicks) }
+    (t == 2) -> { rt-clicks = no-scene.cs-inc(rt-clicks) }
 
     ; ---- 键盘 ----
     (t == 4) -> {
@@ -133,59 +133,59 @@ cmp-add-child(root, hint)
 
         ; a：追加一个条目
         (k == 97) -> {
-            n = tlb-count(tl)
-            j = ct-rem(n, 5)
-            tlb-add(tl, tl-cand-label(j))
+            n = core.tlb-count(tl.h)
+            j = core.ct-rem(n, 5)
+            core.tlb-add(tl.h, tl-cand-label(j))
         }
         ; n：下一项
-        (k == 110) -> { tlb-select-next(tl) }
+        (k == 110) -> { core.tlb-select-next(tl.h) }
         ; p：上一项
-        (k == 112) -> { tlb-select-prev(tl) }
+        (k == 112) -> { core.tlb-select-prev(tl.h) }
         ; x：改第 0 项
         (k == 120) -> {
-            n = tlb-count(tl)
+            n = core.tlb-count(tl.h)
             (n > 0) -> {
-                cur = tlb-item(tl, 0)
-                (cur == 'renamed') -> { tlb-set-item(tl, 0, 'file') }
-                (cur != 'renamed') -> { tlb-set-item(tl, 0, 'renamed') }
+                cur = core.tlb-item(tl.h, 0)
+                (cur == 'renamed') -> { core.tlb-set-item(tl.h, 0, 'file') }
+                (cur != 'renamed') -> { core.tlb-set-item(tl.h, 0, 'renamed') }
             }
         }
         ; c：清空条目
-        (k == 99) -> { tlb-clear(tl) }
+        (k == 99) -> { core.tlb-clear(tl.h) }
         ; r：重建默认
-        (k == 114) -> { tl-build-default(tl) }
+        (k == 114) -> { tl-build-default(tl.h) }
         ; d：切换 disabled（写操作应变空操作）
         (k == 100) -> {
-            v = cmp-has(tl, F-DISABLED)
-            (v != 0) -> { cmp-flag-clear(tl, F-DISABLED) }
-            (v == 0) -> { cmp-flag-set(tl, F-DISABLED) }
+            v = core.no-has(tl.h, F-DISABLED)
+            (v != 0) -> { tl.flag-clear(F-DISABLED) }
+            (v == 0) -> { tl.flag-set(F-DISABLED) }
         }
-        rt-keys = cs-inc(rt-keys)
+        rt-keys = no-scene.cs-inc(rt-keys)
     }
 
-    (app-quit()) -> { ** }
-    (app-should-quit()) -> { ** }
+    (app.app-quit()) -> { ** }
+    (app.app-should-quit()) -> { ** }
 
     ; ---- 状态 -> 标签 ----
-    cn = tlb-count(tl)
-    sel = tlb-selected(tl)
-    dis = cmp-has(tl, F-DISABLED)
-    cmp-set-text(stat, 'count={cn} selected={sel} disabled={dis}')
+    cn = core.tlb-count(tl.h)
+    sel = core.tlb-selected(tl.h)
+    dis = core.no-has(tl.h, F-DISABLED)
+    stat.set-text('count={cn} selected={sel} disabled={dis}')
     (cn > 0) -> {
-        cmp-set-text(stat2, 'first={tlb-item(tl, 0)} last={tlb-item(tl, cs-sub(cn, 1))}')
+        stat2.set-text('first={core.tlb-item(tl, 0)} last={core.tlb-item(tl, no-scene.cs-sub(cn, 1))}')
     }
-    (cn <= 0) -> { cmp-set-text(stat2, 'no items') }
+    (cn <= 0) -> { stat2.set-text('no items') }
 
     ; ---- 布局 -> 摊平 -> 上屏 ----
-    cs-layout(root, 0, 0, app-win-wf(), app-win-hf())
-    cs-clear()
-    cs-paint(root)
-    sc = cs-scene-count()
+    no-scene.cs-layout(root, 0, 0, app.app-win-wf(), app.app-win-hf())
+    no-scene.cs-clear()
+    no-scene.cs-paint(root)
+    sc = no-scene.cs-scene-count()
 
-    app-frame()
-    app-delay(16)
+    app.app-frame()
+    app.app-delay(16)
 
-    rt-frames = cs-inc(rt-frames)
+    rt-frames = no-scene.cs-inc(rt-frames)
     (RT-MAX-FRAMES > 0) -> {
         (rt-frames >= RT-MAX-FRAMES) -> { ** }
     }
@@ -198,12 +198,12 @@ cmp-add-child(root, hint)
 ;   每个 chip 盒宽 = 文案宽 + 1600，左缘依次累加（盒宽 + 800）。
 ;   场景里还有 title / hint / stat / stat2 四条标签文本。
 ; ============================================================================
-cmp-flag-clear(tl, F-DISABLED)
-tl-build-default(tl)
+tl.flag-clear(F-DISABLED)
+tl-build-default(tl.h)
 
-cs-layout(root, 0, 0, app-win-wf(), app-win-hf())
-cs-clear()
-cs-paint(root)
+no-scene.cs-layout(root, 0, 0, app.app-win-wf(), app.app-win-hf())
+no-scene.cs-clear()
+no-scene.cs-paint(root)
 
 qpad = 1200
 barh = 4000
@@ -211,85 +211,85 @@ cpad = 800
 cgap = 800
 toff = 800
 
-bx, by, bw, bh = cs-rect(tl)
-sy = cs-add(by, qpad)
-ty = cs-add(sy, toff)
-cw0 = cs-add(cs-text-w('file'), cs-mul(cpad, 2))
-step = cs-add(cw0, cgap)
-cx0 = cs-add(bx, qpad)
-cx1 = cs-add(cx0, step)
-cx2 = cs-add(cx1, step)
+bx, by, bw, bh = no-scene.cs-rect(tl.h)
+sy = no-scene.cs-add(by, qpad)
+ty = no-scene.cs-add(sy, toff)
+cw0 = no-scene.cs-add(no-scene.cs-text-w('file'), no-scene.cs-mul(cpad, 2))
+step = no-scene.cs-add(cw0, cgap)
+cx0 = no-scene.cs-add(bx, qpad)
+cx1 = no-scene.cs-add(cx0, step)
+cx2 = no-scene.cs-add(cx1, step)
 
-c1 = tlb-count(tl) == 3
-c2 = tlb-selected(tl) == 0
-c3 = tlb-item(tl, 0) == 'file'
-c4 = find-rect-color(bx, by, bw, bh) == cs-theme(CS-TH-FIELD)
+c1 = core.tlb-count(tl.h) == 3
+c2 = core.tlb-selected(tl.h) == 0
+c3 = core.tlb-item(tl.h, 0) == 'file'
+c4 = find-rect-color(bx, by, bw, bh) == no-scene.cs-theme(CS-TH-FIELD)
 c5 = bh == 6400
-c6 = find-rect-color(cx0, sy, cw0, barh) == cs-theme(CS-TH-ACCENT)
-c7 = find-rect-color(cx1, sy, cw0, barh) == cs-theme(CS-TH-TRACK)
-c8 = find-rect-color(cx2, sy, cw0, barh) == cs-theme(CS-TH-TRACK)
-c9 = find-text('file', cs-add(cx0, cpad), ty) == 1
-c10 = find-text-color('file', cs-add(cx0, cpad), ty) == cs-theme(CS-TH-FG)
-c11 = find-text('edit', cs-add(cx1, cpad), ty) == 1
-c12 = find-text('view', cs-add(cx2, cpad), ty) == 1
+c6 = find-rect-color(cx0, sy, cw0, barh) == no-scene.cs-theme(CS-TH-ACCENT)
+c7 = find-rect-color(cx1, sy, cw0, barh) == no-scene.cs-theme(CS-TH-TRACK)
+c8 = find-rect-color(cx2, sy, cw0, barh) == no-scene.cs-theme(CS-TH-TRACK)
+c9 = find-text('file', no-scene.cs-add(cx0, cpad), ty) == 1
+c10 = find-text-color('file', no-scene.cs-add(cx0, cpad), ty) == no-scene.cs-theme(CS-TH-FG)
+c11 = find-text('edit', no-scene.cs-add(cx1, cpad), ty) == 1
+c12 = find-text('view', no-scene.cs-add(cx2, cpad), ty) == 1
 c13 = cs-text-count() == 7
 
 ; 把当前项切到第 2 项：ACCENT 跟着走
-tlb-select(tl, 2)
-cs-clear()
-cs-layout(root, 0, 0, app-win-wf(), app-win-hf())
-cs-paint(root)
-c14 = tlb-selected(tl) == 2
-c15 = find-rect-color(cx0, sy, cw0, barh) == cs-theme(CS-TH-TRACK)
-c16 = find-rect-color(cx2, sy, cw0, barh) == cs-theme(CS-TH-ACCENT)
+core.tlb-select(tl.h, 2)
+no-scene.cs-clear()
+no-scene.cs-layout(root, 0, 0, app.app-win-wf(), app.app-win-hf())
+no-scene.cs-paint(root)
+c14 = core.tlb-selected(tl.h) == 2
+c15 = find-rect-color(cx0, sy, cw0, barh) == no-scene.cs-theme(CS-TH-TRACK)
+c16 = find-rect-color(cx2, sy, cw0, barh) == no-scene.cs-theme(CS-TH-ACCENT)
 
 ; 清空：只剩 FIELD 底，一条文本指令都不发
-tlb-clear(tl)
-cs-clear()
-cs-layout(root, 0, 0, app-win-wf(), app-win-hf())
-cs-paint(root)
-bx, by, bw, bh = cs-rect(tl)
-c17 = find-rect-color(bx, by, bw, bh) == cs-theme(CS-TH-FIELD)
+core.tlb-clear(tl.h)
+no-scene.cs-clear()
+no-scene.cs-layout(root, 0, 0, app.app-win-wf(), app.app-win-hf())
+no-scene.cs-paint(root)
+bx, by, bw, bh = no-scene.cs-rect(tl.h)
+c17 = find-rect-color(bx, by, bw, bh) == no-scene.cs-theme(CS-TH-FIELD)
 c18 = cs-text-count() == 4
-c19 = tlb-selected(tl) == -1
+c19 = core.tlb-selected(tl.h) == -1
 
 ; 重新加一项：自动高亮第 0 项
-tlb-add(tl, 'solo')
-cs-clear()
-cs-layout(root, 0, 0, app-win-wf(), app-win-hf())
-cs-paint(root)
-bx, by, bw, bh = cs-rect(tl)
-sw = cs-add(cs-text-w('solo'), cs-mul(cpad, 2))
-c20 = tlb-count(tl) == 1
-c21 = tlb-selected(tl) == 0
-c22 = find-rect-color(cs-add(bx, qpad), cs-add(by, qpad), sw, barh) == cs-theme(CS-TH-ACCENT)
+core.tlb-add(tl.h, 'solo')
+no-scene.cs-clear()
+no-scene.cs-layout(root, 0, 0, app.app-win-wf(), app.app-win-hf())
+no-scene.cs-paint(root)
+bx, by, bw, bh = no-scene.cs-rect(tl.h)
+sw = no-scene.cs-add(no-scene.cs-text-w('solo'), no-scene.cs-mul(cpad, 2))
+c20 = core.tlb-count(tl.h) == 1
+c21 = core.tlb-selected(tl.h) == 0
+c22 = find-rect-color(no-scene.cs-add(bx, qpad), no-scene.cs-add(by, qpad), sw, barh) == no-scene.cs-theme(CS-TH-ACCENT)
 c23 = cs-text-count() == 5
 
 ; disabled：写操作全部空操作
-cmp-flag-set(tl, F-DISABLED)
-tlb-add(tl, 'no')
-tlb-set-item(tl, 0, 'no')
-tlb-select(tl, 1)
-tlb-select-next(tl)
-tlb-clear(tl)
-c24 = tlb-count(tl) == 1
-c25 = tlb-item(tl, 0) == 'solo'
-c26 = tlb-selected(tl) == 0
-cmp-flag-clear(tl, F-DISABLED)
+tl.flag-set(F-DISABLED)
+core.tlb-add(tl.h, 'no')
+core.tlb-set-item(tl.h, 0, 'no')
+core.tlb-select(tl.h, 1)
+core.tlb-select-next(tl.h)
+core.tlb-clear(tl.h)
+c24 = core.tlb-count(tl.h) == 1
+c25 = core.tlb-item(tl.h, 0) == 'solo'
+c26 = core.tlb-selected(tl.h) == 0
+tl.flag-clear(F-DISABLED)
 
 ; 重建默认：几何回到最初
-tl-build-default(tl)
-cs-clear()
-cs-layout(root, 0, 0, app-win-wf(), app-win-hf())
-cs-paint(root)
-bx, by, bw, bh = cs-rect(tl)
-c27 = find-rect-color(cs-add(bx, qpad), cs-add(by, qpad), cw0, barh) == cs-theme(CS-TH-ACCENT)
-c28 = find-text('file', cs-add(cs-add(bx, qpad), cpad), ty) == 1
+tl-build-default(tl.h)
+no-scene.cs-clear()
+no-scene.cs-layout(root, 0, 0, app.app-win-wf(), app.app-win-hf())
+no-scene.cs-paint(root)
+bx, by, bw, bh = no-scene.cs-rect(tl.h)
+c27 = find-rect-color(no-scene.cs-add(bx, qpad), no-scene.cs-add(by, qpad), cw0, barh) == no-scene.cs-theme(CS-TH-ACCENT)
+c28 = find-text('file', no-scene.cs-add(no-scene.cs-add(bx, qpad), cpad), ty) == 1
 
 fr = rt-frames
 kk = rt-keys
 ck = rt-clicks
-cn5 = tlb-count(tl)
+cn5 = core.tlb-count(tl.h)
 print('bye frames={fr} keys={kk} clicks={ck} count={cn5} w={bw} h={bh}')
 (c1 & c2 & c3 & c4 & c5 & c6 & c7 & c8 & c9 & c10 & c11 & c12 & c13 & c14 & c15 & c16 & c17 & c18 & c19 & c20 & c21 & c22 & c23 & c24 & c25 & c26 & c27 & c28) -> {
     print('toolbar render OK')
@@ -300,6 +300,6 @@ print('bye frames={fr} keys={kk} clicks={ck} count={cn5} w={bw} h={bh}')
 (sc > 0) -> { print('scene OK') }
 (sc <= 0) -> { print('FAIL: empty scene') }
 
-app-shutdown()
+app.app-shutdown()
 }
 (ok != 0) -> { print('app-init failed: {ok}') }

@@ -12,9 +12,11 @@ plan     Resolve the version to release, list commits since the last tag and
          First checks whether the highest local tag has a *published* release
          (/releases/tags/<tag>); if not, the tag push action failed, so it
          REUSES that tag instead of bumping +1 and prints force re-push
-         commands.
-         A dirty working tree is NOT a blocker: pending changes are reported and
-         get committed together with HISTORY.md in the release commit.
+         commands. When the repo has no vX.Y.Z tag at all (fresh repo), the
+         initial version is INITIAL_VERSION (v0.1.0) instead of an error.
+         A dirty working tree is NOT a blocker: pending changes are reported,
+         but are NEVER staged automatically -- add only the paths the user
+         confirms belong to the release (explicit-path `git add`, never -A).
 apply    Prepend a `## vX.Y.Z` section to HISTORY.md and mirror it into the
          docs history pages (CN `docs/docs/history.md` + EN i18n). Enforces
          English, conventional-commit style.
@@ -59,6 +61,8 @@ import sys
 TAG_RE = re.compile(r"^v(\d+)\.(\d+)\.(\d+)$")
 HEADER_RE = re.compile(r"^## ")
 HISTORY_FILE = "HISTORY.md"
+# First release of a repo that has no vX.Y.Z tag yet (instead of refusing).
+INITIAL_VERSION = "v0.1.0"
 # Docs history mirrors: CN root docs + English i18n. Each target keeps its own
 # locale frontmatter / title / intro prefix; the `## vX.Y.Z` bullet bodies are
 # identical (English conventional-commit lines) across locales.
@@ -133,6 +137,9 @@ def remote_url(repo: str) -> str:
         text=True,
     )
     return "" if out.returncode != 0 else out.stdout.strip()
+
+
+RELEASE_FILES = (HISTORY_FILE, *(t["path"] for t in DOCS_HISTORY_TARGETS))
 
 
 def releases_url(repo: str, version: str) -> str:
@@ -294,7 +301,9 @@ def resolve_version(
     """
     vers = all_tags(repo)
     if not vers:
-        raise SystemExit("no vX.Y.Z tag found in this repo; refuse to guess")
+        # No vX.Y.Z tag anywhere: this is a fresh repo. Start at INITIAL_VERSION
+        # instead of refusing. An explicit --version still wins (normalized).
+        return (normalize_version(requested) if requested else INITIAL_VERSION), None, ""
     prev_tuple = vers[-1]
     prev = "v%d.%d.%d" % prev_tuple
     if requested:
@@ -432,7 +441,7 @@ def cmd_plan(args: argparse.Namespace) -> int:
     print(f"repo:     {repo}")
     print(f"branch:   {run(repo, 'rev-parse', '--abbrev-ref', 'HEAD')}")
     print(f"origin:   {remote_url(repo) or '(none)'}")
-    print(f"last tag: {prev}")
+    print(f"last tag: {prev or '(none)'}")
     print(f"next tag: {version}")
     if args.version and args.version.strip() != version:
         print(f"note:     {args.version.strip()} normalized to {version}")
@@ -442,8 +451,8 @@ def cmd_plan(args: argparse.Namespace) -> int:
     if dirty:
         print(
             f"working tree: {len(dirty)} uncommitted change(s) -- a dirty tree is NOT a blocker;")
-        print("              these pending changes get committed together with HISTORY.md")
-        print("              in the release commit (`git add -A`).")
+        print("              nothing is auto-staged: add only the paths you confirm")
+        print("              belong to this release (explicit `git add`, never -A).")
         for s in dirty[:40]:
             print(f"  {s}")
         if len(dirty) > 40:
@@ -469,9 +478,15 @@ def cmd_plan(args: argparse.Namespace) -> int:
             f"    entry (apply --update-existing), do NOT add a new version section.")
         print()
 
-    commits = run(repo, "log", "--no-merges", "--format=%h %s",
-                  f"{prev}..HEAD").splitlines()
-    print(f"commits since {prev}: {len(commits)}")
+    if prev:
+        commits = run(repo, "log", "--no-merges", "--format=%h %s",
+                      f"{prev}..HEAD").splitlines()
+        since = prev
+    else:
+        commits = run(repo, "log", "--no-merges", "--format=%h %s",
+                      "HEAD").splitlines()
+        since = "repo start (no tag)"
+    print(f"commits since {since}: {len(commits)}")
     for c in commits[:200]:
         print(f"  {c}")
     if len(commits) > 200:
@@ -491,7 +506,8 @@ def cmd_plan(args: argparse.Namespace) -> int:
             f"python3 {script} apply --version {version} --update-existing --body-file /tmp/notes.md")
         print(
             f"python3 {script} body --version {version} > /tmp/release-msg.txt   # commit message = HISTORY.md entry")
-        print("git add -A")
+        print(f"git add {' '.join(RELEASE_FILES)}")
+        print("# then, ONLY if user-confirmed, explicitly add other paths from the dirty list above")
         print("git commit -F /tmp/release-msg.txt")
         print(
             f"python3 {script} tag --version {version} --force   # retarget the tag at HEAD (now incl. new commits)")
@@ -509,7 +525,8 @@ def cmd_plan(args: argparse.Namespace) -> int:
     print(f"cd {repo}")
     print(
         f"python3 {script} body --version {version} > /tmp/release-msg.txt   # commit message = HISTORY.md entry")
-    print("git add -A")
+    print(f"git add {' '.join(RELEASE_FILES)}")
+    print("# then, ONLY if user-confirmed, explicitly add other paths from the dirty list above")
     print("git commit -F /tmp/release-msg.txt")
     print(f"python3 {script} tag --version {version}")
     print(f"git push origin {branch}")
@@ -588,8 +605,8 @@ def cmd_apply(args: argparse.Namespace) -> int:
     _sync_docs_file(repo, version, body)
 
     # After the writes, HISTORY.md and the docs history mirrors are updated.
-    # Any OTHER pending changes are no longer a blocker -- the release commit
-    # uses `git add -A`, so they ride along into the same commit.
+    # Any OTHER pending changes are no longer a blocker -- but nothing is
+    # auto-staged: only user-confirmed paths get an explicit `git add`.
     dirty = dirty_files(repo)
     extra = [
         s for s in dirty
@@ -600,13 +617,13 @@ def cmd_apply(args: argparse.Namespace) -> int:
     ]
     if extra:
         print(
-            f"note: {len(extra)} other uncommitted change(s) present; they will be")
-        print("      committed together with HISTORY.md in the release commit:")
+            f"note: {len(extra)} other uncommitted change(s) present; these are NOT")
+        print("      auto-staged -- add only those you confirm belong to the release:")
         for s in extra[:20]:
             print(f"  {s}")
         if len(extra) > 20:
             print(f"  ... {len(extra) - 20} more")
-    print("working tree ready -- `git add -A` will include HISTORY.md, docs history, and any pending changes")
+    print(f"working tree ready -- stage explicitly with: git add {' '.join(RELEASE_FILES)}")
     return 0
 
 

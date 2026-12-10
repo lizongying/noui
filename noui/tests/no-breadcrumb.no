@@ -1,0 +1,241 @@
+; 阶段53：C-BREADCRUMB（面包屑）无窗口断言
+; 纯逻辑：构造默认 / 条目池（扁平只增 + 基址）/ 多句柄隔离 / 分隔符可改 /
+;         拼接 / 末项下标 / disabled 空操作 / 测算 intrinsic / 渲染几何
+;         （祖先 muted、当前页前景色、分隔符 TRACK）
+; ============================================================================
+# noui/src/no-scene
+# noui/src/components/root
+
+; ============================================================================
+; 辅助：场景遍历
+; ============================================================================
+cs-rect-color-at = (x i64, y i64, w i64, ht i64) (c i64) {
+    c = -1
+    n = no-scene.cs-scene-count()
+    i = 0
+    !! {
+        (i >= n) -> { ** }
+        (c >= 0) -> { ** }
+        ((no-scene.cs-scene-kind(i) == CS-RECT) && (no-scene.cs-scene-x(i) == x) && (no-scene.cs-scene-y(i) == y) && (no-scene.cs-scene-w(i) == w) && (no-scene.cs-scene-h(i) == ht)) -> { c = no-scene.cs-scene-c(i) }
+        i = no-scene.cs-inc(i)
+    }
+    c = c
+}
+
+cs-text-color-at = (t str, x i64, y i64) (c i64) {
+    c = -1
+    n = no-scene.cs-scene-count()
+    i = 0
+    !! {
+        (i >= n) -> { ** }
+        (c >= 0) -> { ** }
+        ((no-scene.cs-scene-kind(i) == CS-TEXT) && (no-scene.cs-scene-t(i) == t) && (no-scene.cs-scene-x(i) == x) && (no-scene.cs-scene-y(i) == y)) -> { c = no-scene.cs-scene-c(i) }
+        i = no-scene.cs-inc(i)
+    }
+    c = c
+}
+
+cs-text-count = () (n i64) {
+    n = 0
+    m = no-scene.cs-scene-count()
+    i = 0
+    !! {
+        (i >= m) -> { ** }
+        (no-scene.cs-scene-kind(i) == CS-TEXT) -> { n = no-scene.cs-inc(n) }
+        i = no-scene.cs-inc(i)
+    }
+    n = n
+}
+
+; ============================================================================
+; 1. 构造默认
+;    空条目 / 默认分隔符「 / 」/ 末项 -1 / 拼接空串
+; ============================================================================
+bc = breadcrumb.new-breadcrumb()
+
+t1 = core.no-kind(bc.h) == C-BREADCRUMB
+t2 = core.bc-count(bc.h) == 0
+t3 = core.bc-last(bc.h) == -1
+t4 = core.bc-sep(bc.h) == ' / '
+t5 = core.bc-item(bc.h, 0) == ''
+t6 = core.bc-join(bc.h) == ''
+t7 = core.no-has(bc.h, F-DISABLED) == 0
+
+; ============================================================================
+; 2. 条目池：追加 / 读取 / 拼接 / 末项
+;    'home' / 'docs' / 'noui' 各 4 字 → 各 3200
+; ============================================================================
+core.bc-add-item(bc.h, 'home')
+t8 = core.bc-count(bc.h) == 1
+t9 = core.bc-last(bc.h) == 0
+t10 = core.bc-item(bc.h, 0) == 'home'
+t11 = core.bc-join(bc.h) == 'home'
+
+core.bc-add-item(bc.h, 'docs')
+core.bc-add-item(bc.h, 'noui')
+t12 = core.bc-count(bc.h) == 3
+t13 = core.bc-last(bc.h) == 2
+t14 = core.bc-item(bc.h, 1) == 'docs'
+t15 = core.bc-item(bc.h, 2) == 'noui'
+t16 = core.bc-item(bc.h, 3) == ''
+t17 = core.bc-item(bc.h, -1) == ''
+t18 = core.bc-join(bc.h) == 'home / docs / noui'
+
+; 越界写不影响池：条目数只增，旧基址不变
+core.bc-clear(bc.h)
+t19 = core.bc-count(bc.h) == 0
+t20 = core.bc-last(bc.h) == -1
+core.bc-add-item(bc.h, 'again')
+t21 = core.bc-count(bc.h) == 1
+t22 = core.bc-item(bc.h, 0) == 'again'
+t23 = core.bc-join(bc.h) == 'again'
+
+; ============================================================================
+; 3. 多句柄隔离（扁平池 + 每句柄基址）
+; ============================================================================
+b2 = breadcrumb.new-breadcrumb()
+b3 = breadcrumb.new-breadcrumb()
+core.bc-add-item(b2.h, 'alpha')
+core.bc-add-item(b2.h, 'beta')
+core.bc-add-item(b3.h, 'gamma')
+
+t24 = core.bc-count(b2.h) == 2
+t25 = core.bc-count(b3.h) == 1
+t26 = core.bc-item(b2.h, 0) == 'alpha'
+t27 = core.bc-item(b2.h, 1) == 'beta'
+t28 = core.bc-item(b3.h, 0) == 'gamma'
+t29 = core.bc-item(b3.h, 1) == ''
+
+core.bc-clear(b2.h)
+t30 = core.bc-count(b2.h) == 0
+t31 = core.bc-item(b3.h, 0) == 'gamma'
+t32 = core.bc-join(b3.h) == 'gamma'
+
+; ============================================================================
+; 4. 分隔符可改（宽度随之变）
+;    ' >> ' 4 字 → 3200；'::' 2 字 → 1600
+; ============================================================================
+core.bc-set-sep(b3.h, ' >> ')
+t33 = core.bc-sep(b3.h) == ' >> '
+t34 = core.bc-join(b3.h) == 'gamma'
+
+core.bc-set-sep(b2.h, '::')
+core.bc-add-item(b2.h, 'one')
+core.bc-add-item(b2.h, 'two')
+t35 = core.bc-sep(b2.h) == '::'
+t36 = core.bc-join(b2.h) == 'one::two'
+
+; ============================================================================
+; 5. disabled：写操作一律空操作
+; ============================================================================
+b3.flag-set(F-DISABLED)
+core.bc-add-item(b3.h, 'nope')
+core.bc-clear(b3.h)
+core.bc-set-sep(b3.h, 'xx')
+t37 = core.bc-count(b3.h) == 1
+t38 = core.bc-item(b3.h, 0) == 'gamma'
+t39 = core.bc-sep(b3.h) == ' >> '
+b3.flag-clear(F-DISABLED)
+
+; ============================================================================
+; 6. 测算 intrinsic
+;    宽 = 2*CS-PAD + Σ条目宽 + (n-1)*分隔符宽，夹到 CS-MIN-LEAF-W；高 = CS-BTN-H
+;    3 条 4 字 + 默认「 / 」→ 2400 + 9600 + 2*2400 = 16800
+;    空 → 2400 → 夹到 6400
+; ============================================================================
+b6 = breadcrumb.new-breadcrumb()
+core.bc-add-item(b6.h, 'home')
+core.bc-add-item(b6.h, 'docs')
+core.bc-add-item(b6.h, 'noui')
+m1w, m1h = no-scene.cs-measure(b6.h)
+t40 = m1w == 16800
+t41 = m1h == 4000
+
+m2w, m2h = no-scene.cs-measure(b2.h)
+t42 = m2w == 8800
+t43 = m2h == 4000
+
+m3w, m3h = no-scene.cs-measure(b3.h)
+t44 = m3w == 6400
+t45 = m3h == 4000
+
+; 改分隔符宽度会反映到测算上：' >> ' 4 字 → +1600
+core.bc-set-sep(b2.h, ' >> ')
+m4w, m4h = no-scene.cs-measure(b2.h)
+t46 = m4w == 10400
+t47 = m4h == 4000
+core.bc-set-sep(b2.h, '::')
+
+; 固定尺寸覆盖仍然生效
+bc.set-sw(30000)
+bc.set-sh(5000)
+m5w, m5h = no-scene.cs-measure(bc.h)
+t48 = m5w == 30000
+t49 = m5h == 5000
+bc.set-sw(0)
+bc.set-sh(0)
+
+; ============================================================================
+; 7. 渲染
+;     外层 20800 → 内容宽 18400；bc2 两条 'one' / 'two' + '::' → w=8800
+;     矩形 (1200,1200,8800,4000)；ty = 1200 + (4000-2400)/2 = 2000
+;     cx: 'one'@2400(2400) → sep@4800(1600) → 'two'@6400(2400)
+; ============================================================================
+no-scene.cs-clear()
+r1 = root.new-root()
+core.no-add-child(r1.h, b2.h)
+no-scene.cs-layout(r1.h, 0, 0, 20800, 40000)
+no-scene.cs-paint(r1.h)
+
+t50 = cs-text-color-at('one', 2400, 2000) == no-scene.cs-theme(CS-TH-MUTED)
+t51 = cs-text-color-at('two', 6400, 2000) == no-scene.cs-theme(CS-TH-FG)
+t52 = cs-text-color-at('::', 4800, 2000) == no-scene.cs-theme(CS-TH-TRACK)
+t53 = cs-text-color-at('one', 2400, 2400) == -1
+
+; 三条目 + 默认分隔符：'home / docs / noui'
+no-scene.cs-clear()
+b4 = breadcrumb.new-breadcrumb()
+core.bc-add-item(b4.h, 'home')
+core.bc-add-item(b4.h, 'docs')
+core.bc-add-item(b4.h, 'noui')
+r2 = root.new-root()
+core.no-add-child(r2.h, b4.h)
+no-scene.cs-layout(r2.h, 0, 0, 20800, 40000)
+no-scene.cs-paint(r2.h)
+
+t54 = cs-text-color-at('home', 2400, 2000) == no-scene.cs-theme(CS-TH-MUTED)
+t55 = cs-text-color-at('docs', 8000, 2000) == no-scene.cs-theme(CS-TH-MUTED)
+t56 = cs-text-color-at('noui', 13600, 2000) == no-scene.cs-theme(CS-TH-FG)
+t57 = cs-text-color-at(' / ', 5600, 2000) == no-scene.cs-theme(CS-TH-TRACK)
+t58 = cs-text-color-at(' / ', 11200, 2000) == no-scene.cs-theme(CS-TH-TRACK)
+; 只有最后一项是前景色，中间项不再是前景色
+t59 = cs-text-color-at('docs', 8000, 2000) != no-scene.cs-theme(CS-TH-FG)
+
+; 空条目：不产生任何文本指令
+no-scene.cs-clear()
+b5 = breadcrumb.new-breadcrumb()
+r3 = root.new-root()
+core.no-add-child(r3.h, b5.h)
+no-scene.cs-layout(r3.h, 0, 0, 20800, 40000)
+no-scene.cs-paint(r3.h)
+t60 = cs-text-count() == 0
+
+; ============================================================================
+; 8. 汇总
+; ============================================================================
+ok = 1
+ok = ok & t1 & t2 & t3 & t4 & t5 & t6 & t7
+ok = ok & t8 & t9 & t10 & t11 & t12 & t13 & t14 & t15 & t16 & t17 & t18
+ok = ok & t19 & t20 & t21 & t22 & t23
+ok = ok & t24 & t25 & t26 & t27 & t28 & t29 & t30 & t31 & t32
+ok = ok & t33 & t34 & t35 & t36 & t37 & t38 & t39
+ok = ok & t40 & t41 & t42 & t43 & t44 & t45 & t46 & t47 & t48 & t49
+ok = ok & t50 & t51 & t52 & t53 & t54 & t55 & t56 & t57 & t58 & t59 & t60
+
+(ok == 1) -> {
+    print('ALL BREADCRUMB TESTS PASSED')
+}
+(ok == 0) -> {
+    print('SOME BREADCRUMB TESTS FAILED')
+    exit(1)
+}

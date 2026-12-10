@@ -1,0 +1,140 @@
+; ============================================================================
+; noui 组件 —— message-scroller
+;
+; 从 widgets.no 拆分：struct + new-* 构造器 + 方法式 setter/getter。
+; 引擎函数（no-* / no-*）来自 components/core.no。
+; ============================================================================
+
+# noui/src/components/core
+
+; ---------- struct ----------
+message-scroller {
+    h i64
+}
+
+; ---------- new-* 构造器 ----------
+new-message-scroller = () (out message-scroller) {
+    out.h = core.no-message-scroller()
+}
+
+; ---------- 方法式 setter / getter ----------
+; message-scroller
+message-scroller.set-key = (k i64) {
+    core.no-set-key(.h, k)
+}
+
+message-scroller.set-text = (s str) {
+    core.no-set-text(.h, s)
+}
+
+message-scroller.set-text2 = (s str) {
+    core.no-set-text2(.h, s)
+}
+
+message-scroller.set-color = (c i64) {
+    core.no-set-color(.h, c)
+}
+
+message-scroller.set-value = (v i64) {
+    core.no-set-value(.h, v)
+}
+
+message-scroller.set-value2 = (v i64) {
+    core.no-set-value2(.h, v)
+}
+
+message-scroller.set-lay = (v i64) {
+    core.no-set-lay(.h, v)
+}
+
+message-scroller.set-gap = (v i64) {
+    core.no-set-gap(.h, v)
+}
+
+message-scroller.set-pad = (v i64) {
+    core.no-set-pad(.h, v)
+}
+
+message-scroller.set-sw = (v i64) {
+    core.no-set-sw(.h, v)
+}
+
+message-scroller.set-sh = (v i64) {
+    core.no-set-sh(.h, v)
+}
+
+message-scroller.set-align = (v i64) {
+    core.no-set-align(.h, v)
+}
+
+message-scroller.set-var = (v i64) {
+    core.no-set-var(.h, v)
+}
+
+message-scroller.set-anchor = (k i64) {
+    core.no-set-anchor(.h, k)
+}
+
+message-scroller.set-scroll-max = (v i64) {
+    core.no-set-scroll-max(.h, v)
+}
+
+message-scroller.set-scroll-content = (v i64) {
+    core.no-set-scroll-content(.h, v)
+}
+
+message-scroller.set-scroll-start = (v i64) {
+    core.no-set-scroll-start(.h, v)
+}
+
+message-scroller.set-bounds = (x i64, y i64, w i64, ht i64) {
+    core.no-set-bounds(.h, x, y, w, ht)
+}
+
+message-scroller.flag-set = (bit i64) {
+    core.no-flag-set(.h, bit)
+}
+
+message-scroller.flag-clear = (bit i64) {
+    core.no-flag-clear(.h, bit)
+}
+
+message-scroller.drop-zone = (on i64) {
+    core.no-drop-zone(.h, on)
+}
+
+message-scroller.kind = () (k i64) {
+    k = core.no-kind(.h)
+}
+
+message-scroller.text = () (s str) {
+    s = core.no-text(.h)
+}
+
+message-scroller.text2 = () (s str) {
+    s = core.no-text2(.h)
+}
+
+message-scroller.color = () (c i64) {
+    c = core.no-color(.h)
+}
+
+message-scroller.value = () (v i64) {
+    v = core.no-value(.h)
+}
+
+message-scroller.value2 = () (v i64) {
+    v = core.no-value2(.h)
+}
+
+message-scroller.child-count = () (n i64) {
+    n = core.no-children(.h)
+}
+
+message-scroller.is-drop = () (yes bool) {
+    yes = core.no-is-drop(.h)
+}
+
+message-scroller.valid = () (ok bool) {
+    ok = core.no-valid(.h)
+}

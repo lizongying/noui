@@ -1,0 +1,140 @@
+; ============================================================================
+; noui 组件 —— kbd
+;
+; 从 widgets.no 拆分：struct + new-* 构造器 + 方法式 setter/getter。
+; 引擎函数（no-* / no-*）来自 components/core.no。
+; ============================================================================
+
+# noui/src/components/core
+
+; ---------- struct ----------
+kbd {
+    h i64
+}
+
+; ---------- new-* 构造器 ----------
+new-kbd = (key str) (out kbd) {
+    out.h = core.no-kbd(key)
+}
+
+; ---------- 方法式 setter / getter ----------
+; kbd
+kbd.set-key = (k i64) {
+    core.no-set-key(.h, k)
+}
+
+kbd.set-text = (s str) {
+    core.no-set-text(.h, s)
+}
+
+kbd.set-text2 = (s str) {
+    core.no-set-text2(.h, s)
+}
+
+kbd.set-color = (c i64) {
+    core.no-set-color(.h, c)
+}
+
+kbd.set-value = (v i64) {
+    core.no-set-value(.h, v)
+}
+
+kbd.set-value2 = (v i64) {
+    core.no-set-value2(.h, v)
+}
+
+kbd.set-lay = (v i64) {
+    core.no-set-lay(.h, v)
+}
+
+kbd.set-gap = (v i64) {
+    core.no-set-gap(.h, v)
+}
+
+kbd.set-pad = (v i64) {
+    core.no-set-pad(.h, v)
+}
+
+kbd.set-sw = (v i64) {
+    core.no-set-sw(.h, v)
+}
+
+kbd.set-sh = (v i64) {
+    core.no-set-sh(.h, v)
+}
+
+kbd.set-align = (v i64) {
+    core.no-set-align(.h, v)
+}
+
+kbd.set-var = (v i64) {
+    core.no-set-var(.h, v)
+}
+
+kbd.set-anchor = (k i64) {
+    core.no-set-anchor(.h, k)
+}
+
+kbd.set-scroll-max = (v i64) {
+    core.no-set-scroll-max(.h, v)
+}
+
+kbd.set-scroll-content = (v i64) {
+    core.no-set-scroll-content(.h, v)
+}
+
+kbd.set-scroll-start = (v i64) {
+    core.no-set-scroll-start(.h, v)
+}
+
+kbd.set-bounds = (x i64, y i64, w i64, ht i64) {
+    core.no-set-bounds(.h, x, y, w, ht)
+}
+
+kbd.flag-set = (bit i64) {
+    core.no-flag-set(.h, bit)
+}
+
+kbd.flag-clear = (bit i64) {
+    core.no-flag-clear(.h, bit)
+}
+
+kbd.drop-zone = (on i64) {
+    core.no-drop-zone(.h, on)
+}
+
+kbd.kind = () (k i64) {
+    k = core.no-kind(.h)
+}
+
+kbd.text = () (s str) {
+    s = core.no-text(.h)
+}
+
+kbd.text2 = () (s str) {
+    s = core.no-text2(.h)
+}
+
+kbd.color = () (c i64) {
+    c = core.no-color(.h)
+}
+
+kbd.value = () (v i64) {
+    v = core.no-value(.h)
+}
+
+kbd.value2 = () (v i64) {
+    v = core.no-value2(.h)
+}
+
+kbd.child-count = () (n i64) {
+    n = core.no-children(.h)
+}
+
+kbd.is-drop = () (yes bool) {
+    yes = core.no-is-drop(.h)
+}
+
+kbd.valid = () (ok bool) {
+    ok = core.no-valid(.h)
+}

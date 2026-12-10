@@ -1,0 +1,140 @@
+; ============================================================================
+; noui 组件 —— switcher
+;
+; 从 widgets.no 拆分：struct + new-* 构造器 + 方法式 setter/getter。
+; 引擎函数（no-* / no-*）来自 components/core.no。
+; ============================================================================
+
+# noui/src/components/core
+
+; ---------- struct ----------
+switcher {
+    h i64
+}
+
+; ---------- new-* 构造器 ----------
+new-switch = () (out switcher) {
+    out.h = core.no-switch()
+}
+
+; ---------- 方法式 setter / getter ----------
+; switcher
+switcher.set-key = (k i64) {
+    core.no-set-key(.h, k)
+}
+
+switcher.set-text = (s str) {
+    core.no-set-text(.h, s)
+}
+
+switcher.set-text2 = (s str) {
+    core.no-set-text2(.h, s)
+}
+
+switcher.set-color = (c i64) {
+    core.no-set-color(.h, c)
+}
+
+switcher.set-value = (v i64) {
+    core.no-set-value(.h, v)
+}
+
+switcher.set-value2 = (v i64) {
+    core.no-set-value2(.h, v)
+}
+
+switcher.set-lay = (v i64) {
+    core.no-set-lay(.h, v)
+}
+
+switcher.set-gap = (v i64) {
+    core.no-set-gap(.h, v)
+}
+
+switcher.set-pad = (v i64) {
+    core.no-set-pad(.h, v)
+}
+
+switcher.set-sw = (v i64) {
+    core.no-set-sw(.h, v)
+}
+
+switcher.set-sh = (v i64) {
+    core.no-set-sh(.h, v)
+}
+
+switcher.set-align = (v i64) {
+    core.no-set-align(.h, v)
+}
+
+switcher.set-var = (v i64) {
+    core.no-set-var(.h, v)
+}
+
+switcher.set-anchor = (k i64) {
+    core.no-set-anchor(.h, k)
+}
+
+switcher.set-scroll-max = (v i64) {
+    core.no-set-scroll-max(.h, v)
+}
+
+switcher.set-scroll-content = (v i64) {
+    core.no-set-scroll-content(.h, v)
+}
+
+switcher.set-scroll-start = (v i64) {
+    core.no-set-scroll-start(.h, v)
+}
+
+switcher.set-bounds = (x i64, y i64, w i64, ht i64) {
+    core.no-set-bounds(.h, x, y, w, ht)
+}
+
+switcher.flag-set = (bit i64) {
+    core.no-flag-set(.h, bit)
+}
+
+switcher.flag-clear = (bit i64) {
+    core.no-flag-clear(.h, bit)
+}
+
+switcher.drop-zone = (on i64) {
+    core.no-drop-zone(.h, on)
+}
+
+switcher.kind = () (k i64) {
+    k = core.no-kind(.h)
+}
+
+switcher.text = () (s str) {
+    s = core.no-text(.h)
+}
+
+switcher.text2 = () (s str) {
+    s = core.no-text2(.h)
+}
+
+switcher.color = () (c i64) {
+    c = core.no-color(.h)
+}
+
+switcher.value = () (v i64) {
+    v = core.no-value(.h)
+}
+
+switcher.value2 = () (v i64) {
+    v = core.no-value2(.h)
+}
+
+switcher.child-count = () (n i64) {
+    n = core.no-children(.h)
+}
+
+switcher.is-drop = () (yes bool) {
+    yes = core.no-is-drop(.h)
+}
+
+switcher.valid = () (ok bool) {
+    ok = core.no-valid(.h)
+}

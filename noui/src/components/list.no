@@ -1,0 +1,140 @@
+; ============================================================================
+; noui 组件 —— list
+;
+; 从 widgets.no 拆分：struct + new-* 构造器 + 方法式 setter/getter。
+; 引擎函数（no-* / no-*）来自 components/core.no。
+; ============================================================================
+
+# noui/src/components/core
+
+; ---------- struct ----------
+list {
+    h i64
+}
+
+; ---------- new-* 构造器 ----------
+new-list = () (out list) {
+    out.h = core.no-list()
+}
+
+; ---------- 方法式 setter / getter ----------
+; list
+list.set-key = (k i64) {
+    core.no-set-key(.h, k)
+}
+
+list.set-text = (s str) {
+    core.no-set-text(.h, s)
+}
+
+list.set-text2 = (s str) {
+    core.no-set-text2(.h, s)
+}
+
+list.set-color = (c i64) {
+    core.no-set-color(.h, c)
+}
+
+list.set-value = (v i64) {
+    core.no-set-value(.h, v)
+}
+
+list.set-value2 = (v i64) {
+    core.no-set-value2(.h, v)
+}
+
+list.set-lay = (v i64) {
+    core.no-set-lay(.h, v)
+}
+
+list.set-gap = (v i64) {
+    core.no-set-gap(.h, v)
+}
+
+list.set-pad = (v i64) {
+    core.no-set-pad(.h, v)
+}
+
+list.set-sw = (v i64) {
+    core.no-set-sw(.h, v)
+}
+
+list.set-sh = (v i64) {
+    core.no-set-sh(.h, v)
+}
+
+list.set-align = (v i64) {
+    core.no-set-align(.h, v)
+}
+
+list.set-var = (v i64) {
+    core.no-set-var(.h, v)
+}
+
+list.set-anchor = (k i64) {
+    core.no-set-anchor(.h, k)
+}
+
+list.set-scroll-max = (v i64) {
+    core.no-set-scroll-max(.h, v)
+}
+
+list.set-scroll-content = (v i64) {
+    core.no-set-scroll-content(.h, v)
+}
+
+list.set-scroll-start = (v i64) {
+    core.no-set-scroll-start(.h, v)
+}
+
+list.set-bounds = (x i64, y i64, w i64, ht i64) {
+    core.no-set-bounds(.h, x, y, w, ht)
+}
+
+list.flag-set = (bit i64) {
+    core.no-flag-set(.h, bit)
+}
+
+list.flag-clear = (bit i64) {
+    core.no-flag-clear(.h, bit)
+}
+
+list.drop-zone = (on i64) {
+    core.no-drop-zone(.h, on)
+}
+
+list.kind = () (k i64) {
+    k = core.no-kind(.h)
+}
+
+list.text = () (s str) {
+    s = core.no-text(.h)
+}
+
+list.text2 = () (s str) {
+    s = core.no-text2(.h)
+}
+
+list.color = () (c i64) {
+    c = core.no-color(.h)
+}
+
+list.value = () (v i64) {
+    v = core.no-value(.h)
+}
+
+list.value2 = () (v i64) {
+    v = core.no-value2(.h)
+}
+
+list.child-count = () (n i64) {
+    n = core.no-children(.h)
+}
+
+list.is-drop = () (yes bool) {
+    yes = core.no-is-drop(.h)
+}
+
+list.valid = () (ok bool) {
+    ok = core.no-valid(.h)
+}

@@ -25,16 +25,16 @@
 ; 运行：../bin/no run -cc ./ccwrap.sh tests/dva-filter.no
 ; ============================================================================
 # noui/src/dv-app
+# noui/src/components/root
 
 dv-app-view = () (page i64) {
-    t = dv-form(1, -1)
+    t = dv.dv-form(1, -1)
     page = t
 }
 dv-app-reduce = (S []i64, k i64) (nw i64) {
-    nw = dv-apply(S, k)
+    nw = dv.dv-apply(S, k)
 }
 dv-app-click = (S []i64, k i64, act i64, pay i64, nw i64) () {
-    _ = nw
 }
 
 print('=== dva-filter tests ===')
@@ -82,9 +82,9 @@ VL-TXT[18] = 'delta 18'
 VL-TXT[19] = 'delta 19'
 
 ; 字符串状态池（dv-bound 读它）
-dv-bind-t-ensure(4)
+dv.dv-bind-t-ensure(4)
 set-query = (q str) () {
-    dv-bound-set(D-Q, q)
+    dv.dv-bound-set(D-Q, q)
 }
 
 ; 值数组：VL-VAL[i] = i（证明「值按源下标取，不是按窗口位置」——
@@ -94,16 +94,16 @@ init-vals = () {
     !! {
         (i >= VL-N) -> { ** }
         VL-VAL[i] = i
-        i = dv-inc(i)
+        i = dv.dv-inc(i)
     }
 }
 
 ; 造一页：根表单 -> dv-filter-list（滚动容器 + 命中窗口）
 mk-page = () (p i64) {
-    dv-clear()
-    t = dv-form(1, -1)
+    dv.dv-clear()
+    t = dv.dv-form(1, -1)
     na []i64 = with-len(0)
-    sc = dv-filter-list(ST, VL-KEY, D-OFF, VL-STEP, VL-VIEWH, VL-ROWH, VL-N,
+    sc = dv.dv-filter-list(ST, VL-KEY, D-OFF, VL-STEP, VL-VIEWH, VL-ROWH, VL-N,
         VL-TXT, VL-VAL, na, na, D-Q, VL-ROW0, t)
     VL-SC[0] = sc
     p = t
@@ -115,8 +115,8 @@ count-mounted = (root i64) (n i64) {
     i = 0
     !! {
         (i >= VL-N) -> { ** }
-        (dv-live-deep(root, dv-add(VL-ROW0, i)) >= 0) -> { n = dv-inc(n) }
-        i = dv-inc(i)
+        (dv.dv-live-deep(root, dv.dv-add(VL-ROW0, i)) >= 0) -> { n = dv.dv-inc(n) }
+        i = dv.dv-inc(i)
     }
 }
 
@@ -124,156 +124,156 @@ count-mounted = (root i64) (n i64) {
 count-kids = (h i64) (n i64) {
     n = 0
     !! {
-        c = cs-child-flow(h, n)
+        c = no-scene.cs-child-flow(h, n)
         (c < 0) -> { ** }
-        n = dv-inc(n)
+        n = dv.dv-inc(n)
     }
 }
 
 set-cursor = (px i64, py i64) () {
-    dv-arr-set(DVA-PX, 0, px)
-    dv-arr-set(DVA-PY, 0, py)
+    dv.dv-arr-set(DVA-PX, 0, px)
+    dv.dv-arr-set(DVA-PY, 0, py)
 }
 set-wheel = (d i64) () {
-    dv-arr-set(APP-WHEEL, 0, d)
+    dv.dv-arr-set(APP-WHEEL, 0, d)
 }
 
 find-text = (t str) (idx i64) {
     idx = -1
-    n = cs-scene-count()
+    n = no-scene.cs-scene-count()
     i = 0
     !! {
         (i >= n) -> { ** }
-        (cs-scene-t(i) == t) -> {
+        (no-scene.cs-scene-t(i) == t) -> {
             idx = i
             **
         }
-        i = dv-inc(i)
+        i = dv.dv-inc(i)
     }
 }
 
 ; ============================================================================
 ; 场景 M：标记
 ; ============================================================================
-root-m = cmp-root()
+root-m = root.new-root()
 ST[D-OFF] = 0
 set-query('')
 init-vals()
 pm = mk-page()
-dv-render(root-m, pm)
-scm = dv-live-deep(root-m, VL-KEY)
-r1 = scm >= 0 && cmp-kind(scm) == C-SCROLL
-r2 = cmp-value(scm) == 0 && cmp-value2(scm) == VL-STEP
-r3 = dv-scroll-content-of(VL-SC[0]) == VL-ALL-CONTENT
-r4 = cmp-scroll-content(scm) == VL-ALL-CONTENT
-am, py1 = dv-dispatch(VL-KEY)
+dv.dv-render(root-m.h, pm)
+scm = dv.dv-live-deep(root-m.h, VL-KEY)
+r1 = scm >= 0 && core.no-kind(scm) == C-SCROLL
+r2 = core.no-value(scm) == 0 && core.no-value2(scm) == VL-STEP
+r3 = dv.dv-scroll-content-of(VL-SC[0]) == VL-ALL-CONTENT
+r4 = core.no-scroll-content(scm) == VL-ALL-CONTENT
+am, py1 = dv.dv-dispatch(VL-KEY)
 r5 = am == DV-A-CHANGE && py1 == D-OFF
-r6 = (dv-flags(scm) & DV-F-VIS) != 0 && (dv-flags(scm) & DV-F-EN) != 0
+r6 = (dv.dv-flags(scm) & DV-F-VIS) != 0 && (dv.dv-flags(scm) & DV-F-EN) != 0
 
 ; ============================================================================
 ; 场景 F：过滤 —— 「显示哪些」是查询的纯函数
 ; ============================================================================
-root-f = cmp-root()
+root-f = root.new-root()
 ST[D-OFF] = 0
 
 ; 空查询 = 全量
 set-query('')
 pf = mk-page()
-dv-render(root-f, pf)
-cs-layout(root-f, 0, 0, 40000, 30000)
-scf = dv-live-deep(root-f, VL-KEY)
-r7 = dv-filter-count(D-Q, VL-N, VL-TXT) == 20
-r8 = count-mounted(root-f) == 4 && cmp-scroll-max(scf) == VL-ALL-MAXOFF
+dv.dv-render(root-f.h, pf)
+no-scene.cs-layout(root-f.h, 0, 0, 40000, 30000)
+scf = dv.dv-live-deep(root-f.h, VL-KEY)
+r7 = dv.dv-filter-count(D-Q, VL-N, VL-TXT) == 20
+r8 = count-mounted(root-f.h) == 4 && core.no-scroll-max(scf) == VL-ALL-MAXOFF
 
 ; 子串命中：alpha -> 5 行（源 0..4），只挂窗口那 4 行
 set-query('alpha')
 pf2 = mk-page()
-dv-render(root-f, pf2)
-cs-layout(root-f, 0, 0, 40000, 30000)
-r9 = dv-filter-count(D-Q, VL-N, VL-TXT) == 5
-r10 = count-mounted(root-f) == 4
-r11 = cmp-text(dv-live-deep(root-f, VL-ROW0)) == 'alpha 0' &&
-      cmp-text(dv-live-deep(root-f, VL-ROW0 + 3)) == 'alpha 3'
-r12 = cmp-scroll-max(scf) == VL-M-MAXOFF
-r13 = cmp-scroll-content(scf) == VL-M-CONTENT
+dv.dv-render(root-f.h, pf2)
+no-scene.cs-layout(root-f.h, 0, 0, 40000, 30000)
+r9 = dv.dv-filter-count(D-Q, VL-N, VL-TXT) == 5
+r10 = count-mounted(root-f.h) == 4
+r11 = core.no-text(dv.dv-live-deep(root-f.h, VL-ROW0)) == 'alpha 0' &&
+      core.no-text(dv.dv-live-deep(root-f.h, VL-ROW0 + 3)) == 'alpha 3'
+r12 = core.no-scroll-max(scf) == VL-M-MAXOFF
+r13 = core.no-scroll-content(scf) == VL-M-CONTENT
 
 ; 大小写不敏感
 set-query('ALPHA')
 pf3 = mk-page()
-dv-render(root-f, pf3)
-cs-layout(root-f, 0, 0, 40000, 30000)
-r14 = count-mounted(root-f) == 4 &&
-      cmp-text(dv-live-deep(root-f, VL-ROW0)) == 'alpha 0'
+dv.dv-render(root-f.h, pf3)
+no-scene.cs-layout(root-f.h, 0, 0, 40000, 30000)
+r14 = count-mounted(root-f.h) == 4 &&
+      core.no-text(dv.dv-live-deep(root-f.h, VL-ROW0)) == 'alpha 0'
 
 ; 另一个子串：eta -> beta 5..9
 set-query('eta')
 pf4 = mk-page()
-dv-render(root-f, pf4)
-cs-layout(root-f, 0, 0, 40000, 30000)
-r15 = dv-filter-count(D-Q, VL-N, VL-TXT) == 5 &&
-      cmp-text(dv-live-deep(root-f, VL-ROW0 + 5)) == 'beta 5'
+dv.dv-render(root-f.h, pf4)
+no-scene.cs-layout(root-f.h, 0, 0, 40000, 30000)
+r15 = dv.dv-filter-count(D-Q, VL-N, VL-TXT) == 5 &&
+      core.no-text(dv.dv-live-deep(root-f.h, VL-ROW0 + 5)) == 'beta 5'
 
 ; 数字子串：'1' -> alpha 1 + gamma 10..14 + delta 15..19 = 11 行
 set-query('1')
 pf5 = mk-page()
-dv-render(root-f, pf5)
-cs-layout(root-f, 0, 0, 40000, 30000)
-r16 = dv-filter-count(D-Q, VL-N, VL-TXT) == 11 &&
-      cmp-text(dv-live-deep(root-f, VL-ROW0 + 10)) == 'gamma 10'
+dv.dv-render(root-f.h, pf5)
+no-scene.cs-layout(root-f.h, 0, 0, 40000, 30000)
+r16 = dv.dv-filter-count(D-Q, VL-N, VL-TXT) == 11 &&
+      core.no-text(dv.dv-live-deep(root-f.h, VL-ROW0 + 10)) == 'gamma 10'
 
 ; 无命中：0 行、内容高 0、max 0
 set-query('zzz')
 pf6 = mk-page()
-dv-render(root-f, pf6)
-cs-layout(root-f, 0, 0, 40000, 30000)
-r17 = dv-filter-count(D-Q, VL-N, VL-TXT) == 0
-r18 = count-mounted(root-f) == 0 && cmp-scroll-max(scf) == 0
+dv.dv-render(root-f.h, pf6)
+no-scene.cs-layout(root-f.h, 0, 0, 40000, 30000)
+r17 = dv.dv-filter-count(D-Q, VL-N, VL-TXT) == 0
+r18 = count-mounted(root-f.h) == 0 && core.no-scroll-max(scf) == 0
 
 ; 值按**源下标**取：gamma 10 的 value 应该是 10（不是窗口位置 0）
 set-query('gamma 1')
 pf7 = mk-page()
-dv-render(root-f, pf7)
-cs-layout(root-f, 0, 0, 40000, 30000)
-g10 = dv-live-deep(root-f, VL-ROW0 + 10)
-r19 = cmp-value(g10) == 10
+dv.dv-render(root-f.h, pf7)
+no-scene.cs-layout(root-f.h, 0, 0, 40000, 30000)
+g10 = dv.dv-live-deep(root-f.h, VL-ROW0 + 10)
+r19 = core.no-value(g10) == 10
 
 ; ============================================================================
 ; 场景 L：布局 —— 内容高随命中数变；窗口序号*行距；夹紧不写回
 ; ============================================================================
-root-l = cmp-root()
+root-l = root.new-root()
 ST[D-OFF] = 0
 set-query('gamma 1')
 pl = mk-page()
-dv-render(root-l, pl)
-cs-layout(root-l, 0, 0, 40000, 30000)
-scl = dv-live-deep(root-l, VL-KEY)
-r20 = count-mounted(root-l) == 4
-l10 = dv-live-deep(root-l, VL-ROW0 + 10)
-_, y10, _, _ = cs-rect(l10)
+dv.dv-render(root-l.h, pl)
+no-scene.cs-layout(root-l.h, 0, 0, 40000, 30000)
+scl = dv.dv-live-deep(root-l.h, VL-KEY)
+r20 = count-mounted(root-l.h) == 4
+l10 = dv.dv-live-deep(root-l.h, VL-ROW0 + 10)
+_, y10, _, _ = no-scene.cs-rect(l10)
 r21 = y10 == ROW-Y0
-l11 = dv-live-deep(root-l, VL-ROW0 + 11)
-_, y11, _, _ = cs-rect(l11)
-r22 = y11 == cs-add(ROW-Y0, VL-STRIDE)
+l11 = dv.dv-live-deep(root-l.h, VL-ROW0 + 11)
+_, y11, _, _ = no-scene.cs-rect(l11)
+r22 = y11 == no-scene.cs-add(ROW-Y0, VL-STRIDE)
 
 ; 滚到底（命中 5 行，max = 10600）：窗口滑到 11..14
 ST[D-OFF] = VL-M-MAXOFF
 pl2 = mk-page()
-dv-render(root-l, pl2)
-cs-layout(root-l, 0, 0, 40000, 30000)
-r23 = count-mounted(root-l) == 4
-r24 = dv-live-deep(root-l, VL-ROW0 + 11) >= 0 && dv-live-deep(root-l, VL-ROW0 + 10) == -1
-_, y11b, _, _ = cs-rect(dv-live-deep(root-l, VL-ROW0 + 11))
+dv.dv-render(root-l.h, pl2)
+no-scene.cs-layout(root-l.h, 0, 0, 40000, 30000)
+r23 = count-mounted(root-l.h) == 4
+r24 = dv.dv-live-deep(root-l.h, VL-ROW0 + 11) >= 0 && dv.dv-live-deep(root-l.h, VL-ROW0 + 10) == -1
+_, y11b, _, _ = no-scene.cs-rect(dv.dv-live-deep(root-l.h, VL-ROW0 + 11))
 r25 = y11b == -2400
-_, y14, _, _ = cs-rect(dv-live-deep(root-l, VL-ROW0 + 14))
+_, y14, _, _ = no-scene.cs-rect(dv.dv-live-deep(root-l.h, VL-ROW0 + 14))
 r26 = y14 == 15000
 
 ; 状态写超界：夹紧到 max，**不写回状态**
 ST[D-OFF] = 999999
 pl3 = mk-page()
-dv-render(root-l, pl3)
-cs-layout(root-l, 0, 0, 40000, 30000)
-r27 = count-mounted(root-l) == 1
-_, y14b, _, _ = cs-rect(dv-live-deep(root-l, VL-ROW0 + 14))
+dv.dv-render(root-l.h, pl3)
+no-scene.cs-layout(root-l.h, 0, 0, 40000, 30000)
+r27 = count-mounted(root-l.h) == 1
+_, y14b, _, _ = no-scene.cs-rect(dv.dv-live-deep(root-l.h, VL-ROW0 + 14))
 r28 = y14b == 15000 && ST[D-OFF] == 999999
 
 ; ============================================================================
@@ -282,12 +282,12 @@ r28 = y14b == 15000 && ST[D-OFF] == 999999
 ST[D-OFF] = 0
 set-query('alpha')
 pl4 = mk-page()
-dv-render(root-l, pl4)
-cs-layout(root-l, 0, 0, 40000, 30000)
-cs-clear()
-cs-paint(root-l)
+dv.dv-render(root-l.h, pl4)
+no-scene.cs-layout(root-l.h, 0, 0, 40000, 30000)
+no-scene.cs-clear()
+no-scene.cs-paint(root-l.h)
 ip = find-text('alpha 0')
-r29 = ip >= 0 && cs-scene-cf(ip) == 1
+r29 = ip >= 0 && no-scene.cs-scene-cf(ip) == 1
 
 ; ============================================================================
 ; 场景 H：命中 —— 窗口内命中正确的源行
@@ -295,95 +295,95 @@ r29 = ip >= 0 && cs-scene-cf(ip) == 1
 set-query('beta')
 ST[D-OFF] = 0
 ph = mk-page()
-dv-render(root-l, ph)
-cs-layout(root-l, 0, 0, 40000, 30000)
-hb6 = dv-live-deep(root-l, VL-ROW0 + 6)
-r30 = cs-hit(scl, 5000, 9200) == hb6
-r31 = cs-hit(scl, 5000, 25000) == -1
+dv.dv-render(root-l.h, ph)
+no-scene.cs-layout(root-l.h, 0, 0, 40000, 30000)
+hb6 = dv.dv-live-deep(root-l.h, VL-ROW0 + 6)
+r30 = no-scene.cs-hit(scl, 5000, 9200) == hb6
+r31 = no-scene.cs-hit(scl, 5000, 25000) == -1
 
 ST[D-OFF] = VL-M-MAXOFF
 ph2 = mk-page()
-dv-render(root-l, ph2)
-cs-layout(root-l, 0, 0, 40000, 30000)
-hb8 = dv-live-deep(root-l, VL-ROW0 + 8)
-r32 = cs-hit(scl, 5000, 9200) == hb8
+dv.dv-render(root-l.h, ph2)
+no-scene.cs-layout(root-l.h, 0, 0, 40000, 30000)
+hb8 = dv.dv-live-deep(root-l.h, VL-ROW0 + 8)
+r32 = no-scene.cs-hit(scl, 5000, 9200) == hb8
 
 ; ============================================================================
 ; 场景 W：滚轮 —— 偏移进状态 -> 窗口真的滑动；行 key 跨滚动复用
 ; ============================================================================
-root-w = cmp-root()
+root-w = root.new-root()
 ST[D-OFF] = 0
 set-query('beta')
 pw = mk-page()
-dv-render(root-w, pw)
-cs-layout(root-w, 0, 0, 40000, 30000)
+dv.dv-render(root-w.h, pw)
+no-scene.cs-layout(root-w.h, 0, 0, 40000, 30000)
 
 set-cursor(5000, 9200)
 set-wheel(20)
-w1 = dva-wheel(ST, root-w)
+w1 = dv-app.dva-wheel(ST, root-w.h)
 r33 = w1 == 1 && ST[D-OFF] == 8000
 
 pw2 = mk-page()
-r34 = dv-render(root-w, pw2) >= 0
-cs-layout(root-w, 0, 0, 40000, 30000)
-r35 = count-mounted(root-w) == 4
-r36 = dv-live-deep(root-w, VL-ROW0 + 5) == -1 && dv-live-deep(root-w, VL-ROW0 + 6) >= 0
-_, y6w, _, _ = cs-rect(dv-live-deep(root-w, VL-ROW0 + 6))
+r34 = dv.dv-render(root-w.h, pw2) >= 0
+no-scene.cs-layout(root-w.h, 0, 0, 40000, 30000)
+r35 = count-mounted(root-w.h) == 4
+r36 = dv.dv-live-deep(root-w.h, VL-ROW0 + 5) == -1 && dv.dv-live-deep(root-w.h, VL-ROW0 + 6) >= 0
+_, y6w, _, _ = no-scene.cs-rect(dv.dv-live-deep(root-w.h, VL-ROW0 + 6))
 r37 = y6w == 200
 
 ; 同一批行 -> 组件对象复用（零结构操作）
-hbefore = dv-live-deep(root-w, VL-ROW0 + 6)
+hbefore = dv.dv-live-deep(root-w.h, VL-ROW0 + 6)
 ST[D-OFF] = 9000
 pw3 = mk-page()
-r38 = dv-render(root-w, pw3) == 0
-cs-layout(root-w, 0, 0, 40000, 30000)
-r39 = dv-live-deep(root-w, VL-ROW0 + 6) == hbefore
+r38 = dv.dv-render(root-w.h, pw3) == 0
+no-scene.cs-layout(root-w.h, 0, 0, 40000, 30000)
+r39 = dv.dv-live-deep(root-w.h, VL-ROW0 + 6) == hbefore
 
 ; 下界夹紧
 ST[D-OFF] = 20000
 set-wheel(10)
-w2 = dva-wheel(ST, root-w)
+w2 = dv-app.dva-wheel(ST, root-w.h)
 r40 = w2 == 1 && ST[D-OFF] == VL-M-MAXOFF
 set-wheel(1)
-w3 = dva-wheel(ST, root-w)
+w3 = dv-app.dva-wheel(ST, root-w.h)
 r41 = w3 == 0 && ST[D-OFF] == VL-M-MAXOFF
 
 ; 上界夹紧
 ST[D-OFF] = 100
 set-wheel(-1)
-w4 = dva-wheel(ST, root-w)
+w4 = dv-app.dva-wheel(ST, root-w.h)
 r42 = w4 == 1 && ST[D-OFF] == 0
 
 ; ============================================================================
 ; 场景 R：映射 —— dv-repeat-mapped 按下标表取行（越界防护）
 ; ============================================================================
-root-r = cmp-root()
-dv-clear()
-tr = dv-form(1, -1)
+root-r = root.new-root()
+dv.dv-clear()
+tr = dv.dv-form(1, -1)
 mx []i64 = with-len(3)
 mx[0] = 3
 mx[1] = 1
 mx[2] = 0
 na2 []i64 = with-len(0)
-_ = dv-repeat-mapped(tr, 700, 0, 3, C-LABEL, mx, VL-TXT, na2, na2, na2, na2, 0)
-dv-render(root-r, tr)
-r43 = count-kids(root-r) == 3
-r44 = cmp-text(dv-live-deep(root-r, 703)) == 'alpha 3' &&
-      cmp-text(dv-live-deep(root-r, 701)) == 'alpha 1' &&
-      cmp-text(dv-live-deep(root-r, 700)) == 'alpha 0'
+_ = dv.dv-repeat-mapped(tr, 700, 0, 3, C-LABEL, mx, VL-TXT, na2, na2, na2, na2, 0)
+dv.dv-render(root-r.h, tr)
+r43 = count-kids(root-r.h) == 3
+r44 = core.no-text(dv.dv-live-deep(root-r.h, 703)) == 'alpha 3' &&
+      core.no-text(dv.dv-live-deep(root-r.h, 701)) == 'alpha 1' &&
+      core.no-text(dv.dv-live-deep(root-r.h, 700)) == 'alpha 0'
 
 ; 下标表比 count 短：只挂到表尾（2 行），行 key = key0 + 源行号
-root-r2 = cmp-root()
-dv-clear()
-tr2 = dv-form(1, -1)
+root-r2 = root.new-root()
+dv.dv-clear()
+tr2 = dv.dv-form(1, -1)
 mx2 []i64 = with-len(2)
 mx2[0] = 19
 mx2[1] = 18
-_ = dv-repeat-mapped(tr2, 800, 0, 5, C-LABEL, mx2, VL-TXT, na2, na2, na2, na2, 0)
-dv-render(root-r2, tr2)
-r45 = count-kids(root-r2) == 2
-r46 = cmp-text(dv-live-deep(root-r2, 819)) == 'delta 19' &&
-      cmp-text(dv-live-deep(root-r2, 818)) == 'delta 18'
+_ = dv.dv-repeat-mapped(tr2, 800, 0, 5, C-LABEL, mx2, VL-TXT, na2, na2, na2, na2, 0)
+dv.dv-render(root-r2.h, tr2)
+r45 = count-kids(root-r2.h) == 2
+r46 = core.no-text(dv.dv-live-deep(root-r2.h, 819)) == 'delta 19' &&
+      core.no-text(dv.dv-live-deep(root-r2.h, 818)) == 'delta 18'
 
 ; ============================================================================
 ; 汇总

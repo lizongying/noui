@@ -1,0 +1,140 @@
+; ============================================================================
+; noui 组件 —— theme
+;
+; 从 widgets.no 拆分：struct + new-* 构造器 + 方法式 setter/getter。
+; 引擎函数（no-* / no-*）来自 components/core.no。
+; ============================================================================
+
+# noui/src/components/core
+
+; ---------- struct ----------
+theme {
+    h i64
+}
+
+; ---------- new-* 构造器 ----------
+new-theme = () (out theme) {
+    out.h = core.no-theme()
+}
+
+; ---------- 方法式 setter / getter ----------
+; theme
+theme.set-key = (k i64) {
+    core.no-set-key(.h, k)
+}
+
+theme.set-text = (s str) {
+    core.no-set-text(.h, s)
+}
+
+theme.set-text2 = (s str) {
+    core.no-set-text2(.h, s)
+}
+
+theme.set-color = (c i64) {
+    core.no-set-color(.h, c)
+}
+
+theme.set-value = (v i64) {
+    core.no-set-value(.h, v)
+}
+
+theme.set-value2 = (v i64) {
+    core.no-set-value2(.h, v)
+}
+
+theme.set-lay = (v i64) {
+    core.no-set-lay(.h, v)
+}
+
+theme.set-gap = (v i64) {
+    core.no-set-gap(.h, v)
+}
+
+theme.set-pad = (v i64) {
+    core.no-set-pad(.h, v)
+}
+
+theme.set-sw = (v i64) {
+    core.no-set-sw(.h, v)
+}
+
+theme.set-sh = (v i64) {
+    core.no-set-sh(.h, v)
+}
+
+theme.set-align = (v i64) {
+    core.no-set-align(.h, v)
+}
+
+theme.set-var = (v i64) {
+    core.no-set-var(.h, v)
+}
+
+theme.set-anchor = (k i64) {
+    core.no-set-anchor(.h, k)
+}
+
+theme.set-scroll-max = (v i64) {
+    core.no-set-scroll-max(.h, v)
+}
+
+theme.set-scroll-content = (v i64) {
+    core.no-set-scroll-content(.h, v)
+}
+
+theme.set-scroll-start = (v i64) {
+    core.no-set-scroll-start(.h, v)
+}
+
+theme.set-bounds = (x i64, y i64, w i64, ht i64) {
+    core.no-set-bounds(.h, x, y, w, ht)
+}
+
+theme.flag-set = (bit i64) {
+    core.no-flag-set(.h, bit)
+}
+
+theme.flag-clear = (bit i64) {
+    core.no-flag-clear(.h, bit)
+}
+
+theme.drop-zone = (on i64) {
+    core.no-drop-zone(.h, on)
+}
+
+theme.kind = () (k i64) {
+    k = core.no-kind(.h)
+}
+
+theme.text = () (s str) {
+    s = core.no-text(.h)
+}
+
+theme.text2 = () (s str) {
+    s = core.no-text2(.h)
+}
+
+theme.color = () (c i64) {
+    c = core.no-color(.h)
+}
+
+theme.value = () (v i64) {
+    v = core.no-value(.h)
+}
+
+theme.value2 = () (v i64) {
+    v = core.no-value2(.h)
+}
+
+theme.child-count = () (n i64) {
+    n = core.no-children(.h)
+}
+
+theme.is-drop = () (yes bool) {
+    yes = core.no-is-drop(.h)
+}
+
+theme.valid = () (ok bool) {
+    ok = core.no-valid(.h)
+}

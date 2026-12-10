@@ -31,7 +31,7 @@ typedef struct {
     int kind;
     int start;          /* 在各自顶点数组里的起始下标（顶点序号） */
     long long tex;      /* OP_TEX：纹理 id */
-    /* 入队时的裁剪快照（像素坐标；con=0 表示不裁剪）。op 在帧提交时才绘制，
+    /* 入队时的裁剪快照（物理像素坐标；con=0 表示不裁剪）。op 在帧提交时才绘制，
      * 所以裁剪必须随 op 走，而不是靠绘制时的全局状态。 */
     int con, cx, cy, cw, ch;
 } Op;
@@ -66,6 +66,10 @@ static TextEnt g_texts[NOUI_GPU_TEXT_MAX];
 static int g_tick = 0;
 
 static TTF_Font *g_font = NULL;
+
+/* CJK 字形回退（定义在候选表之后，这里先声明供字体初始化调用） */
+static void gpu_fallbacks_clear(void);
+static void gpu_fallbacks_attach(TTF_Font *font, double ptsize);
 /* 清屏色（由 noui_gpu_set_clear 设置，默认深灰蓝） */
 static float g_clear_r = 0.12f, g_clear_g = 0.12f, g_clear_b = 0.16f, g_clear_a = 1.0f;
 
@@ -214,7 +218,9 @@ static void make_pipeline(SDL_GPUShader *vs, SDL_GPUShader *fs, int textured,
 
 long long noui_gpu_window_create(const char *title, int w, int h) {
     if (!g_dev) return 0;
-    g_win = SDL_CreateWindow(title, w, h, 0);
+    /* 与软件后端一致：高 DPI 后备缓冲。GPU 顶点已按窗口尺寸归一化到
+     * [-1,1]，逻辑坐标会自动铺满物理 swapchain，无需额外 scale。 */
+    g_win = SDL_CreateWindow(title, w, h, SDL_WINDOW_HIGH_PIXEL_DENSITY);
     if (!g_win) return 0;
     if (!SDL_ClaimWindowForGPUDevice(g_dev, g_win)) return 0;
 
@@ -258,6 +264,14 @@ long long noui_gpu_display_scale1000(void) {
     return (long long)(s * 1000.0f + 0.5f);
 }
 
+/* 场景坐标是逻辑像素，SDL_SetGPUScissor 用的是 swapchain 物理像素。
+ * 与软件后端 win_render_scale() 保持同一套换算。 */
+static float gpu_render_scale(void) {
+    if (!g_win) return 1.0f;
+    float s = SDL_GetWindowDisplayScale(g_win);
+    return (s > 0.0f) ? s : 1.0f;
+}
+
 /* ============================================================================
  * 字体与纹理
  * ============================================================================ */
@@ -265,6 +279,7 @@ long long noui_gpu_display_scale1000(void) {
 /* 阶段85：最近一次成功的字体路径（DPI 重开时复用同一路径、新字号） */
 static char g_font_path[1024] = "";
 static double g_font_pts = 0.0;
+static double g_gfont_base_pts = 0.0;  /* 未乘 DPI 的基准字号 */
 
 /* 纹理来源：0 = 图片（img-load），1 = 文字（text-load，随字号作废）。 */
 static Uint8 g_tex_src[NOUI_GPU_TEX_MAX];
@@ -274,6 +289,9 @@ static void drop_texture_at(int i);   /* 前向声明：定义在纹理区之后
 /* 顺序必须是「先 Open 新的，成功后再 Close 旧的」：反过来的话，候选路径失败时
  * 旧字体已被关掉，重开会把可用状态弄丢。 */
 int noui_gpu_font_init(const char *path, double ptsize) {
+    float dpi = 1.0f;
+    if (g_win) { float ds = SDL_GetWindowDisplayScale(g_win); if (ds > 0.0f) dpi = ds; }
+    double base_pts = ptsize / dpi;
     if (g_font) {
         TTF_Font *f = TTF_OpenFont(path, (float)ptsize);
         if (!f) return 0;
@@ -288,10 +306,13 @@ int noui_gpu_font_init(const char *path, double ptsize) {
             g_texts[i].key = NULL;
             g_texts[i].id = 0;
         }
+        gpu_fallbacks_clear();
         TTF_CloseFont(g_font);
         g_font = f;
         snprintf(g_font_path, sizeof(g_font_path), "%s", path);
         g_font_pts = ptsize;
+        g_gfont_base_pts = base_pts;
+        gpu_fallbacks_attach(f, ptsize);
         return 1;
     }
     TTF_Font *f = TTF_OpenFont(path, (float)ptsize);
@@ -299,6 +320,8 @@ int noui_gpu_font_init(const char *path, double ptsize) {
     g_font = f;
     snprintf(g_font_path, sizeof(g_font_path), "%s", path);
     g_font_pts = ptsize;
+    g_gfont_base_pts = base_pts;
+    gpu_fallbacks_attach(f, ptsize);
     return 1;
 }
 
@@ -309,6 +332,7 @@ double noui_gpu_font_size(void) { return g_font_pts; }
 int noui_gpu_font_active(void) { return g_font ? 1 : 0; }
 
 void noui_gpu_font_close(void) {
+    gpu_fallbacks_clear();
     if (g_font) { TTF_CloseFont(g_font); g_font = NULL; }
 }
 
@@ -324,10 +348,55 @@ static int g_gfcap = 0;
 static const char *GPU_FONT_DEFAULTS[5] = {
     "/System/Library/Fonts/Supplemental/Arial.ttf",
     "/System/Library/Fonts/Helvetica.ttc",
-    "/System/Library/Fonts/PingFang.ttc",
+    "/System/Library/Fonts/Hiragino Sans GB.ttc",
     "/Library/Fonts/Arial.ttf",
     "/System/Library/Fonts/Menlo.ttc"
 };
+
+/* 与软件后端同表：主字体缺字时按序补中日韩字形。 */
+static const char *GPU_CJK_FALLBACKS[] = {
+    "/System/Library/Fonts/Hiragino Sans GB.ttc",
+    "/System/Library/Fonts/ヒラギノ角ゴシック W4.ttc",
+    "/System/Library/Fonts/AppleSDGothicNeo.ttc",
+    "/System/Library/Fonts/Supplemental/Songti.ttc",
+    "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
+    "/usr/share/fonts/opentype/noto/NotoSansCJKjp-Regular.otf",
+    "/usr/share/fonts/truetype/noto/NotoSansCJK-Regular.ttc",
+    "C:\\Windows\\Fonts\\msyh.ttc",
+    "C:\\Windows\\Fonts\\YuGothM.ttc",
+    "C:\\Windows\\Fonts\\malgun.ttf"
+};
+#define NOUI_GPU_FB_MAX 16
+static TTF_Font *g_gfb[NOUI_GPU_FB_MAX];
+static int g_ngfb = 0;
+
+static void gpu_fallbacks_clear(void) {
+    int i;
+    if (g_font) TTF_ClearFallbackFonts(g_font);
+    for (i = 0; i < g_ngfb; i++) {
+        if (g_gfb[i]) TTF_CloseFont(g_gfb[i]);
+        g_gfb[i] = NULL;
+    }
+    g_ngfb = 0;
+}
+
+static void gpu_fallbacks_attach(TTF_Font *font, double ptsize) {
+    int i, ndef = (int)(sizeof(GPU_CJK_FALLBACKS) / sizeof(GPU_CJK_FALLBACKS[0]));
+    for (i = 0; i < ndef + g_ngfcands; i++) {
+        const char *p = (i < ndef) ? GPU_CJK_FALLBACKS[i] : g_gfcands[i - ndef];
+        TTF_Font *fb;
+        if (!p || !p[0]) continue;
+        if (g_ngfb >= NOUI_GPU_FB_MAX) break;
+        if (g_font_path[0] && strcmp(p, g_font_path) == 0) continue;
+        fb = TTF_OpenFont(p, (float)ptsize);
+        if (!fb) continue;
+        if (TTF_AddFallbackFont(font, fb)) {
+            g_gfb[g_ngfb++] = fb;
+        } else {
+            TTF_CloseFont(fb);
+        }
+    }
+}
 
 void noui_gpu_font_cands_clear(void) {
     int k;
@@ -368,7 +437,8 @@ int noui_gpu_font_reopen(double scale1000) {
     if (!g_font_path[0]) return 0;
     double sc = scale1000 / 1000.0;
     if (sc < 1.0) sc = 1.0;
-    double base = g_font_pts > 0.0 ? g_font_pts : 16.0;
+    double base = g_gfont_base_pts > 0.0 ? g_gfont_base_pts : g_font_pts;
+    if (base <= 0.0) base = 16.0;
     return noui_gpu_font_init(g_font_path, base * sc);
 }
 
@@ -610,12 +680,29 @@ static void ops_push(int kind, int start, long long tex) {
     g_on++;
 }
 
-/* 设置 / 清除当前裁剪矩形（像素坐标，原点在窗口左上角）。
- * 与软件后端 noui_clip 对齐：场景在裁剪栈变化时调用，op 入队时快照。 */
+/* 设置 / 清除当前裁剪矩形。调用方传逻辑像素；SDL_SetGPUScissor 使用物理像素，
+ * 所以这里和软件后端 noui_clip 一样先乘 display scale，再按物理窗口裁剪。 */
 void noui_gpu_clip(int clear, int x, int y, int w, int h) {
-    if (clear) { g_clip_con = 0; return; }
-    g_clip_con = 1;
-    g_clip_x = x; g_clip_y = y; g_clip_w = w; g_clip_h = h;
+    if (clear || w <= 0 || h <= 0) { g_clip_con = 0; return; }
+    float s = gpu_render_scale();
+    int px = (int)floorf((float)x * s + 0.5f);
+    int py = (int)floorf((float)y * s + 0.5f);
+    int pw = (int)floorf((float)w * s + 0.5f);
+    int ph = (int)floorf((float)h * s + 0.5f);
+
+    int vpw = 0, vph = 0;
+    if (g_win) SDL_GetWindowSizeInPixels(g_win, &vpw, &vph);
+    if (vpw > 0 && vph > 0) {
+        if (px < 0) { pw += px; px = 0; }
+        if (py < 0) { ph += py; py = 0; }
+        if (px > vpw) px = vpw;
+        if (py > vph) py = vph;
+        if (pw > vpw - px) pw = vpw - px;
+        if (ph > vph - py) ph = vph - py;
+    }
+
+    g_clip_con = (pw > 0 && ph > 0);
+    g_clip_x = px; g_clip_y = py; g_clip_w = pw; g_clip_h = ph;
 }
 
 static void quad_push(const double px[4], const double py[4], double w, double h,
@@ -885,6 +972,7 @@ void noui_gpu_quit(void) {
     free(g_qv); g_qv = NULL; g_qn = g_qcap = 0;
     free(g_tv); g_tv = NULL; g_tn = g_tcap = 0;
     free(g_ops); g_ops = NULL; g_on = g_ocap = 0;
+    gpu_fallbacks_clear();
     if (g_font) { TTF_CloseFont(g_font); g_font = NULL; }
     if (g_smp) { SDL_ReleaseGPUSampler(g_dev, g_smp); g_smp = NULL; }
     if (g_pipe_quad) { SDL_ReleaseGPUGraphicsPipeline(g_dev, g_pipe_quad); g_pipe_quad = NULL; }

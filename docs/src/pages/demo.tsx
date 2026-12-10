@@ -5,6 +5,7 @@ import Link from '@docusaurus/Link';
 import useBaseUrl from '@docusaurus/useBaseUrl';
 import Heading from '@theme/Heading';
 import componentsData from '@site/src/data/components.json';
+import { useUI } from '@site/src/i18n/ui';
 import styles from './demo.module.css';
 
 type ComponentInfo = {
@@ -38,16 +39,6 @@ type WasmExports = {
 };
 
 const COMPONENTS = componentsData as ComponentInfo[];
-const CATEGORIES: { key: string; label: string }[] = [
-  { key: 'all', label: '全部' },
-  { key: 'basic', label: '基础' },
-  { key: 'form', label: '表单' },
-  { key: 'nav', label: '导航' },
-  { key: 'overlay', label: '覆盖层' },
-  { key: 'data', label: '数据' },
-  { key: 'layout', label: '布局' },
-];
-
 const W = 480;
 const H = 300;
 const rgba = (c: number) =>
@@ -62,6 +53,16 @@ function writeMem(wasm: WasmExports, ptr: number, cap: number, text: string, set
 }
 
 export default function Demo(): React.ReactElement {
+  const ui = useUI();
+  const CATEGORIES: { key: string; label: string }[] = [
+    { key: 'all', label: ui.catAll },
+    { key: 'basic', label: ui.catBasic },
+    { key: 'form', label: ui.catForm },
+    { key: 'nav', label: ui.catNav },
+    { key: 'overlay', label: ui.catOverlay },
+    { key: 'data', label: ui.catDataShort },
+    { key: 'layout', label: ui.catLayout },
+  ];
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const wasmRef = useRef<WasmExports | null>(null);
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
@@ -172,20 +173,15 @@ export default function Demo(): React.ReactElement {
   };
 
   return (
-    <Layout title="WASM 组件演示" description="在浏览器中运行 noui 全部 86 个组件的 WASM 渲染演示。">
+    <Layout title={ui.demoTitle} description={ui.demoDesc}>
       <div className={styles.page}>
         <header className={styles.header}>
-          <Heading as="h1">WASM 组件演示 · 全部 86 个组件</Heading>
-          <p>
-            浏览器直接加载 <code>noui-demo.wasm</code> —— Zig freestanding 编译，
-            无 libc / 无 Emscripten 运行时。C 侧只发标量绘制指令，JS 画布后端实现{' '}
-            <code>clear / rect / text</code>，与 noui 的 FFI 边界同构。
-            每个组件按其 <code>shape</code>（0–20）渲染对应视觉族。
-          </p>
+          <Heading as="h1">{ui.demoHeading}</Heading>
+          <p>{ui.demoIntro}</p>
           <div className={styles.status}>
-            状态：
+            {ui.statusLabel}
             <span className={clsx(styles.badge, status === 'ready' && styles.ready, status === 'error' && styles.err)}>
-              {status === 'loading' ? '加载中…' : status === 'ready' ? '运行中' : '加载失败'}
+              {status === 'loading' ? ui.loading : status === 'ready' ? ui.running : ui.failed}
             </span>
             {error && <span className={styles.errorText}>{error}</span>}
           </div>
@@ -202,11 +198,11 @@ export default function Demo(): React.ReactElement {
               />
             </div>
             <p className={styles.hint}>
-              当前：<strong>{current.kind}</strong> · <code>{current.id}</code> — {current.desc}
+              {ui.currentLabel}<strong>{current.kind}</strong> · <code>{current.id}</code> — {current.desc}
             </p>
             <div className={styles.controls}>
               <label>
-                主数值 <code>{value}</code>
+                {ui.valueLabel} <code>{value}</code>
                 <input type="range" min={0} max={100} value={value} onChange={(e) => onSlider(Number(e.target.value))} />
               </label>
             </div>
@@ -214,7 +210,7 @@ export default function Demo(): React.ReactElement {
 
           <div className={styles.right}>
             <Heading as="h2" className={styles.rightTitle}>
-              选择组件 <span className={styles.count}>{visible.length} / 86</span>
+              {ui.pickTitle} <span className={styles.count}>{visible.length} / 86</span>
             </Heading>
             <div className={styles.filters}>
               {CATEGORIES.map((c) => (
@@ -229,7 +225,7 @@ export default function Demo(): React.ReactElement {
             <input
               className={styles.search}
               type="search"
-              placeholder="搜索组件名 / kind / 调用…"
+              placeholder={ui.searchPlaceholder}
               value={query}
               onChange={(e) => setQuery(e.target.value)}
             />

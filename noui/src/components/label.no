@@ -1,0 +1,140 @@
+; ============================================================================
+; noui 组件 —— label
+;
+; 从 widgets.no 拆分：struct + new-* 构造器 + 方法式 setter/getter。
+; 引擎函数（no-* / no-*）来自 components/core.no。
+; ============================================================================
+
+# noui/src/components/core
+
+; ---------- struct ----------
+label {
+    h i64
+}
+
+; ---------- new-* 构造器 ----------
+new-label = (text str) (out label) {
+    out.h = core.no-label(text)
+}
+
+; ---------- 方法式 setter / getter ----------
+; label
+label.set-key = (k i64) {
+    core.no-set-key(.h, k)
+}
+
+label.set-text = (s str) {
+    core.no-set-text(.h, s)
+}
+
+label.set-text2 = (s str) {
+    core.no-set-text2(.h, s)
+}
+
+label.set-color = (c i64) {
+    core.no-set-color(.h, c)
+}
+
+label.set-value = (v i64) {
+    core.no-set-value(.h, v)
+}
+
+label.set-value2 = (v i64) {
+    core.no-set-value2(.h, v)
+}
+
+label.set-lay = (v i64) {
+    core.no-set-lay(.h, v)
+}
+
+label.set-gap = (v i64) {
+    core.no-set-gap(.h, v)
+}
+
+label.set-pad = (v i64) {
+    core.no-set-pad(.h, v)
+}
+
+label.set-sw = (v i64) {
+    core.no-set-sw(.h, v)
+}
+
+label.set-sh = (v i64) {
+    core.no-set-sh(.h, v)
+}
+
+label.set-align = (v i64) {
+    core.no-set-align(.h, v)
+}
+
+label.set-var = (v i64) {
+    core.no-set-var(.h, v)
+}
+
+label.set-anchor = (k i64) {
+    core.no-set-anchor(.h, k)
+}
+
+label.set-scroll-max = (v i64) {
+    core.no-set-scroll-max(.h, v)
+}
+
+label.set-scroll-content = (v i64) {
+    core.no-set-scroll-content(.h, v)
+}
+
+label.set-scroll-start = (v i64) {
+    core.no-set-scroll-start(.h, v)
+}
+
+label.set-bounds = (x i64, y i64, w i64, ht i64) {
+    core.no-set-bounds(.h, x, y, w, ht)
+}
+
+label.flag-set = (bit i64) {
+    core.no-flag-set(.h, bit)
+}
+
+label.flag-clear = (bit i64) {
+    core.no-flag-clear(.h, bit)
+}
+
+label.drop-zone = (on i64) {
+    core.no-drop-zone(.h, on)
+}
+
+label.kind = () (k i64) {
+    k = core.no-kind(.h)
+}
+
+label.text = () (s str) {
+    s = core.no-text(.h)
+}
+
+label.text2 = () (s str) {
+    s = core.no-text2(.h)
+}
+
+label.color = () (c i64) {
+    c = core.no-color(.h)
+}
+
+label.value = () (v i64) {
+    v = core.no-value(.h)
+}
+
+label.value2 = () (v i64) {
+    v = core.no-value2(.h)
+}
+
+label.child-count = () (n i64) {
+    n = core.no-children(.h)
+}
+
+label.is-drop = () (yes bool) {
+    yes = core.no-is-drop(.h)
+}
+
+label.valid = () (ok bool) {
+    ok = core.no-valid(.h)
+}

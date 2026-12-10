@@ -1,0 +1,196 @@
+; ============================================================================
+; noui 纯逻辑：shimmer（扫光占位，阶段 74）—— C-SHIMMER
+;
+;   # /noui/src/app          （组件目录 + no-scene 渲染层）
+;
+;   只 import app：`src/app.no` 聚合 components / no-scene，可直跑（无窗口）。
+; ============================================================================
+# noui/src/app
+# noui/src/components/root
+
+root-box = root.new-root()
+shm = shimmer.new-shimmer()
+core.no-add-child(root-box.h, shm.h)
+r = label.new-label('r')
+core.no-add-child(root-box.h, r.h)
+
+; ---- 场景辅助 ----
+cs-rect-color-at = (x i64, y i64, w i64, ht i64) (c i64) {
+    c = -1
+    n = no-scene.cs-scene-count()
+    i = 0
+    !! {
+        (i >= n) -> { ** }
+        (c >= 0) -> { ** }
+        ((no-scene.cs-scene-kind(i) == CS-RECT) && (no-scene.cs-scene-x(i) == x) && (no-scene.cs-scene-y(i) == y) && (no-scene.cs-scene-w(i) == w) && (no-scene.cs-scene-h(i) == ht)) -> { c = no-scene.cs-scene-c(i) }
+        i = no-scene.cs-inc(i)
+    }
+    c = c
+}
+cs-rect-count-color = (c i64) (n i64) {
+    n = 0
+    m = no-scene.cs-scene-count()
+    i = 0
+    !! {
+        (i >= m) -> { ** }
+        ((no-scene.cs-scene-kind(i) == CS-RECT) && (no-scene.cs-scene-c(i) == c)) -> { n = no-scene.cs-inc(n) }
+        i = no-scene.cs-inc(i)
+    }
+    n = n
+}
+
+; ============================================================================
+; 1. 默认状态
+; ============================================================================
+u1 = core.no-kind(shm.h) == C-SHIMMER
+u2 = core.shm-duration(shm.h) == 0
+u3 = core.shm-band(shm.h) == 0
+u4 = core.shm-color(shm.h) == -1
+u5 = core.shm-phase(shm.h) == 0
+u6 = core.no-has(shm.h, F-DISABLED) == 0
+u7 = no-scene.cs-is-container(core.no-kind(shm.h)) == 0
+
+; ============================================================================
+; 2. 时长 / 带宽 / 颜色读写
+; ============================================================================
+core.shm-set-duration(shm.h, 800)
+u8 = core.shm-duration(shm.h) == 800
+core.shm-set-duration(shm.h, -1)
+u9 = core.shm-duration(shm.h) == 0
+core.shm-set-band(shm.h, 40)
+u10 = core.shm-band(shm.h) == 40
+core.shm-set-band(shm.h, -7)
+u11 = core.shm-band(shm.h) == 0
+core.shm-set-band(shm.h, 150)
+u12 = core.shm-band(shm.h) == 100
+core.shm-set-color(shm.h, 0x66CCFFFF)
+u13 = core.shm-color(shm.h) == 0x66CCFFFF
+
+; ============================================================================
+; 3. 相位读写与夹紧
+; ============================================================================
+core.shm-set-phase(shm.h, 55)
+u14 = core.shm-phase(shm.h) == 55
+core.shm-set-phase(shm.h, 150)
+u15 = core.shm-phase(shm.h) == 100
+core.shm-set-phase(shm.h, -5)
+u16 = core.shm-phase(shm.h) == 0
+u17 = core.no-value(shm.h) == 0
+
+; ============================================================================
+; 4. advance 的算术（时长驱动、绕回）
+; ============================================================================
+core.shm-reset(shm.h)
+core.shm-set-duration(shm.h, 1000)
+core.shm-set-phase(shm.h, 50)
+core.shm-advance(shm.h, 250)
+u18 = core.shm-phase(shm.h) == 75
+core.shm-advance(shm.h, 250)
+u19 = core.shm-phase(shm.h) == 0
+core.shm-set-phase(shm.h, 90)
+core.shm-advance(shm.h, 600)
+u20 = core.shm-phase(shm.h) == 50
+; duration = 0 → 默认 1200：dt 300 → 步进 25
+core.shm-set-duration(shm.h, 0)
+core.shm-set-phase(shm.h, 10)
+core.shm-advance(shm.h, 300)
+u21 = core.shm-phase(shm.h) == 35
+; dt 为 0 不动
+core.shm-advance(shm.h, 0)
+u22 = core.shm-phase(shm.h) == 35
+
+; ============================================================================
+; 5. 多句柄隔离
+; ============================================================================
+shm2 = shimmer.new-shimmer()
+core.shm-set-duration(shm2.h, 600)
+core.shm-set-band(shm2.h, 20)
+core.shm-set-color(shm2.h, 0x112233FF)
+core.shm-set-phase(shm2.h, 40)
+u23 = core.shm-duration(shm.h) == 0
+u24 = core.shm-band(shm.h) == 0
+u25 = core.shm-color(shm.h) == -1
+u26 = core.shm-phase(shm.h) == 35
+u27 = core.shm-duration(shm2.h) == 600
+u28 = core.shm-band(shm2.h) == 20
+u29 = core.shm-color(shm2.h) == 0x112233FF
+u30 = core.shm-phase(shm2.h) == 40
+
+; ============================================================================
+; 6. disabled：写操作全空操作（含 advance）
+; ============================================================================
+shm2.flag-set(F-DISABLED)
+core.shm-set-duration(shm2.h, 999)
+core.shm-set-band(shm2.h, 99)
+core.shm-set-color(shm2.h, 0x999999FF)
+core.shm-set-phase(shm2.h, 99)
+core.shm-advance(shm2.h, 500)
+core.shm-reset(shm2.h)
+u31 = core.shm-duration(shm2.h) == 600
+u32 = core.shm-band(shm2.h) == 20
+u33 = core.shm-color(shm2.h) == 0x112233FF
+u34 = core.shm-phase(shm2.h) == 40
+shm2.flag-clear(F-DISABLED)
+
+; ============================================================================
+; 7. reset 归位
+; ============================================================================
+core.shm-set-duration(shm.h, 777)
+core.shm-set-band(shm.h, 55)
+core.shm-set-color(shm.h, 0x777777FF)
+core.shm-set-phase(shm.h, 66)
+core.shm-reset(shm.h)
+u35 = core.shm-duration(shm.h) == 0
+u36 = core.shm-band(shm.h) == 0
+u37 = core.shm-color(shm.h) == -1
+u38 = core.shm-phase(shm.h) == 0
+
+; ============================================================================
+; 8. 渲染：底 = TRACK；相位 0 = 只有底
+; ============================================================================
+no-scene.cs-layout(root-box.h, 0, 0, 18000, 20000)
+no-scene.cs-clear()
+no-scene.cs-paint(root-box.h)
+bx, by, bw, bh = no-scene.cs-rect(shm.h)
+u39 = bx == 1200
+u40 = by == 1200
+u41 = bw == 15600
+u42 = bh == 2400
+u43 = cs-rect-color-at(bx, by, bw, bh) == no-scene.cs-theme(CS-TH-TRACK)
+u44 = cs-rect-count-color(no-scene.cs-theme(CS-TH-MUTED)) == 0
+
+; ============================================================================
+; 9. 渲染：相位 50 / 默认带宽 30% → 一条 MUTED 高光带
+; ============================================================================
+core.shm-set-phase(shm.h, 50)
+no-scene.cs-clear()
+no-scene.cs-layout(root-box.h, 0, 0, 18000, 20000)
+no-scene.cs-paint(root-box.h)
+band = no-scene.cs-div(no-scene.cs-mul(bw, 30), 100)
+span = no-scene.cs-sub(bw, band)
+off = no-scene.cs-div(no-scene.cs-mul(50, span), 100)
+u45 = band == 4680
+u46 = off == 5460
+u47 = cs-rect-color-at(no-scene.cs-add(bx, off), by, band, bh) == no-scene.cs-theme(CS-TH-MUTED)
+u48 = cs-rect-count-color(no-scene.cs-theme(CS-TH-MUTED)) == 1
+
+; ============================================================================
+; 10. 渲染：自定义带宽 / 颜色
+; ============================================================================
+core.shm-set-band(shm.h, 20)
+core.shm-set-color(shm.h, 0x66CCFFFF)
+core.shm-set-phase(shm.h, 100)
+no-scene.cs-clear()
+no-scene.cs-layout(root-box.h, 0, 0, 18000, 20000)
+no-scene.cs-paint(root-box.h)
+band = no-scene.cs-div(no-scene.cs-mul(bw, 20), 100)
+u49 = band == 3120
+u50 = cs-rect-color-at(no-scene.cs-add(bx, no-scene.cs-sub(bw, band)), by, band, bh) == 0x66CCFFFF
+u51 = cs-rect-count-color(0x66CCFFFF) == 1
+
+; ============================================================================
+; 汇总
+; ============================================================================
+all = u1 & u2 & u3 & u4 & u5 & u6 & u7 & u8 & u9 & u10 & u11 & u12 & u13 & u14 & u15 & u16 & u17 & u18 & u19 & u20 & u21 & u22 & u23 & u24 & u25 & u26 & u27 & u28 & u29 & u30 & u31 & u32 & u33 & u34 & u35 & u36 & u37 & u38 & u39 & u40 & u41 & u42 & u43 & u44 & u45 & u46 & u47 & u48 & u49 & u50 & u51
+(all) -> { print('ALL SHIMMER TESTS PASSED') }
+(!(all)) -> { print('FAIL: shimmer mismatch') }

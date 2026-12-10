@@ -1,0 +1,140 @@
+; ============================================================================
+; noui 组件 —— plot
+;
+; 从 widgets.no 拆分：struct + new-* 构造器 + 方法式 setter/getter。
+; 引擎函数（no-* / no-*）来自 components/core.no。
+; ============================================================================
+
+# noui/src/components/core
+
+; ---------- struct ----------
+plot {
+    h i64
+}
+
+; ---------- new-* 构造器 ----------
+new-plot = () (out plot) {
+    out.h = core.no-plot()
+}
+
+; ---------- 方法式 setter / getter ----------
+; plot
+plot.set-key = (k i64) {
+    core.no-set-key(.h, k)
+}
+
+plot.set-text = (s str) {
+    core.no-set-text(.h, s)
+}
+
+plot.set-text2 = (s str) {
+    core.no-set-text2(.h, s)
+}
+
+plot.set-color = (c i64) {
+    core.no-set-color(.h, c)
+}
+
+plot.set-value = (v i64) {
+    core.no-set-value(.h, v)
+}
+
+plot.set-value2 = (v i64) {
+    core.no-set-value2(.h, v)
+}
+
+plot.set-lay = (v i64) {
+    core.no-set-lay(.h, v)
+}
+
+plot.set-gap = (v i64) {
+    core.no-set-gap(.h, v)
+}
+
+plot.set-pad = (v i64) {
+    core.no-set-pad(.h, v)
+}
+
+plot.set-sw = (v i64) {
+    core.no-set-sw(.h, v)
+}
+
+plot.set-sh = (v i64) {
+    core.no-set-sh(.h, v)
+}
+
+plot.set-align = (v i64) {
+    core.no-set-align(.h, v)
+}
+
+plot.set-var = (v i64) {
+    core.no-set-var(.h, v)
+}
+
+plot.set-anchor = (k i64) {
+    core.no-set-anchor(.h, k)
+}
+
+plot.set-scroll-max = (v i64) {
+    core.no-set-scroll-max(.h, v)
+}
+
+plot.set-scroll-content = (v i64) {
+    core.no-set-scroll-content(.h, v)
+}
+
+plot.set-scroll-start = (v i64) {
+    core.no-set-scroll-start(.h, v)
+}
+
+plot.set-bounds = (x i64, y i64, w i64, ht i64) {
+    core.no-set-bounds(.h, x, y, w, ht)
+}
+
+plot.flag-set = (bit i64) {
+    core.no-flag-set(.h, bit)
+}
+
+plot.flag-clear = (bit i64) {
+    core.no-flag-clear(.h, bit)
+}
+
+plot.drop-zone = (on i64) {
+    core.no-drop-zone(.h, on)
+}
+
+plot.kind = () (k i64) {
+    k = core.no-kind(.h)
+}
+
+plot.text = () (s str) {
+    s = core.no-text(.h)
+}
+
+plot.text2 = () (s str) {
+    s = core.no-text2(.h)
+}
+
+plot.color = () (c i64) {
+    c = core.no-color(.h)
+}
+
+plot.value = () (v i64) {
+    v = core.no-value(.h)
+}
+
+plot.value2 = () (v i64) {
+    v = core.no-value2(.h)
+}
+
+plot.child-count = () (n i64) {
+    n = core.no-children(.h)
+}
+
+plot.is-drop = () (yes bool) {
+    yes = core.no-is-drop(.h)
+}
+
+plot.valid = () (ok bool) {
+    ok = core.no-valid(.h)
+}

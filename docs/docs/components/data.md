@@ -6,178 +6,178 @@ sidebar_position: 5
 
 共 **16** 个组件。每个示例都可直接放入 Nolang 源文件（先导入 `# noui/src/components`）。
 
-## cmp-table
+## no-table
 
 - kind：`C-TABLE`
-- 构造：`cmp-table(cols i64, rows i64)`
+- 构造：`no-table(cols i64, rows i64)`
 - 能力：cells, sort, selection
 
 ```no
-h = cmp-table(4, 4)
-cmp-set-color(h, 0x4A90E2FF)
+h = no-table(4, 4)
+no-set-color(h, 0x4A90E2FF)
 ```
 
-## cmp-list
+## no-list
 
 - kind：`C-LIST`
-- 构造：`cmp-list()`
+- 构造：`no-list()`
 - 能力：items, selected
 
 ```no
-h = cmp-list()
-cmp-set-color(h, 0x4A90E2FF)
+h = no-list()
+no-set-color(h, 0x4A90E2FF)
 ```
 
-## cmp-virtual-list
+## no-virtual-list
 
 - kind：`C-VIRTUAL-LIST`
-- 构造：`cmp-virtual-list(len i64)`
+- 构造：`no-virtual-list(len i64)`
 - 能力：visible range, item height
 
 ```no
-h = cmp-virtual-list(4)
-cmp-set-color(h, 0x4A90E2FF)
+h = no-virtual-list(4)
+no-set-color(h, 0x4A90E2FF)
 ```
 
-## cmp-tree
+## no-tree
 
 - kind：`C-TREE`
-- 构造：`cmp-tree()`
+- 构造：`no-tree()`
 - 能力：nodes, expanded, selected
 
 ```no
-h = cmp-tree()
-cmp-set-color(h, 0x4A90E2FF)
+h = no-tree()
+no-set-color(h, 0x4A90E2FF)
 ```
 
-## cmp-accordion
+## no-accordion
 
 - kind：`C-ACCORDION`
-- 构造：`cmp-accordion()`
+- 构造：`no-accordion()`
 - 能力：sections, expanded
 
 ```no
-h = cmp-accordion()
-cmp-set-color(h, 0x4A90E2FF)
+h = no-accordion()
+no-set-color(h, 0x4A90E2FF)
 ```
 
-## cmp-carousel
+## no-carousel
 
 - kind：`C-CAROUSEL`
-- 构造：`cmp-carousel()`
+- 构造：`no-carousel()`
 - 能力：slides, current
 
 ```no
-h = cmp-carousel()
-cmp-set-color(h, 0x4A90E2FF)
+h = no-carousel()
+no-set-color(h, 0x4A90E2FF)
 ```
 
-## cmp-chart
+## no-chart
 
 - kind：`C-CHART`
-- 构造：`cmp-chart()`
+- 构造：`no-chart()`
 - 能力：series, axes
 
 ```no
-h = cmp-chart()
-cmp-set-color(h, 0x4A90E2FF)
+h = no-chart()
+no-set-color(h, 0x4A90E2FF)
 ```
 
-## cmp-plot
+## no-plot
 
 - kind：`C-PLOT`
-- 构造：`cmp-plot()`
+- 构造：`no-plot()`
 - 能力：points, scale
 
 ```no
-h = cmp-plot()
-cmp-set-color(h, 0x4A90E2FF)
+h = no-plot()
+no-set-color(h, 0x4A90E2FF)
 ```
 
-## cmp-rating
+## no-rating
 
 - kind：`C-RATING`
-- 构造：`cmp-rating(max i64)`
+- 构造：`no-rating(max i64)`
 - 能力：value, max
 
 ```no
-h = cmp-rating(4)
-cmp-set-color(h, 0x4A90E2FF)
+h = no-rating(4)
+no-set-color(h, 0x4A90E2FF)
 ```
 
-## cmp-description-list
+## no-description-list
 
 - kind：`C-DESCRIPTION-LIST`
-- 构造：`cmp-description-list()`
+- 构造：`no-description-list()`
 - 能力：pairs
 
 ```no
-h = cmp-description-list()
-cmp-set-color(h, 0x4A90E2FF)
+h = no-description-list()
+no-set-color(h, 0x4A90E2FF)
 ```
 
-## cmp-group-box
+## no-group-box
 
 - kind：`C-GROUP-BOX`
-- 构造：`cmp-group-box(title str)`
+- 构造：`no-group-box(title str)`
 - 能力：title, children
 
 ```no
-h = cmp-group-box('title')
-cmp-set-color(h, 0x4A90E2FF)
+h = no-group-box('title')
+no-set-color(h, 0x4A90E2FF)
 ```
 
-## cmp-collapsible
+## no-collapsible
 
 - kind：`C-COLLAPSIBLE`
-- 构造：`cmp-collapsible(title str)`
+- 构造：`no-collapsible(title str)`
 - 能力：open, title
 
 ```no
-h = cmp-collapsible('title')
-cmp-set-color(h, 0x4A90E2FF)
+h = no-collapsible('title')
+no-set-color(h, 0x4A90E2FF)
 ```
 
-## cmp-diff
+## no-diff
 
 - kind：`C-DIFF`
-- 构造：`cmp-diff()`
+- 构造：`no-diff()`
 - 能力：old, new, hunks
 
 ```no
-h = cmp-diff()
-cmp-set-color(h, 0x4A90E2FF)
+h = no-diff()
+no-set-color(h, 0x4A90E2FF)
 ```
 
-## cmp-highlighter
+## no-highlighter
 
 - kind：`C-HIGHLIGHTER`
-- 构造：`cmp-highlighter(code str)`
+- 构造：`no-highlighter(code str)`
 - 能力：code, language
 
 ```no
-h = cmp-highlighter('code')
-cmp-set-color(h, 0x4A90E2FF)
+h = no-highlighter('code')
+no-set-color(h, 0x4A90E2FF)
 ```
 
-## cmp-clipboard
+## no-clipboard
 
 - kind：`C-CLIPBOARD`
-- 构造：`cmp-clipboard()`
+- 构造：`no-clipboard()`
 - 能力：content
 
 ```no
-h = cmp-clipboard()
-cmp-set-color(h, 0x4A90E2FF)
+h = no-clipboard()
+no-set-color(h, 0x4A90E2FF)
 ```
 
-## cmp-scroll
+## no-scroll
 
 - kind：`C-SCROLL`
-- 构造：`cmp-scroll()`
+- 构造：`no-scroll()`
 - 能力：offset, content size
 
 ```no
-h = cmp-scroll()
-cmp-set-color(h, 0x4A90E2FF)
+h = no-scroll()
+no-set-color(h, 0x4A90E2FF)
 ```

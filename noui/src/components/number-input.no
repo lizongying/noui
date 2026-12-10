@@ -1,0 +1,140 @@
+; ============================================================================
+; noui 组件 —— number-input
+;
+; 从 widgets.no 拆分：struct + new-* 构造器 + 方法式 setter/getter。
+; 引擎函数（no-* / no-*）来自 components/core.no。
+; ============================================================================
+
+# noui/src/components/core
+
+; ---------- struct ----------
+number-input {
+    h i64
+}
+
+; ---------- new-* 构造器 ----------
+new-number-input = () (out number-input) {
+    out.h = core.no-number-input()
+}
+
+; ---------- 方法式 setter / getter ----------
+; number-input
+number-input.set-key = (k i64) {
+    core.no-set-key(.h, k)
+}
+
+number-input.set-text = (s str) {
+    core.no-set-text(.h, s)
+}
+
+number-input.set-text2 = (s str) {
+    core.no-set-text2(.h, s)
+}
+
+number-input.set-color = (c i64) {
+    core.no-set-color(.h, c)
+}
+
+number-input.set-value = (v i64) {
+    core.no-set-value(.h, v)
+}
+
+number-input.set-value2 = (v i64) {
+    core.no-set-value2(.h, v)
+}
+
+number-input.set-lay = (v i64) {
+    core.no-set-lay(.h, v)
+}
+
+number-input.set-gap = (v i64) {
+    core.no-set-gap(.h, v)
+}
+
+number-input.set-pad = (v i64) {
+    core.no-set-pad(.h, v)
+}
+
+number-input.set-sw = (v i64) {
+    core.no-set-sw(.h, v)
+}
+
+number-input.set-sh = (v i64) {
+    core.no-set-sh(.h, v)
+}
+
+number-input.set-align = (v i64) {
+    core.no-set-align(.h, v)
+}
+
+number-input.set-var = (v i64) {
+    core.no-set-var(.h, v)
+}
+
+number-input.set-anchor = (k i64) {
+    core.no-set-anchor(.h, k)
+}
+
+number-input.set-scroll-max = (v i64) {
+    core.no-set-scroll-max(.h, v)
+}
+
+number-input.set-scroll-content = (v i64) {
+    core.no-set-scroll-content(.h, v)
+}
+
+number-input.set-scroll-start = (v i64) {
+    core.no-set-scroll-start(.h, v)
+}
+
+number-input.set-bounds = (x i64, y i64, w i64, ht i64) {
+    core.no-set-bounds(.h, x, y, w, ht)
+}
+
+number-input.flag-set = (bit i64) {
+    core.no-flag-set(.h, bit)
+}
+
+number-input.flag-clear = (bit i64) {
+    core.no-flag-clear(.h, bit)
+}
+
+number-input.drop-zone = (on i64) {
+    core.no-drop-zone(.h, on)
+}
+
+number-input.kind = () (k i64) {
+    k = core.no-kind(.h)
+}
+
+number-input.text = () (s str) {
+    s = core.no-text(.h)
+}
+
+number-input.text2 = () (s str) {
+    s = core.no-text2(.h)
+}
+
+number-input.color = () (c i64) {
+    c = core.no-color(.h)
+}
+
+number-input.value = () (v i64) {
+    v = core.no-value(.h)
+}
+
+number-input.value2 = () (v i64) {
+    v = core.no-value2(.h)
+}
+
+number-input.child-count = () (n i64) {
+    n = core.no-children(.h)
+}
+
+number-input.is-drop = () (yes bool) {
+    yes = core.no-is-drop(.h)
+}
+
+number-input.valid = () (ok bool) {
+    ok = core.no-valid(.h)
+}

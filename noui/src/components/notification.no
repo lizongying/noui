@@ -1,0 +1,140 @@
+; ============================================================================
+; noui 组件 —— notification
+;
+; 从 widgets.no 拆分：struct + new-* 构造器 + 方法式 setter/getter。
+; 引擎函数（no-* / no-*）来自 components/core.no。
+; ============================================================================
+
+# noui/src/components/core
+
+; ---------- struct ----------
+notification {
+    h i64
+}
+
+; ---------- new-* 构造器 ----------
+new-notification = (text str) (out notification) {
+    out.h = core.no-notification(text)
+}
+
+; ---------- 方法式 setter / getter ----------
+; notification
+notification.set-key = (k i64) {
+    core.no-set-key(.h, k)
+}
+
+notification.set-text = (s str) {
+    core.no-set-text(.h, s)
+}
+
+notification.set-text2 = (s str) {
+    core.no-set-text2(.h, s)
+}
+
+notification.set-color = (c i64) {
+    core.no-set-color(.h, c)
+}
+
+notification.set-value = (v i64) {
+    core.no-set-value(.h, v)
+}
+
+notification.set-value2 = (v i64) {
+    core.no-set-value2(.h, v)
+}
+
+notification.set-lay = (v i64) {
+    core.no-set-lay(.h, v)
+}
+
+notification.set-gap = (v i64) {
+    core.no-set-gap(.h, v)
+}
+
+notification.set-pad = (v i64) {
+    core.no-set-pad(.h, v)
+}
+
+notification.set-sw = (v i64) {
+    core.no-set-sw(.h, v)
+}
+
+notification.set-sh = (v i64) {
+    core.no-set-sh(.h, v)
+}
+
+notification.set-align = (v i64) {
+    core.no-set-align(.h, v)
+}
+
+notification.set-var = (v i64) {
+    core.no-set-var(.h, v)
+}
+
+notification.set-anchor = (k i64) {
+    core.no-set-anchor(.h, k)
+}
+
+notification.set-scroll-max = (v i64) {
+    core.no-set-scroll-max(.h, v)
+}
+
+notification.set-scroll-content = (v i64) {
+    core.no-set-scroll-content(.h, v)
+}
+
+notification.set-scroll-start = (v i64) {
+    core.no-set-scroll-start(.h, v)
+}
+
+notification.set-bounds = (x i64, y i64, w i64, ht i64) {
+    core.no-set-bounds(.h, x, y, w, ht)
+}
+
+notification.flag-set = (bit i64) {
+    core.no-flag-set(.h, bit)
+}
+
+notification.flag-clear = (bit i64) {
+    core.no-flag-clear(.h, bit)
+}
+
+notification.drop-zone = (on i64) {
+    core.no-drop-zone(.h, on)
+}
+
+notification.kind = () (k i64) {
+    k = core.no-kind(.h)
+}
+
+notification.text = () (s str) {
+    s = core.no-text(.h)
+}
+
+notification.text2 = () (s str) {
+    s = core.no-text2(.h)
+}
+
+notification.color = () (c i64) {
+    c = core.no-color(.h)
+}
+
+notification.value = () (v i64) {
+    v = core.no-value(.h)
+}
+
+notification.value2 = () (v i64) {
+    v = core.no-value2(.h)
+}
+
+notification.child-count = () (n i64) {
+    n = core.no-children(.h)
+}
+
+notification.is-drop = () (yes bool) {
+    yes = core.no-is-drop(.h)
+}
+
+notification.valid = () (ok bool) {
+    ok = core.no-valid(.h)
+}

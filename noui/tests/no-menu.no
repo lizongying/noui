@@ -1,0 +1,308 @@
+; 阶段51：C-NATIVE-MENU（自绘下拉菜单）无窗口断言
+; 纯逻辑：构造默认 / 写入与夹紧 / 选中语义 / disabled 空操作 /
+;         单项禁用 / 测算 intrinsic / 渲染几何（按钮、箭头、弹层、项）/ 命中测试
+; ============================================================================
+# noui/src/no-scene
+# noui/src/components/root
+
+; ============================================================================
+; 辅助：场景遍历
+; ============================================================================
+cs-rect-color-at = (x i64, y i64, w i64, ht i64) (c i64) {
+    c = -1
+    n = no-scene.cs-scene-count()
+    i = 0
+    !! {
+        (i >= n) -> { ** }
+        (c >= 0) -> { ** }
+        ((no-scene.cs-scene-kind(i) == CS-RECT) && (no-scene.cs-scene-x(i) == x) && (no-scene.cs-scene-y(i) == y) && (no-scene.cs-scene-w(i) == w) && (no-scene.cs-scene-h(i) == ht)) -> { c = no-scene.cs-scene-c(i) }
+        i = no-scene.cs-inc(i)
+    }
+    c = c
+}
+
+cs-text-color-at = (t str, x i64, y i64) (c i64) {
+    c = -1
+    n = no-scene.cs-scene-count()
+    i = 0
+    !! {
+        (i >= n) -> { ** }
+        (c >= 0) -> { ** }
+        ((no-scene.cs-scene-kind(i) == CS-TEXT) && (no-scene.cs-scene-t(i) == t) && (no-scene.cs-scene-x(i) == x) && (no-scene.cs-scene-y(i) == y)) -> { c = no-scene.cs-scene-c(i) }
+        i = no-scene.cs-inc(i)
+    }
+    c = c
+}
+
+; ============================================================================
+; 1. 构造默认
+; ============================================================================
+M = native-menu.new-native-menu()
+
+t1 = core.no-kind(M.h) == C-NATIVE-MENU
+t2 = core.nm-count(M.h) == 0
+t3 = core.no-value(M.h) == 0
+t4 = core.nm-index(M.h) == -1
+t5 = core.nm-label(M.h, 0) == ''
+t6 = core.nm-item-off(M.h, 0) == 0
+t7 = core.no-has(M.h, F-OPEN) == 0
+t8 = core.no-has(M.h, F-DISABLED) == 0
+
+; ============================================================================
+; 2. 写入 + 夹紧
+; ============================================================================
+M.set-text('menu')
+core.nm-set-count(M.h, 3)
+t9 = core.nm-count(M.h) == 3
+t10 = core.no-value(M.h) == 3
+
+core.nm-set-label(M.h, 0, 'aa')
+core.nm-set-label(M.h, 1, 'bb')
+core.nm-set-label(M.h, 2, 'cccc')
+core.nm-set-label(M.h, 9, 'zz')
+t11 = core.nm-label(M.h, 0) == 'aa'
+t12 = core.nm-label(M.h, 1) == 'bb'
+t13 = core.nm-label(M.h, 2) == 'cccc'
+t14 = core.nm-label(M.h, 3) == ''
+t15 = core.nm-label(M.h, 9) == ''
+
+core.nm-set-count(M.h, 99)
+t16 = core.nm-count(M.h) == NM-MAX
+t17 = core.no-value(M.h) == NM-MAX
+core.nm-set-count(M.h, -5)
+t18 = core.nm-count(M.h) == 0
+t19 = core.no-value(M.h) == 0
+
+; 缩到 0 项时选中项被清掉
+core.nm-set-count(M.h, 3)
+core.nm-set-index(M.h, 2)
+t20 = core.nm-index(M.h) == 2
+core.nm-set-count(M.h, 1)
+t21 = core.nm-index(M.h) == -1
+core.nm-set-count(M.h, 3)
+
+; 文案槽位就是按钮文案
+t22 = core.no-text(M.h) == 'menu'
+
+; ============================================================================
+; 3. disabled：写操作一律空操作
+; ============================================================================
+M.flag-set(F-DISABLED)
+core.nm-set-count(M.h, 2)
+core.nm-set-label(M.h, 0, 'xx')
+core.nm-set-index(M.h, 1)
+core.nm-set-item-off(M.h, 0, 1)
+t23 = core.nm-count(M.h) == 3
+t24 = core.no-value(M.h) == 3
+t25 = core.nm-label(M.h, 0) == 'aa'
+t26 = core.nm-index(M.h) == -1
+t27 = core.nm-item-off(M.h, 0) == 0
+M.flag-clear(F-DISABLED)
+
+; ============================================================================
+; 4. 选中语义 + 开关
+; ============================================================================
+core.nm-set-index(M.h, 99)
+t28 = core.nm-index(M.h) == 2
+core.nm-set-index(M.h, -99)
+t29 = core.nm-index(M.h) == -1
+core.nm-set-index(M.h, 1)
+t30 = core.nm-index(M.h) == 1
+t31 = core.no-value2(M.h) == 2
+
+core.nm-toggle(M.h)
+t32 = core.no-has(M.h, F-OPEN) == 1
+core.nm-toggle(M.h)
+t33 = core.no-has(M.h, F-OPEN) == 0
+core.nm-open(M.h)
+t34 = core.no-has(M.h, F-OPEN) == 1
+core.nm-close(M.h)
+t35 = core.no-has(M.h, F-OPEN) == 0
+
+; 空菜单选不中
+E = native-menu.new-native-menu()
+core.nm-set-index(E.h, 0)
+t36 = core.nm-index(E.h) == -1
+
+; ============================================================================
+; 5. 单项禁用
+; ============================================================================
+core.nm-set-item-off(M.h, 2, 1)
+t37 = core.nm-item-off(M.h, 2) == 1
+t38 = core.nm-item-off(M.h, 0) == 0
+core.nm-set-item-off(M.h, 9, 1)
+t39 = core.nm-item-off(M.h, 9) == 0
+core.nm-set-item-off(M.h, -1, 1)
+t40 = core.nm-item-off(M.h, 0) == 0
+
+; ============================================================================
+; 6. 测算 intrinsic
+;    宽 = 左右内边距(2400) + max(文案宽) + 箭头槽(2400)
+;    'menu' / 'cccc' 都是 4 字 = 3200 → 8000
+;    高 = 按钮 4000；展开再加间隙 800 + 项数 * 2400
+; ============================================================================
+mw, mh = no-scene.cs-measure(M.h)
+t41 = mw == 8000
+t42 = mh == 4000
+
+core.nm-open(M.h)
+mw2, mh2 = no-scene.cs-measure(M.h)
+t43 = mw2 == 8000
+t44 = mh2 == 12000
+core.nm-close(M.h)
+
+; 空菜单 + 空文案 → 宽被夹到 CS-MIN-LEAF-W
+E2 = native-menu.new-native-menu()
+mw3, mh3 = no-scene.cs-measure(E2.h)
+t45 = mw3 == CS-MIN-LEAF-W
+t46 = mh3 == CS-BTN-H
+
+; ============================================================================
+; 7. 渲染：收起
+;     外层 10400 → 根内容宽 8000 = intrinsic，rect (1200,1200,8000,4000)
+;     箭头 ax = 1200+8000-2000 = 7200，ay = 1200+1400 = 2600
+; ============================================================================
+no-scene.cs-clear()
+M2 = native-menu.new-native-menu()
+M2.set-text('menu')
+core.nm-set-count(M2.h, 3)
+core.nm-set-label(M2.h, 0, 'aa')
+core.nm-set-label(M2.h, 1, 'bb')
+core.nm-set-label(M2.h, 2, 'cccc')
+core.nm-set-index(M2.h, 1)
+core.nm-set-item-off(M2.h, 2, 1)
+R1 = root.new-root()
+core.no-add-child(R1.h, M2.h)
+no-scene.cs-layout(R1.h, 0, 0, 10400, 30000)
+no-scene.cs-paint(R1.h)
+
+t47 = cs-rect-color-at(1200, 1200, 8000, 4000) == no-scene.cs-theme(CS-TH-FIELD)
+t48 = cs-text-color-at('menu', 2400, 2000) == no-scene.cs-theme(CS-TH-FG)
+t49 = cs-text-color-at('v', 7200, 2000) == no-scene.cs-theme(CS-TH-MUTED)
+
+; ============================================================================
+; 8. 渲染：展开
+;     rect (1200,1200,8000,12000)；弹层 py=6000 ph=7200
+;     项 0 (1200,6000,8000,2400) FIELD；项 1 (1200,8400,...) ACCENT；
+;     项 2 (1200,10800,...) TRACK（禁用）
+; ============================================================================
+no-scene.cs-clear()
+core.nm-open(M2.h)
+no-scene.cs-paint(R1.h)
+
+t50 = cs-rect-color-at(1200, 1200, 8000, 4000) == no-scene.cs-theme(CS-TH-FIELD)
+t51 = cs-text-color-at('^', 7200, 2000) == no-scene.cs-theme(CS-TH-MUTED)
+t52 = cs-rect-color-at(1200, 6000, 8000, 7200) == no-scene.cs-theme(CS-TH-FIELD)
+t53 = cs-rect-color-at(1200, 6000, 8000, 2400) == no-scene.cs-theme(CS-TH-FIELD)
+t54 = cs-rect-color-at(1200, 8400, 8000, 2400) == no-scene.cs-theme(CS-TH-ACCENT)
+t55 = cs-rect-color-at(1200, 10800, 8000, 2400) == no-scene.cs-theme(CS-TH-TRACK)
+t56 = cs-text-color-at('aa', 2400, 6000) == no-scene.cs-theme(CS-TH-FG)
+t57 = cs-text-color-at('bb', 2400, 8400) == no-scene.cs-theme(CS-TH-FG)
+t58 = cs-text-color-at('cccc', 2400, 10800) == no-scene.cs-theme(CS-TH-MUTED)
+
+; ============================================================================
+; 9. 命中（弹层内 top=6000，每项 2400 高）
+; ============================================================================
+t59 = no-scene.cs-menu-hit(M2.h, 1300, 6100) == 0
+t60 = no-scene.cs-menu-hit(M2.h, 1300, 8500) == 1
+t61 = no-scene.cs-menu-hit(M2.h, 1300, 10900) == -1
+t62 = no-scene.cs-menu-hit(M2.h, 1300, 13199) == -1
+t63 = no-scene.cs-menu-hit(M2.h, 1199, 6100) == -1
+t64 = no-scene.cs-menu-hit(M2.h, 1300, 5999) == -1
+t65 = no-scene.cs-menu-hit(M2.h, 1300, 2600) == -1
+
+; 禁用项不响应命中
+t66 = no-scene.cs-menu-hit(M2.h, 1300, 10900) == -1
+
+; 收起后一律不命中
+core.nm-close(M2.h)
+t67 = no-scene.cs-menu-hit(M2.h, 1300, 6100) == -1
+
+; 空菜单展开也不命中
+E3 = native-menu.new-native-menu()
+R3 = root.new-root()
+core.no-add-child(R3.h, E3.h)
+no-scene.cs-layout(R3.h, 0, 0, 10400, 30000)
+core.nm-open(E3.h)
+t68 = no-scene.cs-menu-hit(E3.h, 1300, 6100) == -1
+
+; ============================================================================
+; 10. 汇总
+; ============================================================================
+ok = 1
+ok = ok & t1
+ok = ok & t2
+ok = ok & t3
+ok = ok & t4
+ok = ok & t5
+ok = ok & t6
+ok = ok & t7
+ok = ok & t8
+ok = ok & t9
+ok = ok & t10
+ok = ok & t11
+ok = ok & t12
+ok = ok & t13
+ok = ok & t14
+ok = ok & t15
+ok = ok & t16
+ok = ok & t17
+ok = ok & t18
+ok = ok & t19
+ok = ok & t20
+ok = ok & t21
+ok = ok & t22
+ok = ok & t23
+ok = ok & t24
+ok = ok & t25
+ok = ok & t26
+ok = ok & t27
+ok = ok & t28
+ok = ok & t29
+ok = ok & t30
+ok = ok & t31
+ok = ok & t32
+ok = ok & t33
+ok = ok & t34
+ok = ok & t35
+ok = ok & t36
+ok = ok & t37
+ok = ok & t38
+ok = ok & t39
+ok = ok & t40
+ok = ok & t41
+ok = ok & t42
+ok = ok & t43
+ok = ok & t44
+ok = ok & t45
+ok = ok & t46
+ok = ok & t47
+ok = ok & t48
+ok = ok & t49
+ok = ok & t50
+ok = ok & t51
+ok = ok & t52
+ok = ok & t53
+ok = ok & t54
+ok = ok & t55
+ok = ok & t56
+ok = ok & t57
+ok = ok & t58
+ok = ok & t59
+ok = ok & t60
+ok = ok & t61
+ok = ok & t62
+ok = ok & t63
+ok = ok & t64
+ok = ok & t65
+ok = ok & t66
+ok = ok & t67
+ok = ok & t68
+
+(ok == 1) -> {
+    print('ALL MENU TESTS PASSED')
+}
+(ok == 0) -> {
+    print('SOME TESTS FAILED')
+    exit(1)
+}

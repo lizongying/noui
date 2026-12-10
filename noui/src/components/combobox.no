@@ -1,0 +1,140 @@
+; ============================================================================
+; noui 组件 —— combobox
+;
+; 从 widgets.no 拆分：struct + new-* 构造器 + 方法式 setter/getter。
+; 引擎函数（no-* / no-*）来自 components/core.no。
+; ============================================================================
+
+# noui/src/components/core
+
+; ---------- struct ----------
+combobox {
+    h i64
+}
+
+; ---------- new-* 构造器 ----------
+new-combobox = () (out combobox) {
+    out.h = core.no-combobox()
+}
+
+; ---------- 方法式 setter / getter ----------
+; combobox
+combobox.set-key = (k i64) {
+    core.no-set-key(.h, k)
+}
+
+combobox.set-text = (s str) {
+    core.no-set-text(.h, s)
+}
+
+combobox.set-text2 = (s str) {
+    core.no-set-text2(.h, s)
+}
+
+combobox.set-color = (c i64) {
+    core.no-set-color(.h, c)
+}
+
+combobox.set-value = (v i64) {
+    core.no-set-value(.h, v)
+}
+
+combobox.set-value2 = (v i64) {
+    core.no-set-value2(.h, v)
+}
+
+combobox.set-lay = (v i64) {
+    core.no-set-lay(.h, v)
+}
+
+combobox.set-gap = (v i64) {
+    core.no-set-gap(.h, v)
+}
+
+combobox.set-pad = (v i64) {
+    core.no-set-pad(.h, v)
+}
+
+combobox.set-sw = (v i64) {
+    core.no-set-sw(.h, v)
+}
+
+combobox.set-sh = (v i64) {
+    core.no-set-sh(.h, v)
+}
+
+combobox.set-align = (v i64) {
+    core.no-set-align(.h, v)
+}
+
+combobox.set-var = (v i64) {
+    core.no-set-var(.h, v)
+}
+
+combobox.set-anchor = (k i64) {
+    core.no-set-anchor(.h, k)
+}
+
+combobox.set-scroll-max = (v i64) {
+    core.no-set-scroll-max(.h, v)
+}
+
+combobox.set-scroll-content = (v i64) {
+    core.no-set-scroll-content(.h, v)
+}
+
+combobox.set-scroll-start = (v i64) {
+    core.no-set-scroll-start(.h, v)
+}
+
+combobox.set-bounds = (x i64, y i64, w i64, ht i64) {
+    core.no-set-bounds(.h, x, y, w, ht)
+}
+
+combobox.flag-set = (bit i64) {
+    core.no-flag-set(.h, bit)
+}
+
+combobox.flag-clear = (bit i64) {
+    core.no-flag-clear(.h, bit)
+}
+
+combobox.drop-zone = (on i64) {
+    core.no-drop-zone(.h, on)
+}
+
+combobox.kind = () (k i64) {
+    k = core.no-kind(.h)
+}
+
+combobox.text = () (s str) {
+    s = core.no-text(.h)
+}
+
+combobox.text2 = () (s str) {
+    s = core.no-text2(.h)
+}
+
+combobox.color = () (c i64) {
+    c = core.no-color(.h)
+}
+
+combobox.value = () (v i64) {
+    v = core.no-value(.h)
+}
+
+combobox.value2 = () (v i64) {
+    v = core.no-value2(.h)
+}
+
+combobox.child-count = () (n i64) {
+    n = core.no-children(.h)
+}
+
+combobox.is-drop = () (yes bool) {
+    yes = core.no-is-drop(.h)
+}
+
+combobox.valid = () (ok bool) {
+    ok = core.no-valid(.h)
+}

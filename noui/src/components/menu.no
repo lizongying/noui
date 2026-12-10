@@ -1,0 +1,140 @@
+; ============================================================================
+; noui 组件 —— menu
+;
+; 从 widgets.no 拆分：struct + new-* 构造器 + 方法式 setter/getter。
+; 引擎函数（no-* / no-*）来自 components/core.no。
+; ============================================================================
+
+# noui/src/components/core
+
+; ---------- struct ----------
+menu {
+    h i64
+}
+
+; ---------- new-* 构造器 ----------
+new-menu = () (out menu) {
+    out.h = core.no-menu()
+}
+
+; ---------- 方法式 setter / getter ----------
+; menu
+menu.set-key = (k i64) {
+    core.no-set-key(.h, k)
+}
+
+menu.set-text = (s str) {
+    core.no-set-text(.h, s)
+}
+
+menu.set-text2 = (s str) {
+    core.no-set-text2(.h, s)
+}
+
+menu.set-color = (c i64) {
+    core.no-set-color(.h, c)
+}
+
+menu.set-value = (v i64) {
+    core.no-set-value(.h, v)
+}
+
+menu.set-value2 = (v i64) {
+    core.no-set-value2(.h, v)
+}
+
+menu.set-lay = (v i64) {
+    core.no-set-lay(.h, v)
+}
+
+menu.set-gap = (v i64) {
+    core.no-set-gap(.h, v)
+}
+
+menu.set-pad = (v i64) {
+    core.no-set-pad(.h, v)
+}
+
+menu.set-sw = (v i64) {
+    core.no-set-sw(.h, v)
+}
+
+menu.set-sh = (v i64) {
+    core.no-set-sh(.h, v)
+}
+
+menu.set-align = (v i64) {
+    core.no-set-align(.h, v)
+}
+
+menu.set-var = (v i64) {
+    core.no-set-var(.h, v)
+}
+
+menu.set-anchor = (k i64) {
+    core.no-set-anchor(.h, k)
+}
+
+menu.set-scroll-max = (v i64) {
+    core.no-set-scroll-max(.h, v)
+}
+
+menu.set-scroll-content = (v i64) {
+    core.no-set-scroll-content(.h, v)
+}
+
+menu.set-scroll-start = (v i64) {
+    core.no-set-scroll-start(.h, v)
+}
+
+menu.set-bounds = (x i64, y i64, w i64, ht i64) {
+    core.no-set-bounds(.h, x, y, w, ht)
+}
+
+menu.flag-set = (bit i64) {
+    core.no-flag-set(.h, bit)
+}
+
+menu.flag-clear = (bit i64) {
+    core.no-flag-clear(.h, bit)
+}
+
+menu.drop-zone = (on i64) {
+    core.no-drop-zone(.h, on)
+}
+
+menu.kind = () (k i64) {
+    k = core.no-kind(.h)
+}
+
+menu.text = () (s str) {
+    s = core.no-text(.h)
+}
+
+menu.text2 = () (s str) {
+    s = core.no-text2(.h)
+}
+
+menu.color = () (c i64) {
+    c = core.no-color(.h)
+}
+
+menu.value = () (v i64) {
+    v = core.no-value(.h)
+}
+
+menu.value2 = () (v i64) {
+    v = core.no-value2(.h)
+}
+
+menu.child-count = () (n i64) {
+    n = core.no-children(.h)
+}
+
+menu.is-drop = () (yes bool) {
+    yes = core.no-is-drop(.h)
+}
+
+menu.valid = () (ok bool) {
+    ok = core.no-valid(.h)
+}

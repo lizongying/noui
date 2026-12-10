@@ -1,0 +1,140 @@
+; ============================================================================
+; noui 组件 —— search
+;
+; 从 widgets.no 拆分：struct + new-* 构造器 + 方法式 setter/getter。
+; 引擎函数（no-* / no-*）来自 components/core.no。
+; ============================================================================
+
+# noui/src/components/core
+
+; ---------- struct ----------
+search {
+    h i64
+}
+
+; ---------- new-* 构造器 ----------
+new-search = () (out search) {
+    out.h = core.no-search()
+}
+
+; ---------- 方法式 setter / getter ----------
+; search
+search.set-key = (k i64) {
+    core.no-set-key(.h, k)
+}
+
+search.set-text = (s str) {
+    core.no-set-text(.h, s)
+}
+
+search.set-text2 = (s str) {
+    core.no-set-text2(.h, s)
+}
+
+search.set-color = (c i64) {
+    core.no-set-color(.h, c)
+}
+
+search.set-value = (v i64) {
+    core.no-set-value(.h, v)
+}
+
+search.set-value2 = (v i64) {
+    core.no-set-value2(.h, v)
+}
+
+search.set-lay = (v i64) {
+    core.no-set-lay(.h, v)
+}
+
+search.set-gap = (v i64) {
+    core.no-set-gap(.h, v)
+}
+
+search.set-pad = (v i64) {
+    core.no-set-pad(.h, v)
+}
+
+search.set-sw = (v i64) {
+    core.no-set-sw(.h, v)
+}
+
+search.set-sh = (v i64) {
+    core.no-set-sh(.h, v)
+}
+
+search.set-align = (v i64) {
+    core.no-set-align(.h, v)
+}
+
+search.set-var = (v i64) {
+    core.no-set-var(.h, v)
+}
+
+search.set-anchor = (k i64) {
+    core.no-set-anchor(.h, k)
+}
+
+search.set-scroll-max = (v i64) {
+    core.no-set-scroll-max(.h, v)
+}
+
+search.set-scroll-content = (v i64) {
+    core.no-set-scroll-content(.h, v)
+}
+
+search.set-scroll-start = (v i64) {
+    core.no-set-scroll-start(.h, v)
+}
+
+search.set-bounds = (x i64, y i64, w i64, ht i64) {
+    core.no-set-bounds(.h, x, y, w, ht)
+}
+
+search.flag-set = (bit i64) {
+    core.no-flag-set(.h, bit)
+}
+
+search.flag-clear = (bit i64) {
+    core.no-flag-clear(.h, bit)
+}
+
+search.drop-zone = (on i64) {
+    core.no-drop-zone(.h, on)
+}
+
+search.kind = () (k i64) {
+    k = core.no-kind(.h)
+}
+
+search.text = () (s str) {
+    s = core.no-text(.h)
+}
+
+search.text2 = () (s str) {
+    s = core.no-text2(.h)
+}
+
+search.color = () (c i64) {
+    c = core.no-color(.h)
+}
+
+search.value = () (v i64) {
+    v = core.no-value(.h)
+}
+
+search.value2 = () (v i64) {
+    v = core.no-value2(.h)
+}
+
+search.child-count = () (n i64) {
+    n = core.no-children(.h)
+}
+
+search.is-drop = () (yes bool) {
+    yes = core.no-is-drop(.h)
+}
+
+search.valid = () (ok bool) {
+    ok = core.no-valid(.h)
+}

@@ -1,0 +1,140 @@
+; ============================================================================
+; noui 组件 —— hover-card
+;
+; 从 widgets.no 拆分：struct + new-* 构造器 + 方法式 setter/getter。
+; 引擎函数（no-* / no-*）来自 components/core.no。
+; ============================================================================
+
+# noui/src/components/core
+
+; ---------- struct ----------
+hover-card {
+    h i64
+}
+
+; ---------- new-* 构造器 ----------
+new-hover-card = () (out hover-card) {
+    out.h = core.no-hover-card()
+}
+
+; ---------- 方法式 setter / getter ----------
+; hover-card
+hover-card.set-key = (k i64) {
+    core.no-set-key(.h, k)
+}
+
+hover-card.set-text = (s str) {
+    core.no-set-text(.h, s)
+}
+
+hover-card.set-text2 = (s str) {
+    core.no-set-text2(.h, s)
+}
+
+hover-card.set-color = (c i64) {
+    core.no-set-color(.h, c)
+}
+
+hover-card.set-value = (v i64) {
+    core.no-set-value(.h, v)
+}
+
+hover-card.set-value2 = (v i64) {
+    core.no-set-value2(.h, v)
+}
+
+hover-card.set-lay = (v i64) {
+    core.no-set-lay(.h, v)
+}
+
+hover-card.set-gap = (v i64) {
+    core.no-set-gap(.h, v)
+}
+
+hover-card.set-pad = (v i64) {
+    core.no-set-pad(.h, v)
+}
+
+hover-card.set-sw = (v i64) {
+    core.no-set-sw(.h, v)
+}
+
+hover-card.set-sh = (v i64) {
+    core.no-set-sh(.h, v)
+}
+
+hover-card.set-align = (v i64) {
+    core.no-set-align(.h, v)
+}
+
+hover-card.set-var = (v i64) {
+    core.no-set-var(.h, v)
+}
+
+hover-card.set-anchor = (k i64) {
+    core.no-set-anchor(.h, k)
+}
+
+hover-card.set-scroll-max = (v i64) {
+    core.no-set-scroll-max(.h, v)
+}
+
+hover-card.set-scroll-content = (v i64) {
+    core.no-set-scroll-content(.h, v)
+}
+
+hover-card.set-scroll-start = (v i64) {
+    core.no-set-scroll-start(.h, v)
+}
+
+hover-card.set-bounds = (x i64, y i64, w i64, ht i64) {
+    core.no-set-bounds(.h, x, y, w, ht)
+}
+
+hover-card.flag-set = (bit i64) {
+    core.no-flag-set(.h, bit)
+}
+
+hover-card.flag-clear = (bit i64) {
+    core.no-flag-clear(.h, bit)
+}
+
+hover-card.drop-zone = (on i64) {
+    core.no-drop-zone(.h, on)
+}
+
+hover-card.kind = () (k i64) {
+    k = core.no-kind(.h)
+}
+
+hover-card.text = () (s str) {
+    s = core.no-text(.h)
+}
+
+hover-card.text2 = () (s str) {
+    s = core.no-text2(.h)
+}
+
+hover-card.color = () (c i64) {
+    c = core.no-color(.h)
+}
+
+hover-card.value = () (v i64) {
+    v = core.no-value(.h)
+}
+
+hover-card.value2 = () (v i64) {
+    v = core.no-value2(.h)
+}
+
+hover-card.child-count = () (n i64) {
+    n = core.no-children(.h)
+}
+
+hover-card.is-drop = () (yes bool) {
+    yes = core.no-is-drop(.h)
+}
+
+hover-card.valid = () (ok bool) {
+    ok = core.no-valid(.h)
+}

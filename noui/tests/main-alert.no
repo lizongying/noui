@@ -1,7 +1,7 @@
 ; ============================================================================
 ; noui 窗口 demo：提示族（阶段 44）—— message / alert / notification
 ;
-; 流水线：app-init -> cmp-message / cmp-alert / cmp-notification
+; 流水线：app-init -> no-message / no-alert / no-notification
 ;   -> 鼠标：点 alert 的关闭钮把 closable 关掉（'x' 消失）
 ;   -> 键盘：l = message level 循环；t = alert level 循环；c = alert closable 开关；
 ;     n = notification level 循环；, = 剩余时间 -1；. = 重置剩余时间；
@@ -34,58 +34,58 @@ g-al-h = 0
 ; ============================================================================
 ; 初始化
 ; ============================================================================
-ok = app-init('noui alert')
+ok = app.app-init('noui alert')
 (ok == 0) -> {
 
 ; ---- 组装组件树 ----
-root = app-root()
+root = app.app-root()
 
-title = cmp-label('noui 阶段44: message / alert / notification')
-hint = cmp-label('click alert x to close; l msg level; t alert level; c closable; n ntf level; , drain; . reset; r reset; q quit')
-stat = cmp-label('')
-stat2 = cmp-label('')
-stat3 = cmp-label('')
+title = label.new-label('noui 阶段44: message / alert / notification')
+hint = label.new-label('click alert x to close; l msg level; t alert level; c closable; n ntf level; , drain; . reset; r reset; q quit')
+stat = label.new-label('')
+stat2 = label.new-label('')
+stat3 = label.new-label('')
 
-msg = cmp-message('message: info level, plain row')
-msg-set-level(msg, LV-INFO)
-al = cmp-alert('alert: danger, closable')
-msg-set-level(al, LV-ERR)
-alert-set-closable(al, 1)
-nt = cmp-notification('notification: warning, 5s timeout')
-msg-set-level(nt, LV-WARN)
-ntf-set-timeout(nt, 5)
+msg = message.new-message('message: info level, plain row')
+core.msg-set-level(msg.h, LV-INFO)
+al = alert.new-alert('alert: danger, closable')
+core.msg-set-level(al.h, LV-ERR)
+core.alert-set-closable(al.h, 1)
+nt = notification.new-notification('notification: warning, 5s timeout')
+core.msg-set-level(nt.h, LV-WARN)
+core.ntf-set-timeout(nt.h, 5)
 
-cmp-add-child(root, title)
-cmp-add-child(root, msg)
-cmp-add-child(root, al)
-cmp-add-child(root, nt)
-cmp-add-child(root, stat)
-cmp-add-child(root, stat2)
-cmp-add-child(root, hint)
+core.no-add-child(root, title.h)
+core.no-add-child(root, msg.h)
+core.no-add-child(root, al.h)
+core.no-add-child(root, nt.h)
+core.no-add-child(root, stat.h)
+core.no-add-child(root, stat2.h)
+core.no-add-child(root, hint.h)
 
 ; ============================================================================
 ; 主循环
 ; ============================================================================
 !! {
-    t, mx, my = app-poll()
+    t, mx, my = app.app-poll()
 
     ; ---- 鼠标移动：hover ----
-    (t == 3) -> { app-hover(root, fx(mx), fx(my)) }
+    (t == 3) -> { app.app-hover(root, app.fx(mx), app.fx(my)) }
 
     ; ---- 左键：alert 的关闭钮 ----
     (t == 2) -> {
-        px = fx(mx)
-        py = fx(my)
-        hit = cs-hit(root, px, py)
+        px = app.fx(mx)
+        py = app.fx(my)
+        hit = no-scene.cs-hit(root, px, py)
 
-        (hit == al) -> {
-            r = alert-hit(al, px, py, g-al-x, g-al-y, g-al-w, g-al-h)
+        (hit == al.h) -> {
+            r = core.alert-hit(al.h, px, py, g-al-x, g-al-y, g-al-w, g-al-h)
             (r == 1) -> {
-                alert-set-closable(al, 0)
-                cmp-set-text(al, 'alert: closed (closable off)')
+                core.alert-set-closable(al.h, 0)
+                al.set-text('alert: closed (closable off)')
             }
         }
-        rt-clicks = cs-inc(rt-clicks)
+        rt-clicks = no-scene.cs-inc(rt-clicks)
     }
 
     ; ---- 键盘 ----
@@ -97,91 +97,91 @@ cmp-add-child(root, hint)
 
         ; l：message level 循环 0..3
         (k == 108) -> {
-            lv = msg-level(msg)
+            lv = core.msg-level(msg.h)
             (lv >= 3) -> { lv = 0 }
-            (lv < 3) -> { lv = cs-inc(lv) }
-            msg-set-level(msg, lv)
+            (lv < 3) -> { lv = no-scene.cs-inc(lv) }
+            core.msg-set-level(msg.h, lv)
         }
         ; t：alert level 循环 0..3
         (k == 116) -> {
-            lv = msg-level(al)
+            lv = core.msg-level(al.h)
             (lv >= 3) -> { lv = 0 }
-            (lv < 3) -> { lv = cs-inc(lv) }
-            msg-set-level(al, lv)
+            (lv < 3) -> { lv = no-scene.cs-inc(lv) }
+            core.msg-set-level(al.h, lv)
         }
         ; n：notification level 循环 0..3
         (k == 110) -> {
-            lv = msg-level(nt)
+            lv = core.msg-level(nt.h)
             (lv >= 3) -> { lv = 0 }
-            (lv < 3) -> { lv = cs-inc(lv) }
-            msg-set-level(nt, lv)
+            (lv < 3) -> { lv = no-scene.cs-inc(lv) }
+            core.msg-set-level(nt.h, lv)
         }
         ; c：alert closable 开关
         (k == 99) -> {
-            c = alert-closable(al)
-            (c == 1) -> { alert-set-closable(al, 0) }
-            (c == 0) -> { alert-set-closable(al, 1) }
+            c = core.alert-closable(al.h)
+            (c == 1) -> { core.alert-set-closable(al.h, 0) }
+            (c == 0) -> { core.alert-set-closable(al.h, 1) }
         }
         ; ,：剩余时间 -1
-        (k == 44) -> { ntf-set-remain(nt, cs-sub(ntf-remain(nt), 1)) }
+        (k == 44) -> { core.ntf-set-remain(nt.h, no-scene.cs-sub(core.ntf-remain(nt.h), 1)) }
         ; .：剩余时间重置成总时长
-        (k == 46) -> { ntf-set-remain(nt, ntf-timeout(nt)) }
+        (k == 46) -> { core.ntf-set-remain(nt.h, core.ntf-timeout(nt.h)) }
         ; r：全部重置
         (k == 114) -> {
-            msg-set-level(msg, LV-INFO)
-            msg-set-level(al, LV-ERR)
-            alert-set-closable(al, 1)
-            cmp-set-text(al, 'alert: danger, closable')
-            msg-set-level(nt, LV-WARN)
-            ntf-set-timeout(nt, 5)
+            core.msg-set-level(msg.h, LV-INFO)
+            core.msg-set-level(al.h, LV-ERR)
+            core.alert-set-closable(al.h, 1)
+            al.set-text('alert: danger, closable')
+            core.msg-set-level(nt.h, LV-WARN)
+            core.ntf-set-timeout(nt.h, 5)
         }
-        rt-keys = cs-inc(rt-keys)
+        rt-keys = no-scene.cs-inc(rt-keys)
     }
 
     ; ---- 退出条件 ----
-    (app-quit()) -> { ** }
-    (app-should-quit()) -> { ** }
+    (app.app-quit()) -> { ** }
+    (app.app-should-quit()) -> { ** }
 
     ; ---- 状态 -> 组件（插值不支持函数调用，先取局部）----
-    ml = msg-level(msg)
-    alv = msg-level(al)
-    nlv = msg-level(nt)
-    ac = alert-closable(al)
-    to = ntf-timeout(nt)
-    rm = ntf-remain(nt)
-    ra = ntf-ratio(nt)
-    cmp-set-text(stat, 'msg level={ml}  alert level={alv} closable={ac}  ntf level={nlv}')
-    cmp-set-text(stat2, 'ntf timeout={to} remain={rm} ratio={ra}/10000')
-    cmp-set-text(stat3, 'click the x at the right end of the alert row')
+    ml = core.msg-level(msg.h)
+    alv = core.msg-level(al.h)
+    nlv = core.msg-level(nt.h)
+    ac = core.alert-closable(al.h)
+    to = core.ntf-timeout(nt.h)
+    rm = core.ntf-remain(nt.h)
+    ra = core.ntf-ratio(nt.h)
+    stat.set-text('msg level={ml}  alert level={alv} closable={ac}  ntf level={nlv}')
+    stat2.set-text('ntf timeout={to} remain={rm} ratio={ra}/10000')
+    stat3.set-text('click the x at the right end of the alert row')
 
     ; ---- 布局 -> 摊平 -> 上屏 ----
-    cs-layout(root, 0, 0, app-win-wf(), app-win-hf())
-    cs-clear()
-    cs-paint(root)
-    sc = cs-scene-count()
+    no-scene.cs-layout(root, 0, 0, app.app-win-wf(), app.app-win-hf())
+    no-scene.cs-clear()
+    no-scene.cs-paint(root)
+    sc = no-scene.cs-scene-count()
 
     ; 存下本帧矩形，给下一帧的命中用
-    g-al-x, g-al-y, g-al-w, g-al-h = cs-rect(al)
+    g-al-x, g-al-y, g-al-w, g-al-h = no-scene.cs-rect(al.h)
 
-    app-frame()
-    app-delay(16)
+    app.app-frame()
+    app.app-delay(16)
 
-    rt-frames = cs-inc(rt-frames)
+    rt-frames = no-scene.cs-inc(rt-frames)
     (RT-MAX-FRAMES > 0) -> {
         (rt-frames >= RT-MAX-FRAMES) -> { ** }
     }
 }
 
-app-shutdown()
+app.app-shutdown()
 
 fr = rt-frames
 kk = rt-keys
 ck = rt-clicks
-ml = msg-level(msg)
-alv = msg-level(al)
-ac = alert-closable(al)
-nlv = msg-level(nt)
-ra = ntf-ratio(nt)
+ml = core.msg-level(msg.h)
+alv = core.msg-level(al.h)
+ac = core.alert-closable(al.h)
+nlv = core.msg-level(nt.h)
+ra = core.ntf-ratio(nt.h)
 print('bye frames={fr} keys={kk} clicks={ck} msg-level={ml} alert-level={alv} closable={ac} ntf-level={nlv} ntf-ratio={ra}')
 (sc > 0) -> { print('alert render OK') }
 (sc <= 0) -> { print('FAIL: empty scene') }

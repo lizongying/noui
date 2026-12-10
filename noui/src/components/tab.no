@@ -1,0 +1,140 @@
+; ============================================================================
+; noui 组件 —— tab
+;
+; 从 widgets.no 拆分：struct + new-* 构造器 + 方法式 setter/getter。
+; 引擎函数（no-* / no-*）来自 components/core.no。
+; ============================================================================
+
+# noui/src/components/core
+
+; ---------- struct ----------
+tab {
+    h i64
+}
+
+; ---------- new-* 构造器 ----------
+new-tab = () (out tab) {
+    out.h = core.no-tab()
+}
+
+; ---------- 方法式 setter / getter ----------
+; tab
+tab.set-key = (k i64) {
+    core.no-set-key(.h, k)
+}
+
+tab.set-text = (s str) {
+    core.no-set-text(.h, s)
+}
+
+tab.set-text2 = (s str) {
+    core.no-set-text2(.h, s)
+}
+
+tab.set-color = (c i64) {
+    core.no-set-color(.h, c)
+}
+
+tab.set-value = (v i64) {
+    core.no-set-value(.h, v)
+}
+
+tab.set-value2 = (v i64) {
+    core.no-set-value2(.h, v)
+}
+
+tab.set-lay = (v i64) {
+    core.no-set-lay(.h, v)
+}
+
+tab.set-gap = (v i64) {
+    core.no-set-gap(.h, v)
+}
+
+tab.set-pad = (v i64) {
+    core.no-set-pad(.h, v)
+}
+
+tab.set-sw = (v i64) {
+    core.no-set-sw(.h, v)
+}
+
+tab.set-sh = (v i64) {
+    core.no-set-sh(.h, v)
+}
+
+tab.set-align = (v i64) {
+    core.no-set-align(.h, v)
+}
+
+tab.set-var = (v i64) {
+    core.no-set-var(.h, v)
+}
+
+tab.set-anchor = (k i64) {
+    core.no-set-anchor(.h, k)
+}
+
+tab.set-scroll-max = (v i64) {
+    core.no-set-scroll-max(.h, v)
+}
+
+tab.set-scroll-content = (v i64) {
+    core.no-set-scroll-content(.h, v)
+}
+
+tab.set-scroll-start = (v i64) {
+    core.no-set-scroll-start(.h, v)
+}
+
+tab.set-bounds = (x i64, y i64, w i64, ht i64) {
+    core.no-set-bounds(.h, x, y, w, ht)
+}
+
+tab.flag-set = (bit i64) {
+    core.no-flag-set(.h, bit)
+}
+
+tab.flag-clear = (bit i64) {
+    core.no-flag-clear(.h, bit)
+}
+
+tab.drop-zone = (on i64) {
+    core.no-drop-zone(.h, on)
+}
+
+tab.kind = () (k i64) {
+    k = core.no-kind(.h)
+}
+
+tab.text = () (s str) {
+    s = core.no-text(.h)
+}
+
+tab.text2 = () (s str) {
+    s = core.no-text2(.h)
+}
+
+tab.color = () (c i64) {
+    c = core.no-color(.h)
+}
+
+tab.value = () (v i64) {
+    v = core.no-value(.h)
+}
+
+tab.value2 = () (v i64) {
+    v = core.no-value2(.h)
+}
+
+tab.child-count = () (n i64) {
+    n = core.no-children(.h)
+}
+
+tab.is-drop = () (yes bool) {
+    yes = core.no-is-drop(.h)
+}
+
+tab.valid = () (ok bool) {
+    ok = core.no-valid(.h)
+}

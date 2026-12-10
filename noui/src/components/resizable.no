@@ -1,0 +1,140 @@
+; ============================================================================
+; noui 组件 —— resizable
+;
+; 从 widgets.no 拆分：struct + new-* 构造器 + 方法式 setter/getter。
+; 引擎函数（no-* / no-*）来自 components/core.no。
+; ============================================================================
+
+# noui/src/components/core
+
+; ---------- struct ----------
+resizable {
+    h i64
+}
+
+; ---------- new-* 构造器 ----------
+new-resizable = () (out resizable) {
+    out.h = core.no-resizable()
+}
+
+; ---------- 方法式 setter / getter ----------
+; resizable
+resizable.set-key = (k i64) {
+    core.no-set-key(.h, k)
+}
+
+resizable.set-text = (s str) {
+    core.no-set-text(.h, s)
+}
+
+resizable.set-text2 = (s str) {
+    core.no-set-text2(.h, s)
+}
+
+resizable.set-color = (c i64) {
+    core.no-set-color(.h, c)
+}
+
+resizable.set-value = (v i64) {
+    core.no-set-value(.h, v)
+}
+
+resizable.set-value2 = (v i64) {
+    core.no-set-value2(.h, v)
+}
+
+resizable.set-lay = (v i64) {
+    core.no-set-lay(.h, v)
+}
+
+resizable.set-gap = (v i64) {
+    core.no-set-gap(.h, v)
+}
+
+resizable.set-pad = (v i64) {
+    core.no-set-pad(.h, v)
+}
+
+resizable.set-sw = (v i64) {
+    core.no-set-sw(.h, v)
+}
+
+resizable.set-sh = (v i64) {
+    core.no-set-sh(.h, v)
+}
+
+resizable.set-align = (v i64) {
+    core.no-set-align(.h, v)
+}
+
+resizable.set-var = (v i64) {
+    core.no-set-var(.h, v)
+}
+
+resizable.set-anchor = (k i64) {
+    core.no-set-anchor(.h, k)
+}
+
+resizable.set-scroll-max = (v i64) {
+    core.no-set-scroll-max(.h, v)
+}
+
+resizable.set-scroll-content = (v i64) {
+    core.no-set-scroll-content(.h, v)
+}
+
+resizable.set-scroll-start = (v i64) {
+    core.no-set-scroll-start(.h, v)
+}
+
+resizable.set-bounds = (x i64, y i64, w i64, ht i64) {
+    core.no-set-bounds(.h, x, y, w, ht)
+}
+
+resizable.flag-set = (bit i64) {
+    core.no-flag-set(.h, bit)
+}
+
+resizable.flag-clear = (bit i64) {
+    core.no-flag-clear(.h, bit)
+}
+
+resizable.drop-zone = (on i64) {
+    core.no-drop-zone(.h, on)
+}
+
+resizable.kind = () (k i64) {
+    k = core.no-kind(.h)
+}
+
+resizable.text = () (s str) {
+    s = core.no-text(.h)
+}
+
+resizable.text2 = () (s str) {
+    s = core.no-text2(.h)
+}
+
+resizable.color = () (c i64) {
+    c = core.no-color(.h)
+}
+
+resizable.value = () (v i64) {
+    v = core.no-value(.h)
+}
+
+resizable.value2 = () (v i64) {
+    v = core.no-value2(.h)
+}
+
+resizable.child-count = () (n i64) {
+    n = core.no-children(.h)
+}
+
+resizable.is-drop = () (yes bool) {
+    yes = core.no-is-drop(.h)
+}
+
+resizable.valid = () (ok bool) {
+    ok = core.no-valid(.h)
+}

@@ -1,0 +1,140 @@
+; ============================================================================
+; noui 组件 —— message
+;
+; 从 widgets.no 拆分：struct + new-* 构造器 + 方法式 setter/getter。
+; 引擎函数（no-* / no-*）来自 components/core.no。
+; ============================================================================
+
+# noui/src/components/core
+
+; ---------- struct ----------
+message {
+    h i64
+}
+
+; ---------- new-* 构造器 ----------
+new-message = (text str) (out message) {
+    out.h = core.no-message(text)
+}
+
+; ---------- 方法式 setter / getter ----------
+; message
+message.set-key = (k i64) {
+    core.no-set-key(.h, k)
+}
+
+message.set-text = (s str) {
+    core.no-set-text(.h, s)
+}
+
+message.set-text2 = (s str) {
+    core.no-set-text2(.h, s)
+}
+
+message.set-color = (c i64) {
+    core.no-set-color(.h, c)
+}
+
+message.set-value = (v i64) {
+    core.no-set-value(.h, v)
+}
+
+message.set-value2 = (v i64) {
+    core.no-set-value2(.h, v)
+}
+
+message.set-lay = (v i64) {
+    core.no-set-lay(.h, v)
+}
+
+message.set-gap = (v i64) {
+    core.no-set-gap(.h, v)
+}
+
+message.set-pad = (v i64) {
+    core.no-set-pad(.h, v)
+}
+
+message.set-sw = (v i64) {
+    core.no-set-sw(.h, v)
+}
+
+message.set-sh = (v i64) {
+    core.no-set-sh(.h, v)
+}
+
+message.set-align = (v i64) {
+    core.no-set-align(.h, v)
+}
+
+message.set-var = (v i64) {
+    core.no-set-var(.h, v)
+}
+
+message.set-anchor = (k i64) {
+    core.no-set-anchor(.h, k)
+}
+
+message.set-scroll-max = (v i64) {
+    core.no-set-scroll-max(.h, v)
+}
+
+message.set-scroll-content = (v i64) {
+    core.no-set-scroll-content(.h, v)
+}
+
+message.set-scroll-start = (v i64) {
+    core.no-set-scroll-start(.h, v)
+}
+
+message.set-bounds = (x i64, y i64, w i64, ht i64) {
+    core.no-set-bounds(.h, x, y, w, ht)
+}
+
+message.flag-set = (bit i64) {
+    core.no-flag-set(.h, bit)
+}
+
+message.flag-clear = (bit i64) {
+    core.no-flag-clear(.h, bit)
+}
+
+message.drop-zone = (on i64) {
+    core.no-drop-zone(.h, on)
+}
+
+message.kind = () (k i64) {
+    k = core.no-kind(.h)
+}
+
+message.text = () (s str) {
+    s = core.no-text(.h)
+}
+
+message.text2 = () (s str) {
+    s = core.no-text2(.h)
+}
+
+message.color = () (c i64) {
+    c = core.no-color(.h)
+}
+
+message.value = () (v i64) {
+    v = core.no-value(.h)
+}
+
+message.value2 = () (v i64) {
+    v = core.no-value2(.h)
+}
+
+message.child-count = () (n i64) {
+    n = core.no-children(.h)
+}
+
+message.is-drop = () (yes bool) {
+    yes = core.no-is-drop(.h)
+}
+
+message.valid = () (ok bool) {
+    ok = core.no-valid(.h)
+}

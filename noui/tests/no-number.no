@@ -1,0 +1,211 @@
+; ============================================================================
+; noui 数字输入 / 步进器 / 搜索框测试（阶段 40）—— src/components.no + src/no-scene.no
+;
+; 缺口：组件目录写着 C-NUMBER-INPUT「value, min, max, step」、C-STEPPER「digits, slots」、
+; C-SEARCH「query, clear」，但命令式侧三者都只走单行 cs-paint-field —— 没有值域 /
+; 步长 / 吸附，没有 [−]/[+] 按钮，也没有清除钮。阶段 40 补：
+;   - 值域与步长（组件模块）：num-range / num-step-set / num-step / num-min /
+;     num-max / num-clamp / num-snap / num-value / num-set / num-bump / num-commit。
+;     槽位沿用 slider 的约定：VALUE = 当前值，VALUE3 = 下限，VALUE2 = 上限，
+;     新增 VALUE4 = 步长（<= 0 按 1）。
+;   - 搜索：search-query / search-clear / search-hit（右端清除区）。
+;   - 步进器：stepper-hit（-1 左 / 0 中 / 1 右）。
+;   - 渲染层新增 cs-paint-number-input（右对齐 + 贴右端光标）、cs-paint-stepper
+;     （[−] 值 [+]）、cs-paint-search（文本 + 光标 + 右端清除钮），三者改走各自分支。
+;
+; 运行：cd noui && ../bin/no build -cc ./ccwrap.sh -o dist/no-number tests/no-number.no
+;       ./dist/no-number
+; ============================================================================
+# noui/src/no-scene
+# noui/src/components/root
+
+no-scene.cs-theme-init()
+
+; Scene 里是否有某段文本
+cs-has-text = (t str) (yes bool) {
+    yes = false
+    n = no-scene.cs-scene-count()
+    i = 0
+    !! {
+        (i >= n) -> { ** }
+        (yes) -> { ** }
+        (no-scene.cs-scene-t(i) == t) -> { yes = true }
+        i = no-scene.cs-inc(i)
+    }
+    yes = yes
+}
+
+; Scene 里是否有某段文本落在给定 x（用来钉「右对齐 / 居中」的落点）
+cs-text-at = (t str, x i64) (yes bool) {
+    yes = false
+    n = no-scene.cs-scene-count()
+    i = 0
+    !! {
+        (i >= n) -> { ** }
+        (yes) -> { ** }
+        ((no-scene.cs-scene-t(i) == t) && (no-scene.cs-scene-x(i) == x)) -> { yes = true }
+        i = no-scene.cs-inc(i)
+    }
+    yes = yes
+}
+
+; Scene 里是否有给定几何的实心块（用来钉步进器的 − / + 杠）
+cs-fill-at = (x i64, y i64, w i64, ht i64) (yes bool) {
+    yes = false
+    n = no-scene.cs-scene-count()
+    i = 0
+    !! {
+        (i >= n) -> { ** }
+        (yes) -> { ** }
+        ((no-scene.cs-scene-kind(i) == CS-FILL) && (no-scene.cs-scene-x(i) == x) && (no-scene.cs-scene-y(i) == y) && (no-scene.cs-scene-w(i) == w) && (no-scene.cs-scene-h(i) == ht)) -> { yes = true }
+        i = no-scene.cs-inc(i)
+    }
+    yes = yes
+}
+
+; ---- 1. 构造：kind / 初始值 / 步长默认 ----
+num = number-input.new-number-input()
+stp = stepper.new-stepper()
+srch = search.new-search()
+t1 = core.no-kind(num.h) == C-NUMBER-INPUT && core.no-kind(stp.h) == C-STEPPER && core.no-kind(srch.h) == C-SEARCH
+t2 = core.num-value(num.h) == 0 && core.num-step(num.h) == 1
+t3 = core.num-min(num.h) == 0 && core.num-max(num.h) == 0
+t4 = core.input-placeholder(srch.h) == 'Search...'
+
+; ---- 2. 值域与步长读写 ----
+core.num-range(num.h, 0, 100)
+t5 = core.num-min(num.h) == 0 && core.num-max(num.h) == 100
+core.num-step-set(num.h, 10)
+t6 = core.num-step(num.h) == 10
+core.num-step-set(num.h, -3)
+t7 = core.num-step(num.h) == 1
+core.num-step-set(num.h, 10)
+
+; ---- 3. 吸附：夹紧 + 四舍五入到最近的一格 ----
+t8 = core.num-snap(num.h, 23) == 20
+t9 = core.num-snap(num.h, 25) == 30
+t10 = core.num-snap(num.h, 27) == 30
+t11 = core.num-snap(num.h, -5) == 0
+t12 = core.num-snap(num.h, 200) == 100
+
+; ---- 4. hi <= 0 = 不设上限（与 ct-clamp 同语义）----
+core.num-range(num.h, 5, 0)
+t13 = core.num-clamp(num.h, 99999) == 99999 && core.num-clamp(num.h, 1) == 5
+core.num-range(num.h, 0, 100)
+
+; ---- 5. num-set：写 VALUE 并同步 NO-TEXT ----
+core.num-set(num.h, 23)
+t14 = core.num-value(num.h) == 20 && core.input-value(num.h) == '20'
+core.num-set(num.h, 200)
+t15 = core.num-value(num.h) == 100 && core.input-value(num.h) == '100'
+
+; ---- 6. num-bump：方向 * 步长，disabled 不动 ----
+core.num-bump(num.h, 1)
+t16 = core.num-value(num.h) == 100
+core.num-set(num.h, 50)
+core.num-bump(num.h, -1)
+t17 = core.num-value(num.h) == 40
+core.num-bump(num.h, 1)
+t18 = core.num-value(num.h) == 50
+num2 = number-input.new-number-input()
+core.num-range(num2.h, 0, 100)
+core.num-step-set(num2.h, 10)
+core.num-set(num2.h, 50)
+num2.flag-set(F-DISABLED)
+core.num-bump(num2.h, 1)
+core.num-bump(num2.h, -1)
+t19 = core.num-value(num2.h) == 50
+
+; ---- 7. num-commit：解析 NO-TEXT 写回；失败不动值 ----
+; 注意：to-i64 不做空白裁剪，' 77 ' 这类带空格的文本按非法处理
+core.num-set(num.h, 40)
+num.set-text('77')
+t20 = core.num-commit(num.h) && core.num-value(num.h) == 80
+num.set-text(' 77 ')
+t21 = (!core.num-commit(num.h)) && core.num-value(num.h) == 80
+num.set-text('abc')
+t22 = (!core.num-commit(num.h)) && core.num-value(num.h) == 80
+num.set-text('')
+t23 = (!core.num-commit(num.h)) && core.num-value(num.h) == 80
+num.set-text('500')
+t24 = core.num-commit(num.h) && core.num-value(num.h) == 100
+
+; ---- 8. search：query / clear / 右端清除区命中 ----
+t25 = core.search-query(srch.h) == ''
+srch.set-text('hello')
+t26 = core.search-query(srch.h) == 'hello'
+core.search-clear(srch.h)
+t27 = core.search-query(srch.h) == '' && core.input-caret(srch.h) == 0
+; 区域 0,0,20000,4000：清除区是右端 4000 宽
+t28 = core.search-hit(srch.h, 19000, 2000, 0, 0, 20000, 4000) == 1
+t29 = core.search-hit(srch.h, 15000, 2000, 0, 0, 20000, 4000) == 0
+t30 = core.search-hit(srch.h, 19000, 5000, 0, 0, 20000, 4000) == 0
+
+; ---- 9. stepper-hit：-1 左 / 1 右 / 0 中 ----
+; 区域 0,0,24000,4000：按钮宽 = ht = 4000
+t31 = core.stepper-hit(stp.h, 1000, 2000, 0, 0, 24000, 4000) == -1
+t32 = core.stepper-hit(stp.h, 23000, 2000, 0, 0, 24000, 4000) == 1
+t33 = core.stepper-hit(stp.h, 12000, 2000, 0, 0, 24000, 4000) == 0
+t34 = core.stepper-hit(stp.h, 1000, 5000, 0, 0, 24000, 4000) == 0
+; 控件太窄：按钮对半分
+t35 = core.stepper-hit(stp.h, 1000, 2000, 0, 0, 6000, 4000) == -1 && core.stepper-hit(stp.h, 5000, 2000, 0, 0, 6000, 4000) == 1
+
+; ---- 10. 渲染：数字输入右对齐值；步进器画值；搜索框清除钮 ----
+root-box = root.new-root()
+core.no-add-child(root-box.h, num.h)
+core.no-add-child(root-box.h, stp.h)
+core.no-add-child(root-box.h, srch.h)
+core.num-range(num.h, 0, 100)
+core.num-step-set(num.h, 10)
+core.num-set(num.h, 40)
+core.num-set(stp.h, 70)
+srch.set-text('abc')
+no-scene.cs-clear()
+no-scene.cs-layout(root-box.h, 0, 0, 16000, 8000)
+no-scene.cs-paint(root-box.h)
+t36 = cs-has-text('40') && cs-has-text('70')
+t37 = cs-has-text('abc') && cs-has-text('x')
+; 清空文本后清除钮不再画
+core.search-clear(srch.h)
+srch2 = search.new-search()
+core.no-add-child(root-box.h, srch2.h)
+no-scene.cs-clear()
+no-scene.cs-layout(root-box.h, 0, 0, 16000, 8000)
+no-scene.cs-paint(root-box.h)
+t38 = cs-has-text('Search...') && (!cs-has-text('x'))
+
+; ---- 11. 几何：数值右对齐、步进器值居中、− / + 杠落在左右钮上 ----
+; 重新布局一次（上一轮布局后 srch 已清空，但三个控件矩形不变）
+no-scene.cs-clear()
+no-scene.cs-layout(root-box.h, 0, 0, 16000, 8000)
+no-scene.cs-paint(root-box.h)
+nx, ny, nw, nh = no-scene.cs-rect(num.h)
+t39 = cs-text-at('40', no-scene.cs-sub(no-scene.cs-add(nx, nw), no-scene.cs-text-w('40')))
+sx, sy, sw, sh = no-scene.cs-rect(stp.h)
+bw = sh
+(sw < no-scene.cs-mul(bw, 2)) -> { bw = no-scene.cs-div(sw, 2) }
+mx = no-scene.cs-add(sx, bw)
+mw = no-scene.cs-sub(no-scene.cs-sub(sw, bw), bw)
+t40 = cs-text-at('70', no-scene.cs-add(mx, no-scene.cs-div(no-scene.cs-sub(mw, no-scene.cs-text-w('70')), 2)))
+ly = no-scene.cs-add(sy, no-scene.cs-div(no-scene.cs-sub(sh, 200), 2))
+lx = no-scene.cs-add(sx, no-scene.cs-div(no-scene.cs-sub(bw, 1200), 2))
+t41 = cs-fill-at(lx, ly, 1200, 200)
+rx = no-scene.cs-sub(no-scene.cs-add(sx, sw), bw)
+rpx = no-scene.cs-add(rx, no-scene.cs-div(no-scene.cs-sub(bw, 1200), 2))
+vy = no-scene.cs-add(sy, no-scene.cs-div(no-scene.cs-sub(sh, 1200), 2))
+t42 = cs-fill-at(no-scene.cs-add(rpx, 500), vy, 200, 1200)
+
+all-ok = t1 && t2 && t3 && t4 && t5 && t6 && t7 && t8 && t9 && t10 && t11 && t12 && t13 && t14 && t15 && t16 && t17 && t18 && t19 && t20 && t21 && t22 && t23 && t24 && t25 && t26 && t27 && t28 && t29 && t30 && t31 && t32 && t33 && t34 && t35 && t36 && t37 && t38 && t39 && t40 && t41 && t42
+print('ctor={t1}{t2}{t3}{t4}')
+print('range={t5}{t6}{t7}')
+print('snap={t8}{t9}{t10}{t11}{t12}{t13}')
+print('set={t14}{t15}')
+print('bump={t16}{t17}{t18}{t19}')
+print('commit={t20}{t21}{t22}{t23}{t24}')
+print('search={t25}{t26}{t27}{t28}{t29}{t30}')
+print('stepper={t31}{t32}{t33}{t34}{t35}')
+print('paint={t36}{t37}{t38}')
+print('geom={t39}{t40}{t41}{t42}')
+print('all-ok={all-ok}')
+(all-ok) -> { print('ALL NUMBER TESTS PASSED') }
+(!all-ok) -> { print('SOME TESTS FAILED') exit(1) }

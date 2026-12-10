@@ -13,7 +13,7 @@ noui 是 GPUI 风格 UI 框架的可运行纵切面，而非完整 GUI 工具包
         │  dv-sync()
         ▼
 组件树 (components.no)  ──  SoA 全局池（大写变量）
-        │  cmp-scene.no 生成指令
+        │  no-scene.no 生成指令
         ▼
 Scene 指令池（矩形 / 文本 / 图片 / 裁剪）
         │  app.no 打包为 FFI 标量调用
@@ -57,7 +57,7 @@ shim 侧负责：
 | `noui/main.no` | 计数器 demo 入口 |
 | `noui/src/app.no` | 平台 FFI 包装与帧循环 |
 | `noui/src/components.no` | 86 个组件统一 API（SoA 池） |
-| `noui/src/cmp-scene.no` | 组件树 → Scene 指令 |
+| `noui/src/no-scene.no` | 组件树 → Scene 指令 |
 | `noui/src/dv.no` | 声明式视图层 |
 | `noui/src/entity.no` | 实体订阅 / 退订 / 销毁 |
 | `noui/src/geom.no` | 几何辅助 |

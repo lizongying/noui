@@ -14,6 +14,12 @@ _noui-init = () (ok i32)
 _noui-window-create = (title str, w i32, h i32) (handle i64)
 
 #{c}
+_noui-window-set-resizable = (yes i32)
+
+#{c}
+_noui-window-get-size = () (wh i64)
+
+#{c}
 _noui-quit = ()
 
 #{c}
@@ -24,6 +30,9 @@ _noui-draw-rect = (x f64, y f64, w f64, h f64, r i32, g i32, b i32, a i32)
 
 #{c}
 _noui-set-color = (r i32, g i32, b i32, a i32)
+
+#{c}
+_noui-set-cursor = (pointer i32)
 
 #{c}
 _noui-draw-text = (x f64, y f64, text str)
@@ -53,9 +62,13 @@ _noui-version = () (v str)
 ; ---- 颜色常量（0xRRGGBBAA） ----
 C-BG = 0x1e1e28ff
 C-PANEL = 0x2a2a3aff
+C-SHADOW = 0x101018ff
 C-BTN = 0x4a90e2ff
-C-BTN-HOVER = 0x6aa5f5ff
+C-BTN-HOVER = 0x8fc2ffff
+C-BTN-BORDER = 0x244a73ff
+C-BTN-BORDER-HOVER = 0xe8f6ffff
 C-BTN-TEXT = 0xffffffff
+C-BTN-TEXT-HOVER = 0x14243fff
 C-TEXT = 0xe8e8f0ff
 C-ACCENT = 0x50c878ff
 
@@ -106,6 +119,8 @@ evt-y = (e i64) (y f64) {
 ; ============================================================================
 count = 0
 hover = BTN-NONE
+cursor-hand = 0
+align-mode = ALIGN-LEFT-TOP
 mx = 0.0
 my = 0.0
 
@@ -118,6 +133,14 @@ BTN2-X = 260.0
 BTN2-Y = 200.0
 BTN-W = 160.0
 BTN-H = 64.0
+
+; 内容设计尺寸；窗口大于它时，居中模式才产生偏移，否则一律左上
+CONTENT-W = 480.0
+CONTENT-H = 320.0
+
+; 对齐方式：0=左上（默认），1=居中。运行时按 C 切换
+ALIGN-LEFT-TOP = 0
+ALIGN-CENTER = 1
 
 ; ============================================================================
 ; 启动
@@ -143,10 +166,30 @@ handle = _noui-window-create('noui · counter', 480, 320)
 }
 print('window handle: {handle}')
 
+; 默认窗口 flags=0 不可 resize，macOS 最大化按钮是灰的；显式打开可缩放
+_noui-window-set-resizable(1)
+
 ; ============================================================================
 ; 主循环（顶层语句 + 循环体，符合 MIR 全局访问约束）
 ; ============================================================================
 !! {
+
+    ; ---- 对齐偏移：默认左上；仅当居中模式且窗口大于设计尺寸时才居中 ----
+    wh = _noui-window-get-size()
+    wi = (wh >> 32) & 4294967295
+    hi = wh & 4294967295
+    win-w = wi.to-f64()
+    win-h = hi.to-f64()
+    ox = 0.0
+    oy = 0.0
+    (align-mode == ALIGN-CENTER) -> {
+        (win-w > CONTENT-W) -> {
+            ox = (win-w - CONTENT-W) * 0.5
+        }
+        (win-h > CONTENT-H) -> {
+            oy = (win-h - CONTENT-H) * 0.5
+        }
+    }
 
     ; ---- 事件阶段（poll 直到无事件） ----
     !! {
@@ -162,11 +205,24 @@ print('window handle: {handle}')
             mx = evt-x(e)
             my = evt-y(e)
             hover = BTN-NONE
-            (point-in-rect(mx, my, BTN1-X, BTN1-Y, BTN-W, BTN-H)) -> {
+            (point-in-rect(mx, my, BTN1-X + ox, BTN1-Y + oy, BTN-W, BTN-H)) -> {
                 hover = BTN-MINUS
             }
-            (point-in-rect(mx, my, BTN2-X, BTN2-Y, BTN-W, BTN-H)) -> {
+            (point-in-rect(mx, my, BTN2-X + ox, BTN2-Y + oy, BTN-W, BTN-H)) -> {
                 hover = BTN-PLUS
+            }
+
+            ; 指针：悬停在 -/+ 上显示小手，离开恢复箭头。只在状态翻转时调 FFI
+            want-hand = 0
+            (hover == BTN-MINUS) -> {
+                want-hand = 1
+            }
+            (hover == BTN-PLUS) -> {
+                want-hand = 1
+            }
+            (want-hand != cursor-hand) -> {
+                _noui-set-cursor(want-hand)
+                cursor-hand = want-hand
             }
         }
 
@@ -174,7 +230,7 @@ print('window handle: {handle}')
         (t == 2) -> {
             cx = evt-x(e)
             cy = evt-y(e)
-            (point-in-rect(cx, cy, BTN1-X, BTN1-Y, BTN-W, BTN-H)) -> {
+            (point-in-rect(cx, cy, BTN1-X + ox, BTN1-Y + oy, BTN-W, BTN-H)) -> {
                 nc = count - 1
                 nc: {
                     ok -> count = it
@@ -182,12 +238,25 @@ print('window handle: {handle}')
                     err -> _
                 }
             }
-            (point-in-rect(cx, cy, BTN2-X, BTN2-Y, BTN-W, BTN-H)) -> {
+            (point-in-rect(cx, cy, BTN2-X + ox, BTN2-Y + oy, BTN-W, BTN-H)) -> {
                 nc = count + 1
                 nc: {
                     ok -> count = it
 
                     err -> _
+                }
+            }
+        }
+
+        ; 按键：C 切换对齐方式（左上 ↔ 居中），键码 99 = 'c'
+        (t == 4) -> {
+            kc = evt-x(e)
+            (kc == 99) -> {
+                (align-mode == ALIGN-LEFT-TOP) -> {
+                    align-mode = ALIGN-CENTER
+                }
+                (align-mode == ALIGN-CENTER) -> {
+                    align-mode = ALIGN-LEFT-TOP
                 }
             }
         }
@@ -201,36 +270,46 @@ print('window handle: {handle}')
     _noui-begin-frame(col-r(C-BG), col-g(C-BG), col-b(C-BG), 255)
 
     ; 顶部面板
-    _noui-draw-rect(20.0, 20.0, 440.0, 60.0, col-r(C-PANEL), col-g(C-PANEL), col-b(C-PANEL), 255)
+    _noui-draw-rect(20.0 + ox, 20.0 + oy, 440.0, 60.0, col-r(C-PANEL), col-g(C-PANEL), col-b(C-PANEL), 255)
 
     ; 标题（阶段6：显式 TTF shaping 绘制）
-    _noui-font-draw(40.0, 40.0, col-r(C-TEXT), col-g(C-TEXT), col-b(C-TEXT), 255, 'noui / Nolang UI kernel')
+    _noui-font-draw(40.0 + ox, 40.0 + oy, col-r(C-TEXT), col-g(C-TEXT), col-b(C-TEXT), 255, 'noui / Nolang UI kernel')
 
-    ; 计数值文本
-    cnt = 'count: {count}'
-    _noui-draw-text(40.0, 110.0, cnt)
+    ; 计数值文本：字符串字面量本身不会插值，必须显式调用 format
+    cnt = format('count: {count}')
+    _noui-font-draw(40.0 + ox, 110.0 + oy, col-r(C-TEXT), col-g(C-TEXT), col-b(C-TEXT), 255, cnt)
 
-    ; 减号按钮（hover 高亮）
+    ; 减号按钮（hover：投影 + 亮边框 + 更亮底色 + 深色字形）
     b1 = C-BTN
+    e1 = C-BTN-BORDER
+    t1 = C-BTN-TEXT
     (hover == BTN-MINUS) -> {
         b1 = C-BTN-HOVER
+        e1 = C-BTN-BORDER-HOVER
+        t1 = C-BTN-TEXT-HOVER
     }
-    _noui-draw-rect(BTN1-X, BTN1-Y, BTN-W, BTN-H, col-r(b1), col-g(b1), col-b(b1), 255)
-    _noui-set-color(col-r(C-BTN-TEXT), col-g(C-BTN-TEXT), col-b(C-BTN-TEXT), 255)
-    _noui-draw-text(BTN1-X + 70.0, BTN1-Y + 24.0, '-')
+    _noui-draw-rect(BTN1-X + 6.0 + ox, BTN1-Y + 6.0 + oy, BTN-W, BTN-H, col-r(C-SHADOW), col-g(C-SHADOW), col-b(C-SHADOW), 255)
+    _noui-draw-rect(BTN1-X - 3.0 + ox, BTN1-Y - 3.0 + oy, BTN-W + 6.0, BTN-H + 6.0, col-r(e1), col-g(e1), col-b(e1), 255)
+    _noui-draw-rect(BTN1-X + ox, BTN1-Y + oy, BTN-W, BTN-H, col-r(b1), col-g(b1), col-b(b1), 255)
+    _noui-font-draw(BTN1-X + 70.0 + ox, BTN1-Y + 20.0 + oy, col-r(t1), col-g(t1), col-b(t1), 255, '-')
 
-    ; 加号按钮（hover 高亮）
+    ; 加号按钮（hover：与减号同一套反馈）
     b2 = C-BTN
+    e2 = C-BTN-BORDER
+    t2 = C-BTN-TEXT
     (hover == BTN-PLUS) -> {
         b2 = C-BTN-HOVER
+        e2 = C-BTN-BORDER-HOVER
+        t2 = C-BTN-TEXT-HOVER
     }
-    _noui-draw-rect(BTN2-X, BTN2-Y, BTN-W, BTN-H, col-r(b2), col-g(b2), col-b(b2), 255)
-    _noui-set-color(col-r(C-BTN-TEXT), col-g(C-BTN-TEXT), col-b(C-BTN-TEXT), 255)
-    _noui-draw-text(BTN2-X + 70.0, BTN2-Y + 24.0, '+')
+    _noui-draw-rect(BTN2-X + 6.0 + ox, BTN2-Y + 6.0 + oy, BTN-W, BTN-H, col-r(C-SHADOW), col-g(C-SHADOW), col-b(C-SHADOW), 255)
+    _noui-draw-rect(BTN2-X - 3.0 + ox, BTN2-Y - 3.0 + oy, BTN-W + 6.0, BTN-H + 6.0, col-r(e2), col-g(e2), col-b(e2), 255)
+    _noui-draw-rect(BTN2-X + ox, BTN2-Y + oy, BTN-W, BTN-H, col-r(b2), col-g(b2), col-b(b2), 255)
+    _noui-font-draw(BTN2-X + 70.0 + ox, BTN2-Y + 20.0 + oy, col-r(t2), col-g(t2), col-b(t2), 255, '+')
 
     ; 底部提示
     _noui-set-color(col-r(C-ACCENT), col-g(C-ACCENT), col-b(C-ACCENT), 255)
-    _noui-draw-text(40.0, 290.0, 'click -/+ to change count, ESC to quit')
+    _noui-draw-text(40.0 + ox, 290.0 + oy, 'click -/+ count, C align, ESC quit')
 
     _noui-end-frame()
     _noui-delay(16)

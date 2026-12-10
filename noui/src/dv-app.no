@@ -3,7 +3,7 @@
 ;
 ; 把「轮询 → 命中 → 归约 → 重建视图 → 调和 → 布局 → 上屏」这条主循环收进框架，
 ; 应用侧只剩三样东西：状态池 + 视图函数 + 事件回调。命令式内核（components /
-; cmp-scene / app）一行没改 —— 这一层只是把「装配」也变成数据驱动的最终产物。
+; no-scene / app）一行没改 —— 这一层只是把「装配」也变成数据驱动的最终产物。
 ;
 ; 应用必须按名提供三个回调（语言没有可用的 fn 值，只能按名调用）：
 ;   dv-app-view   = () (page i64)                                  每帧：状态 -> 视图树
@@ -17,7 +17,7 @@
 ; 鼠标左键 / 手指 / 压感笔共用；接触方式用 dva-touch()（1 = 手指或笔按着）
 ; 与 app-pressure() 暴露给组件。
 ;
-; 拖放（阶段84）：放置区用 cmp-drop-zone(h, 1) 标记（F-DROP）。
+; 拖放（阶段84）：放置区用 no-drop-zone(h, 1) 标记（F-DROP）。
 ;   dva-drop-active()  是否处于拖放会话（DROP_BEGIN..COMPLETE）
 ;   dva-drop-target()  当前落点 key（-1 = 悬空在放置区外）
 ;   dva-drop-hits()    POS 命中放置区的次数；dva-drops() 完成派发次数
@@ -89,7 +89,7 @@ dva-clicks = () (n i64) {
 }
 ; 事件回调里要拿活组件树根（配合 dv-live-deep）
 dva-root = () (h i64) {
-    h = app-root()
+    h = app.app-root()
 }
 ; 阶段83：当前接触方式是不是手指 / 笔（1 = 是，0 = 普通指针或没按）。
 ; 与 dva-press 配对使用：按下置位、抬起清零。
@@ -175,17 +175,17 @@ dva-edit-find = (hit i64) (k i64) {
         !! {
             (guard >= 64) -> { ** }
             (v < 0) -> { ** }
-            kk = cmp-key(v)
-            d = dv-node-by-key(kk)
+            kk = core.no-key(v)
+            d = dv.dv-node-by-key(kk)
             (d >= 0) -> {
-                s = dv-edit-of(d)
+                s = dv.dv-edit-of(d)
                 (s >= 0) -> {
                     k = kk
                     **
                 }
             }
-            v = cmp-parent-of(v)
-            guard = dv-inc(guard)
+            v = core.no-parent-of(v)
+            guard = dv.dv-inc(guard)
         }
     }
     k
@@ -202,17 +202,17 @@ dva-pal-find = (hit i64) (pk i64) {
         !! {
             (guard >= 64) -> { ** }
             (v < 0) -> { ** }
-            kk = cmp-key(v)
-            d = dv-node-by-key(kk)
+            kk = core.no-key(v)
+            d = dv.dv-node-by-key(kk)
             (d >= 0) -> {
-                q = dv-pal-of(d)
+                q = dv.dv-pal-of(d)
                 (q >= 0) -> {
                     pk = q
                     **
                 }
             }
-            v = cmp-parent-of(v)
-            guard = dv-inc(guard)
+            v = core.no-parent-of(v)
+            guard = dv.dv-inc(guard)
         }
     }
     pk
@@ -232,7 +232,7 @@ dva-focus = (hit i64) () {
 
             -> -1
         }
-        (fh0 >= 0) -> { input-focus(fh0, false) }
+        (fh0 >= 0) -> { core.input-focus(fh0, false) }
         DVA-FOCUS[0] = -1
         DVA-EDIT-FOCUS[0] = -1
     }
@@ -246,29 +246,29 @@ dva-focus-raw = (hit i64) () {
         -> -1
     }
     h = hit
-    (cmp-has(h, F-DISABLED)) -> { h = -1 }
+    (core.no-has(h, F-DISABLED)) -> { h = -1 }
     ek = dva-edit-find(h)
     (ek >= 0) -> {
-        (fh >= 0) -> { input-focus(fh, false) }
+        (fh >= 0) -> { core.input-focus(fh, false) }
         DVA-FOCUS[0] = -1
         DVA-EDIT-FOCUS[0] = ek
     }
     (ek < 0) -> {
         DVA-EDIT-FOCUS[0] = -1
         (h >= 0) -> {
-            kd = cmp-kind(h)
+            kd = core.no-kind(h)
             (dva-is-input-kind(kd) == 1) -> {
-                (fh >= 0 && fh != h) -> { input-focus(fh, false) }
+                (fh >= 0 && fh != h) -> { core.input-focus(fh, false) }
                 DVA-FOCUS[0] = h
-                input-focus(h, true)
+                core.input-focus(h, true)
             }
             (dva-is-input-kind(kd) == 0) -> {
-                (fh >= 0) -> { input-focus(fh, false) }
+                (fh >= 0) -> { core.input-focus(fh, false) }
                 DVA-FOCUS[0] = -1
             }
         }
         (h < 0) -> {
-            (fh >= 0) -> { input-focus(fh, false) }
+            (fh >= 0) -> { core.input-focus(fh, false) }
             DVA-FOCUS[0] = -1
         }
     }
@@ -283,11 +283,11 @@ dva-focus-raw = (hit i64) () {
 ; ---------------------------------------------------------------------------
 dva-focus-cand = (root i64, v i64) (h i64) {
     h = -1
-    kd = dv-kind(v)
+    kd = dv.dv-kind(v)
     (dva-is-input-kind(kd) == 1) -> {
-        hh = dv-live-deep(root, dv-key(v))
+        hh = dv.dv-live-deep(root, dv.dv-key(v))
         (hh >= 0) -> {
-            (cmp-has(hh, F-DISABLED) == 0) -> { h = hh }
+            (core.no-has(hh, F-DISABLED) == 0) -> { h = hh }
         }
     }
     h
@@ -305,11 +305,11 @@ dva-default-submit = (S []i64, root i64) () {
         -> -1
     }
     (fh < 0) -> return
-    k = cmp-key(fh)
-    act, pay = dv-dispatch(k)
+    k = core.no-key(fh)
+    act, pay = dv.dv-dispatch(k)
     (act == 0) -> return
     nw = dv-app-reduce(S, k)
-    (nw > 0) -> { DVA-CLICKS[0] = dv-add(DVA-CLICKS[0], 1) }
+    (nw > 0) -> { DVA-CLICKS[0] = dv.dv-add(DVA-CLICKS[0], 1) }
     dv-app-click(S, k, act, pay, nw)
 }
 
@@ -331,7 +331,7 @@ dva-focus-step = (root i64, dir i64) () {
 
         -> -1
     }
-    n = dv-node-count()
+    n = dv.dv-node-count()
     ; 当前焦点在候选序列里的序号（找不到 = -1）
     cur = -1
     cnt = 0
@@ -341,20 +341,20 @@ dva-focus-step = (root i64, dir i64) () {
         h = dva-focus-cand(root, i)
         (h >= 0) -> {
             (h == fh) -> { cur = cnt }
-            cnt = dv-inc(cnt)
+            cnt = dv.dv-inc(cnt)
         }
-        i = cs-inc(i)
+        i = no-scene.cs-inc(i)
     }
     (cnt <= 0) -> return
     ; 环形走一步；用有界 guard 兜底（delta 只有 ±1，正常两轮内收敛）
-    pos = cs-add(cur, dir)
+    pos = no-scene.cs-add(cur, dir)
     guard = 0
     !! {
         ((pos >= 0) && (pos < cnt)) -> { ** }
         (guard > 8) -> { ** }
-        (pos < 0) -> { pos = cs-add(pos, cnt) }
-        (pos >= cnt) -> { pos = cs-sub(pos, cnt) }
-        guard = dv-inc(guard)
+        (pos < 0) -> { pos = no-scene.cs-add(pos, cnt) }
+        (pos >= cnt) -> { pos = no-scene.cs-sub(pos, cnt) }
+        guard = dv.dv-inc(guard)
     }
     ; 定位第 pos 个候选并交接
     nh = -1
@@ -368,14 +368,14 @@ dva-focus-step = (root i64, dir i64) () {
                 nh = h
                 **
             }
-            j = dv-inc(j)
+            j = dv.dv-inc(j)
         }
-        i = cs-inc(i)
+        i = no-scene.cs-inc(i)
     }
     (nh >= 0) -> {
-        (fh >= 0 && fh != nh) -> { input-focus(fh, false) }
+        (fh >= 0 && fh != nh) -> { core.input-focus(fh, false) }
         DVA-FOCUS[0] = nh
-        input-focus(nh, true)
+        core.input-focus(nh, true)
     }
 }
 
@@ -387,21 +387,21 @@ dva-keyboard = (kk i64) () {
         -> -1
     }
     (fh >= 0) -> {
-        (cmp-has(fh, F-FOCUSED)) -> {
-            (kk == 8) -> { input-backspace(fh) }
-            (kk == 32) -> { input-append(fh, ' ') }
+        (core.no-has(fh, F-FOCUSED)) -> {
+            (kk == 8) -> { core.input-backspace(fh) }
+            (kk == 32) -> { core.input-append(fh, ' ') }
             (kk >= 48) -> {
                 (kk <= 57) -> {
-                    i0 = cs-sub(kk, 48)
-                    ch = DVA-DIG.slice(i0, cs-inc(i0))
-                    input-append(fh, ch)
+                    i0 = no-scene.cs-sub(kk, 48)
+                    ch = DVA-DIG.slice(i0, no-scene.cs-inc(i0))
+                    core.input-append(fh, ch)
                 }
             }
             (kk >= 97) -> {
                 (kk <= 122) -> {
-                    i0 = cs-sub(kk, 97)
-                    ch = DVA-AZ.slice(i0, cs-inc(i0))
-                    input-append(fh, ch)
+                    i0 = no-scene.cs-sub(kk, 97)
+                    ch = DVA-AZ.slice(i0, no-scene.cs-inc(i0))
+                    core.input-append(fh, ch)
                 }
             }
         }
@@ -420,24 +420,24 @@ dva-pal-keyboard = (S []i64, kk i64) () {
         -> -1
     }
     (pk >= 0) -> {
-        (kk == ED-K-UP) -> { dv-pal-move(pk, -1) }
-        (kk == ED-K-DOWN) -> { dv-pal-move(pk, 1) }
+        (kk == ED-K-UP) -> { dv.dv-pal-move(pk, -1) }
+        (kk == ED-K-DOWN) -> { dv.dv-pal-move(pk, 1) }
         (kk == 13) -> {
-            ck = dv-pal-cur-key(pk)
+            ck = dv.dv-pal-cur-key(pk)
             (ck >= 0) -> {
-                act, pay = dv-dispatch(ck)
+                act, pay = dv.dv-dispatch(ck)
                 nw = dv-app-reduce(S, ck)
-                (nw > 0) -> { DVA-CLICKS[0] = dv-add(DVA-CLICKS[0], 1) }
+                (nw > 0) -> { DVA-CLICKS[0] = dv.dv-add(DVA-CLICKS[0], 1) }
                 dv-app-click(S, ck, act, pay, nw)
             }
         }
-        (kk == 27) -> { dv-pal-close(S, pk) }
-        (kk == 8) -> { dv-pal-backspace(pk) }
+        (kk == 27) -> { dv.dv-pal-close(S, pk) }
+        (kk == 8) -> { dv.dv-pal-backspace(pk) }
         (kk >= 32) -> {
             (kk <= 126) -> {
-                i0 = cs-sub(kk, 32)
-                ch = ED-PRINT.slice(i0, dv-inc(i0))
-                dv-pal-type(pk, ch)
+                i0 = no-scene.cs-sub(kk, 32)
+                ch = ED-PRINT.slice(i0, dv.dv-inc(i0))
+                dv.dv-pal-type(pk, ch)
             }
         }
     }
@@ -452,10 +452,10 @@ dva-edit-keyboard = (kk i64) () {
         -> -1
     }
     (ek >= 0) -> {
-        v = dv-node-by-key(ek)
+        v = dv.dv-node-by-key(ek)
         (v >= 0) -> {
-            slot = dv-edit-of(v)
-            (slot >= 0) -> { dv-edit-key(slot, kk) }
+            slot = dv.dv-edit-of(v)
+            (slot >= 0) -> { dv.dv-edit-key(slot, kk) }
         }
     }
 }
@@ -479,8 +479,8 @@ dva-type = (s str) () {
         i = 0
         !! {
             (i >= n) -> { ** }
-            dv-pal-type(pk, s.slice(i, cs-inc(i)))
-            i = cs-inc(i)
+            dv.dv-pal-type(pk, s.slice(i, no-scene.cs-inc(i)))
+            i = no-scene.cs-inc(i)
         }
     }
     (pk < 0) -> {
@@ -493,8 +493,8 @@ dva-type = (s str) () {
             i = 0
             !! {
                 (i >= n) -> { ** }
-                input-append(fh, s.slice(i, cs-inc(i)))
-                i = cs-inc(i)
+                core.input-append(fh, s.slice(i, no-scene.cs-inc(i)))
+                i = no-scene.cs-inc(i)
             }
         }
         (fh < 0) -> {
@@ -504,15 +504,15 @@ dva-type = (s str) () {
                 -> -1
             }
             (ek >= 0) -> {
-                v = dv-node-by-key(ek)
+                v = dv.dv-node-by-key(ek)
                 (v >= 0) -> {
-                    slot = dv-edit-of(v)
+                    slot = dv.dv-edit-of(v)
                     (slot >= 0) -> {
                         i = 0
                         !! {
                             (i >= n) -> { ** }
-                            dv-edit-insert(slot, s.slice(i, cs-inc(i)))
-                            i = cs-inc(i)
+                            dv.dv-edit-insert(slot, s.slice(i, no-scene.cs-inc(i)))
+                            i = no-scene.cs-inc(i)
                         }
                     }
                 }
@@ -527,33 +527,33 @@ dva-type = (s str) () {
 dva-clipboard-hit = (h i64, px i64, py i64) (used i64) {
     used = 0
     (h < 0) -> return
-    (cmp-kind(h) != C-CLIPBOARD) -> return
-    x = CMP-X[h]: {
+    (core.no-kind(h) != C-CLIPBOARD) -> return
+    x = NO-X[h]: {
         ok -> it
 
         -> -1
     }
-    y = CMP-Y[h]: {
+    y = NO-Y[h]: {
         ok -> it
 
         -> -1
     }
-    w = CMP-W[h]: {
+    w = NO-W[h]: {
         ok -> it
 
         -> -1
     }
-    ht = CMP-H[h]: {
+    ht = NO-H[h]: {
         ok -> it
 
         -> -1
     }
     ((x < 0) || (y < 0) || (w <= 0) || (ht <= 0)) -> return
     cw = 2400
-    bx = cs-sub(cs-sub(cs-add(x, w), 1200), cw)
-    by = cs-add(y, cs-div(cs-sub(ht, cw), 2))
-    ((px >= bx) && (py >= by) && (px < cs-add(bx, cw)) && (py < cs-add(by, cw))) -> {
-        app-clipboard-copy(clip-content(h))
+    bx = no-scene.cs-sub(no-scene.cs-sub(no-scene.cs-add(x, w), 1200), cw)
+    by = no-scene.cs-add(y, no-scene.cs-div(no-scene.cs-sub(ht, cw), 2))
+    ((px >= bx) && (py >= by) && (px < no-scene.cs-add(bx, cw)) && (py < no-scene.cs-add(by, cw))) -> {
+        app.app-clipboard-copy(core.clip-content(h))
         used = 1
     }
     used = used
@@ -583,48 +583,48 @@ dva-last-get = (slot i64) (s str) {
 
 ; 字符串池就是 dv 侧的 DV-BIND-T（应用用 dv-bound / dv-bound-set 读写）
 dva-str-get = (i i64) (s str) {
-    s = dv-bound(i)
+    s = dv.dv-bound(i)
 }
 dva-str-set = (i i64, s str) () {
-    dv-bound-set(i, s)
+    dv.dv-bound-set(i, s)
 }
 
 dva-sync-binds = (root i64) () {
-    n = dv-node-count()
+    n = dv.dv-node-count()
     i = 0
     !! {
         (i >= n) -> { ** }
-        slot = dv-bind-of(i)
+        slot = dv.dv-bind-of(i)
         (slot >= 0) -> {
-            live = dv-live-deep(root, dv-key(i))
+            live = dv.dv-live-deep(root, dv.dv-key(i))
             (live >= 0) -> {
-                (dva-is-input-kind(cmp-kind(live)) == 1) -> {
+                (dva-is-input-kind(core.no-kind(live)) == 1) -> {
                     dva-last-ensure(slot)
-                    mx = dv-bind-max-of(i)
+                    mx = dv.dv-bind-max-of(i)
                     ; 用「原始组件文本」与 shadow 比：超长被截断后仍能和上次区分开
-                    raw = input-value(live)
+                    raw = core.input-value(live)
                     last = dva-last-get(slot)
                     (raw != last) -> {
                         ; 组件侧变了（含用户敲字）：截到 max，写回状态与组件
-                        capped = dv-bound-cap(raw, mx)
+                        capped = dv.dv-bound-cap(raw, mx)
                         dva-str-set(slot, capped)
-                        cmp-set-text(live, capped)
+                        core.no-set-text(live, capped)
                         DVA-BIND-LAST[slot] = capped
                     }
                     (raw == last) -> {
                         ; 组件没动：状态侧被归约器 / reset 改了就推回组件
                         tv = dva-str-get(slot)
-                        capped = dv-bound-cap(tv, mx)
+                        capped = dv.dv-bound-cap(tv, mx)
                         (tv != capped) -> { dva-str-set(slot, capped) }
                         (capped != last) -> {
-                            cmp-set-text(live, capped)
+                            core.no-set-text(live, capped)
                             DVA-BIND-LAST[slot] = capped
                         }
                     }
                 }
             }
         }
-        i = dv-inc(i)
+        i = dv.dv-inc(i)
     }
 }
 
@@ -641,15 +641,15 @@ dva-sync-hover = (S []i64) () {
 
         -> -1
     }
-    n = dv-node-count()
+    n = dv.dv-node-count()
     i = 0
     !! {
         (i >= n) -> { ** }
-        slot = dv-hover-of(i)
+        slot = dv.dv-hover-of(i)
         (slot >= 0) -> {
             v = 0
             (hk >= 0) -> {
-                (cmp-key(hk) == dv-key(i)) -> { v = 1 }
+                (core.no-key(hk) == dv.dv-key(i)) -> { v = 1 }
             }
             cur = S[slot]: {
                 ok -> it
@@ -658,7 +658,7 @@ dva-sync-hover = (S []i64) () {
             }
             (cur != v) -> { dva-set(S, slot, v) }
         }
-        i = dv-inc(i)
+        i = dv.dv-inc(i)
     }
 }
 
@@ -667,29 +667,29 @@ dva-sync-hover = (S []i64) () {
 ; ============================================================================
 ; 视图侧 dv-scroll 声明「偏移 = S[offslot]，步长 = value2」；这里只做几何：
 ; 光标命中 -> 顺着父链找到滚动容器 -> 读它的动作载荷（= 偏移槽）和最大偏移
-; （布局阶段算好的 cmp-scroll-max）-> 夹紧后写回状态池。返回是否真的动了。
+; （布局阶段算好的 no-scroll-max）-> 夹紧后写回状态池。返回是否真的动了。
 ; 与滑杆同一模式：语义在视图上，换算在事件侧。
 dva-wheel = (S []i64, root i64) (moved i64) {
     moved = 0
-    dy = app-wheel()
-    hit = cs-hit(root, dva-px(), dva-py())
+    dy = app.app-wheel()
+    hit = no-scene.cs-hit(root, dva-px(), dva-py())
     sh = hit
     !! {
         (sh < 0) -> { ** }
-        (cmp-kind(sh) == C-SCROLL) -> { ** }
-        sh = cmp-parent-of(sh)
+        (core.no-kind(sh) == C-SCROLL) -> { ** }
+        sh = core.no-parent-of(sh)
     }
     (sh >= 0) -> {
-        a5, p5 = dv-dispatch(cmp-key(sh))
+        a5, p5 = dv.dv-dispatch(core.no-key(sh))
         (a5 == DV-A-CHANGE) -> {
-            lim = cmp-scroll-max(sh)
+            lim = core.no-scroll-max(sh)
             cur = S[p5]: {
                 ok -> it
 
                 -> 0
             }
-            st = cmp-value2(sh)
-            nv = dv-clamp(dv-add(cur, cs-mul(dy, st)), 0, lim)
+            st = core.no-value2(sh)
+            nv = dv.dv-clamp(dv.dv-add(cur, no-scene.cs-mul(dy, st)), 0, lim)
             (nv != cur) -> {
                 dva-set(S, p5, nv)
                 moved = 1
@@ -713,24 +713,24 @@ DVA-DRAG []i64 = [-1]
 ; 点下：命中可拆面板的间隙 -> 抓住。返回 1 = 抓住了（调用方据此跳过点击路径）。
 dva-drag-down = (S []i64, root i64, px i64, py i64) (grabbed i64) {
     grabbed = 0
-    hit = cs-hit(root, px, py)
+    hit = no-scene.cs-hit(root, px, py)
     (hit >= 0) -> {
-        kd = cmp-kind(hit)
+        kd = core.no-kind(hit)
         ((kd == C-DOCK) || (kd == C-RESIZABLE)) -> {
-            a6, p6 = dv-dispatch(cmp-key(hit))
+            a6, p6 = dv.dv-dispatch(core.no-key(hit))
             (a6 == DV-A-CHANGE) -> {
-                c0 = cs-child-flow(hit, 0)
+                c0 = no-scene.cs-child-flow(hit, 0)
                 (c0 >= 0) -> {
-                    x0, y0, w0, h0 = cs-rect(c0)
-                    g6 = cs-gap-of(hit)
+                    x0, y0, w0, h0 = no-scene.cs-rect(c0)
+                    g6 = no-scene.cs-gap-of(hit)
                     ingap = 0
-                    (cs-is-h(hit) == 1) -> {
-                        bx = cs-add(x0, w0)
-                        ((px >= bx) && (px <= cs-add(bx, g6))) -> { ingap = 1 }
+                    (no-scene.cs-is-h(hit) == 1) -> {
+                        bx = no-scene.cs-add(x0, w0)
+                        ((px >= bx) && (px <= no-scene.cs-add(bx, g6))) -> { ingap = 1 }
                     }
-                    (cs-is-h(hit) == 0) -> {
-                        by = cs-add(y0, h0)
-                        ((py >= by) && (py <= cs-add(by, g6))) -> { ingap = 1 }
+                    (no-scene.cs-is-h(hit) == 0) -> {
+                        by = no-scene.cs-add(y0, h0)
+                        ((py >= by) && (py <= no-scene.cs-add(by, g6))) -> { ingap = 1 }
                     }
                     (ingap == 1) -> {
                         DVA-DRAG[0] = hit
@@ -753,15 +753,15 @@ dva-drag-move = (S []i64, px i64, py i64) (moved i64) {
         -> -1
     }
     (d >= 0) -> {
-        a7, p7 = dv-dispatch(cmp-key(d))
+        a7, p7 = dv.dv-dispatch(core.no-key(d))
         (a7 == DV-A-CHANGE) -> {
-            c0 = cs-child-flow(d, 0)
+            c0 = no-scene.cs-child-flow(d, 0)
             (c0 >= 0) -> {
-                x0, y0, _, _ = cs-rect(c0)
+                x0, y0, _, _ = no-scene.cs-rect(c0)
                 nv = 0
-                (cs-is-h(d) == 1) -> { nv = cs-sub(px, x0) }
-                (cs-is-h(d) == 0) -> { nv = cs-sub(py, y0) }
-                nv = dv-clamp(nv, cmp-value(d), cmp-value2(d))
+                (no-scene.cs-is-h(d) == 1) -> { nv = no-scene.cs-sub(px, x0) }
+                (no-scene.cs-is-h(d) == 0) -> { nv = no-scene.cs-sub(py, y0) }
+                nv = dv.dv-clamp(nv, core.no-value(d), core.no-value2(d))
                 cur = S[p7]: {
                     ok -> it
 
@@ -804,16 +804,16 @@ dva-press = (S []i64, root i64, px i64, py i64) () {
     DVA-MOUSE[0] = 1
     grab = dva-drag-down(S, root, px, py)
     (grab == 0) -> {
-        hit = cs-hit(root, px, py)
-        k = cmp-key(hit)
+        hit = no-scene.cs-hit(root, px, py)
+        k = core.no-key(hit)
         dva-focus(hit)
         ; 剪贴板组件（阶段76）：点右端复制方块 = 内容进系统剪贴板，
         ; 该组件没有 dv-act，命中后就不再往下派发。
         clip = dva-clipboard-hit(hit, px, py)
         (clip == 0) -> {
-            act, pay = dv-dispatch(k)
+            act, pay = dv.dv-dispatch(k)
             nw = dv-app-reduce(S, k)
-            (nw > 0) -> { DVA-CLICKS[0] = dv-add(DVA-CLICKS[0], 1) }
+            (nw > 0) -> { DVA-CLICKS[0] = dv.dv-add(DVA-CLICKS[0], 1) }
             dv-app-click(S, k, act, pay, nw)
         }
     }
@@ -823,35 +823,35 @@ dva-press = (S []i64, root i64, px i64, py i64) () {
 ; 声明式主循环
 ; ============================================================================
 dva-run = (S []i64, title str, max-frames i64) () {
-    r = app-init(title)
-    root = app-root()
+    r = app.app-init(title)
+    root = app.app-root()
     ; 主题底色接上窗口（声明式主题的最后一块：连窗口背景也是数据）
-    app-set-bg(cs-theme(CS-TH-BG))
+    app.app-set-bg(no-scene.cs-theme(CS-TH-BG))
     run = r == 0
     fr = 0
     !! {
         (run == 0) -> { ** }
         (fr >= max-frames) -> { ** }
 
-        t, mx, my = app-poll()
+        t, mx, my = app.app-poll()
 
         ; ---- 事件源窗口对齐：多窗口镜像时，命中测试 / 布局尺寸必须跟随产生
         ; 该事件的窗口。app-frame 末尾已把 APP-WIN-* 对齐回主窗，所以这里按
         ; app-event-window() 再对齐一次；否则次窗的输入会拿主窗几何去命中。 ----
-        ew = app-event-window()
+        ew = app.app-event-window()
         ((ew > 0) && (ew != APP-WIN-ID[0])) -> {
-            aok = app-window-attach(ew)
-            (aok != 0) -> { app-sync-window-size() }
+            aok = app.app-window-attach(ew)
+            (aok != 0) -> { app.app-sync-window-size() }
         }
 
         ; ---- 鼠标移动：hover 高亮 + 拖分栏（阶段29）----
         (t == 3) -> {
-            px = fx(mx)
-            py = fx(my)
+            px = app.fx(mx)
+            py = app.fx(my)
             DVA-PX[0] = px
             DVA-PY[0] = py
             DVA-MOUSE[0] = 1
-            app-hover(root, px, py)
+            app.app-hover(root, px, py)
             dva-drag-move(S, px, py)
         }
 
@@ -859,17 +859,17 @@ dva-run = (S []i64, title str, max-frames i64) () {
         ; 「点击意味着什么」由视图节点的 dv-act 数据决定，循环里没有 key 的
         ; if-else 链；接触方式只通过 DVA-TOUCH / app-pressure() 暴露给组件。
         (t == 2) -> {
-            dva-press(S, root, fx(mx), fx(my))
+            dva-press(S, root, app.fx(mx), app.fx(my))
         }
         (t == 13 || t == 16) -> {
             DVA-TOUCH[0] = 1
-            dva-press(S, root, fx(mx), fx(my))
+            dva-press(S, root, app.fx(mx), app.fx(my))
         }
 
         ; ---- 主指针抬起：松开拖拽 + 清触摸标记 ----
         (t == 6 || t == 14 || t == 17) -> {
-            px = fx(mx)
-            py = fx(my)
+            px = app.fx(mx)
+            py = app.fx(my)
             DVA-PX[0] = px
             DVA-PY[0] = py
             DVA-MOUSE[0] = 1
@@ -879,28 +879,28 @@ dva-run = (S []i64, title str, max-frames i64) () {
 
         ; ---- 手指 / 笔移动：与鼠标移动同语义（hover + 拖分栏）----
         (t == 15 || t == 18) -> {
-            px = fx(mx)
-            py = fx(my)
+            px = app.fx(mx)
+            py = app.fx(my)
             DVA-PX[0] = px
             DVA-PY[0] = py
             DVA-MOUSE[0] = 1
-            app-hover(root, px, py)
+            app.app-hover(root, px, py)
             dva-drag-move(S, px, py)
         }
 
         ; ---- 笔轴（阶段83）：压力 / 角度变化。只更新悬停位置与压力读数，
         ;      不产生点击语义 —— 手写笔在板上移动时笔尖未必接触。 ----
         (t == 23) -> {
-            px = fx(mx)
-            py = fx(my)
+            px = app.fx(mx)
+            py = app.fx(my)
             DVA-PX[0] = px
             DVA-PY[0] = py
             DVA-MOUSE[0] = 1
-            app-hover(root, px, py)
+            app.app-hover(root, px, py)
         }
 
         ; ---- 拖放（阶段84）：BEGIN 开会话；POS 记落点；COMPLETE 派发 ----
-        ; 放置区 = 带 F-DROP flag 的组件（cmp-drop-zone）。语义走同一条
+        ; 放置区 = 带 F-DROP flag 的组件（no-drop-zone）。语义走同一条
         ; dv-app-click 出口，动作码 DV-A-DROP，载荷槽 = 落点 key；被拖的
         ; 文件 / 文本由视图在回调里用 app-drop() 取。
         (t == 21) -> {
@@ -908,32 +908,32 @@ dva-run = (S []i64, title str, max-frames i64) () {
             DVA-DROP-TARGET[0] = -1
         }
         (t == 20) -> {
-            px = fx(mx)
-            py = fx(my)
+            px = app.fx(mx)
+            py = app.fx(my)
             DVA-PX[0] = px
             DVA-PY[0] = py
-            app-hover(root, px, py)
+            app.app-hover(root, px, py)
             ; 只在拖放会话里更新目标：否则一次普通移动就会改掉落点。
             (DVA-DROP-ACTIVE[0] == 1) -> {
-                hit = cs-hit(root, px, py)
-                z = cmp-is-drop(hit)
-                k = cmp-key(hit)
+                hit = no-scene.cs-hit(root, px, py)
+                z = core.no-is-drop(hit)
+                k = core.no-key(hit)
                 (z) -> {
                     DVA-DROP-TARGET[0] = k
-                    (k >= 0) -> { DVA-DROP-HITS[0] = dv-inc(DVA-DROP-HITS[0]) }
+                    (k >= 0) -> { DVA-DROP-HITS[0] = dv.dv-inc(DVA-DROP-HITS[0]) }
                 }
                 (!z) -> { DVA-DROP-TARGET[0] = -1 }
             }
         }
         (t == 22) -> {
             ; 载荷无条件取走：拖到空白（无目标）也要排空，否则残留到下一次拖放。
-            s = app-drop()
+            s = app.app-drop()
             k = DVA-DROP-TARGET[0]
             DVA-DROP-ACTIVE[0] = 0
             DVA-DROP-TARGET[0] = -1
             (k >= 0) -> {
                 nw = dv-app-reduce(S, k)
-                DVA-DROPS[0] = dv-inc(DVA-DROPS[0])
+                DVA-DROPS[0] = dv.dv-inc(DVA-DROPS[0])
                 dv-app-click(S, k, DV-A-DROP, 0, nw)
             }
         }
@@ -942,8 +942,8 @@ dva-run = (S []i64, title str, max-frames i64) () {
         ; 语义仍在视图上：dv-scroll 声明「偏移 = S[offslot]，步长 = value2」；
         ; 几何（命中换算、最大偏移夹紧）留在事件侧，与滑杆同一模式。
         (t == 5) -> {
-            px = fx(mx)
-            py = fx(my)
+            px = app.fx(mx)
+            py = app.fx(my)
             DVA-PX[0] = px
             DVA-PY[0] = py
             DVA-MOUSE[0] = 1
@@ -952,7 +952,7 @@ dva-run = (S []i64, title str, max-frames i64) () {
 
         ; ---- 文本输入（阶段76）：IME / Unicode。整段 UTF-8 交给焦点侧拆码点 ----
         (t == 7) -> {
-            s = app-text()
+            s = app.app-text()
             dva-type(s)
         }
 
@@ -980,7 +980,7 @@ dva-run = (S []i64, title str, max-frames i64) () {
                     }
                     (ek0 < 0) -> {
                         dir = 1
-                        (app-shift() == 1) -> { dir = -1 }
+                        (app.app-shift() == 1) -> { dir = -1 }
                         dva-focus-step(root, dir)
                     }
                 }
@@ -1007,10 +1007,10 @@ dva-run = (S []i64, title str, max-frames i64) () {
                         (ek >= 0) -> { dva-edit-keyboard(kk) }
                         (ek < 0) -> {
                             (kk == 113) -> { APP-QUIT[0] = 1 }
-                            ha, hp, hk = dv-hot-dispatch(kk)
+                            ha, hp, hk = dv.dv-hot-dispatch(kk)
                             (ha != 0) -> {
                                 nw2 = dv-app-reduce(S, hk)
-                                (nw2 > 0) -> { DVA-CLICKS[0] = dv-add(DVA-CLICKS[0], 1) }
+                                (nw2 > 0) -> { DVA-CLICKS[0] = dv.dv-add(DVA-CLICKS[0], 1) }
                                 dv-app-click(S, hk, ha, hp, nw2)
                             }
                         }
@@ -1021,12 +1021,12 @@ dva-run = (S []i64, title str, max-frames i64) () {
 
         ; ---- 关窗请求（阶段90）：多窗口时关事件来源窗，关完一个不剩才退出 ----
         (t == 25) -> {
-            (app-handle-close() == 1) -> { APP-QUIT[0] = 1 }
+            (app.app-handle-close() == 1) -> { APP-QUIT[0] = 1 }
         }
 
         ; ---- 退出 ----
-        (app-quit()) -> { ** }
-        (app-should-quit()) -> { ** }
+        (app.app-quit()) -> { ** }
+        (app.app-should-quit()) -> { ** }
 
         ; ---- hover -> 状态（必须在建视图之前，本帧就能看到 tooltip）----
         dva-sync-hover(S)
@@ -1036,7 +1036,7 @@ dva-run = (S []i64, title str, max-frames i64) () {
         ; 命令面板（阶段32）：哪个面板开着，键盘就归谁。必须在建视图**之后**问 ——
         ; 面板 key 是视图构建时才登记的。面板是模态的，它开着的时候输入框 /
         ; 编辑器都不该继续吃键盘（点面板里的输入框也不会抢走焦点，见 dva-focus）。
-        pk2 = dv-pal-open-key(S)
+        pk2 = dv.dv-pal-open-key(S)
         DVA-PAL-FOCUS[0] = pk2
         (pk2 >= 0) -> {
             fh2 = DVA-FOCUS[0]: {
@@ -1044,28 +1044,28 @@ dva-run = (S []i64, title str, max-frames i64) () {
 
                 -> -1
             }
-            (fh2 >= 0) -> { input-focus(fh2, false) }
+            (fh2 >= 0) -> { core.input-focus(fh2, false) }
             DVA-FOCUS[0] = -1
             DVA-EDIT-FOCUS[0] = -1
         }
-        ops = dv-render(root, page)
-        DVA-OPS[0] = dv-add(DVA-OPS[0], ops)
+        ops = dv.dv-render(root, page)
+        DVA-OPS[0] = dv.dv-add(DVA-OPS[0], ops)
         ; 受控输入：字符串状态 <-> 组件文本（必须在布局之前，文本影响宽度）
         dva-sync-binds(root)
 
         ; ---- 布局 -> 摊平 -> 上屏 ----
-        cs-layout(root, 0, 0, app-win-wf(), app-win-hf())
+        no-scene.cs-layout(root, 0, 0, app.app-win-wf(), app.app-win-hf())
         ; 布局已定：重算命中并缓存，供下一帧的 hover 状态同步（鼠标没动也要刷新，
         ; 因为布局可能变了 —— 例如 tooltip 出现把别的东西挤开）
         (DVA-MOUSE[0] == 1) -> {
-            DVA-HIT[0] = cs-hit(root, dva-px(), dva-py())
+            DVA-HIT[0] = no-scene.cs-hit(root, dva-px(), dva-py())
         }
-        cs-clear()
-        cs-paint(root)
-        app-frame()
-        app-delay(16)
+        no-scene.cs-clear()
+        no-scene.cs-paint(root)
+        app.app-frame()
+        app.app-delay(16)
 
-        fr = dv-inc(fr)
+        fr = dv.dv-inc(fr)
         DVA-FRAMES[0] = fr
     }
 
@@ -1075,7 +1075,7 @@ dva-run = (S []i64, title str, max-frames i64) () {
 
         -> -1
     }
-    (fh >= 0) -> { input-focus(fh, false) }
+    (fh >= 0) -> { core.input-focus(fh, false) }
     DVA-FOCUS[0] = -1
     DVA-EDIT-FOCUS[0] = -1
     DVA-PAL-FOCUS[0] = -1
@@ -1086,7 +1086,7 @@ dva-run = (S []i64, title str, max-frames i64) () {
     DVA-DROP-TARGET[0] = -1
     DVA-PX[0] = 0
     DVA-PY[0] = 0
-    app-drop()
+    app.app-drop()
     dva-drag-up()
-    app-shutdown()
+    app.app-shutdown()
 }

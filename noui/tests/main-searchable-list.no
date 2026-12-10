@@ -1,7 +1,7 @@
 ; ============================================================================
 ; noui 窗口 demo：可搜索列表（阶段 66）—— C-SEARCHABLE-LIST
 ;
-; 流水线：app-init -> cmp-searchable-list -> sl-add / sl-set-item /
+; 流水线：app-init -> no-searchable-list -> sl-add / sl-set-item /
 ;          sl-set-query / sl-select / sl-select-next / sl-select-prev /
 ;          sl-clear 写入
 ;   -> cs-layout / cs-paint（走 cs-measure 的 C-SEARCHABLE-LIST 分支 +
@@ -45,61 +45,61 @@ sl-cand-query = (i i64) (s str) {
 
 ; ---- 重建默认（收尾自检也用它）----
 sl-build-default = (h i64) () {
-    sl-clear(h)
-    sl-add(h, 'alpha')
-    sl-add(h, 'BETA')
-    sl-add(h, 'gamma longer')
-    sl-add(h, 'delta')
-    sl-set-query(h, 'a')
+    core.sl-clear(h)
+    core.sl-add(h, 'alpha')
+    core.sl-add(h, 'BETA')
+    core.sl-add(h, 'gamma longer')
+    core.sl-add(h, 'delta')
+    core.sl-set-query(h, 'a')
 }
 
 ; ---- 场景查找（收尾自检用）----
 find-text = (t str, x i64, y i64) (yes i64) {
     yes = 0
-    n = cs-scene-count()
+    n = no-scene.cs-scene-count()
     i = 0
     !! {
         (i >= n) -> { ** }
-        ((cs-scene-kind(i) == CS-TEXT) && (cs-scene-t(i) == t) && (cs-scene-x(i) == x) && (cs-scene-y(i) == y)) -> { yes = 1 }
-        i = cs-inc(i)
+        ((no-scene.cs-scene-kind(i) == CS-TEXT) && (no-scene.cs-scene-t(i) == t) && (no-scene.cs-scene-x(i) == x) && (no-scene.cs-scene-y(i) == y)) -> { yes = 1 }
+        i = no-scene.cs-inc(i)
     }
     yes = yes
 }
 
 find-text-color = (t str, x i64, y i64) (c i64) {
     c = -1
-    n = cs-scene-count()
+    n = no-scene.cs-scene-count()
     i = 0
     !! {
         (i >= n) -> { ** }
         (c >= 0) -> { ** }
-        ((cs-scene-kind(i) == CS-TEXT) && (cs-scene-t(i) == t) && (cs-scene-x(i) == x) && (cs-scene-y(i) == y)) -> { c = cs-scene-c(i) }
-        i = cs-inc(i)
+        ((no-scene.cs-scene-kind(i) == CS-TEXT) && (no-scene.cs-scene-t(i) == t) && (no-scene.cs-scene-x(i) == x) && (no-scene.cs-scene-y(i) == y)) -> { c = no-scene.cs-scene-c(i) }
+        i = no-scene.cs-inc(i)
     }
     c = c
 }
 
 find-rect-color = (x i64, y i64, w i64, ht i64) (c i64) {
     c = -1
-    n = cs-scene-count()
+    n = no-scene.cs-scene-count()
     i = 0
     !! {
         (i >= n) -> { ** }
         (c >= 0) -> { ** }
-        ((cs-scene-kind(i) == CS-RECT) && (cs-scene-x(i) == x) && (cs-scene-y(i) == y) && (cs-scene-w(i) == w) && (cs-scene-h(i) == ht)) -> { c = cs-scene-c(i) }
-        i = cs-inc(i)
+        ((no-scene.cs-scene-kind(i) == CS-RECT) && (no-scene.cs-scene-x(i) == x) && (no-scene.cs-scene-y(i) == y) && (no-scene.cs-scene-w(i) == w) && (no-scene.cs-scene-h(i) == ht)) -> { c = no-scene.cs-scene-c(i) }
+        i = no-scene.cs-inc(i)
     }
     c = c
 }
 
 cs-text-count = () (n i64) {
     n = 0
-    m = cs-scene-count()
+    m = no-scene.cs-scene-count()
     i = 0
     !! {
         (i >= m) -> { ** }
-        (cs-scene-kind(i) == CS-TEXT) -> { n = cs-inc(n) }
-        i = cs-inc(i)
+        (no-scene.cs-scene-kind(i) == CS-TEXT) -> { n = no-scene.cs-inc(n) }
+        i = no-scene.cs-inc(i)
     }
     n = n
 }
@@ -107,35 +107,35 @@ cs-text-count = () (n i64) {
 ; ============================================================================
 ; 初始化
 ; ============================================================================
-ok = app-init('noui searchable-list')
+ok = app.app-init('noui searchable-list')
 (ok == 0) -> {
 
-root = app-root()
+root = app.app-root()
 
-title = cmp-label('noui 阶段66: searchable-list')
-hint = cmp-label('a=add f=query n=next p=prev c=clear r=rebuild d=disable q quit')
-stat = cmp-label('')
-stat2 = cmp-label('')
+title = label.new-label('noui 阶段66: searchable-list')
+hint = label.new-label('a=add f=query n=next p=prev c=clear r=rebuild d=disable q quit')
+stat = label.new-label('')
+stat2 = label.new-label('')
 
-sl = cmp-searchable-list()
-sl-build-default(sl)
+sl = searchable-list.new-searchable-list()
+sl-build-default(sl.h)
 
-cmp-add-child(root, title)
-cmp-add-child(root, sl)
-cmp-add-child(root, stat)
-cmp-add-child(root, stat2)
-cmp-add-child(root, hint)
+core.no-add-child(root, title.h)
+core.no-add-child(root, sl.h)
+core.no-add-child(root, stat.h)
+core.no-add-child(root, stat2.h)
+core.no-add-child(root, hint.h)
 
 ; ============================================================================
 ; 主循环
 ; ============================================================================
 !! {
-    t, mx, my = app-poll()
+    t, mx, my = app.app-poll()
 
-    (t == 3) -> { app-hover(root, fx(mx), fx(my)) }
+    (t == 3) -> { app.app-hover(root, app.fx(mx), app.fx(my)) }
 
     ; ---- 左键：展示件，只计数 ----
-    (t == 2) -> { rt-clicks = cs-inc(rt-clicks) }
+    (t == 2) -> { rt-clicks = no-scene.cs-inc(rt-clicks) }
 
     ; ---- 键盘 ----
     (t == 4) -> {
@@ -146,60 +146,60 @@ cmp-add-child(root, hint)
 
         ; a：追加一条（轮取候选）
         (k == 97) -> {
-            n = sl-count(sl)
-            j = ct-rem(n, 5)
-            sl-add(sl, sl-cand-item(j))
+            n = core.sl-count(sl.h)
+            j = core.ct-rem(n, 5)
+            core.sl-add(sl.h, sl-cand-item(j))
         }
         ; f：轮换查询串（过滤表跟着重建）
         (k == 102) -> {
             qn = rt-keys
-            j = ct-rem(qn, 5)
-            sl-set-query(sl, sl-cand-query(j))
-            rt-keys = cs-inc(rt-keys)
+            j = core.ct-rem(qn, 5)
+            core.sl-set-query(sl.h, sl-cand-query(j))
+            rt-keys = no-scene.cs-inc(rt-keys)
         }
         ; n / p：下 / 上一行高亮
-        (k == 110) -> { sl-select-next(sl) }
-        (k == 112) -> { sl-select-prev(sl) }
+        (k == 110) -> { core.sl-select-next(sl.h) }
+        (k == 112) -> { core.sl-select-prev(sl.h) }
         ; c：清空条目
-        (k == 99) -> { sl-clear(sl) }
+        (k == 99) -> { core.sl-clear(sl.h) }
         ; r：重建默认
-        (k == 114) -> { sl-build-default(sl) }
+        (k == 114) -> { sl-build-default(sl.h) }
         ; d：切换 disabled（写操作应变空操作）
         (k == 100) -> {
-            v = cmp-has(sl, F-DISABLED)
-            (v != 0) -> { cmp-flag-clear(sl, F-DISABLED) }
-            (v == 0) -> { cmp-flag-set(sl, F-DISABLED) }
+            v = core.no-has(sl.h, F-DISABLED)
+            (v != 0) -> { sl.flag-clear(F-DISABLED) }
+            (v == 0) -> { sl.flag-set(F-DISABLED) }
         }
-        (k != 102) -> { rt-keys = cs-inc(rt-keys) }
+        (k != 102) -> { rt-keys = no-scene.cs-inc(rt-keys) }
     }
 
-    (app-quit()) -> { ** }
-    (app-should-quit()) -> { ** }
+    (app.app-quit()) -> { ** }
+    (app.app-should-quit()) -> { ** }
 
     ; ---- 状态 -> 标签 ----
-    cn = sl-count(sl)
-    mn = sl-match-count(sl)
-    hl = sl-highlight(sl)
-    sel = sl-selected(sl)
-    dis = cmp-has(sl, F-DISABLED)
-    qq = sl-query(sl)
-    cmp-set-text(stat, 'items={cn} match={mn} hl={hl} sel={sel} disabled={dis}')
+    cn = core.sl-count(sl.h)
+    mn = core.sl-match-count(sl.h)
+    hl = core.sl-highlight(sl.h)
+    sel = core.sl-selected(sl.h)
+    dis = core.no-has(sl.h, F-DISABLED)
+    qq = core.sl-query(sl.h)
+    stat.set-text('items={cn} match={mn} hl={hl} sel={sel} disabled={dis}')
     (mn > 0) -> {
-        si = sl-selected(sl)
-        cmp-set-text(stat2, 'query={qq} picked={si}')
+        si = core.sl-selected(sl.h)
+        stat2.set-text('query={qq} picked={si}')
     }
-    (mn <= 0) -> { cmp-set-text(stat2, 'query={qq} no match') }
+    (mn <= 0) -> { stat2.set-text('query={qq} no match') }
 
     ; ---- 布局 -> 摊平 -> 上屏 ----
-    cs-layout(root, 0, 0, app-win-wf(), app-win-hf())
-    cs-clear()
-    cs-paint(root)
-    sc = cs-scene-count()
+    no-scene.cs-layout(root, 0, 0, app.app-win-wf(), app.app-win-hf())
+    no-scene.cs-clear()
+    no-scene.cs-paint(root)
+    sc = no-scene.cs-scene-count()
 
-    app-frame()
-    app-delay(16)
+    app.app-frame()
+    app.app-delay(16)
 
-    rt-frames = cs-inc(rt-frames)
+    rt-frames = no-scene.cs-inc(rt-frames)
     (RT-MAX-FRAMES > 0) -> {
         (rt-frames >= RT-MAX-FRAMES) -> { ** }
     }
@@ -212,108 +212,108 @@ cmp-add-child(root, hint)
 ;   第 i 行 y = 分隔线y+100+i*2400；高亮行另铺一条 TRACK 整行底
 ;   场景里还有 title / hint / stat / stat2 四条标签文本
 ; ============================================================================
-cmp-flag-clear(sl, F-DISABLED)
-sl-build-default(sl)
+sl.flag-clear(F-DISABLED)
+sl-build-default(sl.h)
 
-cs-layout(root, 0, 0, app-win-wf(), app-win-hf())
-cs-clear()
-cs-paint(root)
+no-scene.cs-layout(root, 0, 0, app.app-win-wf(), app.app-win-hf())
+no-scene.cs-clear()
+no-scene.cs-paint(root)
 
 qp = 1200
 lh = 2400
 sep = 100
 
-bx, by, bw, bh = cs-rect(sl)
-tx = cs-add(bx, qp)
-qy = cs-add(by, qp)
-sy = cs-add(qy, lh)
-ry0 = cs-add(sy, sep)
-ry1 = cs-add(ry0, lh)
-ry2 = cs-add(ry1, lh)
-ry3 = cs-add(ry2, lh)
+bx, by, bw, bh = no-scene.cs-rect(sl.h)
+tx = no-scene.cs-add(bx, qp)
+qy = no-scene.cs-add(by, qp)
+sy = no-scene.cs-add(qy, lh)
+ry0 = no-scene.cs-add(sy, sep)
+ry1 = no-scene.cs-add(ry0, lh)
+ry2 = no-scene.cs-add(ry1, lh)
+ry3 = no-scene.cs-add(ry2, lh)
 
-c1 = sl-count(sl) == 4
-c2 = sl-match-count(sl) == 4
-c3 = sl-query(sl) == 'a'
-c4 = find-rect-color(bx, by, bw, bh) == cs-theme(CS-TH-FIELD)
+c1 = core.sl-count(sl.h) == 4
+c2 = core.sl-match-count(sl.h) == 4
+c3 = core.sl-query(sl.h) == 'a'
+c4 = find-rect-color(bx, by, bw, bh) == no-scene.cs-theme(CS-TH-FIELD)
 c5 = find-text('a', tx, qy) == 1
-c6 = find-text-color('a', tx, qy) == cs-theme(CS-TH-FG)
-c7 = find-rect-color(bx, sy, bw, sep) == cs-theme(CS-TH-TRACK)
-c8 = find-rect-color(bx, ry0, bw, lh) == cs-theme(CS-TH-TRACK)
+c6 = find-text-color('a', tx, qy) == no-scene.cs-theme(CS-TH-FG)
+c7 = find-rect-color(bx, sy, bw, sep) == no-scene.cs-theme(CS-TH-TRACK)
+c8 = find-rect-color(bx, ry0, bw, lh) == no-scene.cs-theme(CS-TH-TRACK)
 c9 = find-text('alpha', tx, ry0) == 1
-c10 = find-text-color('alpha', tx, ry0) == cs-theme(CS-TH-FG)
+c10 = find-text-color('alpha', tx, ry0) == no-scene.cs-theme(CS-TH-FG)
 c11 = find-text('BETA', tx, ry1) == 1
 c12 = find-text('gamma longer', tx, ry2) == 1
 c13 = find-text('delta', tx, ry3) == 1
 c14 = cs-text-count() == 9
 
 ; 高亮切到第 2 行：高亮底跟着走
-sl-select(sl, 2)
-cs-clear()
-cs-layout(root, 0, 0, app-win-wf(), app-win-hf())
-cs-paint(root)
+core.sl-select(sl.h, 2)
+no-scene.cs-clear()
+no-scene.cs-layout(root, 0, 0, app.app-win-wf(), app.app-win-hf())
+no-scene.cs-paint(root)
 c15 = find-rect-color(bx, ry0, bw, lh) == -1
-c16 = find-rect-color(bx, ry2, bw, lh) == cs-theme(CS-TH-TRACK)
-c17 = sl-selected(sl) == 2
+c16 = find-rect-color(bx, ry2, bw, lh) == no-scene.cs-theme(CS-TH-TRACK)
+c17 = core.sl-selected(sl.h) == 2
 
 ; 查询过滤成空：分隔线消失，只剩查询文本
-sl-set-query(sl, 'xyz')
-cs-clear()
-cs-layout(root, 0, 0, app-win-wf(), app-win-hf())
-cs-paint(root)
+core.sl-set-query(sl.h, 'xyz')
+no-scene.cs-clear()
+no-scene.cs-layout(root, 0, 0, app.app-win-wf(), app.app-win-hf())
+no-scene.cs-paint(root)
 c18 = find-rect-color(bx, sy, bw, sep) == -1
 c19 = cs-text-count() == 5
-c20 = sl-highlight(sl) == -1
+c20 = core.sl-highlight(sl.h) == -1
 
 ; 查询清空：四条全部回来
-sl-set-query(sl, '')
-cs-clear()
-cs-layout(root, 0, 0, app-win-wf(), app-win-hf())
-cs-paint(root)
-c21 = sl-match-count(sl) == 4
-c22 = find-rect-color(bx, sy, bw, sep) == cs-theme(CS-TH-TRACK)
+core.sl-set-query(sl.h, '')
+no-scene.cs-clear()
+no-scene.cs-layout(root, 0, 0, app.app-win-wf(), app.app-win-hf())
+no-scene.cs-paint(root)
+c21 = core.sl-match-count(sl.h) == 4
+c22 = find-rect-color(bx, sy, bw, sep) == no-scene.cs-theme(CS-TH-TRACK)
 
 ; 追加第 5 条：匹配变 5、面板变高
 bh0 = bh
-sl-add(sl, 'zeta')
-cs-clear()
-cs-layout(root, 0, 0, app-win-wf(), app-win-hf())
-cs-paint(root)
-bx2, by2, bw2, bh2 = cs-rect(sl)
-c23 = sl-count(sl) == 5
-c24 = sl-match-count(sl) == 5
+core.sl-add(sl.h, 'zeta')
+no-scene.cs-clear()
+no-scene.cs-layout(root, 0, 0, app.app-win-wf(), app.app-win-hf())
+no-scene.cs-paint(root)
+bx2, by2, bw2, bh2 = no-scene.cs-rect(sl.h)
+c23 = core.sl-count(sl.h) == 5
+c24 = core.sl-match-count(sl.h) == 5
 c25 = cs-text-count() == 10
 c26 = bh2 > bh0
-c27 = find-text('zeta', tx, cs-add(ry3, lh)) == 1
+c27 = find-text('zeta', tx, no-scene.cs-add(ry3, lh)) == 1
 
 ; disabled：写操作全部空操作
-cmp-flag-set(sl, F-DISABLED)
-sl-add(sl, 'no')
-sl-set-item(sl, 0, 'no')
-sl-set-query(sl, 'zz')
-sl-select(sl, 1)
-sl-clear(sl)
-cs-clear()
-cs-layout(root, 0, 0, app-win-wf(), app-win-hf())
-cs-paint(root)
-c28 = sl-count(sl) == 5
-c29 = sl-item(sl, 0) == 'alpha'
-c30 = sl-query(sl) == ''
-cmp-flag-clear(sl, F-DISABLED)
+sl.flag-set(F-DISABLED)
+core.sl-add(sl.h, 'no')
+core.sl-set-item(sl.h, 0, 'no')
+core.sl-set-query(sl.h, 'zz')
+core.sl-select(sl.h, 1)
+core.sl-clear(sl.h)
+no-scene.cs-clear()
+no-scene.cs-layout(root, 0, 0, app.app-win-wf(), app.app-win-hf())
+no-scene.cs-paint(root)
+c28 = core.sl-count(sl.h) == 5
+c29 = core.sl-item(sl.h, 0) == 'alpha'
+c30 = core.sl-query(sl.h) == ''
+sl.flag-clear(F-DISABLED)
 
 ; 清空条目：文本只剩四条标签
-sl-clear(sl)
-cs-clear()
-cs-layout(root, 0, 0, app-win-wf(), app-win-hf())
-cs-paint(root)
-c31 = sl-count(sl) == 0
+core.sl-clear(sl.h)
+no-scene.cs-clear()
+no-scene.cs-layout(root, 0, 0, app.app-win-wf(), app.app-win-hf())
+no-scene.cs-paint(root)
+c31 = core.sl-count(sl.h) == 0
 c32 = find-text('delta', tx, ry3) == 0
 
 fr = rt-frames
 kk = rt-keys
 ck = rt-clicks
-cn2 = sl-count(sl)
-mn2 = sl-match-count(sl)
+cn2 = core.sl-count(sl.h)
+mn2 = core.sl-match-count(sl.h)
 print('bye frames={fr} keys={kk} clicks={ck} items={cn2} match={mn2} w={bw2} h={bh2}')
 (c1 & c2 & c3 & c4 & c5 & c6 & c7 & c8 & c9 & c10 & c11 & c12 & c13 & c14 & c15 & c16 & c17 & c18 & c19 & c20 & c21 & c22 & c23 & c24 & c25 & c26 & c27 & c28 & c29 & c30 & c31 & c32) -> {
     print('searchable-list render OK')
@@ -324,6 +324,6 @@ print('bye frames={fr} keys={kk} clicks={ck} items={cn2} match={mn2} w={bw2} h={
 (sc > 0) -> { print('scene OK') }
 (sc <= 0) -> { print('FAIL: empty scene') }
 
-app-shutdown()
+app.app-shutdown()
 }
 (ok != 0) -> { print('app-init failed: {ok}') }

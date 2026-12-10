@@ -1,10 +1,10 @@
 ; ============================================================================
 ; noui 窗口 demo：窗口描边容器（阶段 75）—— C-WINDOW-BORDER
 ;
-; 流水线：app-init -> cmp-window-border -> wb-set-radius / wb-set-width /
-;          cmp-set-color（组件色即边框色）/ wb-reset
+; 流水线：app-init -> no-window-border -> wb-set-radius / wb-set-width /
+;          no-set-color（组件色即边框色）/ wb-reset
 ;   -> cs-layout / cs-paint（FIELD 面板 + WB-W 厚、WB-RAD 切角的描边）：
-;      四条边在角部各让出半径，色 = 组件自身 CMP-COLOR[h]
+;      四条边在角部各让出半径，色 = 组件自身 NO-COLOR[h]
 ;   -> 键盘：r=圆角 0/400/800 / w=厚度 0/200/400 / c=边框色轮换 /
 ;            i=增删内部标签（空盒也要有面有框）/ d=disabled / q / Esc 退出
 ;
@@ -31,42 +31,42 @@ WB-C-DEF = 0x3A3A4AFF
 
 ; ---- 重建默认（收尾自检也用它）----
 wb-build-default = (h i64) () {
-    wb-reset(h)
-    cmp-set-color(h, WB-C-DEF)
+    core.wb-reset(h)
+    core.no-set-color(h, WB-C-DEF)
 }
 
 ; ---- 场景查找（收尾自检用）----
 find-rect-color = (x i64, y i64, w i64, ht i64) (c i64) {
     c = -1
-    n = cs-scene-count()
+    n = no-scene.cs-scene-count()
     i = 0
     !! {
         (i >= n) -> { ** }
         (c >= 0) -> { ** }
-        ((cs-scene-kind(i) == CS-RECT) && (cs-scene-x(i) == x) && (cs-scene-y(i) == y) && (cs-scene-w(i) == w) && (cs-scene-h(i) == ht)) -> { c = cs-scene-c(i) }
-        i = cs-inc(i)
+        ((no-scene.cs-scene-kind(i) == CS-RECT) && (no-scene.cs-scene-x(i) == x) && (no-scene.cs-scene-y(i) == y) && (no-scene.cs-scene-w(i) == w) && (no-scene.cs-scene-h(i) == ht)) -> { c = no-scene.cs-scene-c(i) }
+        i = no-scene.cs-inc(i)
     }
     c = c
 }
 count-color = (c i64) (n i64) {
     n = 0
-    m = cs-scene-count()
+    m = no-scene.cs-scene-count()
     i = 0
     !! {
         (i >= m) -> { ** }
-        ((cs-scene-kind(i) == CS-RECT) && (cs-scene-c(i) == c)) -> { n = cs-inc(n) }
-        i = cs-inc(i)
+        ((no-scene.cs-scene-kind(i) == CS-RECT) && (no-scene.cs-scene-c(i) == c)) -> { n = no-scene.cs-inc(n) }
+        i = no-scene.cs-inc(i)
     }
     n = n
 }
 text-count = () (n i64) {
     n = 0
-    m = cs-scene-count()
+    m = no-scene.cs-scene-count()
     i = 0
     !! {
         (i >= m) -> { ** }
-        (cs-scene-kind(i) == CS-TEXT) -> { n = cs-inc(n) }
-        i = cs-inc(i)
+        (no-scene.cs-scene-kind(i) == CS-TEXT) -> { n = no-scene.cs-inc(n) }
+        i = no-scene.cs-inc(i)
     }
     n = n
 }
@@ -74,37 +74,37 @@ text-count = () (n i64) {
 ; ============================================================================
 ; 初始化
 ; ============================================================================
-ok = app-init('noui window-border')
+ok = app.app-init('noui window-border')
 (ok == 0) -> {
 
-root = app-root()
+root = app.app-root()
 
-box = cmp-window-border()
-cmp-add-child(root, box)
+box = window-border.new-window-border()
+core.no-add-child(root, box.h)
 
-inner = cmp-label('inner panel')
-cmp-add-child(box, inner)
+inner = label.new-label('inner panel').h
+core.no-add-child(box.h, inner)
 
-title = cmp-label('noui 阶段75: window-border')
-hint = cmp-label('r=radius w=width c=color i=toggle inner d=disable q quit')
-stat = cmp-label('')
-stat2 = cmp-label('kind=window-border')
+title = label.new-label('noui 阶段75: window-border')
+hint = label.new-label('r=radius w=width c=color i=toggle inner d=disable q quit')
+stat = label.new-label('')
+stat2 = label.new-label('kind=window-border')
 
-cmp-add-child(root, title)
-cmp-add-child(root, stat)
-cmp-add-child(root, stat2)
-cmp-add-child(root, hint)
+core.no-add-child(root, title.h)
+core.no-add-child(root, stat.h)
+core.no-add-child(root, stat2.h)
+core.no-add-child(root, hint.h)
 
 ; ============================================================================
 ; 主循环
 ; ============================================================================
 !! {
-    t, mx, my = app-poll()
+    t, mx, my = app.app-poll()
 
-    (t == 3) -> { app-hover(root, fx(mx), fx(my)) }
+    (t == 3) -> { app.app-hover(root, app.fx(mx), app.fx(my)) }
 
     ; ---- 左键：展示件，只计数 ----
-    (t == 2) -> { rt-clicks = cs-inc(rt-clicks) }
+    (t == 2) -> { rt-clicks = no-scene.cs-inc(rt-clicks) }
 
     ; ---- 键盘 ----
     (t == 4) -> {
@@ -115,34 +115,34 @@ cmp-add-child(root, hint)
 
         ; r：圆角 0 -> 400 -> 800 -> 0
         (k == 114) -> {
-            cur = wb-radius(box)
-            (cur == 0) -> { wb-set-radius(box, WB-RAD-A) }
-            (cur == WB-RAD-A) -> { wb-set-radius(box, WB-RAD-B) }
-            (cur == WB-RAD-B) -> { wb-set-radius(box, 0) }
+            cur = core.wb-radius(box.h)
+            (cur == 0) -> { core.wb-set-radius(box.h, WB-RAD-A) }
+            (cur == WB-RAD-A) -> { core.wb-set-radius(box.h, WB-RAD-B) }
+            (cur == WB-RAD-B) -> { core.wb-set-radius(box.h, 0) }
         }
         ; w：厚度 0 -> 200 -> 400 -> 0
         (k == 119) -> {
-            cur = wb-width(box)
-            (cur == 0) -> { wb-set-width(box, WB-W-A) }
-            (cur == WB-W-A) -> { wb-set-width(box, WB-W-B) }
-            (cur == WB-W-B) -> { wb-set-width(box, 0) }
+            cur = core.wb-width(box.h)
+            (cur == 0) -> { core.wb-set-width(box.h, WB-W-A) }
+            (cur == WB-W-A) -> { core.wb-set-width(box.h, WB-W-B) }
+            (cur == WB-W-B) -> { core.wb-set-width(box.h, 0) }
         }
         ; c：边框色 默认 -> A -> B -> 默认
         (k == 99) -> {
-            cur = cmp-color(box)
-            (cur == WB-C-DEF) -> { cmp-set-color(box, WB-C-A) }
-            (cur == WB-C-A) -> { cmp-set-color(box, WB-C-B) }
-            (cur == WB-C-B) -> { cmp-set-color(box, WB-C-DEF) }
+            cur = core.no-color(box.h)
+            (cur == WB-C-DEF) -> { box.set-color(WB-C-A) }
+            (cur == WB-C-A) -> { box.set-color(WB-C-B) }
+            (cur == WB-C-B) -> { box.set-color(WB-C-DEF) }
         }
         ; i：增删内部标签（空盒仍应有面 + 框）
         (k == 105) -> {
             {
                 (rt-inner != 0) -> {
-                    cmp-detach(box, inner)
+                    core.no-detach(box.h, inner)
                     rt-inner = 0
                 }
                 -> {
-                    cmp-add-child(box, inner)
+                    core.no-add-child(box.h, inner)
                     rt-inner = 1
                 }
             }
@@ -150,35 +150,35 @@ cmp-add-child(root, hint)
         ; d：切换 disabled
         (k == 100) -> {
             {
-                (cmp-has(box, F-DISABLED)) -> { cmp-flag-clear(box, F-DISABLED) }
-                -> { cmp-flag-set(box, F-DISABLED) }
+                (core.no-has(box.h, F-DISABLED)) -> { box.flag-clear(F-DISABLED) }
+                -> { box.flag-set(F-DISABLED) }
             }
         }
-        rt-keys = cs-inc(rt-keys)
+        rt-keys = no-scene.cs-inc(rt-keys)
     }
 
-    (app-quit()) -> { ** }
-    (app-should-quit()) -> { ** }
+    (app.app-quit()) -> { ** }
+    (app.app-should-quit()) -> { ** }
 
     ; ---- 状态 -> 标签 ----
-    cr = wb-radius(box)
-    cw = wb-width(box)
-    cc = cmp-color(box)
+    cr = core.wb-radius(box.h)
+    cw = core.wb-width(box.h)
+    cc = core.no-color(box.h)
     ci = rt-inner
-    dis = cmp-has(box, F-DISABLED)
-    cmp-set-text(stat, 'radius={cr} width={cw} color={cc}')
-    cmp-set-text(stat2, 'inner={ci} disabled={dis} kind=window-border')
+    dis = core.no-has(box.h, F-DISABLED)
+    stat.set-text('radius={cr} width={cw} color={cc}')
+    stat2.set-text('inner={ci} disabled={dis} kind=window-border')
 
     ; ---- 布局 -> 摊平 -> 上屏 ----
-    cs-layout(root, 0, 0, app-win-wf(), app-win-hf())
-    cs-clear()
-    cs-paint(root)
-    sc = cs-scene-count()
+    no-scene.cs-layout(root, 0, 0, app.app-win-wf(), app.app-win-hf())
+    no-scene.cs-clear()
+    no-scene.cs-paint(root)
+    sc = no-scene.cs-scene-count()
 
-    app-frame()
-    app-delay(16)
+    app.app-frame()
+    app.app-delay(16)
 
-    rt-frames = cs-inc(rt-frames)
+    rt-frames = no-scene.cs-inc(rt-frames)
     (RT-MAX-FRAMES > 0) -> {
         (rt-frames >= RT-MAX-FRAMES) -> { ** }
     }
@@ -188,77 +188,77 @@ cmp-add-child(root, hint)
 ; 收尾自检：挂回内部标签并重建默认（圆角 0 / 厚度 400 / 默认色），
 ;   按 cs-rect(box) 推导坐标：面板 FIELD，四条 400 厚描边。
 ; ============================================================================
-(rt-inner == 0) -> { cmp-add-child(box, inner) }
+(rt-inner == 0) -> { core.no-add-child(box.h, inner) }
 rt-inner = 1
-wb-build-default(box)
-wb-set-width(box, 400)
-cs-clear()
-cs-layout(root, 0, 0, app-win-wf(), app-win-hf())
-cs-paint(root)
-bx, by, bw, bh = cs-rect(box)
+wb-build-default(box.h)
+core.wb-set-width(box.h, 400)
+no-scene.cs-clear()
+no-scene.cs-layout(root, 0, 0, app.app-win-wf(), app.app-win-hf())
+no-scene.cs-paint(root)
+bx, by, bw, bh = no-scene.cs-rect(box.h)
 c1 = bx == 1200
 c2 = by == 1200
 c3 = bw > 0
 c4 = bh > 0
-c5 = find-rect-color(bx, by, bw, bh) == cs-theme(CS-TH-FIELD)
+c5 = find-rect-color(bx, by, bw, bh) == no-scene.cs-theme(CS-TH-FIELD)
 c6 = count-color(WB-C-DEF) == 4
 c7 = find-rect-color(bx, by, bw, 400) == WB-C-DEF
-c8 = find-rect-color(bx, cs-sub(cs-add(by, bh), 400), bw, 400) == WB-C-DEF
+c8 = find-rect-color(bx, no-scene.cs-sub(no-scene.cs-add(by, bh), 400), bw, 400) == WB-C-DEF
 c9 = find-rect-color(bx, by, 400, bh) == WB-C-DEF
-c10 = find-rect-color(cs-sub(cs-add(bx, bw), 400), by, 400, bh) == WB-C-DEF
+c10 = find-rect-color(no-scene.cs-sub(no-scene.cs-add(bx, bw), 400), by, 400, bh) == WB-C-DEF
 
 ; 圆角 800：四边各让出 800
-wb-set-radius(box, 800)
-cs-clear()
-cs-layout(root, 0, 0, app-win-wf(), app-win-hf())
-cs-paint(root)
-rx = cs-add(bx, 800)
-ry = cs-add(by, 800)
-rw = cs-sub(bw, 1600)
-rh = cs-sub(bh, 1600)
+core.wb-set-radius(box.h, 800)
+no-scene.cs-clear()
+no-scene.cs-layout(root, 0, 0, app.app-win-wf(), app.app-win-hf())
+no-scene.cs-paint(root)
+rx = no-scene.cs-add(bx, 800)
+ry = no-scene.cs-add(by, 800)
+rw = no-scene.cs-sub(bw, 1600)
+rh = no-scene.cs-sub(bh, 1600)
 c11 = count-color(WB-C-DEF) == 4
 c12 = find-rect-color(rx, by, rw, 400) == WB-C-DEF
-c13 = find-rect-color(rx, cs-sub(cs-add(by, bh), 400), rw, 400) == WB-C-DEF
+c13 = find-rect-color(rx, no-scene.cs-sub(no-scene.cs-add(by, bh), 400), rw, 400) == WB-C-DEF
 c14 = find-rect-color(bx, ry, 400, rh) == WB-C-DEF
-c15 = find-rect-color(cs-sub(cs-add(bx, bw), 400), ry, 400, rh) == WB-C-DEF
+c15 = find-rect-color(no-scene.cs-sub(no-scene.cs-add(bx, bw), 400), ry, 400, rh) == WB-C-DEF
 
 ; 边框色换成 A：四条边跟着变
-wb-set-radius(box, 0)
-cmp-set-color(box, WB-C-A)
-cs-clear()
-cs-layout(root, 0, 0, app-win-wf(), app-win-hf())
-cs-paint(root)
+core.wb-set-radius(box.h, 0)
+box.set-color(WB-C-A)
+no-scene.cs-clear()
+no-scene.cs-layout(root, 0, 0, app.app-win-wf(), app.app-win-hf())
+no-scene.cs-paint(root)
 c16 = count-color(WB-C-A) == 4
 c17 = count-color(WB-C-DEF) == 0
 
 ; 厚度 0：只剩 FIELD 面板
-wb-set-width(box, 0)
-cs-clear()
-cs-layout(root, 0, 0, app-win-wf(), app-win-hf())
-cs-paint(root)
+core.wb-set-width(box.h, 0)
+no-scene.cs-clear()
+no-scene.cs-layout(root, 0, 0, app.app-win-wf(), app.app-win-hf())
+no-scene.cs-paint(root)
 c18 = count-color(WB-C-A) == 0
-c19 = find-rect-color(bx, by, bw, bh) == cs-theme(CS-TH-FIELD)
+c19 = find-rect-color(bx, by, bw, bh) == no-scene.cs-theme(CS-TH-FIELD)
 
 ; 空盒：摘掉内部标签后面板仍在（高度变小），框不画（厚度已归 0）
-cmp-detach(box, inner)
-cs-clear()
-cs-layout(root, 0, 0, app-win-wf(), app-win-hf())
-cs-paint(root)
-ex, ey, ew, eh = cs-rect(box)
+core.no-detach(box.h, inner)
+no-scene.cs-clear()
+no-scene.cs-layout(root, 0, 0, app.app-win-wf(), app.app-win-hf())
+no-scene.cs-paint(root)
+ex, ey, ew, eh = no-scene.cs-rect(box.h)
 c20 = ex == bx
 c21 = ey == by
 c22 = ew == bw
 c23 = eh < bh
-c24 = find-rect-color(ex, ey, ew, eh) == cs-theme(CS-TH-FIELD)
+c24 = find-rect-color(ex, ey, ew, eh) == no-scene.cs-theme(CS-TH-FIELD)
 
 ; 恢复：挂回标签、默认色 + 400 厚 + 圆角 0，核对回到最初
-cmp-add-child(box, inner)
-wb-build-default(box)
-wb-set-width(box, 400)
-cs-clear()
-cs-layout(root, 0, 0, app-win-wf(), app-win-hf())
-cs-paint(root)
-bx2, by2, bw2, bh2 = cs-rect(box)
+core.no-add-child(box.h, inner)
+wb-build-default(box.h)
+core.wb-set-width(box.h, 400)
+no-scene.cs-clear()
+no-scene.cs-layout(root, 0, 0, app.app-win-wf(), app.app-win-hf())
+no-scene.cs-paint(root)
+bx2, by2, bw2, bh2 = no-scene.cs-rect(box.h)
 c25 = bx2 == bx
 c26 = by2 == by
 c27 = bw2 == bw
@@ -279,6 +279,6 @@ print('bye frames={fr} keys={kk} clicks={ck} bx={bx} by={by} bw={bw} bh={bh}')
 (sc > 0) -> { print('scene OK') }
 (sc <= 0) -> { print('FAIL: empty scene') }
 
-app-shutdown()
+app.app-shutdown()
 }
 (ok != 0) -> { print('app-init failed: {ok}') }

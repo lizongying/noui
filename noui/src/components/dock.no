@@ -1,0 +1,140 @@
+; ============================================================================
+; noui 组件 —— dock
+;
+; 从 widgets.no 拆分：struct + new-* 构造器 + 方法式 setter/getter。
+; 引擎函数（no-* / no-*）来自 components/core.no。
+; ============================================================================
+
+# noui/src/components/core
+
+; ---------- struct ----------
+dock {
+    h i64
+}
+
+; ---------- new-* 构造器 ----------
+new-dock = () (out dock) {
+    out.h = core.no-dock()
+}
+
+; ---------- 方法式 setter / getter ----------
+; dock
+dock.set-key = (k i64) {
+    core.no-set-key(.h, k)
+}
+
+dock.set-text = (s str) {
+    core.no-set-text(.h, s)
+}
+
+dock.set-text2 = (s str) {
+    core.no-set-text2(.h, s)
+}
+
+dock.set-color = (c i64) {
+    core.no-set-color(.h, c)
+}
+
+dock.set-value = (v i64) {
+    core.no-set-value(.h, v)
+}
+
+dock.set-value2 = (v i64) {
+    core.no-set-value2(.h, v)
+}
+
+dock.set-lay = (v i64) {
+    core.no-set-lay(.h, v)
+}
+
+dock.set-gap = (v i64) {
+    core.no-set-gap(.h, v)
+}
+
+dock.set-pad = (v i64) {
+    core.no-set-pad(.h, v)
+}
+
+dock.set-sw = (v i64) {
+    core.no-set-sw(.h, v)
+}
+
+dock.set-sh = (v i64) {
+    core.no-set-sh(.h, v)
+}
+
+dock.set-align = (v i64) {
+    core.no-set-align(.h, v)
+}
+
+dock.set-var = (v i64) {
+    core.no-set-var(.h, v)
+}
+
+dock.set-anchor = (k i64) {
+    core.no-set-anchor(.h, k)
+}
+
+dock.set-scroll-max = (v i64) {
+    core.no-set-scroll-max(.h, v)
+}
+
+dock.set-scroll-content = (v i64) {
+    core.no-set-scroll-content(.h, v)
+}
+
+dock.set-scroll-start = (v i64) {
+    core.no-set-scroll-start(.h, v)
+}
+
+dock.set-bounds = (x i64, y i64, w i64, ht i64) {
+    core.no-set-bounds(.h, x, y, w, ht)
+}
+
+dock.flag-set = (bit i64) {
+    core.no-flag-set(.h, bit)
+}
+
+dock.flag-clear = (bit i64) {
+    core.no-flag-clear(.h, bit)
+}
+
+dock.drop-zone = (on i64) {
+    core.no-drop-zone(.h, on)
+}
+
+dock.kind = () (k i64) {
+    k = core.no-kind(.h)
+}
+
+dock.text = () (s str) {
+    s = core.no-text(.h)
+}
+
+dock.text2 = () (s str) {
+    s = core.no-text2(.h)
+}
+
+dock.color = () (c i64) {
+    c = core.no-color(.h)
+}
+
+dock.value = () (v i64) {
+    v = core.no-value(.h)
+}
+
+dock.value2 = () (v i64) {
+    v = core.no-value2(.h)
+}
+
+dock.child-count = () (n i64) {
+    n = core.no-children(.h)
+}
+
+dock.is-drop = () (yes bool) {
+    yes = core.no-is-drop(.h)
+}
+
+dock.valid = () (ok bool) {
+    ok = core.no-valid(.h)
+}

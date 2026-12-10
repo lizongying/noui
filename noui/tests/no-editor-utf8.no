@@ -1,0 +1,38 @@
+; ============================================================================
+; 编辑器 UTF-8 切片回归（阶段86）—— no-editor-set-text 码点迭代
+;
+; 钉住：set-text 按**码点**切片，中文 / emoji 不会被切成半个 UTF-8 序列。
+; 老实现逐字节切再 to-str()，多字节字符直接毁掉（行内容错乱、len 虚高）。
+; str.len() / str.slice() 都是码点语义，断言里同时钉住行数、行内容与
+; len()（码点数），避免「内容碰巧对但长度模型错」。
+;
+;   ../bin/no run -cc ./ccwrap.sh tests/no-editor-utf8.no
+; ============================================================================
+# noui/src/components
+
+print('=== no-editor utf8 tests ===')
+
+e = editor.new-editor()
+
+; 中文 + 换行 + ASCII：两行，行内容与码点数都正确
+n1 = core.no-editor-set-text(e.h, '中文\nabc')
+l0 = core.no-editor-line(0)
+l1 = core.no-editor-line(1)
+t1 = core.no-editor-text()
+r1 = n1 == 2 && l0 == '中文' && l1 == 'abc'
+r2 = t1 == '中文\nabc'
+
+; 单行含 4 字节 emoji：不按字节切碎，整串保留
+n2 = core.no-editor-set-text(e.h, 'a😀b')
+l2 = core.no-editor-line(0)
+r3 = n2 == 1 && l2 == 'a😀b' && l2.len() == 3
+
+; 纯 ASCII 行为不回归
+n3 = core.no-editor-set-text(e.h, 'x\ny\nz')
+r4 = n3 == 3 && core.no-editor-lines() == 3 && core.no-editor-line(2) == 'z'
+
+all-ok = r1 && r2 && r3 && r4
+print('cjk-split={r1} roundtrip={r2} emoji={r3} ascii={r4}')
+print('all-ok={all-ok}')
+(all-ok) -> { print('ALL NO-EDITOR UTF8 TESTS PASSED') }
+(!all-ok) -> { print('NO-EDITOR UTF8 TESTS FAILED'); exit(1) }

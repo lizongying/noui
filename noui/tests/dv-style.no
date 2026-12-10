@@ -11,124 +11,125 @@
 ;
 ; 运行：../bin/no run -cc ./ccwrap.sh tests/dv-style.no
 ; ============================================================================
-# noui/src/cmp-scene
+# noui/src/no-scene
 # noui/src/dv
+# noui/src/components/root
 
 print('=== dv-style tests ===')
 
 ; 场景辅助：场景里是否出现过某个颜色
 has-c = (c i64) (yes bool) {
     yes = false
-    n = cs-scene-count()
+    n = no-scene.cs-scene-count()
     i = 0
     !! {
         (i >= n) -> { ** }
-        (cs-scene-c(i) == c) -> {
+        (no-scene.cs-scene-c(i) == c) -> {
             yes = true
             **
         }
-        i = dv-inc(i)
+        i = dv.dv-inc(i)
     }
 }
 
 ; ============================================================================
 ; 场景 Y：主题默认值 = 旧常量（不写主题时渲染逐位不变）
 ; ============================================================================
-r1 = cs-theme(CS-TH-BG) == 0x1E1E28FF
-r2 = cs-theme(CS-TH-FG) == 0xFFFFFFFF
-r3 = cs-theme(CS-TH-ACCENT) == 0x5AA0F2FF
-r4 = cs-theme(CS-TH-FIELD) == 0x1E1E28FF
-r5 = cs-theme(CS-TH-TRACK) == 0x3A3A4AFF
-r6 = cs-theme(CS-TH-MUTED) == 0x9AA0B4FF
-r7 = cs-theme(CS-TH-TIP) == 0x2A2A38FF
-r8 = cs-theme(CS-TH-OK) == 0x50C878FF
-r9 = cs-theme(CS-TH-DANGER) == 0xE05560FF
+r1 = no-scene.cs-theme(CS-TH-BG) == 0x1E1E28FF
+r2 = no-scene.cs-theme(CS-TH-FG) == 0xFFFFFFFF
+r3 = no-scene.cs-theme(CS-TH-ACCENT) == 0x5AA0F2FF
+r4 = no-scene.cs-theme(CS-TH-FIELD) == 0x1E1E28FF
+r5 = no-scene.cs-theme(CS-TH-TRACK) == 0x3A3A4AFF
+r6 = no-scene.cs-theme(CS-TH-MUTED) == 0x9AA0B4FF
+r7 = no-scene.cs-theme(CS-TH-TIP) == 0x2A2A38FF
+r8 = no-scene.cs-theme(CS-TH-OK) == 0x50C878FF
+r9 = no-scene.cs-theme(CS-TH-DANGER) == 0xE05560FF
 
 ; ============================================================================
 ; 场景 Z：主题写入 / 越界忽略 / 复位
 ; ============================================================================
-cs-theme-set(CS-TH-ACCENT, 0x11223344)
-r10 = cs-theme(CS-TH-ACCENT) == 0x11223344
-r11 = cs-theme(CS-TH-FG) == 0xFFFFFFFF
-cs-theme-set(99, 0xFF0000FF)
-r12 = cs-theme(CS-TH-DANGER) == 0xE05560FF
-cs-theme-reset()
-r13 = cs-theme(CS-TH-ACCENT) == 0x5AA0F2FF
+no-scene.cs-theme-set(CS-TH-ACCENT, 0x11223344)
+r10 = no-scene.cs-theme(CS-TH-ACCENT) == 0x11223344
+r11 = no-scene.cs-theme(CS-TH-FG) == 0xFFFFFFFF
+no-scene.cs-theme-set(99, 0xFF0000FF)
+r12 = no-scene.cs-theme(CS-TH-DANGER) == 0xE05560FF
+no-scene.cs-theme-reset()
+r13 = no-scene.cs-theme(CS-TH-ACCENT) == 0x5AA0F2FF
 
 ; ============================================================================
 ; 场景 AA：变体 -> 主题语义色（cs-var-color）
 ; ============================================================================
-root-v = cmp-root()
-dv-clear()
-pv = dv-form(1, -1)
-bv1 = dv-button(2, 'v', pv)
-dv-variant(bv1, dv-var-primary())
-bv2 = dv-button(3, 'w', pv)
-dv-variant(bv2, dv-var-danger())
-bv3 = dv-button(4, 'u', pv)
-ops-v = dv-render(root-v, pv)
-lv1 = dv-live-by-key(root-v, 2)
-lv2 = dv-live-by-key(root-v, 3)
-lv3 = dv-live-by-key(root-v, 4)
-r14 = cmp-var(lv1) == 1 && cmp-var(lv2) == 4 && cmp-var(lv3) == 0
-r15 = cs-var-color(lv1, C-BUTTON) == cs-theme(CS-TH-ACCENT)
-r16 = cs-var-color(lv2, C-BUTTON) == cs-theme(CS-TH-DANGER)
-r17 = cs-var-color(lv3, C-BUTTON) == 0
+root-v = root.new-root()
+dv.dv-clear()
+pv = dv.dv-form(1, -1)
+bv1 = dv.dv-button(2, 'v', pv)
+dv.dv-variant(bv1, dv.dv-var-primary())
+bv2 = dv.dv-button(3, 'w', pv)
+dv.dv-variant(bv2, dv.dv-var-danger())
+bv3 = dv.dv-button(4, 'u', pv)
+ops-v = dv.dv-render(root-v.h, pv)
+lv1 = dv.dv-live-by-key(root-v.h, 2)
+lv2 = dv.dv-live-by-key(root-v.h, 3)
+lv3 = dv.dv-live-by-key(root-v.h, 4)
+r14 = core.no-var(lv1) == 1 && core.no-var(lv2) == 4 && core.no-var(lv3) == 0
+r15 = no-scene.cs-var-color(lv1, C-BUTTON) == no-scene.cs-theme(CS-TH-ACCENT)
+r16 = no-scene.cs-var-color(lv2, C-BUTTON) == no-scene.cs-theme(CS-TH-DANGER)
+r17 = no-scene.cs-var-color(lv3, C-BUTTON) == 0
 ; 变体跟随主题：改 ACCENT 后重读立即变
-cs-theme-set(CS-TH-ACCENT, 0x00FF00FF)
-r18 = cs-var-color(lv1, C-BUTTON) == 0x00FF00FF
-cs-theme-reset()
-r19 = cs-var-color(lv1, C-BUTTON) == 0x5AA0F2FF
+no-scene.cs-theme-set(CS-TH-ACCENT, 0x00FF00FF)
+r18 = no-scene.cs-var-color(lv1, C-BUTTON) == 0x00FF00FF
+no-scene.cs-theme-reset()
+r19 = no-scene.cs-var-color(lv1, C-BUTTON) == 0x5AA0F2FF
 
 ; ============================================================================
 ; 场景 AB：绘制层真的按主题 / 变体发色
 ; ============================================================================
-root-s = cmp-root()
-dv-clear()
-ps = dv-form(1, -1)
-bh = dv-button(2, 'hover', ps)                 ; hover -> ACCENT
-bd = dv-button(3, 'danger', ps)
-dv-variant(bd, dv-var-danger())                 ; -> DANGER
-bm = dv-badge(4, 'muted', ps)
-dv-variant(bm, dv-var-secondary())              ; -> MUTED
-ck = dv-node(C-CHECKBOX, 5, 'ok', '', 0, 0, 0, dv-on-chk(), ps)   ; 勾选 -> OK
-ip = dv-input(6, 'txt', ps)                     ; 聚焦 -> FIELD + ACCENT 描边
-tp = dv-tooltip(7, 'tip', ps)                   ; 可见 -> TIP 底
-pr = dv-progress(8, ps)                         ; 轨道 TRACK + 自定义填充色
-ops-s = dv-render(root-s, ps)
-lh = dv-live-by-key(root-s, 2)
-cmp-flag-set(lh, F-HOVERED)
-lc = dv-live-by-key(root-s, 5)
-cmp-flag-set(lc, F-CHECKED)
-li = dv-live-by-key(root-s, 6)
-input-focus(li, true)
-lp = dv-live-by-key(root-s, 8)
-cmp-set-color(lp, 0x12345678)
-cmp-set-value(lp, 50)
-cmp-set-value2(lp, 100)
+root-s = root.new-root()
+dv.dv-clear()
+ps = dv.dv-form(1, -1)
+bh = dv.dv-button(2, 'hover', ps)                 ; hover -> ACCENT
+bd = dv.dv-button(3, 'danger', ps)
+dv.dv-variant(bd, dv.dv-var-danger())                 ; -> DANGER
+bm = dv.dv-badge(4, 'muted', ps)
+dv.dv-variant(bm, dv.dv-var-secondary())              ; -> MUTED
+ck = dv.dv-node(C-CHECKBOX, 5, 'ok', '', 0, 0, 0, dv.dv-on-chk(), ps)   ; 勾选 -> OK
+ip = dv.dv-input(6, 'txt', ps)                     ; 聚焦 -> FIELD + ACCENT 描边
+tp = dv.dv-tooltip(7, 'tip', ps)                   ; 可见 -> TIP 底
+pr = dv.dv-progress(8, ps)                         ; 轨道 TRACK + 自定义填充色
+ops-s = dv.dv-render(root-s.h, ps)
+lh = dv.dv-live-by-key(root-s.h, 2)
+core.no-flag-set(lh, F-HOVERED)
+lc = dv.dv-live-by-key(root-s.h, 5)
+core.no-flag-set(lc, F-CHECKED)
+li = dv.dv-live-by-key(root-s.h, 6)
+core.input-focus(li, true)
+lp = dv.dv-live-by-key(root-s.h, 8)
+core.no-set-color(lp, 0x12345678)
+core.no-set-value(lp, 50)
+core.no-set-value2(lp, 100)
 ; 变体优先级高于节点自带颜色
-ld = dv-live-by-key(root-s, 3)
-cmp-set-color(ld, 0x0000FFFF)
-cs-layout(root-s, 0, 0, 80000, 60000)
-cs-clear()
-cs-paint(root-s)
-r20 = has-c(cs-theme(CS-TH-ACCENT))
-r21 = has-c(cs-theme(CS-TH-DANGER))
-r22 = has-c(cs-theme(CS-TH-MUTED))
-r23 = has-c(cs-theme(CS-TH-OK))
-r24 = has-c(cs-theme(CS-TH-TIP))
-r25 = has-c(cs-theme(CS-TH-FIELD))
+ld = dv.dv-live-by-key(root-s.h, 3)
+core.no-set-color(ld, 0x0000FFFF)
+no-scene.cs-layout(root-s.h, 0, 0, 80000, 60000)
+no-scene.cs-clear()
+no-scene.cs-paint(root-s.h)
+r20 = has-c(no-scene.cs-theme(CS-TH-ACCENT))
+r21 = has-c(no-scene.cs-theme(CS-TH-DANGER))
+r22 = has-c(no-scene.cs-theme(CS-TH-MUTED))
+r23 = has-c(no-scene.cs-theme(CS-TH-OK))
+r24 = has-c(no-scene.cs-theme(CS-TH-TIP))
+r25 = has-c(no-scene.cs-theme(CS-TH-FIELD))
 r26 = has-c(0x12345678)
-r27 = has-c(cs-theme(CS-TH-TRACK))
+r27 = has-c(no-scene.cs-theme(CS-TH-TRACK))
 ; 变体覆盖自带颜色：0x0000FFFF 不应出现
 r28 = !has-c(0x0000FFFF)
 
 ; 改主题后旧 hover 色消失、新色出现（证明绘制读的是主题而不是常量）
-cs-theme-set(CS-TH-ACCENT, 0x00FF00FF)
-cs-clear()
-cs-paint(root-s)
+no-scene.cs-theme-set(CS-TH-ACCENT, 0x00FF00FF)
+no-scene.cs-clear()
+no-scene.cs-paint(root-s.h)
 r29 = has-c(0x00FF00FF) && (!has-c(CS-HOVER))
-cs-theme-reset()
+no-scene.cs-theme-reset()
 
 print('Y theme-def={r1}{r2}{r3}{r4}{r5}{r6}{r7}{r8}{r9}')
 print('Z theme-set={r10}{r11}{r12}{r13}')

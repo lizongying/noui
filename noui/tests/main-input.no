@@ -1,7 +1,7 @@
 ; ============================================================================
 ; noui 窗口 demo：输入框富文本 / 语法高亮（阶段 38）
 ;
-; 流水线：app-init -> cmp-input 两个字段（一个开高亮、一个纯文本）
+; 流水线：app-init -> no-input 两个字段（一个开高亮、一个纯文本）
 ;   -> 点字段聚焦 -> 键盘在光标处插入 / 退格 / 前删 / 左右移光标
 ;   -> p 切高亮、r 重置样例、q / ESC 退出
 ;   -> cs-layout / cs-paint（C-INPUT 走 cs-paint-input）-> app-frame
@@ -24,51 +24,51 @@ inp-clicks = 0
 ; ============================================================================
 ; 初始化
 ; ============================================================================
-ok = app-init('noui input')
+ok = app.app-init('noui input')
 (ok == 0) -> {
 
 ; ---- 组装组件树 ----
-root = app-root()
+root = app.app-root()
 
-title = cmp-label('noui input: rich text / syntax highlight')
-hint = cmp-label('click field, type, <- -> move, backspace, p highlight, r reset, q quit')
-stat = cmp-label('')
+title = label.new-label('noui input: rich text / syntax highlight')
+hint = label.new-label('click field, type, <- -> move, backspace, p highlight, r reset, q quit')
+stat = label.new-label('')
 
-field = cmp-input('type nolang')
-cmp-set-sw(field, 32000)
-cmp-set-sh(field, 4000)
-plain = cmp-input('plain')
-cmp-set-sw(plain, 32000)
-cmp-set-sh(plain, 4000)
+field = input.new-input('type nolang')
+field.set-sw(32000)
+field.set-sh(4000)
+plain = input.new-input('plain')
+plain.set-sw(32000)
+plain.set-sh(4000)
 
-cmp-add-child(root, title)
-cmp-add-child(root, field)
-cmp-add-child(root, plain)
-cmp-add-child(root, stat)
-cmp-add-child(root, hint)
+core.no-add-child(root, title.h)
+core.no-add-child(root, field.h)
+core.no-add-child(root, plain.h)
+core.no-add-child(root, stat.h)
+core.no-add-child(root, hint.h)
 
-input-set(field, INP-SAMPLE)
-input-syntax(field, true)
-input-focus(field, true)
-input-set(plain, INP-SAMPLE)
+core.input-set(field.h, INP-SAMPLE)
+core.input-syntax(field.h, true)
+core.input-focus(field.h, true)
+core.input-set(plain.h, INP-SAMPLE)
 
 ; ============================================================================
 ; 主循环
 ; ============================================================================
 !! {
-    t, mx, my = app-poll()
+    t, mx, my = app.app-poll()
 
     ; ---- 鼠标移动：hover ----
-    (t == 3) -> { app-hover(root, fx(mx), fx(my)) }
+    (t == 3) -> { app.app-hover(root, app.fx(mx), app.fx(my)) }
 
     ; ---- 左键：聚焦 / 失焦 ----
     (t == 2) -> {
-        hit = cs-hit(root, fx(mx), fx(my))
-        (hit == field) -> { input-focus(field, true) }
-        (hit == plain) -> { input-focus(plain, true) }
-        (hit != field) -> { input-focus(field, false) }
-        (hit != plain) -> { input-focus(plain, false) }
-        inp-clicks = cs-inc(inp-clicks)
+        hit = no-scene.cs-hit(root, app.fx(mx), app.fx(my))
+        (hit == field.h) -> { core.input-focus(field.h, true) }
+        (hit == plain.h) -> { core.input-focus(plain.h, true) }
+        (hit != field.h) -> { core.input-focus(field.h, false) }
+        (hit != plain.h) -> { core.input-focus(plain.h, false) }
+        inp-clicks = no-scene.cs-inc(inp-clicks)
     }
 
     ; ---- 键盘 ----
@@ -77,92 +77,92 @@ input-set(plain, INP-SAMPLE)
         (k == 27) -> { APP-QUIT[0] = 1 }
         (k == 113) -> { APP-QUIT[0] = 1 }
         (k == 114) -> {
-            input-set(field, INP-SAMPLE)
-            input-set(plain, INP-SAMPLE)
+            core.input-set(field.h, INP-SAMPLE)
+            core.input-set(plain.h, INP-SAMPLE)
         }
         (k == 112) -> {
-            (cmp-has(field, F-FOCUSED)) -> {
-                m = input-syntax-mode(field)
-                (m == 0) -> { input-syntax(field, true) }
-                (m != 0) -> { input-syntax(field, false) }
+            (core.no-has(field.h, F-FOCUSED)) -> {
+                m = core.input-syntax-mode(field.h)
+                (m == 0) -> { core.input-syntax(field.h, true) }
+                (m != 0) -> { core.input-syntax(field.h, false) }
             }
-            (cmp-has(plain, F-FOCUSED)) -> {
-                m2 = input-syntax-mode(plain)
-                (m2 == 0) -> { input-syntax(plain, true) }
-                (m2 != 0) -> { input-syntax(plain, false) }
+            (core.no-has(plain.h, F-FOCUSED)) -> {
+                m2 = core.input-syntax-mode(plain.h)
+                (m2 == 0) -> { core.input-syntax(plain.h, true) }
+                (m2 != 0) -> { core.input-syntax(plain.h, false) }
             }
         }
         ; 聚焦字段的光标 / 编辑
-        (cmp-has(field, F-FOCUSED)) -> {
-            (k == 8) -> { input-backspace(field) }
-            (k == 127) -> { input-delete(field) }
-            (k == ED-K-LEFT) -> { input-move(field, -1) }
-            (k == ED-K-RIGHT) -> { input-move(field, 1) }
-            (k == 32) -> { input-insert(field, ' ') }
+        (core.no-has(field.h, F-FOCUSED)) -> {
+            (k == 8) -> { core.input-backspace(field.h) }
+            (k == 127) -> { core.input-delete(field.h) }
+            (k == ED-K-LEFT) -> { core.input-move(field.h, -1) }
+            (k == ED-K-RIGHT) -> { core.input-move(field.h, 1) }
+            (k == 32) -> { core.input-insert(field.h, ' ') }
             (k >= 48) -> {
                 (k <= 57) -> {
-                    input-insert(field, INP-DIG.slice(cs-sub(k, 48), cs-sub(k, 47)))
+                    core.input-insert(field.h, INP-DIG.slice(no-scene.cs-sub(k, 48), no-scene.cs-sub(k, 47)))
                 }
             }
             (k >= 97) -> {
                 (k <= 122) -> {
-                    input-insert(field, INP-AZ.slice(cs-sub(k, 97), cs-sub(k, 96)))
+                    core.input-insert(field.h, INP-AZ.slice(no-scene.cs-sub(k, 97), no-scene.cs-sub(k, 96)))
                 }
             }
         }
-        (cmp-has(plain, F-FOCUSED)) -> {
-            (k == 8) -> { input-backspace(plain) }
-            (k == 127) -> { input-delete(plain) }
-            (k == ED-K-LEFT) -> { input-move(plain, -1) }
-            (k == ED-K-RIGHT) -> { input-move(plain, 1) }
-            (k == 32) -> { input-insert(plain, ' ') }
+        (core.no-has(plain.h, F-FOCUSED)) -> {
+            (k == 8) -> { core.input-backspace(plain.h) }
+            (k == 127) -> { core.input-delete(plain.h) }
+            (k == ED-K-LEFT) -> { core.input-move(plain.h, -1) }
+            (k == ED-K-RIGHT) -> { core.input-move(plain.h, 1) }
+            (k == 32) -> { core.input-insert(plain.h, ' ') }
             (k >= 48) -> {
                 (k <= 57) -> {
-                    input-insert(plain, INP-DIG.slice(cs-sub(k, 48), cs-sub(k, 47)))
+                    core.input-insert(plain.h, INP-DIG.slice(no-scene.cs-sub(k, 48), no-scene.cs-sub(k, 47)))
                 }
             }
             (k >= 97) -> {
                 (k <= 122) -> {
-                    input-insert(plain, INP-AZ.slice(cs-sub(k, 97), cs-sub(k, 96)))
+                    core.input-insert(plain.h, INP-AZ.slice(no-scene.cs-sub(k, 97), no-scene.cs-sub(k, 96)))
                 }
             }
         }
-        inp-keys = cs-inc(inp-keys)
+        inp-keys = no-scene.cs-inc(inp-keys)
     }
 
     ; ---- 退出条件 ----
-    (app-quit()) -> { ** }
-    (app-should-quit()) -> { ** }
+    (app.app-quit()) -> { ** }
+    (app.app-should-quit()) -> { ** }
 
     ; ---- 状态 -> 组件（插值不支持函数调用，先取局部）----
-    v = input-value(field)
-    car = input-caret(field)
-    lm = input-syntax-mode(field)
-    nt = input-lex-build(field)
-    cmp-set-text(stat, 'value: {v} | caret: {car} | lex: {lm} | tokens: {nt}')
+    v = core.input-value(field.h)
+    car = core.input-caret(field.h)
+    lm = core.input-syntax-mode(field.h)
+    nt = core.input-lex-build(field.h)
+    stat.set-text('value: {v} | caret: {car} | lex: {lm} | tokens: {nt}')
 
     ; ---- 布局 -> 摊平 -> 上屏 ----
-    cs-layout(root, 0, 0, app-win-wf(), app-win-hf())
-    cs-clear()
-    cs-paint(root)
-    app-frame()
-    app-delay(16)
+    no-scene.cs-layout(root, 0, 0, app.app-win-wf(), app.app-win-hf())
+    no-scene.cs-clear()
+    no-scene.cs-paint(root)
+    app.app-frame()
+    app.app-delay(16)
 
-    inp-frames = cs-inc(inp-frames)
+    inp-frames = no-scene.cs-inc(inp-frames)
     (INP-MAX-FRAMES > 0) -> {
         (inp-frames >= INP-MAX-FRAMES) -> { ** }
     }
 }
 
-app-shutdown()
+app.app-shutdown()
 
 fr = inp-frames
 kk = inp-keys
 ck = inp-clicks
-v = input-value(field)
-car = input-caret(field)
-lm = input-syntax-mode(field)
-nt = input-lex-build(field)
+v = core.input-value(field.h)
+car = core.input-caret(field.h)
+lm = core.input-syntax-mode(field.h)
+nt = core.input-lex-build(field.h)
 print('bye frames={fr} keys={kk} clicks={ck} value={v} caret={car} lex={lm} tokens={nt}')
 (nt > 0) -> { print('input render OK') }
 (nt <= 0) -> { print('FAIL: no highlight segments') }

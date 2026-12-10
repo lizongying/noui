@@ -1,0 +1,295 @@
+; 阶段68：C-TOOLBAR（一条横排条目，其中一项高亮）无窗口断言
+; 纯逻辑：默认 / 条目池读写 / 自动高亮 / 选中夹紧与回绕 /
+;          多句柄隔离 / disabled 空操作 / 测算 intrinsic / 渲染几何
+; ============================================================================
+# noui/src/no-scene
+# noui/src/components/root
+
+; ============================================================================
+; 辅助：场景遍历
+; ============================================================================
+cs-rect-color-at = (x i64, y i64, w i64, ht i64) (c i64) {
+    c = -1
+    n = no-scene.cs-scene-count()
+    i = 0
+    !! {
+        (i >= n) -> { ** }
+        (c >= 0) -> { ** }
+        ((no-scene.cs-scene-kind(i) == CS-RECT) && (no-scene.cs-scene-x(i) == x) && (no-scene.cs-scene-y(i) == y) && (no-scene.cs-scene-w(i) == w) && (no-scene.cs-scene-h(i) == ht)) -> { c = no-scene.cs-scene-c(i) }
+        i = no-scene.cs-inc(i)
+    }
+    c = c
+}
+
+cs-text-color-at = (t str, x i64, y i64) (c i64) {
+    c = -1
+    n = no-scene.cs-scene-count()
+    i = 0
+    !! {
+        (i >= n) -> { ** }
+        (c >= 0) -> { ** }
+        ((no-scene.cs-scene-kind(i) == CS-TEXT) && (no-scene.cs-scene-t(i) == t) && (no-scene.cs-scene-x(i) == x) && (no-scene.cs-scene-y(i) == y)) -> { c = no-scene.cs-scene-c(i) }
+        i = no-scene.cs-inc(i)
+    }
+    c = c
+}
+
+cs-text-count = () (n i64) {
+    n = 0
+    m = no-scene.cs-scene-count()
+    i = 0
+    !! {
+        (i >= m) -> { ** }
+        (no-scene.cs-scene-kind(i) == CS-TEXT) -> { n = no-scene.cs-inc(n) }
+        i = no-scene.cs-inc(i)
+    }
+    n = n
+}
+
+; ============================================================================
+; 1. 构造默认：0 项、越界读空串、无选中、未 disabled、不是视觉容器
+; ============================================================================
+tl = toolbar.new-toolbar()
+
+u1 = core.no-kind(tl.h) == C-TOOLBAR
+u2 = core.tlb-count(tl.h) == 0
+u3 = core.tlb-item(tl.h, 0) == ''
+u4 = core.tlb-item(tl.h, -1) == ''
+u5 = core.tlb-selected(tl.h) == -1
+u6 = core.no-has(tl.h, F-DISABLED) == 0
+u7 = no-scene.cs-is-container(core.no-kind(tl.h)) == 0
+
+; ============================================================================
+; 2. 条目池读写 + 首次有条目时自动高亮第 0 项
+; ============================================================================
+a0 = core.tlb-add(tl.h, 'aa')
+a1 = core.tlb-add(tl.h, 'bb')
+a2 = core.tlb-add(tl.h, 'cc')
+u8 = a0 == 0
+u9 = a1 == 1
+u10 = a2 == 2
+u11 = core.tlb-count(tl.h) == 3
+u12 = core.tlb-selected(tl.h) == 0
+u13 = core.tlb-item(tl.h, 0) == 'aa'
+u14 = core.tlb-item(tl.h, 2) == 'cc'
+u15 = core.tlb-item(tl.h, 3) == ''
+
+core.tlb-set-item(tl.h, 1, 'bx')
+u16 = core.tlb-item(tl.h, 1) == 'bx'
+core.tlb-set-item(tl.h, 9, 'x')
+core.tlb-set-item(tl.h, -1, 'x')
+u17 = core.tlb-count(tl.h) == 3
+u18 = core.tlb-item(tl.h, 2) == 'cc'
+
+core.tlb-clear(tl.h)
+u19 = core.tlb-count(tl.h) == 0
+u20 = core.tlb-selected(tl.h) == -1
+u21 = core.tlb-item(tl.h, 0) == ''
+a3 = core.tlb-add(tl.h, 'again')
+u22 = a3 == 0
+u23 = core.tlb-item(tl.h, 0) == 'again'
+u24 = core.tlb-selected(tl.h) == 0
+
+; ============================================================================
+; 3. 选中：指定 / 越界夹紧 / next / prev 回绕
+; ============================================================================
+core.tlb-clear(tl.h)
+core.tlb-add(tl.h, 'aa')
+core.tlb-add(tl.h, 'bb')
+core.tlb-add(tl.h, 'cc')
+
+core.tlb-select(tl.h, 1)
+u25 = core.tlb-selected(tl.h) == 1
+core.tlb-select(tl.h, 99)
+u26 = core.tlb-selected(tl.h) == 2
+core.tlb-select(tl.h, -99)
+u27 = core.tlb-selected(tl.h) == 0
+
+core.tlb-select(tl.h, 2)
+core.tlb-select-next(tl.h)
+u28 = core.tlb-selected(tl.h) == 0
+core.tlb-select-prev(tl.h)
+u29 = core.tlb-selected(tl.h) == 2
+core.tlb-select-prev(tl.h)
+u30 = core.tlb-selected(tl.h) == 1
+
+; 空集合选不中
+e1 = toolbar.new-toolbar()
+core.tlb-select(e1.h, 0)
+u31 = core.tlb-selected(e1.h) == -1
+core.tlb-select-next(e1.h)
+u32 = core.tlb-selected(e1.h) == -1
+core.tlb-select-prev(e1.h)
+u33 = core.tlb-selected(e1.h) == -1
+
+; ============================================================================
+; 4. 多句柄隔离
+; ============================================================================
+t2 = toolbar.new-toolbar()
+t3 = toolbar.new-toolbar()
+core.tlb-add(t2.h, 'x')
+core.tlb-add(t3.h, 'y')
+core.tlb-add(t3.h, 'z')
+core.tlb-select(t3.h, 1)
+
+u34 = core.tlb-count(t2.h) == 1
+u35 = core.tlb-count(t3.h) == 2
+u36 = core.tlb-selected(t2.h) == 0
+u37 = core.tlb-selected(t3.h) == 1
+u38 = core.tlb-item(t3.h, 1) == 'z'
+
+core.tlb-clear(t2.h)
+u39 = core.tlb-count(t2.h) == 0
+u40 = core.tlb-selected(t2.h) == -1
+u41 = core.tlb-count(t3.h) == 2
+u42 = core.tlb-selected(t3.h) == 1
+core.tlb-add(t2.h, 'w')
+u43 = core.tlb-item(t2.h, 0) == 'w'
+u44 = core.tlb-item(t3.h, 0) == 'y'
+
+; ============================================================================
+; 5. disabled：写操作一律空操作
+; ============================================================================
+t3.flag-set(F-DISABLED)
+core.tlb-add(t3.h, 'no')
+core.tlb-set-item(t3.h, 0, 'no')
+core.tlb-select(t3.h, 0)
+core.tlb-select-next(t3.h)
+core.tlb-select-prev(t3.h)
+core.tlb-clear(t3.h)
+u45 = core.tlb-count(t3.h) == 2
+u46 = core.tlb-item(t3.h, 0) == 'y'
+u47 = core.tlb-selected(t3.h) == 1
+t3.flag-clear(F-DISABLED)
+
+; ============================================================================
+; 6. 测算 intrinsic
+;    空：宽 = 2*1200 = 2400 夹 6400；高 = 2*1200 + 4000 = 6400
+;    宽 = 2*tlb-pad + Σ(文案宽+2*800) + (N-1)*tlb-gap
+; ============================================================================
+m1 = toolbar.new-toolbar()
+v1w, v1h = no-scene.cs-measure(m1.h)
+u48 = v1w == 6400
+u49 = v1h == 6400
+
+; 一项 'aa'(1600 → chip 3200)：2400+3200 = 5600 夹 6400
+m2 = toolbar.new-toolbar()
+core.tlb-add(m2.h, 'aa')
+v2w, v2h = no-scene.cs-measure(m2.h)
+u50 = v2w == 6400
+u51 = v2h == 6400
+
+; 三项 'aa'/'bb'/'cc'：Σchip 9600 + 间距 1600 = 11200；2400+11200 = 13600
+m3 = toolbar.new-toolbar()
+core.tlb-add(m3.h, 'aa')
+core.tlb-add(m3.h, 'bb')
+core.tlb-add(m3.h, 'cc')
+v3w, v3h = no-scene.cs-measure(m3.h)
+u52 = v3w == 13600
+u53 = v3h == 6400
+
+; 长条目 'abcdefghij'(8000 → chip 9600)：2400+9600 = 12000
+m4 = toolbar.new-toolbar()
+core.tlb-add(m4.h, 'abcdefghij')
+v4w, v4h = no-scene.cs-measure(m4.h)
+u54 = v4w == 12000
+u55 = v4h == 6400
+
+; 固定尺寸覆盖仍然生效
+m4.set-sw(20000)
+m4.set-sh(9000)
+v5w, v5h = no-scene.cs-measure(m4.h)
+u56 = v5w == 20000
+u57 = v5h == 9000
+m4.set-sw(0)
+m4.set-sh(0)
+
+; ============================================================================
+; 7. 渲染
+;    外层 18000 → 内容宽 15600（intrinsic 更小，叶子横向被拉伸到父内容宽）
+;    面板 (1200,1200,15600,6400) FIELD
+;    chip i 左缘 = bx+1200 + i*(3200+800)；槽顶 sy = by+1200；
+;    文本垂直居中 → 文本顶 ty = sy + (4000-2400)/2 = sy+800
+;    当前项（默认第 0 项）ACCENT 盒，其余 TRACK 盒
+; ============================================================================
+no-scene.cs-clear()
+r = toolbar.new-toolbar()
+core.tlb-add(r.h, 'aa')
+core.tlb-add(r.h, 'bb')
+core.tlb-add(r.h, 'cc')
+rt = root.new-root()
+core.no-add-child(rt.h, r.h)
+no-scene.cs-layout(rt.h, 0, 0, 18000, 20000)
+no-scene.cs-paint(rt.h)
+
+p0 = 1200
+hh = 4000
+cpad = 800
+gap = 800
+cw = 3200
+
+bx, by, bw, bh = no-scene.cs-rect(r.h)
+sy = no-scene.cs-add(by, p0)
+ty = no-scene.cs-add(sy, 800)
+c0 = no-scene.cs-add(bx, p0)
+c1 = no-scene.cs-add(c0, cw + gap)
+c2 = no-scene.cs-add(c1, cw + gap)
+
+u58 = cs-rect-color-at(bx, by, bw, bh) == no-scene.cs-theme(CS-TH-FIELD)
+u59 = cs-rect-color-at(c0, sy, cw, hh) == no-scene.cs-theme(CS-TH-ACCENT)
+u60 = cs-rect-color-at(c1, sy, cw, hh) == no-scene.cs-theme(CS-TH-TRACK)
+u61 = cs-rect-color-at(c2, sy, cw, hh) == no-scene.cs-theme(CS-TH-TRACK)
+u62 = cs-text-color-at('aa', no-scene.cs-add(c0, cpad), ty) == no-scene.cs-theme(CS-TH-FG)
+u63 = cs-text-color-at('bb', no-scene.cs-add(c1, cpad), ty) == no-scene.cs-theme(CS-TH-FG)
+u64 = cs-text-color-at('cc', no-scene.cs-add(c2, cpad), ty) == no-scene.cs-theme(CS-TH-FG)
+u65 = cs-text-count() == 3
+u66 = bw == 15600
+u67 = bh == 6400
+
+; 把当前项切到第 2 项：ACCENT 跟着走
+core.tlb-select(r.h, 2)
+no-scene.cs-clear()
+no-scene.cs-layout(rt.h, 0, 0, 18000, 20000)
+no-scene.cs-paint(rt.h)
+u68 = cs-rect-color-at(c0, sy, cw, hh) == no-scene.cs-theme(CS-TH-TRACK)
+u69 = cs-rect-color-at(c2, sy, cw, hh) == no-scene.cs-theme(CS-TH-ACCENT)
+
+; 清空：只剩 FIELD 底，一条文本指令都不发
+core.tlb-clear(r.h)
+no-scene.cs-clear()
+no-scene.cs-layout(rt.h, 0, 0, 18000, 20000)
+no-scene.cs-paint(rt.h)
+bx, by, bw, bh = no-scene.cs-rect(r.h)
+u70 = cs-rect-color-at(bx, by, bw, bh) == no-scene.cs-theme(CS-TH-FIELD)
+u71 = cs-text-count() == 0
+u72 = cs-rect-color-at(c0, sy, cw, hh) == -1
+
+; 重新加一项：自动高亮第 0 项
+core.tlb-add(r.h, 'solo')
+no-scene.cs-clear()
+no-scene.cs-layout(rt.h, 0, 0, 18000, 20000)
+no-scene.cs-paint(rt.h)
+bx, by, bw, bh = no-scene.cs-rect(r.h)
+u73 = core.tlb-selected(r.h) == 0
+sw = no-scene.cs-add(no-scene.cs-text-w('solo'), no-scene.cs-mul(cpad, 2))
+u74 = cs-rect-color-at(no-scene.cs-add(bx, p0), no-scene.cs-add(by, p0), sw, hh) == no-scene.cs-theme(CS-TH-ACCENT)
+
+; ============================================================================
+; 汇总
+; ============================================================================
+ok = u1 & u2 & u3 & u4 & u5 & u6 & u7 & u8 & u9 & u10 & u11
+ok = ok & u12 & u13 & u14 & u15 & u16 & u17 & u18 & u19 & u20 & u21
+ok = ok & u22 & u23 & u24 & u25 & u26 & u27 & u28 & u29 & u30 & u31
+ok = ok & u32 & u33 & u34 & u35 & u36 & u37 & u38 & u39 & u40 & u41
+ok = ok & u42 & u43 & u44 & u45 & u46 & u47 & u48 & u49 & u50 & u51
+ok = ok & u52 & u53 & u54 & u55 & u56 & u57 & u58 & u59 & u60 & u61
+ok = ok & u62 & u63 & u64 & u65 & u66 & u67 & u68 & u69 & u70 & u71
+ok = ok & u72 & u73 & u74
+
+(ok == 1) -> {
+    print('ALL TOOLBAR TESTS PASSED')
+}
+(ok == 0) -> {
+    print('SOME TOOLBAR TESTS FAILED')
+    exit(1)
+}

@@ -1,0 +1,140 @@
+; ============================================================================
+; noui 组件 —— rating
+;
+; 从 widgets.no 拆分：struct + new-* 构造器 + 方法式 setter/getter。
+; 引擎函数（no-* / no-*）来自 components/core.no。
+; ============================================================================
+
+# noui/src/components/core
+
+; ---------- struct ----------
+rating {
+    h i64
+}
+
+; ---------- new-* 构造器 ----------
+new-rating = (max i64) (out rating) {
+    out.h = core.no-rating(max)
+}
+
+; ---------- 方法式 setter / getter ----------
+; rating
+rating.set-key = (k i64) {
+    core.no-set-key(.h, k)
+}
+
+rating.set-text = (s str) {
+    core.no-set-text(.h, s)
+}
+
+rating.set-text2 = (s str) {
+    core.no-set-text2(.h, s)
+}
+
+rating.set-color = (c i64) {
+    core.no-set-color(.h, c)
+}
+
+rating.set-value = (v i64) {
+    core.no-set-value(.h, v)
+}
+
+rating.set-value2 = (v i64) {
+    core.no-set-value2(.h, v)
+}
+
+rating.set-lay = (v i64) {
+    core.no-set-lay(.h, v)
+}
+
+rating.set-gap = (v i64) {
+    core.no-set-gap(.h, v)
+}
+
+rating.set-pad = (v i64) {
+    core.no-set-pad(.h, v)
+}
+
+rating.set-sw = (v i64) {
+    core.no-set-sw(.h, v)
+}
+
+rating.set-sh = (v i64) {
+    core.no-set-sh(.h, v)
+}
+
+rating.set-align = (v i64) {
+    core.no-set-align(.h, v)
+}
+
+rating.set-var = (v i64) {
+    core.no-set-var(.h, v)
+}
+
+rating.set-anchor = (k i64) {
+    core.no-set-anchor(.h, k)
+}
+
+rating.set-scroll-max = (v i64) {
+    core.no-set-scroll-max(.h, v)
+}
+
+rating.set-scroll-content = (v i64) {
+    core.no-set-scroll-content(.h, v)
+}
+
+rating.set-scroll-start = (v i64) {
+    core.no-set-scroll-start(.h, v)
+}
+
+rating.set-bounds = (x i64, y i64, w i64, ht i64) {
+    core.no-set-bounds(.h, x, y, w, ht)
+}
+
+rating.flag-set = (bit i64) {
+    core.no-flag-set(.h, bit)
+}
+
+rating.flag-clear = (bit i64) {
+    core.no-flag-clear(.h, bit)
+}
+
+rating.drop-zone = (on i64) {
+    core.no-drop-zone(.h, on)
+}
+
+rating.kind = () (k i64) {
+    k = core.no-kind(.h)
+}
+
+rating.text = () (s str) {
+    s = core.no-text(.h)
+}
+
+rating.text2 = () (s str) {
+    s = core.no-text2(.h)
+}
+
+rating.color = () (c i64) {
+    c = core.no-color(.h)
+}
+
+rating.value = () (v i64) {
+    v = core.no-value(.h)
+}
+
+rating.value2 = () (v i64) {
+    v = core.no-value2(.h)
+}
+
+rating.child-count = () (n i64) {
+    n = core.no-children(.h)
+}
+
+rating.is-drop = () (yes bool) {
+    yes = core.no-is-drop(.h)
+}
+
+rating.valid = () (ok bool) {
+    ok = core.no-valid(.h)
+}

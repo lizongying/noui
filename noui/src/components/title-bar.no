@@ -1,0 +1,140 @@
+; ============================================================================
+; noui 组件 —— title-bar
+;
+; 从 widgets.no 拆分：struct + new-* 构造器 + 方法式 setter/getter。
+; 引擎函数（no-* / no-*）来自 components/core.no。
+; ============================================================================
+
+# noui/src/components/core
+
+; ---------- struct ----------
+title-bar {
+    h i64
+}
+
+; ---------- new-* 构造器 ----------
+new-title-bar = (title str) (out title-bar) {
+    out.h = core.no-title-bar(title)
+}
+
+; ---------- 方法式 setter / getter ----------
+; title-bar
+title-bar.set-key = (k i64) {
+    core.no-set-key(.h, k)
+}
+
+title-bar.set-text = (s str) {
+    core.no-set-text(.h, s)
+}
+
+title-bar.set-text2 = (s str) {
+    core.no-set-text2(.h, s)
+}
+
+title-bar.set-color = (c i64) {
+    core.no-set-color(.h, c)
+}
+
+title-bar.set-value = (v i64) {
+    core.no-set-value(.h, v)
+}
+
+title-bar.set-value2 = (v i64) {
+    core.no-set-value2(.h, v)
+}
+
+title-bar.set-lay = (v i64) {
+    core.no-set-lay(.h, v)
+}
+
+title-bar.set-gap = (v i64) {
+    core.no-set-gap(.h, v)
+}
+
+title-bar.set-pad = (v i64) {
+    core.no-set-pad(.h, v)
+}
+
+title-bar.set-sw = (v i64) {
+    core.no-set-sw(.h, v)
+}
+
+title-bar.set-sh = (v i64) {
+    core.no-set-sh(.h, v)
+}
+
+title-bar.set-align = (v i64) {
+    core.no-set-align(.h, v)
+}
+
+title-bar.set-var = (v i64) {
+    core.no-set-var(.h, v)
+}
+
+title-bar.set-anchor = (k i64) {
+    core.no-set-anchor(.h, k)
+}
+
+title-bar.set-scroll-max = (v i64) {
+    core.no-set-scroll-max(.h, v)
+}
+
+title-bar.set-scroll-content = (v i64) {
+    core.no-set-scroll-content(.h, v)
+}
+
+title-bar.set-scroll-start = (v i64) {
+    core.no-set-scroll-start(.h, v)
+}
+
+title-bar.set-bounds = (x i64, y i64, w i64, ht i64) {
+    core.no-set-bounds(.h, x, y, w, ht)
+}
+
+title-bar.flag-set = (bit i64) {
+    core.no-flag-set(.h, bit)
+}
+
+title-bar.flag-clear = (bit i64) {
+    core.no-flag-clear(.h, bit)
+}
+
+title-bar.drop-zone = (on i64) {
+    core.no-drop-zone(.h, on)
+}
+
+title-bar.kind = () (k i64) {
+    k = core.no-kind(.h)
+}
+
+title-bar.text = () (s str) {
+    s = core.no-text(.h)
+}
+
+title-bar.text2 = () (s str) {
+    s = core.no-text2(.h)
+}
+
+title-bar.color = () (c i64) {
+    c = core.no-color(.h)
+}
+
+title-bar.value = () (v i64) {
+    v = core.no-value(.h)
+}
+
+title-bar.value2 = () (v i64) {
+    v = core.no-value2(.h)
+}
+
+title-bar.child-count = () (n i64) {
+    n = core.no-children(.h)
+}
+
+title-bar.is-drop = () (yes bool) {
+    yes = core.no-is-drop(.h)
+}
+
+title-bar.valid = () (ok bool) {
+    ok = core.no-valid(.h)
+}

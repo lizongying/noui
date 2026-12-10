@@ -6,123 +6,123 @@ sidebar_position: 6
 
 共 **11** 个组件。每个示例都可直接放入 Nolang 源文件（先导入 `# noui/src/components`）。
 
-## cmp-resizable
+## no-resizable
 
 - kind：`C-RESIZABLE`
-- 构造：`cmp-resizable()`
+- 构造：`no-resizable()`
 - 能力：panels, sizes, direction
 
 ```no
-h = cmp-resizable()
-cmp-set-color(h, 0x4A90E2FF)
+h = no-resizable()
+no-set-color(h, 0x4A90E2FF)
 ```
 
-## cmp-dock
+## no-dock
 
 - kind：`C-DOCK`
-- 构造：`cmp-dock()`
+- 构造：`no-dock()`
 - 能力：panels, tabs, splits
 
 ```no
-h = cmp-dock()
-cmp-set-color(h, 0x4A90E2FF)
+h = no-dock()
+no-set-color(h, 0x4A90E2FF)
 ```
 
-## cmp-grid
+## no-grid
 
 - kind：`C-GRID`
-- 构造：`cmp-grid(cols i64, rows i64)`
+- 构造：`no-grid(cols i64, rows i64)`
 - 能力：cells, gaps
 
 ```no
-h = cmp-grid(4, 4)
-cmp-set-color(h, 0x4A90E2FF)
+h = no-grid(4, 4)
+no-set-color(h, 0x4A90E2FF)
 ```
 
-## cmp-text-node
+## no-text-node
 
 - kind：`C-TEXT`
-- 构造：`cmp-text-node(text str)`
+- 构造：`no-text-node(text str)`
 - 能力：styled text runs
 
 ```no
-h = cmp-text-node('text')
-cmp-set-color(h, 0x4A90E2FF)
+h = no-text-node('text')
+no-set-color(h, 0x4A90E2FF)
 ```
 
-## cmp-theme
+## no-theme
 
 - kind：`C-THEME`
-- 构造：`cmp-theme()`
+- 构造：`no-theme()`
 - 能力：palette, size, mode
 
 ```no
-h = cmp-theme()
-cmp-set-color(h, 0x4A90E2FF)
+h = no-theme()
+no-set-color(h, 0x4A90E2FF)
 ```
 
-## cmp-sizing
+## no-sizing
 
 - kind：`C-SIZING`
-- 构造：`cmp-sizing()`
+- 构造：`no-sizing()`
 - 能力：width, height, min/max
 
 ```no
-h = cmp-sizing()
-cmp-set-color(h, 0x4A90E2FF)
+h = no-sizing()
+no-set-color(h, 0x4A90E2FF)
 ```
 
-## cmp-styled
+## no-styled
 
 - kind：`C-STYLED`
-- 构造：`cmp-styled()`
+- 构造：`no-styled()`
 - 能力：base style container
 
 ```no
-h = cmp-styled()
-cmp-set-color(h, 0x4A90E2FF)
+h = no-styled()
+no-set-color(h, 0x4A90E2FF)
 ```
 
-## cmp-root
+## no-root
 
 - kind：`C-ROOT`
-- 构造：`cmp-root()`
+- 构造：`no-root()`
 - 能力：root container
 
 ```no
-h = cmp-root()
-cmp-set-color(h, 0x4A90E2FF)
+h = no-root()
+no-set-color(h, 0x4A90E2FF)
 ```
 
-## cmp-window-ext
+## no-window-ext
 
 - kind：`C-WINDOW-EXT`
-- 构造：`cmp-window-ext()`
+- 构造：`no-window-ext()`
 - 能力：window options
 
 ```no
-h = cmp-window-ext()
-cmp-set-color(h, 0x4A90E2FF)
+h = no-window-ext()
+no-set-color(h, 0x4A90E2FF)
 ```
 
-## cmp-searchable-list
+## no-searchable-list
 
 - kind：`C-SEARCHABLE-LIST`
-- 构造：`cmp-searchable-list()`
+- 构造：`no-searchable-list()`
 - 能力：query + items + filtered
 
 ```no
-h = cmp-searchable-list()
-cmp-set-color(h, 0x4A90E2FF)
+h = no-searchable-list()
+no-set-color(h, 0x4A90E2FF)
 ```
 
-## cmp-index-path
+## no-index-path
 
 - kind：`C-INDEX-PATH`
-- 构造：`cmp-index-path()`
+- 构造：`no-index-path()`
 - 能力：path segments
 
 ```no
-h = cmp-index-path()
-cmp-set-color(h, 0x4A90E2FF)
+h = no-index-path()
+no-set-color(h, 0x4A90E2FF)
 ```

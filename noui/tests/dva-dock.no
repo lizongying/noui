@@ -25,6 +25,7 @@
 ; 运行：../bin/no run -cc ./ccwrap.sh tests/dva-dock.no
 ; ============================================================================
 # noui/src/dv-app
+# noui/src/components/root
 
 print('=== dva-dock tests ===')
 
@@ -53,171 +54,171 @@ ST []i64 = with-len(4)
 
 ; 横向：左屏定宽（= 状态），右屏 grow
 mk-page = () (p i64) {
-    dv-clear()
-    t = dv-form(1, -1)
-    d = dv-dock-split(DK-KEY, DK-SLOT, DK-MIN, DK-MAX, DK-GAP, t)
-    a = dv-group-box(DK-A, 'left', d)
-    dv-size(a, dv-arr-get(ST, DK-SLOT), DK-PH)
-    b = dv-group-box(DK-B, 'right', d)
-    dv-lay(b, dv-lay-grow(), 0, 0)
-    dv-size(b, 0, DK-PH)
+    dv.dv-clear()
+    t = dv.dv-form(1, -1)
+    d = dv.dv-dock-split(DK-KEY, DK-SLOT, DK-MIN, DK-MAX, DK-GAP, t)
+    a = dv.dv-group-box(DK-A, 'left', d)
+    dv.dv-size(a, dv.dv-arr-get(ST, DK-SLOT), DK-PH)
+    b = dv.dv-group-box(DK-B, 'right', d)
+    dv.dv-lay(b, dv.dv-lay-grow(), 0, 0)
+    dv.dv-size(b, 0, DK-PH)
     p = t
 }
 
 ; 竖向：抹掉 L-H，上屏定高（= 状态），下屏 grow
 mk-vpage = () (p i64) {
-    dv-clear()
-    t = dv-form(1, -1)
-    d = dv-dock-split(DK-VKEY, DK-VSLOT, DK-MIN, DK-MAX, DK-GAP, t)
-    dv-lay(d, 0, DK-GAP, CS-PAD)
-    dv-size(d, 0, DK-VDOCK-H)
-    a = dv-group-box(DK-VA, 'top', d)
-    dv-size(a, 0, dv-arr-get(ST, DK-VSLOT))
-    b = dv-group-box(DK-VB, 'bottom', d)
-    dv-lay(b, dv-lay-grow(), 0, 0)
+    dv.dv-clear()
+    t = dv.dv-form(1, -1)
+    d = dv.dv-dock-split(DK-VKEY, DK-VSLOT, DK-MIN, DK-MAX, DK-GAP, t)
+    dv.dv-lay(d, 0, DK-GAP, CS-PAD)
+    dv.dv-size(d, 0, DK-VDOCK-H)
+    a = dv.dv-group-box(DK-VA, 'top', d)
+    dv.dv-size(a, 0, dv.dv-arr-get(ST, DK-VSLOT))
+    b = dv.dv-group-box(DK-VB, 'bottom', d)
+    dv.dv-lay(b, dv.dv-lay-grow(), 0, 0)
     p = t
 }
 
 ; ============================================================================
 ; 场景 M：标记 —— dv-dock-split 的数据
 ; ============================================================================
-root-m = cmp-root()
+root-m = root.new-root()
 ST[DK-SLOT] = 12000
 pm = mk-page()
-dv-render(root-m, pm)
-dm = dv-live-deep(root-m, DK-KEY)
-r1 = dm >= 0 && cmp-kind(dm) == C-DOCK
-r2 = (cmp-lay(dm) & L-H) != 0
-r3 = cmp-gap(dm) == DK-GAP
-r4 = cmp-value(dm) == DK-MIN && cmp-value2(dm) == DK-MAX
-am, plm = dv-dispatch(DK-KEY)
+dv.dv-render(root-m.h, pm)
+dm = dv.dv-live-deep(root-m.h, DK-KEY)
+r1 = dm >= 0 && core.no-kind(dm) == C-DOCK
+r2 = (core.no-lay(dm) & L-H) != 0
+r3 = core.no-gap(dm) == DK-GAP
+r4 = core.no-value(dm) == DK-MIN && core.no-value2(dm) == DK-MAX
+am, plm = dv.dv-dispatch(DK-KEY)
 r5 = am == DV-A-CHANGE && plm == DK-SLOT
-vm = dv-node-by-key(DK-KEY)
-r6 = (dv-flags(vm) & DV-F-VIS) != 0 && (dv-flags(vm) & DV-F-EN) != 0
+vm = dv.dv-node-by-key(DK-KEY)
+r6 = (dv.dv-flags(vm) & DV-F-VIS) != 0 && (dv.dv-flags(vm) & DV-F-EN) != 0
 
 ; 改状态 -> 重建 -> 夹紧界不动（声明式闭环的另一半：结构不变）
 ST[DK-SLOT] = 15000
 pm2 = mk-page()
-r7 = dv-render(root-m, pm2) == 0
-dm2 = dv-live-deep(root-m, DK-KEY)
-r8 = cmp-value(dm2) == DK-MIN && cmp-value2(dm2) == DK-MAX
+r7 = dv.dv-render(root-m.h, pm2) == 0
+dm2 = dv.dv-live-deep(root-m.h, DK-KEY)
+r8 = core.no-value(dm2) == DK-MIN && core.no-value2(dm2) == DK-MAX
 
 ; ============================================================================
 ; 场景 L：布局 —— 左屏宽 = 状态；右屏吃掉剩余；间隙 = 声明值
 ; ============================================================================
-root-l = cmp-root()
+root-l = root.new-root()
 ST[DK-SLOT] = 12000
 pl = mk-page()
-dv-render(root-l, pl)
-cs-layout(root-l, 0, 0, 40000, 30000)
-da = dv-live-deep(root-l, DK-A)
-db = dv-live-deep(root-l, DK-B)
-ax, ay, aw, ah = cs-rect(da)
-bx, by, bw, bh = cs-rect(db)
+dv.dv-render(root-l.h, pl)
+no-scene.cs-layout(root-l.h, 0, 0, 40000, 30000)
+da = dv.dv-live-deep(root-l.h, DK-A)
+db = dv.dv-live-deep(root-l.h, DK-B)
+ax, ay, aw, ah = no-scene.cs-rect(da)
+bx, by, bw, bh = no-scene.cs-rect(db)
 r9 = ax == A-X
 r10 = aw == 12000
 r11 = ah == DK-PH
-r12 = bx == cs-add(cs-add(ax, aw), DK-GAP)
-r13 = bx + bw == cs-sub(cs-add(DOCK-X, DOCK-W), X0)
+r12 = bx == no-scene.cs-add(no-scene.cs-add(ax, aw), DK-GAP)
+r13 = bx + bw == no-scene.cs-sub(no-scene.cs-add(DOCK-X, DOCK-W), X0)
 r14 = by == ay && bh == DK-PH
 
 ; ============================================================================
 ; 场景 H：命中 —— 间隙是容器，面板是面板，容器外不是
 ; ============================================================================
-dd = dv-live-deep(root-l, DK-KEY)
-h1 = cs-hit(root-l, cs-add(ax, 6000), cs-add(ay, 6000))
+dd = dv.dv-live-deep(root-l.h, DK-KEY)
+h1 = no-scene.cs-hit(root-l.h, no-scene.cs-add(ax, 6000), no-scene.cs-add(ay, 6000))
 r15 = h1 == da
-h2 = cs-hit(root-l, cs-add(cs-add(ax, aw), 600), cs-add(ay, 6000))
+h2 = no-scene.cs-hit(root-l.h, no-scene.cs-add(no-scene.cs-add(ax, aw), 600), no-scene.cs-add(ay, 6000))
 r16 = h2 == dd
-h3 = cs-hit(root-l, cs-add(DOCK-X, 600), cs-add(ay, 6000))
+h3 = no-scene.cs-hit(root-l.h, no-scene.cs-add(DOCK-X, 600), no-scene.cs-add(ay, 6000))
 r17 = h3 == dd
-h4 = cs-hit(root-l, 500, 500)
+h4 = no-scene.cs-hit(root-l.h, 500, 500)
 r18 = h4 != dd
 
 ; ============================================================================
 ; 场景 D：拖拽 —— 间隙抓住 / 光标换算 / 上下界夹紧 / 松手
 ; ============================================================================
-root-d = cmp-root()
+root-d = root.new-root()
 ST[DK-SLOT] = 12000
 pd = mk-page()
-dv-render(root-d, pd)
-cs-layout(root-d, 0, 0, 40000, 30000)
-ddr = dv-live-deep(root-d, DK-KEY)
-dar = dv-live-deep(root-d, DK-A)
-axr, ayr, awr, ahr = cs-rect(dar)
+dv.dv-render(root-d.h, pd)
+no-scene.cs-layout(root-d.h, 0, 0, 40000, 30000)
+ddr = dv.dv-live-deep(root-d.h, DK-KEY)
+dar = dv.dv-live-deep(root-d.h, DK-A)
+axr, ayr, awr, ahr = no-scene.cs-rect(dar)
 
-gy = cs-add(ayr, 6000)
-gx = cs-add(cs-add(axr, awr), 600)
+gy = no-scene.cs-add(ayr, 6000)
+gx = no-scene.cs-add(no-scene.cs-add(axr, awr), 600)
 
-g1 = dva-drag-down(ST, root-d, gx, gy)
-r19 = g1 == 1 && dva-drag-of() == ddr
+g1 = dv-app.dva-drag-down(ST, root-d.h, gx, gy)
+r19 = g1 == 1 && dv-app.dva-drag-of() == ddr
 
 ; px = 20000 -> 左屏宽 = 20000 - 2400 = 17600
-m1 = dva-drag-move(ST, 20000, gy)
+m1 = dv-app.dva-drag-move(ST, 20000, gy)
 r20 = m1 == 1 && ST[DK-SLOT] == 17600
 
 ; 下界夹紧：拖到左屏左边以内 -> 8000
-m2 = dva-drag-move(ST, 1000, gy)
+m2 = dv-app.dva-drag-move(ST, 1000, gy)
 r21 = m2 == 1 && ST[DK-SLOT] == DK-MIN
 
 ; 上界夹紧：拖出右边界 -> 28000
-m3 = dva-drag-move(ST, 99999, gy)
+m3 = dv-app.dva-drag-move(ST, 99999, gy)
 r22 = m3 == 1 && ST[DK-SLOT] == DK-MAX
 
 ; 松手后再移动：不动
-dva-drag-up()
-m4 = dva-drag-move(ST, 20000, gy)
-r23 = m4 == 0 && ST[DK-SLOT] == DK-MAX && dva-drag-of() == -1
+dv-app.dva-drag-up()
+m4 = dv-app.dva-drag-move(ST, 20000, gy)
+r23 = m4 == 0 && ST[DK-SLOT] == DK-MAX && dv-app.dva-drag-of() == -1
 
 ; 面板内部不抓（命中的是面板，不是 dock）
-g2 = dva-drag-down(ST, root-d, cs-add(axr, 6000), gy)
+g2 = dv-app.dva-drag-down(ST, root-d.h, no-scene.cs-add(axr, 6000), gy)
 r24 = g2 == 0
 ; 容器内边距不抓（命中 dock，但不在间隙里）
-g3 = dva-drag-down(ST, root-d, cs-add(DOCK-X, 600), gy)
+g3 = dv-app.dva-drag-down(ST, root-d.h, no-scene.cs-add(DOCK-X, 600), gy)
 r25 = g3 == 0
 
 ; ============================================================================
 ; 场景 V：竖拆 —— 抹掉 L-H 后按 py 换算上屏高
 ; ============================================================================
-root-v = cmp-root()
+root-v = root.new-root()
 ST[DK-VSLOT] = DK-VH
 pv = mk-vpage()
-dv-render(root-v, pv)
-cs-layout(root-v, 0, 0, 40000, 30000)
-vd = dv-live-deep(root-v, DK-VKEY)
-va = dv-live-deep(root-v, DK-VA)
-vx, vy, vw, vh = cs-rect(va)
-r26 = vd >= 0 && vy == cs-add(DOCK-X, 1200) && vh == DK-VH
-g4 = dva-drag-down(ST, root-v, cs-add(vx, 6000), cs-add(cs-add(vy, vh), 600))
+dv.dv-render(root-v.h, pv)
+no-scene.cs-layout(root-v.h, 0, 0, 40000, 30000)
+vd = dv.dv-live-deep(root-v.h, DK-VKEY)
+va = dv.dv-live-deep(root-v.h, DK-VA)
+vx, vy, vw, vh = no-scene.cs-rect(va)
+r26 = vd >= 0 && vy == no-scene.cs-add(DOCK-X, 1200) && vh == DK-VH
+g4 = dv-app.dva-drag-down(ST, root-v.h, no-scene.cs-add(vx, 6000), no-scene.cs-add(no-scene.cs-add(vy, vh), 600))
 r27 = g4 == 1
-m5 = dva-drag-move(ST, cs-add(vx, 6000), 20000)
+m5 = dv-app.dva-drag-move(ST, no-scene.cs-add(vx, 6000), 20000)
 r28 = m5 == 1 && ST[DK-VSLOT] == 17600
-dva-drag-up()
+dv-app.dva-drag-up()
 ; 竖拆时按 px 拖不动（换算只认 py）：px 甩到 30000，py 不动 -> 值不变
-g5 = dva-drag-down(ST, root-v, cs-add(vx, 6000), cs-add(cs-add(vy, vh), 600))
-m6 = dva-drag-move(ST, 30000, 20000)
+g5 = dv-app.dva-drag-down(ST, root-v.h, no-scene.cs-add(vx, 6000), no-scene.cs-add(no-scene.cs-add(vy, vh), 600))
+m6 = dv-app.dva-drag-move(ST, 30000, 20000)
 r29 = g5 == 1 && m6 == 0 && ST[DK-VSLOT] == 17600
-dva-drag-up()
+dv-app.dva-drag-up()
 
 ; ============================================================================
 ; 场景 R：重建 —— 拖完改状态，视图跟着变且零结构操作
 ; ============================================================================
-root-r = cmp-root()
+root-r = root.new-root()
 ST[DK-SLOT] = 12000
 pr = mk-page()
-dv-render(root-r, pr)
-cs-layout(root-r, 0, 0, 40000, 30000)
-drr = dv-live-deep(root-r, DK-KEY)
-dra = dv-live-deep(root-r, DK-A)
-axr2, ayr2, awr2, ahr2 = cs-rect(dra)
-dva-drag-down(ST, root-r, cs-add(cs-add(axr2, awr2), 600), cs-add(ayr2, 6000))
-dva-drag-move(ST, 20000, cs-add(ayr2, 6000))
-dva-drag-up()
+dv.dv-render(root-r.h, pr)
+no-scene.cs-layout(root-r.h, 0, 0, 40000, 30000)
+drr = dv.dv-live-deep(root-r.h, DK-KEY)
+dra = dv.dv-live-deep(root-r.h, DK-A)
+axr2, ayr2, awr2, ahr2 = no-scene.cs-rect(dra)
+dv-app.dva-drag-down(ST, root-r.h, no-scene.cs-add(no-scene.cs-add(axr2, awr2), 600), no-scene.cs-add(ayr2, 6000))
+dv-app.dva-drag-move(ST, 20000, no-scene.cs-add(ayr2, 6000))
+dv-app.dva-drag-up()
 pr2 = mk-page()
-r30 = drr >= 0 && dv-render(root-r, pr2) == 0
-cs-layout(root-r, 0, 0, 40000, 30000)
-dra2 = dv-live-deep(root-r, DK-A)
-_, _, awr3, _ = cs-rect(dra2)
+r30 = drr >= 0 && dv.dv-render(root-r.h, pr2) == 0
+no-scene.cs-layout(root-r.h, 0, 0, 40000, 30000)
+dra2 = dv.dv-live-deep(root-r.h, DK-A)
+_, _, awr3, _ = no-scene.cs-rect(dra2)
 r31 = awr3 == 17600
 
 ; ============================================================================

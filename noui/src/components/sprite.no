@@ -1,0 +1,140 @@
+; ============================================================================
+; noui 组件 —— sprite
+;
+; 从 widgets.no 拆分：struct + new-* 构造器 + 方法式 setter/getter。
+; 引擎函数（no-* / no-*）来自 components/core.no。
+; ============================================================================
+
+# noui/src/components/core
+
+; ---------- struct ----------
+sprite {
+    h i64
+}
+
+; ---------- new-* 构造器 ----------
+new-sprite = (img i64) (out sprite) {
+    out.h = core.no-sprite(img)
+}
+
+; ---------- 方法式 setter / getter ----------
+; sprite
+sprite.set-key = (k i64) {
+    core.no-set-key(.h, k)
+}
+
+sprite.set-text = (s str) {
+    core.no-set-text(.h, s)
+}
+
+sprite.set-text2 = (s str) {
+    core.no-set-text2(.h, s)
+}
+
+sprite.set-color = (c i64) {
+    core.no-set-color(.h, c)
+}
+
+sprite.set-value = (v i64) {
+    core.no-set-value(.h, v)
+}
+
+sprite.set-value2 = (v i64) {
+    core.no-set-value2(.h, v)
+}
+
+sprite.set-lay = (v i64) {
+    core.no-set-lay(.h, v)
+}
+
+sprite.set-gap = (v i64) {
+    core.no-set-gap(.h, v)
+}
+
+sprite.set-pad = (v i64) {
+    core.no-set-pad(.h, v)
+}
+
+sprite.set-sw = (v i64) {
+    core.no-set-sw(.h, v)
+}
+
+sprite.set-sh = (v i64) {
+    core.no-set-sh(.h, v)
+}
+
+sprite.set-align = (v i64) {
+    core.no-set-align(.h, v)
+}
+
+sprite.set-var = (v i64) {
+    core.no-set-var(.h, v)
+}
+
+sprite.set-anchor = (k i64) {
+    core.no-set-anchor(.h, k)
+}
+
+sprite.set-scroll-max = (v i64) {
+    core.no-set-scroll-max(.h, v)
+}
+
+sprite.set-scroll-content = (v i64) {
+    core.no-set-scroll-content(.h, v)
+}
+
+sprite.set-scroll-start = (v i64) {
+    core.no-set-scroll-start(.h, v)
+}
+
+sprite.set-bounds = (x i64, y i64, w i64, ht i64) {
+    core.no-set-bounds(.h, x, y, w, ht)
+}
+
+sprite.flag-set = (bit i64) {
+    core.no-flag-set(.h, bit)
+}
+
+sprite.flag-clear = (bit i64) {
+    core.no-flag-clear(.h, bit)
+}
+
+sprite.drop-zone = (on i64) {
+    core.no-drop-zone(.h, on)
+}
+
+sprite.kind = () (k i64) {
+    k = core.no-kind(.h)
+}
+
+sprite.text = () (s str) {
+    s = core.no-text(.h)
+}
+
+sprite.text2 = () (s str) {
+    s = core.no-text2(.h)
+}
+
+sprite.color = () (c i64) {
+    c = core.no-color(.h)
+}
+
+sprite.value = () (v i64) {
+    v = core.no-value(.h)
+}
+
+sprite.value2 = () (v i64) {
+    v = core.no-value2(.h)
+}
+
+sprite.child-count = () (n i64) {
+    n = core.no-children(.h)
+}
+
+sprite.is-drop = () (yes bool) {
+    yes = core.no-is-drop(.h)
+}
+
+sprite.valid = () (ok bool) {
+    ok = core.no-valid(.h)
+}

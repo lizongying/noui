@@ -12,26 +12,26 @@
 
 print('=== app-img-free tests ===')
 
-ok = app-init('img-free')
+ok = app.app-init('img-free')
 r0 = ok == 0
 
-id1 = app-img-load('tests/fixtures/dot.png')
-f1 = app-img-free(id1)
+id1 = app.app-img-load('tests/fixtures/dot.png')
+f1 = app.app-img-free(id1)
 r1 = id1 > 0 && f1 == 1
-r2 = app-img-w(id1) == 0 && app-img-h(id1) == 0 && app-img-pixel(id1, 0, 0) == 0
+r2 = app.app-img-w(id1) == 0 && app.app-img-h(id1) == 0 && app.app-img-pixel(id1, 0, 0) == 0
 
 ; 重复释放 / 非法 id 都是 0（不崩、不重复 destroy）
-r3 = app-img-free(id1) == 0 && app-img-free(-1) == 0 && app-img-free(999) == 0
+r3 = app.app-img-free(id1) == 0 && app.app-img-free(-1) == 0 && app.app-img-free(999) == 0
 
 ; 释放出来的槽位可以复用，读回值仍然正确
-id2 = app-img-load('tests/fixtures/dot.png')
-r4 = id2 > 0 && app-img-w(id2) == 8 && app-img-pixel(id2, 0, 0) == 0x0000FF80
-app-img-free(id2)
+id2 = app.app-img-load('tests/fixtures/dot.png')
+r4 = id2 > 0 && app.app-img-w(id2) == 8 && app.app-img-pixel(id2, 0, 0) == 0x0000FF80
+app.app-img-free(id2)
 
 ; 100 轮加载 + 释放：池不泄漏（不释放的话第 65 次开始 load 就会失败）
 bad = 0
 i <- [0..100): {
-    x = app-img-load('tests/fixtures/dot.png')
+    x = app.app-img-load('tests/fixtures/dot.png')
     (x <= 0) -> {
         bad = bad + 1: {
             ok -> it
@@ -39,11 +39,11 @@ i <- [0..100): {
             -> bad
         }
     }
-    (x > 0) -> { app-img-free(x) }
+    (x > 0) -> { app.app-img-free(x) }
 }
 r5 = bad == 0
 
-app-shutdown()
+app.app-shutdown()
 
 all-ok = r0 && r1 && r2 && r3 && r4 && r5
 print('init={r0} free={r1} cleared={r2} invalid={r3} reuse={r4} churn={r5}')

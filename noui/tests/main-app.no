@@ -2,7 +2,7 @@
 ; noui — 组件层 + 场景层 + SDL3 后端的可运行纵切面（命令式）
 ;
 ; 流水线：组件树（components.no）
-;   -> cs-layout 布局（cmp-scene.no）
+;   -> cs-layout 布局（no-scene.no）
 ;   -> cs-paint  摊平成 Scene 指令池（rect / fill / text）
 ;   -> app-draw-scene 逐条送 SDL shim 绘制
 ;
@@ -39,8 +39,9 @@ _noui-delay = (ms i32) ()
 #{c}
 _noui-version = () (v str)
 
-# noui/src/cmp-scene
-
+# noui/src/no-scene
+# noui/src/components/toggle
+# noui/src/components/root
 ; 字体是否可用（1=TTF 渲染，0=SDL DebugText 回退）
 APP-FONT []i64 = with-len(1)
 
@@ -81,16 +82,16 @@ evt-y = (e i64) (y f64) {
 ; Scene 指令 -> SDL 绘制
 ; ============================================================================
 app-draw-scene = () {
-    n = cs-scene-count()
+    n = no-scene.cs-scene-count()
     i <- [0..n): {
-        k = cs-scene-kind(i)
-        x = cs-scene-x(i)
-        y = cs-scene-y(i)
-        c = cs-scene-c(i)
+        k = no-scene.cs-scene-kind(i)
+        x = no-scene.cs-scene-x(i)
+        y = no-scene.cs-scene-y(i)
+        c = no-scene.cs-scene-c(i)
         xf = x.to-f64() / 100.0
         yf = y.to-f64() / 100.0
         (k == CS-TEXT) -> {
-            t = cs-scene-t(i)
+            t = no-scene.cs-scene-t(i)
             fv = APP-FONT[0]: {
                 ok -> it
 
@@ -105,13 +106,13 @@ app-draw-scene = () {
             }
         }
         (k == CS-RECT) -> {
-            w = cs-scene-w(i)
-            ht = cs-scene-h(i)
+            w = no-scene.cs-scene-w(i)
+            ht = no-scene.cs-scene-h(i)
             _noui-draw-rect(xf, yf, w.to-f64() / 100.0, ht.to-f64() / 100.0, col-r(c), col-g(c), col-b(c), 255)
         }
         (k == CS-FILL) -> {
-            w = cs-scene-w(i)
-            ht = cs-scene-h(i)
+            w = no-scene.cs-scene-w(i)
+            ht = no-scene.cs-scene-h(i)
             _noui-draw-rect(xf, yf, w.to-f64() / 100.0, ht.to-f64() / 100.0, col-r(c), col-g(c), col-b(c), 255)
         }
     }
@@ -146,28 +147,28 @@ APP-FONT[0] = _noui-font-init('/System/Library/Fonts/Supplemental/Arial.ttf', 16
 (APP-FONT[0] == 0) -> { print('font init failed, fallback to debug text') }
 
 ; ---- 组件树 ----
-root = cmp-root()
-title = cmp-label('noui · component scene')
-count-label = cmp-label('count: 0')
-minus = cmp-button('-')
-plus = cmp-button('+')
-prog = cmp-progress()
-cmp-set-value(prog, 0)
-cmp-set-value2(prog, 100)
-chk = cmp-checkbox('enable')
-sw = cmp-switch()
-inp = cmp-input('name')
-hint = cmp-label('hover / click · ESC quit')
+root-box = root.new-root()
+title = label.new-label('noui · component scene')
+count-label = label.new-label('count: 0')
+minus = button.new-button('-')
+plus = button.new-button('+')
+prog = progress.new-progress()
+prog.set-value(0)
+prog.set-value2(100)
+chk = checkbox.new-checkbox('enable')
+sw = toggle.new-switch()
+inp = input.new-input('name')
+hint = label.new-label('hover / click · ESC quit')
 
-cmp-add-child(root, title)
-cmp-add-child(root, count-label)
-cmp-add-child(root, minus)
-cmp-add-child(root, plus)
-cmp-add-child(root, prog)
-cmp-add-child(root, chk)
-cmp-add-child(root, sw)
-cmp-add-child(root, inp)
-cmp-add-child(root, hint)
+core.no-add-child(root-box.h, title.h)
+core.no-add-child(root-box.h, count-label.h)
+core.no-add-child(root-box.h, minus.h)
+core.no-add-child(root-box.h, plus.h)
+core.no-add-child(root-box.h, prog.h)
+core.no-add-child(root-box.h, chk.h)
+core.no-add-child(root-box.h, sw.h)
+core.no-add-child(root-box.h, inp.h)
+core.no-add-child(root-box.h, hint.h)
 
 ; 交互状态（顶层标量，主循环直接管理）
 count = 0
@@ -185,19 +186,19 @@ count = 0
             my = evt-y(e)
             mxf = fx(mx)
             myf = fx(my)
-            cmp-flag-clear(minus, F-HOVERED)
-            cmp-flag-clear(plus, F-HOVERED)
-            hh = cs-hit(root, mxf, myf)
-            (hh == minus) -> { cmp-flag-set(minus, F-HOVERED) }
-            (hh == plus) -> { cmp-flag-set(plus, F-HOVERED) }
+            minus.flag-clear(F-HOVERED)
+            plus.flag-clear(F-HOVERED)
+            hh = no-scene.cs-hit(root-box.h, mxf, myf)
+            (hh == minus.h) -> { minus.flag-set(F-HOVERED) }
+            (hh == plus.h) -> { plus.flag-set(F-HOVERED) }
         }
         (t == 2) -> {
             cx = evt-x(e)
             cy = evt-y(e)
             cxf = fx(cx)
             cyf = fx(cy)
-            hh = cs-hit(root, cxf, cyf)
-            (hh == minus) -> {
+            hh = no-scene.cs-hit(root-box.h, cxf, cyf)
+            (hh == minus.h) -> {
                 nc = count - 1: {
                     ok -> it
 
@@ -205,7 +206,7 @@ count = 0
                 }
                 count = nc
             }
-            (hh == plus) -> {
+            (hh == plus.h) -> {
                 nc = count + 1: {
                     ok -> it
 
@@ -213,30 +214,30 @@ count = 0
                 }
                 count = nc
             }
-            (hh == chk) -> {
-                (cmp-has(chk, F-CHECKED)) -> { cmp-flag-clear(chk, F-CHECKED) }
-                (!cmp-has(chk, F-CHECKED)) -> { cmp-flag-set(chk, F-CHECKED) }
+            (hh == chk.h) -> {
+                (core.no-has(chk.h, F-CHECKED)) -> { chk.flag-clear(F-CHECKED) }
+                (!core.no-has(chk.h, F-CHECKED)) -> { chk.flag-set(F-CHECKED) }
             }
-            (hh == sw) -> {
-                (cmp-has(sw, F-CHECKED)) -> { cmp-flag-clear(sw, F-CHECKED) }
-                (!cmp-has(sw, F-CHECKED)) -> { cmp-flag-set(sw, F-CHECKED) }
+            (hh == sw.h) -> {
+                (core.no-has(sw.h, F-CHECKED)) -> { sw.flag-clear(F-CHECKED) }
+                (!core.no-has(sw.h, F-CHECKED)) -> { sw.flag-set(F-CHECKED) }
             }
-            (hh == inp) -> { cmp-flag-set(inp, F-FOCUSED) }
+            (hh == inp.h) -> { inp.flag-set(F-FOCUSED) }
         }
     }
     (1 == _noui-should-quit()) -> { ** }
 
     ; 状态 -> 组件
-    cmp-set-text(count-label, 'count: {count}')
+    count-label.set-text('count: {count}')
     pv = count
     (pv < 0) -> { pv = 0 }
     (pv > 100) -> { pv = 100 }
-    cmp-set-value(prog, pv)
+    prog.set-value(pv)
 
     ; 组件树 -> 布局 -> Scene -> SDL
-    cs-layout(root, 0, 0, WIN-WF, WIN-HF)
-    cs-clear()
-    cs-paint(root)
+    no-scene.cs-layout(root-box.h, 0, 0, WIN-WF, WIN-HF)
+    no-scene.cs-clear()
+    no-scene.cs-paint(root-box.h)
 
     _noui-begin-frame(col-r(C-BG), col-g(C-BG), col-b(C-BG), 255)
     app-draw-scene()

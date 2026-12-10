@@ -1,0 +1,140 @@
+; ============================================================================
+; noui 组件 —— dialog
+;
+; 从 widgets.no 拆分：struct + new-* 构造器 + 方法式 setter/getter。
+; 引擎函数（no-* / no-*）来自 components/core.no。
+; ============================================================================
+
+# noui/src/components/core
+
+; ---------- struct ----------
+dialog {
+    h i64
+}
+
+; ---------- new-* 构造器 ----------
+new-dialog = (title str) (out dialog) {
+    out.h = core.no-dialog(title)
+}
+
+; ---------- 方法式 setter / getter ----------
+; dialog
+dialog.set-key = (k i64) {
+    core.no-set-key(.h, k)
+}
+
+dialog.set-text = (s str) {
+    core.no-set-text(.h, s)
+}
+
+dialog.set-text2 = (s str) {
+    core.no-set-text2(.h, s)
+}
+
+dialog.set-color = (c i64) {
+    core.no-set-color(.h, c)
+}
+
+dialog.set-value = (v i64) {
+    core.no-set-value(.h, v)
+}
+
+dialog.set-value2 = (v i64) {
+    core.no-set-value2(.h, v)
+}
+
+dialog.set-lay = (v i64) {
+    core.no-set-lay(.h, v)
+}
+
+dialog.set-gap = (v i64) {
+    core.no-set-gap(.h, v)
+}
+
+dialog.set-pad = (v i64) {
+    core.no-set-pad(.h, v)
+}
+
+dialog.set-sw = (v i64) {
+    core.no-set-sw(.h, v)
+}
+
+dialog.set-sh = (v i64) {
+    core.no-set-sh(.h, v)
+}
+
+dialog.set-align = (v i64) {
+    core.no-set-align(.h, v)
+}
+
+dialog.set-var = (v i64) {
+    core.no-set-var(.h, v)
+}
+
+dialog.set-anchor = (k i64) {
+    core.no-set-anchor(.h, k)
+}
+
+dialog.set-scroll-max = (v i64) {
+    core.no-set-scroll-max(.h, v)
+}
+
+dialog.set-scroll-content = (v i64) {
+    core.no-set-scroll-content(.h, v)
+}
+
+dialog.set-scroll-start = (v i64) {
+    core.no-set-scroll-start(.h, v)
+}
+
+dialog.set-bounds = (x i64, y i64, w i64, ht i64) {
+    core.no-set-bounds(.h, x, y, w, ht)
+}
+
+dialog.flag-set = (bit i64) {
+    core.no-flag-set(.h, bit)
+}
+
+dialog.flag-clear = (bit i64) {
+    core.no-flag-clear(.h, bit)
+}
+
+dialog.drop-zone = (on i64) {
+    core.no-drop-zone(.h, on)
+}
+
+dialog.kind = () (k i64) {
+    k = core.no-kind(.h)
+}
+
+dialog.text = () (s str) {
+    s = core.no-text(.h)
+}
+
+dialog.text2 = () (s str) {
+    s = core.no-text2(.h)
+}
+
+dialog.color = () (c i64) {
+    c = core.no-color(.h)
+}
+
+dialog.value = () (v i64) {
+    v = core.no-value(.h)
+}
+
+dialog.value2 = () (v i64) {
+    v = core.no-value2(.h)
+}
+
+dialog.child-count = () (n i64) {
+    n = core.no-children(.h)
+}
+
+dialog.is-drop = () (yes bool) {
+    yes = core.no-is-drop(.h)
+}
+
+dialog.valid = () (ok bool) {
+    ok = core.no-valid(.h)
+}

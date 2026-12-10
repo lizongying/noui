@@ -1,0 +1,140 @@
+; ============================================================================
+; noui 组件 —— questionnaire
+;
+; 从 widgets.no 拆分：struct + new-* 构造器 + 方法式 setter/getter。
+; 引擎函数（no-* / no-*）来自 components/core.no。
+; ============================================================================
+
+# noui/src/components/core
+
+; ---------- struct ----------
+questionnaire {
+    h i64
+}
+
+; ---------- new-* 构造器 ----------
+new-questionnaire = () (out questionnaire) {
+    out.h = core.no-questionnaire()
+}
+
+; ---------- 方法式 setter / getter ----------
+; questionnaire
+questionnaire.set-key = (k i64) {
+    core.no-set-key(.h, k)
+}
+
+questionnaire.set-text = (s str) {
+    core.no-set-text(.h, s)
+}
+
+questionnaire.set-text2 = (s str) {
+    core.no-set-text2(.h, s)
+}
+
+questionnaire.set-color = (c i64) {
+    core.no-set-color(.h, c)
+}
+
+questionnaire.set-value = (v i64) {
+    core.no-set-value(.h, v)
+}
+
+questionnaire.set-value2 = (v i64) {
+    core.no-set-value2(.h, v)
+}
+
+questionnaire.set-lay = (v i64) {
+    core.no-set-lay(.h, v)
+}
+
+questionnaire.set-gap = (v i64) {
+    core.no-set-gap(.h, v)
+}
+
+questionnaire.set-pad = (v i64) {
+    core.no-set-pad(.h, v)
+}
+
+questionnaire.set-sw = (v i64) {
+    core.no-set-sw(.h, v)
+}
+
+questionnaire.set-sh = (v i64) {
+    core.no-set-sh(.h, v)
+}
+
+questionnaire.set-align = (v i64) {
+    core.no-set-align(.h, v)
+}
+
+questionnaire.set-var = (v i64) {
+    core.no-set-var(.h, v)
+}
+
+questionnaire.set-anchor = (k i64) {
+    core.no-set-anchor(.h, k)
+}
+
+questionnaire.set-scroll-max = (v i64) {
+    core.no-set-scroll-max(.h, v)
+}
+
+questionnaire.set-scroll-content = (v i64) {
+    core.no-set-scroll-content(.h, v)
+}
+
+questionnaire.set-scroll-start = (v i64) {
+    core.no-set-scroll-start(.h, v)
+}
+
+questionnaire.set-bounds = (x i64, y i64, w i64, ht i64) {
+    core.no-set-bounds(.h, x, y, w, ht)
+}
+
+questionnaire.flag-set = (bit i64) {
+    core.no-flag-set(.h, bit)
+}
+
+questionnaire.flag-clear = (bit i64) {
+    core.no-flag-clear(.h, bit)
+}
+
+questionnaire.drop-zone = (on i64) {
+    core.no-drop-zone(.h, on)
+}
+
+questionnaire.kind = () (k i64) {
+    k = core.no-kind(.h)
+}
+
+questionnaire.text = () (s str) {
+    s = core.no-text(.h)
+}
+
+questionnaire.text2 = () (s str) {
+    s = core.no-text2(.h)
+}
+
+questionnaire.color = () (c i64) {
+    c = core.no-color(.h)
+}
+
+questionnaire.value = () (v i64) {
+    v = core.no-value(.h)
+}
+
+questionnaire.value2 = () (v i64) {
+    v = core.no-value2(.h)
+}
+
+questionnaire.child-count = () (n i64) {
+    n = core.no-children(.h)
+}
+
+questionnaire.is-drop = () (yes bool) {
+    yes = core.no-is-drop(.h)
+}
+
+questionnaire.valid = () (ok bool) {
+    ok = core.no-valid(.h)
+}

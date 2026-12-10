@@ -201,8 +201,8 @@ global；synthesizeMain 又把它 inline 成 main 局部 → 函数侧读到空 
     - 修复后：两者均报 `bad.no:4:9: [ERROR] ... 15w45dqk`，build rc=1，不再产出降级二进制
     - 对照 optunuse 模块 `optbad.no`：入口 vet 仍报（恰好 1 条，不重复），
       `no build` 现在也 rc=1 并归因到 `optbad.no:4:5`
-- **同名函数静默覆盖**：getter `cmp-text`（取文本）与 text 组件构造函数同名，后者覆盖前者导致
-  "expected str, got i64"。全库定义须 `grep -E '^[a-z].*=' | uniq -d` 查重，构造函数改名 `cmp-text-node`。
+- **同名函数静默覆盖**：getter `no-text`（取文本）与 text 组件构造函数同名，后者覆盖前者导致
+  "expected str, got i64"。全库定义须 `grep -E '^[a-z].*=' | uniq -d` 查重，构造函数改名 `no-text-node`。
 - **模块级 `[]str` **字面量**在函数体里读出来是空的（`len()` = 0）**：
   `T []str = ['a','b','c']` 这种绑定，函数里 `T.len()` 是 0、按元素取也全空，而**编译与
   `vet` 都干净**（没有 hint、没有 error）。`[]i64` 字面量不受影响（`T-K0 []i64 = [1,5,8]`
@@ -215,21 +215,21 @@ global；synthesizeMain 又把它 inline 成 main 局部 → 函数侧读到空 
 - Ctx 帧上下文：`CTX []i64` 池集中承载 view/mouse/hover/action，命中测试 `ctx-hit-entity`。
 - 测试：`no run -cc ccwrap.sh tests/app-layer.no` → `ALL APP-LAYER TESTS PASSED`。
 
-### 阶段 8 组件渲染层（`src/cmp-scene.no`，已验证）
+### 阶段 8 组件渲染层（`src/no-scene.no`，已验证）
 
 把 `src/components.no` 的组件树摊平成后端无关的 Scene 指令池，补齐
 「组件 → 布局 → 绘制 → 命中」闭环。组件树**跨帧保留**（不再每帧重建），
-布局结果写入 `CS-LX/LY/LW/LH` 池并同步 `cmp-set-bounds`。
+布局结果写入 `CS-LX/LY/LW/LH` 池并同步 `no-set-bounds`。
 
 - 布局常量：定点 i64（1px = 100），`CS-PAD=1200` / `CS-GAP=800` / `CS-CHAR-W=800` / `CS-LINE-H=2400`。
 - `cs-measure(h)`：自底向上。容器纵向取最大宽、求和高；`C-GRID` 横向求和宽、取最大高。
 - `cs-layout(h,x,y,w,ht)`：自顶向下。容器子元素拉伸到内容宽 `w - 2*CS-PAD`，按测算高度依次堆叠。
-- `cs-paint(h)` / `cs-paint-leaf(...)`：容器发 rect 后递归；叶按 `cmp-kind` 发射 rect / fill / text，
+- `cs-paint(h)` / `cs-paint-leaf(...)`：容器发 rect 后递归；叶按 `no-kind` 发射 rect / fill / text，
   hover 按钮（`F-HOVERED`）变 `CS-HOVER`，progress 发 track + fill，checkbox/switch 发选中块。
 - `cs-hit(h,px,py)`：后序遍历，返回最深层命中句柄，无命中返回 -1。
 - 算术统一走 `cs-add` / `cs-sub` / `cs-inc` / `cs-mul` / `cs-div`：索引读取与四则运算都产出 `?i64`，
   在 helper 内 match 解包成裸 i64，避免调用点重复解包。
-- 测试：`no run -cc ccwrap.sh tests/cmp-scene.no` → 40 项断言全绿（布局/测算/Scene 发射/命中/复合组件）。
+- 测试：`no run -cc ccwrap.sh tests/no-scene.no` → 40 项断言全绿（布局/测算/Scene 发射/命中/复合组件）。
 - 端到端：`tests/main-app.no` —— 组件树 → `cs-layout` → `cs-clear` + `cs-paint` → 逐条 Scene 送
   `_noui-draw-rect` / `_noui-font-draw`，事件经 `cs-hit` 置 hover / 改状态。窗口持续存活，ESC 退出。
 - 复合组件（阶段8 后半）：`cs-is-container(kind)` 把「真容器」与「子项存在 `CHILD-IDX` 的复合组件」
@@ -244,7 +244,7 @@ global；synthesizeMain 又把它 inline 成 main 局部 → 函数侧读到空 
 
 - 状态：`APP-BGC` / `APP-FONT` / `APP-ROOT` / `APP-QUIT` / `APP-HOVER`（一律 `[]i64` 承载可变状态），
   窗口尺寸 `APP-WIN-W/H = 560/420` 与定点 `APP-WIN-WF/HF = 56000/42000`。
-- `app-init(title)`：`_noui-init` → `_noui-window-create` → `_noui-font-init`（Arial 16）→ `cmp-root()`。
+- `app-init(title)`：`_noui-init` → `_noui-window-create` → `_noui-font-init`（Arial 16）→ `no-root()`。
 - `app-frame()`：`begin_frame(底色)` → `app-draw-scene()`（Scene 逐条送 SDL，字体可用走
   `_noui-font-draw`，否则回退 `_noui-set-color` + `_noui-draw-text`）→ `end_frame`。
 - `app-poll()`：取一个事件解码为 `(t, x, y)`；`t=1` 置 `APP-QUIT`。事件编码：低 8 位 type，
@@ -292,10 +292,10 @@ global；synthesizeMain 又把它 inline 成 main 局部 → 函数侧读到空 
 - **flags 编码**：dv 自己的紧凑位（`DV-F-VIS/EN/CHK/SEL/ACT/OPEN` = 1/2/4/8/16/32），
   由 `dv-apply-flags` 映射到 CMP 的 `F-VISIBLE/ENABLED/CHECKED/SELECTED/ACTIVE/OPEN`；
   组合子 `dv-on` / `dv-on-chk` / `dv-on-sel` / `dv-on-act` / `dv-on-open`（函数内位或，数值稳定）。
-- **`dv-create` 是全函数**：83 个 kind 各走自己的 `cmp-*` 构造器，未列出的 kind 落到
-  `cmp-alloc` 兜底 —— 新增组件不必改视图层即可用 `dv-node(kind, key, …)` 表达。
+- **`dv-create` 是全函数**：83 个 kind 各走自己的 `no-*` 构造器，未列出的 kind 落到
+  `no-alloc` 兜底 —— 新增组件不必改视图层即可用 `dv-node(kind, key, …)` 表达。
 - **调和器 `dv-sync(live, view)` 五遍**：① 按 `(key, kind)` 认领活组件（`dv-find-free`）→
-  ② 删除本帧未认领的活子节点（`cmp-detach`）→ ③ 为未匹配的视图节点新建（`dv-create` 按 kind 分派构造）→
+  ② 删除本帧未认领的活子节点（`no-detach`）→ ③ 为未匹配的视图节点新建（`dv-create` 按 kind 分派构造）→
   ④ `dv-apply-props` 同步 props 并递归 → ⑤ 重排成视图顺序。`dv-render` 先 `dv-bump-frame` 再 `dv-sync`。
 - **props 同步的取舍**：`dv-apply-props` 对 `C-INPUT` / `C-TEXTAREA` **不同步 text**（非受控），
   否则每帧把用户刚敲的字清掉；placeholder 走 `text2`。这正是 keyed 复用的意义 —— 输入缓冲与焦点跨帧保留。
@@ -305,7 +305,7 @@ global；synthesizeMain 又把它 inline 成 main 局部 → 函数侧读到空 
   **交互类** `DV-A-CLICK=1` / `DV-A-CHANGE=2` / `DV-A-SUBMIT=3` / `DV-A-OPEN=4` /
   `DV-A-CLOSE=5`（载荷语义由应用层自定义）；**归约类** `DV-A-SET=6` / `DV-A-TOGGLE=7` /
   `DV-A-DELTA=8`（载荷 = 状态池下标，`value` / `value2` = 操作数）。
-  **应用层因此不再写 `key` 的 if-else 链**：命中 → `cmp-key` → `dv-dispatch` → 按 `(act, payload)` 分派。
+  **应用层因此不再写 `key` 的 if-else 链**：命中 → `no-key` → `dv-dispatch` → 按 `(act, payload)` 分派。
 - **点击即归约（`dv-apply`）**：归约类动作把点击写成对状态池的一次赋值，
   `dv-apply(S, key)` 就是整个点击处理器，返回实际写入的槽数（`0` = 该节点不是归约动作）：
   `SET` → `S[payload] = value`；`TOGGLE` → `S[payload] = 1 - S[payload]`；
@@ -319,7 +319,7 @@ global；synthesizeMain 又把它 inline 成 main 局部 → 函数侧读到空 
   `dv-repeat-labels(parent, key0, texts)`（全量）、`dv-repeat-labels-n(parent, key0, texts, n)`
   （前 n 份；超长按长度、负数按 0）。key 从 `key0` 递增 → 跨帧稳定 → 列表长度变化只发差量。
 - **布局也是数据（布局提示）**：`dv-lay(node, bits, gap, pad)` 把「怎么排」挂到视图节点上，
-  随 props 同步进组件（`CMP-LAY` / `CMP-GAP` / `CMP-PAD`），由 `cs-measure` / `cs-layout` 消费。
+  随 props 同步进组件（`NO-LAY` / `NO-GAP` / `NO-PAD`），由 `cs-measure` / `cs-layout` 消费。
   `bits` 复用 `components.no` 的 `L-H=1`（横向）/ `L-GROW=2`（吃掉主轴剩余）/
   `L-AE=4`（交叉轴末端）/ `L-AC=8`（交叉轴居中）；`gap` / `pad` 为 `0` 表示用默认
   `CS-GAP` / `CS-PAD`。组合子 `dv-lay-h` / `dv-lay-grow` / `dv-lay-end` / `dv-lay-center` /
@@ -330,13 +330,13 @@ global；synthesizeMain 又把它 inline 成 main 局部 → 函数侧读到空 
   `gw = avail / ngrow`）；`L-AE` / `L-AC` 只改交叉轴起点，不改主轴进度。
   **无提示时行为逐位不变**（三池默认 `0`、`cs-is-h` 等价于原来的 `kind == C-GRID`、
   `cs-gap-of` / `cs-pad-of` 回落默认、横向子节点保持 intrinsic 高并顶对齐），
-  所以 `tests/cmp-scene.no` / `components-*.no` / `app-assemble.no` 零改动通过。
+  所以 `tests/no-scene.no` / `components-*.no` / `app-assemble.no` 零改动通过。
 - **多大、字怎么对齐也是数据（尺寸 / 对齐提示）**：`dv-size(node, w, h)` 与
   `dv-align(node, al)` 把提示挂到视图节点上，随 props 同步进组件
-  （`CMP-SW` / `CMP-SH` / `CMP-ALIGN`）。`cs-measure` 尾部与 `cs-layout` 头部消费尺寸：
+  （`NO-SW` / `NO-SH` / `NO-ALIGN`）。`cs-measure` 尾部与 `cs-layout` 头部消费尺寸：
   `0` = 自动（走 `cs-leaf-size` intrinsic），非 `0` 直接覆盖，**容器同样生效**
   （定宽侧栏 / 定高工具条）。`cs-paint-leaf` 消费对齐：`cs-align-of(h, kind)` 先读
-  `CMP-ALIGN`，为 `0` 时按 kind 复刻旧默认（`label` / `text` / `link` / `icon` 左对齐，
+  `NO-ALIGN`，为 `0` 时按 kind 复刻旧默认（`label` / `text` / `link` / `icon` 左对齐，
   `button` / `badge` / `tag` / `kbd` / `marker` / `avatar` 居中），
   `cs-text-origin-x` 统一算落点（`link` 的下划线跟随实际字起点），
   文本类叶子一律走 `cs-emit-text-align`。**不写提示的节点渲染逐位不变**，
@@ -350,12 +350,12 @@ global；synthesizeMain 又把它 inline 成 main 局部 → 函数侧读到空 
   三个回调（语言没有可用的 fn 值，只能按名约定）。计数器 `dva-frames` / `dva-ops` /
   `dva-clicks` 由装配层维护，不再占应用状态槽；焦点交接（`dva-focus`）与键盘喂字
   （`dva-keyboard`）也搬进了装配层。
-- **样式也是数据（阶段 12：主题色板 + 变体）**：`src/cmp-scene.no` 的 `CS-TH` 九槽色板
+- **样式也是数据（阶段 12：主题色板 + 变体）**：`src/no-scene.no` 的 `CS-TH` 九槽色板
   （`BG/FG/ACCENT/FIELD/TRACK/MUTED/TIP/OK/DANGER`）+ `cs-theme` / `cs-theme-set` /
   `cs-theme-reset`，`cs-paint` 的所有分支改读主题色；**默认值逐一复刻旧 `CS-*` 常量，
-  不写主题时渲染逐位不变**。变体走 `CMP-VAR` 池（`cmp-var` / `cmp-set-var`）→
+  不写主题时渲染逐位不变**。变体走 `NO-VAR` 池（`no-var` / `no-set-var`）→
   `dv-variant(node, v)` 挂到视图节点 → `dv-apply-props` 每帧同步 → `cs-var-color`
-  映射到主题语义色；优先级 **变体 > `cmp-color` > 主题 TRACK**。
+  映射到主题语义色；优先级 **变体 > `no-color` > 主题 TRACK**。
   主题是全局的，不随每帧 `dv-clear()` 清空，`dva-run` 之前设一次即可；
   `dva-run` 启动时把 `CS-TH-BG` 接到 `app-set-bg`，所以窗口底色也是主题的一部分。
   命名注意：`dv-theme(key, parent)` 已被 `C-THEME` 组件构造器占用，设置器叫 `dv-theme-set`。
@@ -397,7 +397,7 @@ global；synthesizeMain 又把它 inline 成 main 局部 → 函数侧读到空 
   带 `OPEN` 是因为 `C-DIALOG` 的绘制分支认 `F-OPEN`）。
 - **锚定浮层也是数据（阶段 16：叠加层 + 一个锚点 key）**：居中只够模态对话框，
   菜单 / popover / tooltip 要锚在触发节点旁边。`dv-overlay-anchor(node, anchor-key)`
-  在叠加层之上多带一个 key（视图池 `DV-ANCHOR`，活池 `CMP-ANCHOR`），
+  在叠加层之上多带一个 key（视图池 `DV-ANCHOR`，活池 `NO-ANCHOR`），
   `cs-layout` 的叠加层分支用 `cs-find-key` 反查锚点矩形后定位：`x` 对齐锚点、
   `y = 锚点底 + CS-GAP`，下方超出父矩形就翻到锚点上方，最后两个轴夹紧在父矩形内；
   命中 / 绘制语义与阶段 15 完全一致（同样模态、点不穿）。
@@ -417,12 +417,12 @@ global；synthesizeMain 又把它 inline 成 main 局部 → 函数侧读到空 
   `dva-focus` 不把焦点交给禁用节点。**命中故意不拦** —— 禁用节点仍被 `cs-hit` 命中，
   hover / tooltip 照常，所以「禁用原因靠 tooltip 解释」能成立。
 - **标签页是「当前页进状态」（阶段 19）**：`dv-tabs(parent, active, slot, labels, base)`
-  把命令式的 `cmp-alloc(C-TAB)` + 逐个建标题 + `tab-select` 收敛成一个入口：
+  把命令式的 `no-alloc(C-TAB)` + 逐个建标题 + `tab-select` 收敛成一个入口：
   建标题条（key = `base`）+ n 个标题（key = `base+1+i`，`value` = 页号，
   动作 `DV-A-SET` 载荷 = `slot`）+ 内容容器（key = `base+1+n`，返回它）。
   「当前页」就是状态槽，点标题走的还是 `dv-apply` 那条归约，主循环没有 key 的 if-else；
   选中态用 `dv-on-sel()` 表达（命中 / 绘制都认），另记 `DV-TAB-ACT[标题条]`，
-  调和**末尾**再 `tab-select` 覆盖回 `CMP-VALUE`（`cs-paint-tab` 画高亮读它）。
+  调和**末尾**再 `tab-select` 覆盖回 `NO-VALUE`（`cs-paint-tab` 画高亮读它）。
   页面内容按 `active` 条件挂进返回的容器 —— 切页 = 换子树，容器与标题条同 key 复用。
 - **列表项的 flags 也是数据（阶段 20）**：`dv-repeat-items`（阶段 14）把每项的
   flags 写死成 `dv-on()`，所以「哪几行选中 / 哪几行禁用」进不了 `UI = f(state)`。
@@ -435,7 +435,7 @@ global；synthesizeMain 又把它 inline 成 main 局部 → 函数侧读到空 
   活树选中态跟着走（`C-RADIO` 画 `F-SELECTED` 时用 `CS-TH-OK`）。
   全选 / 清空是「一次写 N 个槽」，归约器表达不了 → 走 `DV-A-CLICK` + 显式命令 id
   （和 reset 同一套路），主循环里仍然没有一行 key 的 if-else。
-- **下拉的选项 / 选中 / 展开都是数据（阶段 21）**：命令式用法要 `cmp-select` +
+- **下拉的选项 / 选中 / 展开都是数据（阶段 21）**：命令式用法要 `no-select` +
   逐个 `select-add-option` + `select-open` / `select-close` + `select-choose` 四步；
   声明式层补 `dv-select-from(S, parent, key, selslot, openslot, labels, ph, base)`
   一行建出「`C-SELECT` 字段 + n 个常驻 `C-LABEL` 选项」：字段文案 =
@@ -462,12 +462,12 @@ global；synthesizeMain 又把它 inline 成 main 局部 → 函数侧读到空 
   状态的标量（开关 / 选中 / 触发帧），几何全是布局算出来的、应用碰不到。滚动
   是第一个把**空间**写进状态的原语，但偏移不能由应用拍脑袋写 —— 它取决于
   「内容多高」，而内容高只有布局知道。分工因此是：布局算出「能滚多少」
-  （`CMP-SCROLL-MAX` = 内容高 − 视口高），状态槽存「滚了多少」；
+  （`NO-SCROLL-MAX` = 内容高 − 视口高），状态槽存「滚了多少」；
   `dv-scroll(S, key, offslot, step, parent)` 每帧把 `S[offslot]` 读成组件
   `value`，布局据此把内容整体上移（子节点不拉伸），`step` 放 `value2`。
   布局只夹紧 `off` 到 `[0, max]` 后排版，**不写回状态**（真源是槽）；
   写回在事件侧：新增滚轮事件 `type = 5`（光标走 x/y 槽、有符号增量走
-  bit56..63），装配层 `dva-wheel` 拿命中顺 `cmp-parent-of` 父链找最近的
+  bit56..63），装配层 `dva-wheel` 拿命中顺 `no-parent-of` 父链找最近的
   `C-SCROLL`，夹紧后 `dva-set` 回同一个槽（与滑杆同一模式）。
   绘制层给滚动子树的每条 Scene 指令带裁剪矩形（`cs-emit-clip` →
   `noui_clip`），视口外不画；命中层视口外直接不命中、视口内按全局坐标走
@@ -490,8 +490,8 @@ global；synthesizeMain 又把它 inline 成 main 局部 → 函数侧读到空 
   所以窗口滑动时 `dv-sync` 复用同一批组件、只改文案（零结构操作）；
   `rowh > 0` 时给每行 `dv-size` 定高，让实测行距与窗口公式的行距一致。
   落点：`DV-SCROLL-CONTENT` / `DV-SCROLL-START` 视图池（`dv-apply-props`
-  无条件同步，0 = 没声明，普通滚动不受影响）+ `CMP-SCROLL-CONTENT` /
-  `CMP-SCROLL-START` 活池。
+  无条件同步，0 = 没声明，普通滚动不受影响）+ `NO-SCROLL-CONTENT` /
+  `NO-SCROLL-START` 活池。
 - **显示哪些也是状态（阶段 25：声明式过滤列表）**：虚拟列表让「挂多少」变成
   偏移的函数，但「挂哪些」仍是应用手写 if。搜索框是最典型的场景 —— 输入一个
   词，列表只剩包含它的行。做法是把查询串也当成状态（动态字符串状态
@@ -506,7 +506,7 @@ global；synthesizeMain 又把它 inline 成 main 局部 → 函数侧读到空 
   `dv-list-view` 也改用它 —— 两套窗口公式只有一个真源。内容高
   `= 命中数 * rowh + (命中数 - 1) * CS-GAP + 2 * CS-PAD`。
   落点：`src/dv.no` 的 `dv-win-range` / `dv-repeat-mapped` / `dv-filter-map` /
-  `dv-filter-count` / `dv-filter-list` + `src/cmp-scene.no` 的空滚动容器修正
+  `dv-filter-count` / `dv-filter-list` + `src/no-scene.no` 的空滚动容器修正
   （见 §5.19）。
 - **顺序也是状态（阶段 26：声明式排序 / 分组）**：阶段 24/25 把「挂多少」「挂哪些」
   都变成了状态的函数，「按什么顺序显示」却还要手写 if 挑行重排。现在一个 mode 槽
@@ -580,7 +580,7 @@ global；synthesizeMain 又把它 inline 成 main 局部 → 函数侧读到空 
   `dv-edit-follow` 用 `DV-ED-SEEN[slot]` 记住上次光标：**光标没动就不重排窗口**
   （滚轮推走的窗口不会被弹回去），光标动了才重算 `i0` 并写回偏移槽。键盘喂字在
   dv 侧（`dv-edit-key`），装配层只负责「命中 -> 焦点 = 编辑器 key」：`dva-focus`
-  命中后顺 `cmp-parent-of` 上溯，用 `dv-node-by-key` 反查视图节点、`dv-edit-of`
+  命中后顺 `no-parent-of` 上溯，用 `dv-node-by-key` 反查视图节点、`dv-edit-of`
   认它是不是 `dv-edit` 声明处，是就把**声明式 key** 记进 `DVA-EDIT-FOCUS[0]`
   （活句柄每帧随调和变，key 不变）并释放输入焦点；主循环 `t == 4` 的顺序是
   输入焦点 -> **编辑器焦点** -> 全局快捷键，所以 'q' 在编辑器里打得出来、不打字时
@@ -600,12 +600,12 @@ global；synthesizeMain 又把它 inline 成 main 局部 → 函数侧读到空 
   `DVA-PAL-FOCUS` / `dva-pal-find` / `dva-pal-keyboard` + `tests/dva-palette.no`
   （34 项断言，见 §5.26）；demo 树下方多一个 `palette` 按钮（快捷键 `p`），
   `ops` 124 -> 125。
-- **组件侧新增支撑 API**（`src/components.no`）：`CMP-KEY` 池 + `cmp-key` / `cmp-set-key`（跨帧复用凭据）、
-  `CMP-LAY` / `CMP-GAP` / `CMP-PAD` 池 + `cmp-lay` / `cmp-gap` / `cmp-pad` 与对应 setter（布局提示落点）、
-  `CMP-SW` / `CMP-SH` / `CMP-ALIGN` 池 + `cmp-sw` / `cmp-sh` / `cmp-align` 与对应 setter（尺寸 / 对齐提示落点）、
-  `CMP-VAR` 池 + `cmp-var` / `cmp-set-var`（变体落点）、
-  `cmp-head`（子链表起始槽）、`cmp-detach`（摘除子组件）。
-- **事件闭环**：`cs-hit` → `cmp-key` → `dv-dispatch` 取动作 → 改状态；要拿活组件对象时用
+- **组件侧新增支撑 API**（`src/components.no`）：`NO-KEY` 池 + `no-key` / `no-set-key`（跨帧复用凭据）、
+  `NO-LAY` / `NO-GAP` / `NO-PAD` 池 + `no-lay` / `no-gap` / `no-pad` 与对应 setter（布局提示落点）、
+  `NO-SW` / `NO-SH` / `NO-ALIGN` 池 + `no-sw` / `no-sh` / `no-align` 与对应 setter（尺寸 / 对齐提示落点）、
+  `NO-VAR` 池 + `no-var` / `no-set-var`（变体落点）、
+  `no-head`（子链表起始槽）、`no-detach`（摘除子组件）。
+- **事件闭环**：`cs-hit` → `no-key` → `dv-dispatch` 取动作 → 改状态；要拿活组件对象时用
   `dv-live-by-key(live, key)`（视图 key → 活句柄，如滑杆拖动的几何换算、select 收起）。
   焦点管理不算动作：输入框的 `input-focus` 由应用层在点击时直接处理。
 - 测试：`no run -cc ccwrap.sh tests/dv.no` → **65 项断言全绿**：
@@ -614,7 +614,7 @@ global；synthesizeMain 又把它 inline 成 main 局部 → 函数侧读到空 
   G 重复（同长度零操作 / 增长只加差量 / 收缩只删差量 / `n=0` / 限量截断）；
   H 事件回路（dispatch → live-by-key → 改状态 → 重渲染 → 句柄不变且零结构操作）；
   I 83 个 kind 全部可声明式构造（逐个核对活树 kind / key）+ `DV-F-SEL/ACT/OPEN` 位映射 +
-  未知 kind 走 `cmp-alloc` 兜底；J 命名构造器全目录（57 个）+ `VALUE`/`VALUE2` 语义抽查 +
+  未知 kind 走 `no-alloc` 兜底；J 命名构造器全目录（57 个）+ `VALUE`/`VALUE2` 语义抽查 +
   flags 组合子数值；K 归约器：SET / TOGGLE / DELTA 各一次写入、DELTA 到顶与到底截断、
   非归约节点与不存在的 key 返回 0、无关槽不被误写、TOGGLE 可逆，以及「改稿后旧视图节点被
   删掉、勾选框复用且未勾选」的零结构操作断言 + `dv-clamp` 边界。
@@ -622,7 +622,7 @@ global；synthesizeMain 又把它 inline 成 main 局部 → 函数侧读到空 
   `I catalog=true flags-on=true flags-off=true fallback=true`、`J builders=true props=true flag-fns=true`、
   `K reduce=truetruetrue skip=true back=true view=true clamp=true`。
 - 测试：`no run -cc ccwrap.sh tests/dv-layout.no` → **41 项断言全绿**：
-  L 提示随 props 同步（`cmp-lay/gap/pad` 读回）+ 只改提示时结构零操作；
+  L 提示随 props 同步（`no-lay/gap/pad` 读回）+ 只改提示时结构零操作；
   M `C-FORM` + `L-H` 变横向（对照普通 `C-FORM` 的纵向换行）；N `gap` / `pad` 覆盖后的坐标；
   O `L-GROW` 吃掉主轴剩余（对照无提示时只拿 intrinsic 高，底边 = 容器底 - pad）；
   P 交叉轴 `L-AE` / `L-AC`（纵向容器靠右 / 居中）；Q 回归（`C-GRID` 仍横向、
@@ -648,7 +648,7 @@ global；synthesizeMain 又把它 inline 成 main 局部 → 函数侧读到空 
 - 声明式弹层（阶段 15 + 16，`tests/dva-overlay.no` / `tests/dva-anchor.no`）：
   `dv-on-overlay()` 把节点标成叠加层（`DV-F-OVL` → 活池 `F-OVERLAY`），
   不参与流布局、在父矩形内居中、命中先于其它子节点、绘制最后画；
-  `dv-overlay-anchor(node, key)` 再带一个锚点 key（`DV-ANCHOR` → `CMP-ANCHOR`），
+  `dv-overlay-anchor(node, key)` 再带一个锚点 key（`DV-ANCHOR` → `NO-ANCHOR`），
   `cs-layout` 叠加层分支用 `cs-find-key` 反查锚点矩形：`x` 对齐锚点、`y = 锚点底 + CS-GAP`，
   下方放不下就翻到锚点上方，两轴最后夹紧在父矩形内，锚点找不到就保持居中。
   实测 dva-overlay `U..Y` 全 true（含 `cs-hit` 点不穿、`dv-live-deep` 查不到已关节点）、
@@ -675,9 +675,9 @@ global；synthesizeMain 又把它 inline 成 main 局部 → 函数侧读到空 
 - 声明式标签页（阶段 19，`tests/dva-tabs.no`）：
   `dv-tabs(parent, active, slot, labels, base)` 建「标题条 + n 标题 + 内容容器」，
   标题挂 `DV-A-SET`（载荷 = `slot`，值 = 页号），选中态用 `dv-on-sel()`，
-  当前页另记 `DV-TAB-ACT[标题条]` 并在调和末尾 `tab-select` 回写 `CMP-VALUE`。
+  当前页另记 `DV-TAB-ACT[标题条]` 并在调和末尾 `tab-select` 回写 `NO-VALUE`。
   实测 dva-tabs `Z..E` 全 true（27 项断言，含换页 `ops == 0`、越界 `active` 收敛到
-  最后一页、`CS-TH-ACCENT` 全场景只此一处、以及 `cs-hit` → `cmp-key` →
+  最后一页、`CS-TH-ACCENT` 全场景只此一处、以及 `cs-hit` → `no-key` →
   `dv-dispatch` → `dv-apply` → 重建的真实命中链路）。
   demo 侧：右栏底部一条三页标签（`tab=` 回显），首帧 `ops` 40 → 47
   （标题条 + 3 标题 + 容器 + 2 个页面内容节点），reset 回到第 0 页。
@@ -687,7 +687,7 @@ global；synthesizeMain 又把它 inline 成 main 局部 → 函数侧读到空 
   实测 dva-sel `Z..E` 全 true（28 项断言）：短数组 / 空数组补 `dv-on()`、
   `dv-repeat-items` 旧签名回归、n 收敛；活节点 `F-SELECTED` / `F-DISABLED`
   随 flags 走且换帧 `ops == 0`；禁用项派发不出动作；点第 i 项 = `TOGGLE` + 自己的槽；
-  真实命中链路 `cs-hit` → `cmp-key` → `dv-dispatch` → `dv-apply` → 重建后
+  真实命中链路 `cs-hit` → `no-key` → `dv-dispatch` → `dv-apply` → 重建后
   活树选中态跟着状态走，且绘制层 `CS-TH-OK` 计数随选中数变化。
   demo 侧：右栏顶部三行多选（`sel=` 回显）+ `all` / `none` 幽灵按钮
   （`DV-A-CLICK` + `DEMO-CMD-ALL` / `DEMO-CMD-NONE`，命令分支一次写 3 个槽），
@@ -700,7 +700,7 @@ global；synthesizeMain 又把它 inline 成 main 局部 → 函数侧读到空 
   `value` = 下标、`value2` = 展开槽、动作码与载荷；`ops == 4`（根节点不计）
   且换选中 / 展开只改 flags 与文案（`ops == 0`）；`select-option-count` /
   `select-selected` / 选项文案跟随；`dv-apply` 写 2 个槽、`value2 < 0` 时写 1 个；
-  真实命中链路 `cs-hit` → `cmp-key` → `dv-dispatch` → `dv-apply` → 重建后
+  真实命中链路 `cs-hit` → `no-key` → `dv-dispatch` → `dv-apply` → 重建后
   展开时可命中选项、选中并收起、绘制层 `CS-TH-ACCENT` 计数更高、
   收起后同一坐标不再命中选项。
   demo 侧：左栏下拉换成这一行（原手写 `C-SELECT` + 3 选项 + `DV-A-OPEN` /
@@ -714,9 +714,9 @@ global；synthesizeMain 又把它 inline 成 main 局部 → 函数侧读到空 
   `ttl=0` / 越界槽）、死时不建节点、活时 kind / key / flags（`DV-F-PASS` +
   `DV-F-OVL`）/ 子节点数 / 关闭按钮动作；活 `ops == 3`、关闭 `ops == 1`
   （`dv-sync` 只数被摘掉的**直接**子节点，整棵子树随本体一起走）；
-  活节点 `F-OVERLAY` / `F-PASS`、`cmp-children == 2`；点关闭 = `DV-A-SET` +
+  活节点 `F-OVERLAY` / `F-PASS`、`no-children == 2`；点关闭 = `DV-A-SET` +
   触发槽、`dv-apply` 写 1 个槽并清零、toast 本体无动作；真实命中链路
-  `cs-hit` → `cmp-key` → `dv-dispatch` → `dv-apply` → 重建后消失；
+  `cs-hit` → `no-key` → `dv-dispatch` → `dv-apply` → 重建后消失；
   ttl 边界逐帧（400/401/402 活 `ops == 0`、403 起 `ops == 1` 且消失）；
   绘制层文案随存活出现 / 消失；触发按钮 `value = dv-frame()` + `DV-A-SET`
   接线与 main-dv 一致（含触发后同一帧视图里就有通知）。
@@ -727,13 +727,13 @@ global；synthesizeMain 又把它 inline 成 main 局部 → 函数侧读到空 
 - 声明式滚动（阶段 23，`tests/dva-scroll.no`）：
   `dv-scroll(S, key, offslot, step, parent)`（`C-SCROLL`，`value = S[offslot]`、
   `value2 = step`、`DV-A-CHANGE` 载荷 = 偏移槽）+ 布局 `C-SCROLL` 分支
-  （两遍：累加内容高 → 夹紧 `off` 写 `CMP-SCROLL-MAX` → 按 `off` 排版）+
+  （两遍：累加内容高 → 夹紧 `off` 写 `NO-SCROLL-MAX` → 按 `off` 排版）+
   绘制裁剪（`cs-emit-clip` + `CS-CLIP` + `noui_clip`）+ 命中包装
   （视口外不命中 / 视口内按全局坐标直接命中，见阶段 24 修正）+ 事件侧 `dva-wheel`（顺父链找容器、
   夹紧写回状态槽）。
   实测 dva-scroll `M..W` 全 true（33 项断言）：标记（kind / `value` = 槽 /
   `value2` = 步长 / 动作载荷 / flags；改状态重建 `ops == 0` 且 `value` 跟随）；
-  布局（`off = 0` 基线、`off` 上移排版且行距不变、`cmp-scroll-max` =
+  布局（`off = 0` 基线、`off` 上移排版且行距不变、`no-scroll-max` =
   内容高 − 视口高、超界 / 负数夹紧、**夹紧不写回状态**）；
   绘制（滚动子孙指令带裁剪标记且裁剪矩形 = 视口，滚动外的兄弟不带）；
   命中（视口内换算命中正确的行、视口外不命中、从整页根顺父链命中、
@@ -741,20 +741,20 @@ global；synthesizeMain 又把它 inline 成 main 局部 → 函数侧读到空 
   滚轮（滚一格 = `step`、上下界夹紧、到顶 / 到底不动、落在滚动外不动、
   容器自身空白也认、改偏移 `ops == 0` 且布局位置真的变）。
   demo 侧：右栏顶部 10 行 / 视口 160px 的滚动列表（内容约 336px，
-  `cmp-scroll-max == 17600`），新增 `D-SCROLL` 槽 + `DEMO-SCROLL*` 数据，
+  `no-scroll-max == 17600`），新增 `D-SCROLL` 槽 + `DEMO-SCROLL*` 数据，
   页头回显 `scrl=`，reset 多写 `D-SCROLL`，`dv-app-click` 的 CHANGE 分支
   收紧为只认 `C-SLIDER`（滚动的 CHANGE 走 `dva-wheel`，否则点滚动空白会把
   滑杆值写坏）；首帧 `ops` 53 → 64（容器 + 10 行），`bye … scrl=0`、`exit 0`。
 - 声明式虚拟列表（阶段 24，`tests/dva-virtual.no`）：
   `dv-scroll-content` / `dv-scroll-start` 视图声明（`DV-SCROLL-CONTENT` /
-  `DV-SCROLL-START`，`dv-apply-props` 无条件同步到 `CMP-SCROLL-CONTENT` /
-  `CMP-SCROLL-START`）+ 布局声明分支（内容高不再实测、按 `(i0 + j) * 行距`
+  `DV-SCROLL-START`，`dv-apply-props` 无条件同步到 `NO-SCROLL-CONTENT` /
+  `NO-SCROLL-START`）+ 布局声明分支（内容高不再实测、按 `(i0 + j) * 行距`
   绝对行号排版）+ `dv-repeat-at`（切片重复原语，绝对行 key）+ `dv-list-view`
   一行式原语 + `cs-hit` 命中修正。
   实测 dva-virtual `M..R` 全 true（36 项断言）：标记（`C-SCROLL` 的 kind /
   `value` = 槽 / `value2` = 步长 / 动作载荷 / flags；声明内容高与起始行号
   同时出现在视图节点和活节点；改状态重建 `ops == 0`）；
-  布局（`cmp-scroll-max` = 声明内容高 − 视口高 = 97600、`off = 0` 与
+  布局（`no-scroll-max` = 声明内容高 − 视口高 = 97600、`off = 0` 与
   `off = max` 时只挂可见的 4 行（越界夹紧后剩 1 行）、行文案正确、行距 =
   行高 + `CS-GAP`、滚到底窗口是第 16..19 行且首行 `y == -2400`、超界夹紧后
   首行 `y == 15000` 且**不写回状态**）；
@@ -862,12 +862,12 @@ global；synthesizeMain 又把它 inline 成 main 局部 → 函数侧读到空 
   `dv-dock-split(key, slot, minw, maxw, gw, parent)` = `dv-node(C-DOCK, …)` +
   `dv-lay(h, dv-lay-h(), gw, CS-PAD)` + `dv-act(h, DV-A-CHANGE, slot)`，并把
   `minw` / `maxw` 落到 `value` / `value2`（后者要顺手在 `dv-apply-props` 里补一条
-  `(kd == C-DOCK) -> { cmp-set-value2(L, dv-value2(v)) }`，否则事件侧读到 0）。
+  `(kd == C-DOCK) -> { no-set-value2(L, dv-value2(v)) }`，否则事件侧读到 0）。
   事件侧 `dva-drag-down(S, root, px, py)`：命中是 `C-DOCK` / `C-RESIZABLE` 且其
   动作是 `DV-A-CHANGE` 时，取第 0 个流子节点矩形，横向判 `px ∈ [x0+w0, x0+w0+gap]`
   （竖向判 `py ∈ [y0+h0, y0+h0+gap]`）——**间隙就是拖杆**；命中成立写
   `DVA-DRAG[0] = dock`。`dva-drag-move(S, px, py)`：`nv = px − x0`（竖向
-  `py − y0`）→ `dv-clamp(nv, cmp-value(d), cmp-value2(d))` → 与当前槽值不同才
+  `py − y0`）→ `dv-clamp(nv, no-value(d), no-value2(d))` → 与当前槽值不同才
   `dva-set`。`dva-drag-up()` 清 `DVA-DRAG[0] = -1`。主循环：`t == 2` 先试抓住，
   抓住则**整个点击归约块跳过**；`t == 3` 末尾追加 `dva-drag-move`；新增 `t == 6`
   （mouse-up）分支；退出前也 `dva-drag-up()` 防悬挂。
@@ -902,7 +902,7 @@ global；synthesizeMain 又把它 inline 成 main 局部 → 函数侧读到空 
   状态：文本 = `DV-BIND-T[tslot]`；光标 = `DV-EDIT-L` / `DV-EDIT-C[tslot]`（**按文本槽
   存**，`dv-clear` 不清）；窗口 = `S[offslot]` + `DV-ED-SEEN[slot]`。
   事件侧：`DVA-EDIT-FOCUS`（1 槽，存**声明式 key**）+ `dva-edit-find(hit)`（顺
-  `cmp-parent-of` 上溯，`cmp-key` -> `dv-node-by-key` -> `dv-edit-of` 认声明处）+
+  `no-parent-of` 上溯，`no-key` -> `dv-node-by-key` -> `dv-edit-of` 认声明处）+
   `dva-edit-keyboard(kk)`；`dva-focus` 里「命中到编辑器」这条支路要**释放输入焦点**
   并清 `DVA-FOCUS`；主循环 `t == 4` 的优先级是 输入焦点 -> 编辑器焦点 -> 全局快捷键
   （否则 'q' 打不出来）。
@@ -998,23 +998,23 @@ global；synthesizeMain 又把它 inline 成 main 局部 → 函数侧读到空 
   （行 key = 2000 + 源行号*100，避开编辑器 960 / 9700+ 与树 980 / 9800+），
   首帧 `ops` 124 -> 125（多的那 1 个是 `palette` 触发按钮；面板关着时只登记 key、
   不建子树）、`bye … toff=0 pal=0`、`exit 0`（见 §5.26）。
-- 命令式树（阶段 33，`tests/cmp-tree.no`）：`src/components.no` 补 `cmp-tree-*` 与
+- 命令式树（阶段 33，`tests/no-tree.no`）：`src/components.no` 补 `no-tree-*` 与
   一组 `ct-*`（components 内部的定长小工具：`ct-get` / `ct-set` / `ct-add` /
   `ct-sub` / `ct-inc` / `ct-mul`，全部走 `?T` 解包或 `#{overflow}` 显式处理）。
   模型池 `TR-PAR` / `TR-FIRST` / `TR-NEXT` / `TR-OPEN` / `TR-ROW-NODE` /
   `TR-ARROW` / `TR-TSTART` / `TR-TCOUNT` 与既有的 `TR-ALL`（节点句柄扁平表）一起
-  随 `cmp-alloc` 逐槽 push（**新下标 = 句柄**），树自己的节点表按段存在 `TR-ALL`，
+  随 `no-alloc` 逐槽 push（**新下标 = 句柄**），树自己的节点表按段存在 `TR-ALL`，
   段界记在 `TR-TSTART[树]` / `TR-TCOUNT[树]`。
-  `cmp-tree()` 的 `value` = -1（= 没选中任何节点），选中存 `CMP-VALUE[树]`。
-  `cmp-tree-add(h, parent, text)` 建节点 + 挂兄弟链 + 追加进本树段；
-  `cmp-tree-flat(h, out, deps)` 用**显式栈的迭代式先序**把展开态作用到模型上，
+  `no-tree()` 的 `value` = -1（= 没选中任何节点），选中存 `NO-VALUE[树]`。
+  `no-tree-add(h, parent, text)` 建节点 + 挂兄弟链 + 追加进本树段；
+  `no-tree-flat(h, out, deps)` 用**显式栈的迭代式先序**把展开态作用到模型上，
   产出可见行表 + 每行层级（收起 = 子树整块不出现）。
-  `cmp-tree-row-head` / `cmp-tree-row-body` / `cmp-tree-row` 把一行建成
+  `no-tree-row-head` / `no-tree-row-body` / `no-tree-row` 把一行建成
   `C-FORM`（`L-H`、行高 2400、无内边距无间隙）+ 右对齐「缩进 + 箭头」`C-LABEL`
   （宽 = `层级*2400 + 1600`）+ 文本 `C-LABEL`；选中态三处一起变（行 flags
   `F-SELECTED` / 行底色 / 文本色）。
-  `cmp-tree-sync` 两段式重建（先挂全部行壳、再逐行填内容），
-  `cmp-tree-row-of` 从 `cs-hit` 的最深命中沿 `CMP-PARENT` 上溯到行。
+  `no-tree-sync` 两段式重建（先挂全部行壳、再逐行填内容），
+  `no-tree-row-of` 从 `cs-hit` 的最深命中沿 `NO-PARENT` 上溯到行。
   实测 36 项断言全绿（`ctor` 3 / `model` 4 / `flat` 8 / `sync` 8 / `select` 3 /
   `resync` 3 / `hit` 3 / `isolate` 4）；窗口 demo `tests/main-tree.no`
   900 帧 `bye frames=900 clicks=0`、exit 0，另用一次性探针在真实布局坐标下
@@ -1067,78 +1067,78 @@ global；synthesizeMain 又把它 inline 成 main 局部 → 函数侧读到空 
       已补全五样的超集 —— 阶段 28 `dv-table-list`、阶段 29 `dv-dock-split`、
       阶段 30 `dv-code-editor`、阶段 31 `dv-tree-view`、阶段 32 `dv-command-palette`；
       命令式侧原本只有 API + 最小状态，其中**树**已由阶段 33 补上
-      （`src/components.no` 的 `cmp-tree-*`，仍然只是普通 `C-TREE` 容器 +
+      （`src/components.no` 的 `no-tree-*`，仍然只是普通 `C-TREE` 容器 +
       应用调出来的真组件行），**代码编辑器**已由阶段 34 补上
-      （`src/components.no` 的 `cmp-editor-*` + `ed-lex-*`，根是 `C-SCROLL`，
-      可见行由 `cmp-editor-sync` 两段式重建），**DataTable** 已由阶段 35 补上
-      （`src/components.no` 的 `cmp-table-*`，根是普通 `C-TABLE` 容器，
-      表头 + 滚动体 + 可见行由 `cmp-table-sync` 重建），**Dock** 已由阶段 36 补上
-      （`src/components.no` 的 `cmp-dock-split*` / `cmp-dock-splittable` /
-      `cmp-dock-split-val` / `cmp-dock-set-split` / `cmp-dock-grab` / `cmp-dock-up`
-      + `src/cmp-scene.no` 的 `cs-dock-down` / `cs-dock-move`：间隙就是拖杆，
+      （`src/components.no` 的 `no-editor-*` + `ed-lex-*`，根是 `C-SCROLL`，
+      可见行由 `no-editor-sync` 两段式重建），**DataTable** 已由阶段 35 补上
+      （`src/components.no` 的 `no-table-*`，根是普通 `C-TABLE` 容器，
+      表头 + 滚动体 + 可见行由 `no-table-sync` 重建），**Dock** 已由阶段 36 补上
+      （`src/components.no` 的 `no-dock-split*` / `no-dock-splittable` /
+      `no-dock-split-val` / `no-dock-set-split` / `no-dock-grab` / `no-dock-up`
+      + `src/no-scene.no` 的 `cs-dock-down` / `cs-dock-move`：间隙就是拖杆，
       位置真源 `DK-SPLIT-V`），**命令面板**已由阶段 37 补上
-      （`src/components.no` 的 `cmp-command-*`：根就是 `C-COMMAND` 普通竖排容器，
-      输入框 + 滚动体两个直接子，可见行由 `cmp-command-sync` 两段式重建，
+      （`src/components.no` 的 `no-command-*`：根就是 `C-COMMAND` 普通竖排容器，
+      输入框 + 滚动体两个直接子，可见行由 `no-command-sync` 两段式重建，
       游标真源 `CP-CUR`，命中表抄本 `CP-SRC` / `CP-SB`）—— 五个功能对等长期项
       到此全部补齐；**输入框的富文本 / 语法高亮**（组件目录里最后一条长期项）
       已由阶段 38 补上（`INP-*` 光标池 + `input-insert` / `-delete` / `-syntax` /
-      `-lex-*` + `src/cmp-scene.no` 的 `cs-paint-input` / `cs-paint-input-lex`，
+      `-lex-*` + `src/no-scene.no` 的 `cs-paint-input` / `cs-paint-input-lex`，
       见 §5.33），命令式侧不再有「只有 API + 最小状态」的组件）。
 - [x] 阶段 39：命令式多行文本域 — `src/components.no` 的新池 `TA-OFF`（每句柄视口首行
-      行号，随 `cmp-alloc` 逐槽长）+ `ta-line-count` / `-line-start` / `-line-len` /
+      行号，随 `no-alloc` 逐槽长）+ `ta-line-count` / `-line-start` / `-line-len` /
       `-line-text` / `ta-caret-line` / `ta-caret-col` / `ta-move-up` / `ta-move-down` /
-      `ta-off` / `ta-set-off` / `ta-follow`；`src/cmp-scene.no` 的新 `cs-paint-textarea`
+      `ta-off` / `ta-set-off` / `ta-follow`；`src/no-scene.no` 的新 `cs-paint-textarea`
       （`C-TEXTAREA` 从 `cs-paint-field` 改走它，逐行画 + 视口裁剪 + 行内光标）。
-      文本 / 光标仍走 `CMP-TEXT` + `INP-CAR`，**编辑复用阶段38 的 `input-insert` /
+      文本 / 光标仍走 `NO-TEXT` + `INP-CAR`，**编辑复用阶段38 的 `input-insert` /
       `-backspace` / `-delete`**（行首退格并上行、行尾前删并下行都是推论），
-      不新增节点种类。`tests/cmp-textarea.no` 34 项断言全绿、
+      不新增节点种类。`tests/no-textarea.no` 34 项断言全绿、
       `tests/main-textarea.no` 窗口 demo 900 帧 `caret=26 line=2 col=6 off=0 lines=3`
       + `textarea render OK`（见 §5.34）。
 - [x] 阶段 40：命令式输入族（数字输入 / 步进器 / 搜索框）— `src/components.no` 的新池
-      `CMP-VALUE4`（步长，随 `cmp-alloc` 逐槽长）+ `num-range` / `num-step-set` /
+      `NO-VALUE4`（步长，随 `no-alloc` 逐槽长）+ `num-range` / `num-step-set` /
       `num-step` / `num-min` / `num-max` / `num-clamp` / `num-snap` / `num-value` /
       `num-set` / `num-bump` / `num-commit` + `search-query` / `search-clear` /
-      `search-hit` / `stepper-hit`；`src/cmp-scene.no` 的新 `cs-paint-number-input`
+      `search-hit` / `stepper-hit`；`src/no-scene.no` 的新 `cs-paint-number-input`
       （右对齐 + 贴右端光标）/ `cs-paint-stepper`（`[−]` 值 `[+]`）/ `cs-paint-search`
       （文本 + 光标 + 右端清除钮）（三者从 `cs-paint-field` 改走各自分支）。槽位沿用
       slider 的 `VALUE` / `VALUE3` / `VALUE2`，**不新增节点种类**。
-      `tests/cmp-number.no` 42 项断言全绿、`tests/main-number.no` 窗口 demo 900 帧
+      `tests/no-number.no` 42 项断言全绿、`tests/main-number.no` 窗口 demo 900 帧
       `num=40 stepper=50` + `number render OK`（见 §5.35）。
 - [x] 阶段 41：命令式 OTP 验证码输入 — `src/components.no` 的新池 `OT-CODE []str`
-      （定长码，空格 = 空槽）+ `OT-CUR []i64`（活动槽，均随 `cmp-alloc` 逐槽长）+
+      （定长码，空格 = 空槽）+ `OT-CUR []i64`（活动槽，均随 `no-alloc` 逐槽长）+
       `otp-slots` / `otp-cur(-set)` / `otp-code` / `otp-digit` / `otp-set-digit` /
       `otp-clear-slot` / `otp-clear` / `otp-filled` / `otp-digits` / `otp-value` /
       `otp-complete` / `otp-put`（跳下一个空槽）/ `otp-backspace` / `otp-delete` /
       `otp-left` / `otp-right` / `otp-set` / `otp-slot-w` / `otp-slot-x` /
-      `otp-hit`；`src/cmp-scene.no` 的新 `cs-paint-otp` + `cs-measure` 的 OTP 宽度
-      分支（`C-OTP-INPUT` 从 `cs-paint-field` 改走它）。槽数沿用 `CMP-VALUE`，
-      **不新增节点种类**；槽格几何渲染与命中同源。`tests/cmp-otp.no` 48 项断言
+      `otp-hit`；`src/no-scene.no` 的新 `cs-paint-otp` + `cs-measure` 的 OTP 宽度
+      分支（`C-OTP-INPUT` 从 `cs-paint-field` 改走它）。槽数沿用 `NO-VALUE`，
+      **不新增节点种类**；槽格几何渲染与命中同源。`tests/no-otp.no` 48 项断言
       全绿、`tests/main-otp.no` 窗口 demo 900 帧
       `otp=123456 cur=0 otp2=2468 cur2=0` + `otp render OK`（见 §5.36）。
       回归：`tests/*.no` 排除 `main-*` 共 49 项 PASS=48 FAIL=1（唯一红项仍是
       `tests/dva-editor.no` 的既有工具链漂移）；13 个 `tests/main-*.no` 窗口 demo
       全部 `rc=0`，`main-dv` 输出与阶段38 / 39 / 40 基线逐字节相同（`ops=125`）；
-      `no vet` `components.no` 0/6/139、`cmp-scene.no` 0/0（hint 行号 68–192）；
+      `no vet` `components.no` 0/6/139、`no-scene.no` 0/0（hint 行号 68–192）；
       `tests/logic` ALL TESTS PASSED；`make test` 仍只有 `parser/dump` 的
       `TestS1RawCondFixturesAreExercised` 一个既有红项。
 - [x] 阶段 42：命令式 combobox 可输入下拉 — `src/components.no` 的新池
       `CB-MBASE []i64` / `CB-MN []i64` / `CB-MLIST []i64`（扁平只增的匹配下标池）
-      + `CB-MCUR []i64`（高亮，均随 `cmp-alloc` 长）+ `combobox-refresh` /
+      + `CB-MCUR []i64`（高亮，均随 `no-alloc` 长）+ `combobox-refresh` /
       `-query` / `-set-query` / `-add-option` / `-option-count` / `-option` /
       `-selected` / `-choose` / `-match-count` / `-match` / `-match-label` /
       `-match-index` / `-match-index-of` / `-highlight` / `-highlight-set` /
       `-highlight-move` / `-choose-match` / `-apply` / `-insert` / `-backspace` /
-      `-delete` / `-clear`；`src/cmp-scene.no` 的新 `cs-paint-combobox` +
+      `-delete` / `-clear`；`src/no-scene.no` 的新 `cs-paint-combobox` +
       `cs-hit-child` + `cs-measure` / `cs-layout` 的展开分支（`C-COMBOBOX` 从
-      `cs-paint-field` 改走它）。查询串沿用 `CMP-TEXT` + `INP-CAR`，选项与 select
+      `cs-paint-field` 改走它）。查询串沿用 `NO-TEXT` + `INP-CAR`，选项与 select
       同构存 `CHILD-IDX`，**不新增节点种类**；画的 / 点的 / 量的都读 `CB-MLIST`。
-      `tests/cmp-combobox.no` 41 项断言全绿、`tests/main-combobox.no` 窗口 demo
+      `tests/no-combobox.no` 41 项断言全绿、`tests/main-combobox.no` 窗口 demo
       900 帧 `cb1=Banana sel1=1 match1=1 open1=true cb2=Blue sel2=2 open2=false`
       + `combobox render OK`（见 §5.37）。回归：`tests/*.no` 排除 `main-*` 共 50 项
       PASS=49 FAIL=1（唯一红项仍是 `tests/dva-editor.no` 的既有工具链漂移）；
       14 个 `tests/main-*.no` 窗口 demo 全部 `rc=0`，`main-dv` 输出与阶段38 / 39 /
       40 / 41 基线逐字节相同（`ops=125`）；`no vet` `components.no` 0/6/139、
-      `cmp-scene.no` 0/0（hint 行号 68–192）；`tests/logic` ALL TESTS PASSED；
+      `no-scene.no` 0/0（hint 行号 68–192）；`tests/logic` ALL TESTS PASSED；
       `make test` 仍只有 `parser/dump` 的 `TestS1RawCondFixturesAreExercised`
       一个既有红项。
 - [x] 阶段 48：命令式代码 / 主题（highlighter / theme）—
@@ -1149,12 +1149,12 @@ global；synthesizeMain 又把它 inline 成 main 局部 → 函数侧读到空 
       `th-mode` / `th-set-mode`（夹 0..1）/ `th-density` / `th-set-density`
       （夹 0..2）/ `th-accent` / `th-set-accent` / `th-swatch`（3600/4800/6000）/
       `th-mode-name` / `th-bg` / `th-fg` / `th-muted` / `th-swatch-color` /
-      `th-swatch-label`；`src/cmp-scene.no` 的新 `cs-paint-highlighter` /
+      `th-swatch-label`；`src/no-scene.no` 的新 `cs-paint-highlighter` /
       `cs-paint-theme` + `cs-measure` 兜底分支的 `C-HIGHLIGHTER` / `C-THEME` +
       `cs-paint-leaf` 两行路由。行切分复用阶段39 的 `ta-line-*`、着色复用阶段38
       的 `ed-lex-line`。槽位沿用 `TEXT` / `TEXT2` / `VALUE` / `VALUE2` / `COLOR`，
       **不新增节点种类**。
-      `tests/cmp-code.no` 72 项断言全绿、`tests/main-code.no` 窗口 demo
+      `tests/no-code.no` 72 项断言全绿、`tests/main-code.no` 窗口 demo
       900 帧 `lines=4 max=23 tab=4 theme="midnight" mode=light den=1`
       + `code render OK`（见 §5.43）。回归：见下方阶段 48 汇总。
 - [x] 阶段 51：命令式下拉菜单（native menu）—
@@ -1164,7 +1164,7 @@ global；synthesizeMain 又把它 inline 成 main 局部 → 函数侧读到空 
       缩小时清越界选中项）/ `nm-label` / `nm-set-label` / `nm-index` /
       `nm-set-index`（夹 −1..count−1，存 `VALUE2` = 选中 + 1）/ `nm-item-off` /
       `nm-set-item-off` / `nm-open` / `nm-close` / `nm-toggle`。
-      `src/cmp-scene.no` 的 `cs-measure` 兜底分支的 `C-NATIVE-MENU`
+      `src/no-scene.no` 的 `cs-measure` 兜底分支的 `C-NATIVE-MENU`
       （宽 = `2*CS-PAD + max(按钮文案, 各项文案) + 2400`，下限
       `CS-MIN-LEAF-W`；高 = `CS-BTN-H`，展开再加
       `CS-GAP + count*CS-LINE-H`）+ `cs-paint-menu`（字段底按钮 + 聚焦描边 +
@@ -1172,11 +1172,11 @@ global；synthesizeMain 又把它 inline 成 main 局部 → 函数侧读到空 
       底 + `MUTED` 文案）+ `cs-menu-hit`（未展开 / 越界 / 禁用项返回 −1）+
       `cs-paint-leaf` 一行路由。**「原生」是自绘的**（框架没有平台菜单图元，
       同 `C-CHART` / `C-PLOT`），**不新增节点种类**。
-      `tests/cmp-menu.no` 69 项断言全绿、`tests/main-menu.no` 窗口 demo（两个菜单，
+      `tests/no-menu.no` 69 项断言全绿、`tests/main-menu.no` 窗口 demo（两个菜单，
       点击开 / 关 / 选中 / 收起，`m` / `o` / `n` / `p` / `d` / `x` 同效、`q` 退出）
       900 帧 `m1=n4 sel-1 label= m2=n3` + `menu render OK`（见 §5.46）。
       回归：非 main 59 个文件 58 通过 / 1 失败（`tests/dva-editor.no` rc=133，
-      已 stash 掉 `src/components.no` + `src/cmp-scene.no` 复核为改动前就有）、
+      已 stash 掉 `src/components.no` + `src/no-scene.no` 复核为改动前就有）、
       main 23/23、`tests/logic` ALL TESTS PASSED、`no vet` 在 `src/` 与 `tests/`
       新增文件上 0 错（全仓剩 17 条既有 lint，都在未改动的 `main.no` /
       `src/dv-app.no` / `src/pm-*.no` / `src/pushmod*.no` / `tests/interaction.no`
@@ -1190,9 +1190,9 @@ global；synthesizeMain 又把它 inline 成 main 局部 → 函数侧读到空 
       窗口选项函数 + `src/app.no` 的 12 个 `#{c}` FFI 与 `app-window-apply` /
       `app-window-apply-all` / `app-window-title` / `app-window-size` /
       `app-window-flags`（`app-frame()` 每帧 apply，见 §5.47）+
-      `src/cmp-scene.no` 的 `cs-measure` 分支 / `cs-paint-window-ext` /
+      `src/no-scene.no` 的 `cs-measure` 分支 / `cs-paint-window-ext` /
       `cs-paint-leaf` 路由。
-      验收：`tests/cmp-window-ext.no` 90 项断言全绿、`tests/main-window-ext.no`
+      验收：`tests/no-window-ext.no` 90 项断言全绿、`tests/main-window-ext.no`
       窗口 demo 900 帧 `bye frames=900 keys=0 applied=900 live=final check
       800x600 res=true` + `win-ext render OK` + `win-ext live OK`（见 §5.47）。
       回归：非 main 60 个文件 59 通过 / 1 失败（`tests/dva-editor.no` rc=133，
@@ -1205,14 +1205,14 @@ global；synthesizeMain 又把它 inline 成 main 局部 → 函数侧读到空 
       （`components-catalog.md` 兜底清单归零）。
 - [x] 阶段 53：命令式面包屑（breadcrumb）—
       `src/components.no` 的新 `bc-*` 段：扁平只增条目池 `BC-ITEM`（`[]str`）+
-      每句柄 `BC-SBASE` / `BC-N` / `BC-SEP`（随 `cmp-alloc` 长，`BC-SEP` 默认
+      每句柄 `BC-SBASE` / `BC-N` / `BC-SEP`（随 `no-alloc` 长，`BC-SEP` 默认
       `' / '`）；`bc-count` / `bc-item` / `bc-add-item` / `bc-clear` / `bc-sep` /
       `bc-set-sep` / `bc-last` / `bc-join`，写操作先查 `F-DISABLED` +
-      `src/cmp-scene.no` 的 `cs-measure` 分支（宽 = `2*CS-PAD + Σ条目宽 +
+      `src/no-scene.no` 的 `cs-measure` 分支（宽 = `2*CS-PAD + Σ条目宽 +
       (n-1)*分隔符宽`，下限 `CS-MIN-LEAF-W`；高 = `CS-BTN-H`）/
       `cs-paint-breadcrumb`（祖先 `MUTED` / 当前页 `FG` / 分隔符 `TRACK`）/
       `cs-paint-leaf` 路由（见 §5.48）。
-      验收：`tests/cmp-breadcrumb.no` 60 项断言全绿、`tests/main-breadcrumb.no`
+      验收：`tests/no-breadcrumb.no` 60 项断言全绿、`tests/main-breadcrumb.no`
       窗口 demo 900 帧 `bye frames=900 keys=0 clicks=0 path=home / docs / noui
       w=53600` + `breadcrumb render OK` + `scene OK`（见 §5.48）。
       回归（2026-11-22 实测）：非 main 61 个文件 → 60 通过 / 1 失败
@@ -1224,12 +1224,12 @@ global；synthesizeMain 又把它 inline 成 main 局部 → 函数侧读到空 
       `TestS1RawCondFixturesAreExercised`。`dist/` 已清回仅四个 shim 产物。
 - [x] 阶段 58：命令式折叠面板（collapsible）—
       `src/components.no` 的新 `cl-*` 段：扁平只增正文行池 `CL-LINE`（`[]str`）
-      + 每句柄 `CL-SBASE` / `CL-N`（随 `cmp-alloc` 长），标题走 `CMP-TEXT`，
+      + 每句柄 `CL-SBASE` / `CL-N`（随 `no-alloc` 长），标题走 `NO-TEXT`，
       展开态复用既有 `F-OPEN` 位（与声明式 `dv-on-open` 一致）；
       `cl-title` / `cl-set-title` / `cl-open` / `cl-set-open` / `cl-expand` /
       `cl-collapse` / `cl-toggle` / `cl-count` / `cl-body-line` /
       `cl-add-body` / `cl-set-body-line` / `cl-clear`，写操作先查
-      `F-DISABLED` + `src/cmp-scene.no` 的 `cs-measure` 分支（宽 =
+      `F-DISABLED` + `src/no-scene.no` 的 `cs-measure` 分支（宽 =
       `2*CS-PAD + max(展开符 800 + 间隙 800 + 标题, 最长正文行)`，下限
       `CS-MIN-LEAF-W`；高 = `2*CS-PAD + 头高 4000`，展开再加
       `N*CS-LINE-H`）/ `cs-paint-collapsible`（FIELD 底 + 头部「展开符 `v` /
@@ -1239,7 +1239,7 @@ global；synthesizeMain 又把它 inline 成 main 局部 → 函数侧读到空 
       只标「open, title」，正文是数据不是视觉子节点，同 `C-PAGINATION` /
       `C-TAB` / `C-DESCRIPTION-LIST` / `C-ACCORDION` / `C-CAROUSEL` 一路）
       （见 §5.53）。
-      验收：`tests/cmp-collapsible.no` 65 项断言全绿、
+      验收：`tests/no-collapsible.no` 65 项断言全绿、
       `tests/main-collapsible.no` 窗口 demo 900 帧
       `bye frames=900 keys=0 clicks=0 lines=2 open=0 w=53600 h=6400` +
       `collapsible render OK` + `scene OK`（见 §5.53）。
@@ -1269,8 +1269,8 @@ global；synthesizeMain 又把它 inline 成 main 局部 → 函数侧读到空 
       编辑器/命令面板让位）。`tests/dva-focus-tab.no` 9 项全绿。详见 §5.72。
 - [x] 阶段 78：图片 / 精灵——`src/shim/img_png.c` 最小 PNG 解码（zlib，RGBA8），
       `shim.c` surface 注册表 + `noui_img_load/size/draw_image`；Nolang 侧
-      `C-SPRITE`（components.no）+ `CS-IMG` 指令（cmp-scene.no）+
-      `app-draw-scene` 拉伸绘制。`tests/cmp-sprite.no` 8 项全绿。详见 §5.72。
+      `C-SPRITE`（components.no）+ `CS-IMG` 指令（no-scene.no）+
+      `app-draw-scene` 拉伸绘制。`tests/no-sprite.no` 8 项全绿。详见 §5.72。
 - [x] 阶段 79：GPU 后端接入主循环——`link-libs` 增 `noui-gpu-shim`，
       `app-use-gpu/app-gpu-mode/app-gpu-active` + `_noui-gpu-*` FFI；
       `app-init/-frame/-delay/-shutdown` 分流（GPU 只画矩形，文本/图片/裁剪跳过）；
@@ -1287,7 +1287,7 @@ global；synthesizeMain 又把它 inline 成 main 局部 → 函数侧读到空 
       DPI 查询；Scene `CS-ROUND/SHADOW/IMGR` + 圆角/阴影/旋转图片 C 实现；
       `app-event-decode()` 纯解码；字体候选 fallback + DPI 字号；
       `dva-default-submit()` Enter=激活焦点按钮；新增 `NEXT.md`、删除
-      `gen-test.sh`。测试 app-event-decode / cmp-scene-prims /
+      `gen-test.sh`。测试 app-event-decode / no-scene-prims /
       dva-default-submit 全绿，全量 139/139。详见 §5.74。
 - [x] 阶段 82：GPU 纹理管线——`gpu_shim.c` 纯色/纹理两条 MSL 管线；PNG 与文字
       统一纹理注册表（id 从 1 起），文字蒙版转 ABGR8888（SDL RGBA8888 内存序
@@ -1302,21 +1302,21 @@ global；synthesizeMain 又把它 inline 成 main 局部 → 函数侧读到空 
       FIFO（`noui_event_push`）让 dummy 下也能端到端验证；修手指坐标按
       所属窗口换算、绘制包装把颜色 / flip 过 pxi 的 bug。
       `tests/dva-touch.no` 11 项全绿。详见 §5.76。
-- [x] 阶段 84：拖放落点反馈——`F-DROP` 放置区 flag（`cmp-drop-zone` /
-      `cmp-is-drop`），主循环 DROP_BEGIN/POS/COMPLETE 会话与落点跟踪，
+- [x] 阶段 84：拖放落点反馈——`F-DROP` 放置区 flag（`no-drop-zone` /
+      `no-is-drop`），主循环 DROP_BEGIN/POS/COMPLETE 会话与落点跟踪，
       放下走 `dv-app-click(DV-A-DROP)` 复用出口；`dva-drop-active/target/
       hits/drops()` 给视图高亮与测试用。`tests/dva-drop.no` 13 项全绿。
       详见 §5.77。
 - [x] 阶段 75：窗口描边容器（window-border）— **组件目录收官**。
       `src/components.no` 新增 `wb-*` 段：每句柄两个池 `WB-RAD`（四角统一
       圆角半径 px*100，0 = 直角）/ `WB-W`（边框厚度 px*100，0 = 不画框），
-      **都随 `cmp-alloc` 长并 `.push(0)`**；公开 `wb-radius` /
+      **都随 `no-alloc` 长并 `.push(0)`**；公开 `wb-radius` /
       `wb-set-radius`（负数归 0）/ `wb-width` / `wb-set-width`（负数归 0）/
       `wb-reset`（写操作先查 `F-DISABLED`）。渲染层三处、**不新增节点种类**：
       `cs-measure` 空盒分支（`CS-MIN-LEAF-W × CS-BTN-H`）、通用容器臂空盒
       条件加 `|| kind == C-WINDOW-BORDER` + 面板底固定 `CS-TH-FIELD`、四边
       `WB-W` 厚组件色描边（角部各让出 `WB-RAD`，半径夹在 w/h 一半以内）。
-      测试 `tests/cmp-window-border.no`（49 项断言：默认 / 两组读写 /
+      测试 `tests/no-window-border.no`（49 项断言：默认 / 两组读写 /
       多句柄隔离 / disabled / reset / 测算 / 渲染几何配色 / 空盒 root2）
       全绿；窗口 demo `tests/main-window-border.no` 实测
       `bye frames=900 keys=0 clicks=0 bx=1200 by=1200 bw=53600 bh=4800`
@@ -1325,13 +1325,13 @@ global；synthesizeMain 又把它 inline 成 main 局部 → 函数侧读到空 
       rc=133，既有），main 47/47，logic `ALL TESTS PASSED`，
       `no vet noui/src/` 11 error 全在未触碰文件，本轮两个新测试 0 error。
       至此组件目录里「只有构造函数」的 kind 清零。本轮记的坑：单测别照抄
-      全目录断言（`cmp-count()==56`）；收尾顺序改状态（`text-count()` 是 5
+      全目录断言（`no-count()==56`）；收尾顺序改状态（`text-count()` 是 5
       不是 4）；辅助函数名必须用点号 / 连字符版。详见 §5.70。
 - [x] 阶段 74：扫光占位（shimmer）—
       `src/components.no` 新增 `shm-*` 段：每句柄三个池 `SHM-DUR`（周期 ms，
       0 = 默认 1200）/ `SHM-BAND`（高光带宽百分比，夹 0..100，0 = 默认 30）/
-      `SHM-COL`（高光色，−1 = 回落主题 `CS-TH-MUTED`），**都随 `cmp-alloc`
-      长并 `.push(0/0/-1)`**；相位沿用既有槽位 `CMP-VALUE[h]`（0..100，
+      `SHM-COL`（高光色，−1 = 回落主题 `CS-TH-MUTED`），**都随 `no-alloc`
+      长并 `.push(0/0/-1)`**；相位沿用既有槽位 `NO-VALUE[h]`（0..100，
       0 = 不扫）。公开 `shm-duration` / `shm-set-duration`（负数归 0）/
       `shm-band` / `shm-set-band` / `shm-color` / `shm-set-color` /
       `shm-phase` / `shm-set-phase` / `shm-advance(h, dt)`（步进
@@ -1339,7 +1339,7 @@ global；synthesizeMain 又把它 inline 成 main 局部 → 函数侧读到空 
       `F-DISABLED`）/ `shm-reset`。渲染层 `cs-paint-leaf` 的 `C-SHIMMER`
       分支改为 TRACK 底 + 相位 > 0 时一条高亮带（`band = w*bpct/100`、
       `span = w - band`、`off = ph*span/100`，相位 100 恰好贴右缘），
-      **不新增节点种类**。测试 `tests/cmp-shimmer.no`（51 项断言：默认 /
+      **不新增节点种类**。测试 `tests/no-shimmer.no`（51 项断言：默认 /
       三组读写 / advance 算术 / 多句柄隔离 / disabled / reset / 渲染几何配色）
       全绿；窗口 demo `tests/main-shimmer.no` 实测
       `bye frames=900 keys=0 clicks=0 bx=1200 by=1200 bw=53600 bh=2400`
@@ -1352,13 +1352,13 @@ global；synthesizeMain 又把它 inline 成 main 局部 → 函数侧读到空 
       详见 §5.69。
 - [x] 阶段 73：基础样式容器（styled）—
       `src/components.no` 新增 `sty-*` 段：每句柄三个池 `STY-BG`（底色，
-      -1 = 继承组件自身 `CMP-COLOR[h]`）/ `STY-BC`（边框色，-1 = 不画）/
-      `STY-BW`（边框厚度，0 = 不画；负数夹到 0），**都随 `cmp-alloc` 长并
+      -1 = 继承组件自身 `NO-COLOR[h]`）/ `STY-BC`（边框色，-1 = 不画）/
+      `STY-BW`（边框厚度，0 = 不画；负数夹到 0），**都随 `no-alloc` 长并
       `.push(-1/-1/0)`**。公开三个 getter + `sty-set-bg` / `sty-set-border`
       / `sty-set-border-w` / `sty-reset`（写操作先查 `F-DISABLED`）。
       渲染层 `cs-paint` **不加新节点种类**：通用容器臂按 `STY-BG` 换面板色、
       空盒条件加 `|| kind == C-STYLED`，装饰位补四条 `STY-BW` 厚 `STY-BC`
-      边框。测试 `tests/cmp-styled.no`（51 项断言：默认 / 三组读写 /
+      边框。测试 `tests/no-styled.no`（51 项断言：默认 / 三组读写 /
       多句柄隔离 / disabled / reset / 渲染几何配色 / 只给一项不画框 / 空盒）
       全绿；窗口 demo `tests/main-styled.no` 实测
       `bye frames=900 keys=0 clicks=0 bw=53600 bh=4800` + `styled render OK`
@@ -1373,14 +1373,14 @@ global；synthesizeMain 又把它 inline 成 main 局部 → 函数侧读到空 
       `src/components.no` 新增 `szg-*` 段：每句柄六个池
       `SZG-W` / `SZG-H`（目标，0 = 跟随内容）/ `SZG-MINW` / `SZG-MINH`
       （下限，0 = 无）/ `SZG-MAXW` / `SZG-MAXH`（上限，0 = 不限），**都随
-      `cmp-alloc` 长并 `.push(0)`**。公开 `szg-w/-h/-minw/-minh/-maxw/-maxh`
+      `no-alloc` 长并 `.push(0)`**。公开 `szg-w/-h/-minw/-minh/-maxw/-maxh`
       六个 getter + `szg-set-size` / `szg-set-min` / `szg-set-max` /
       `szg-reset`（写操作先查 `F-DISABLED`）+ 纯夹紧 `szg-clamp`（**先上限
       后下限，冲突时下限优先**）。渲染层 `cs-measure` 新增 C-SIZING 分支
       （排在通用容器分支**之前**；先算内容盒再套目标 / min / max，最后叶子
-      下限兜底）+ `cs-layout` 同语义夹紧并把 `cmp-sw/sh` 挪到最后覆盖 +
+      下限兜底）+ `cs-layout` 同语义夹紧并把 `no-sw/sh` 挪到最后覆盖 +
       `cs-paint` 把 `C-SIZING` 折进通用容器臂（空盒也画面板）并补四边
-      `CS-SEP-H` 厚 TRACK 细框。测试 `tests/cmp-sizing.no`（64 项断言：
+      `CS-SEP-H` 厚 TRACK 细框。测试 `tests/no-sizing.no`（64 项断言：
       默认 / 三组读写 / 多句柄隔离 / disabled / `szg-clamp` / reset /
       测算 / 渲染几何配色）全绿；窗口 demo `tests/main-sizing.no` 实测
       `bye frames=900 keys=0 clicks=0 w=12000 h=8000` + `sizing render OK`
@@ -1389,35 +1389,35 @@ global；synthesizeMain 又把它 inline 成 main 局部 → 函数侧读到空 
       logic `ALL TESTS PASSED`，`no vet noui/src/` 11 error 全在未触碰文件
       （dv-app 7 + pm-lo / pm-up / pushmod* 4），本轮两个新测试 0 error。
       本轮记的坑：`cs-measure` 新分支被通用容器分支抢先命中（特殊 kind 必须
-      排前面）；`cs-layout` 只覆盖目标不夹紧且 `cmp-sw/sh` 顺序与 measure
+      排前面）；`cs-layout` 只覆盖目标不夹紧且 `no-sw/sh` 顺序与 measure
       相反；顶层单开 C-SIZING 绘制分支会二次绘制。详见 §5.67。
 - [x] 阶段 71：命令式样式文本节点（text-node）—
       `src/components.no` 新增 `txn-*` 段：片段文案池 `TXN-RUN []str`
       （扁平只增）+ 平行颜色池 `TXN-COL []i64`（`-1` = 继承组件自身
-      `CMP-COLOR[h]`；关键字强调色常量 `INP-C-KW = 0x4A90E2FF`）+ 每句柄
+      `NO-COLOR[h]`；关键字强调色常量 `INP-C-KW = 0x4A90E2FF`）+ 每句柄
       基址 `TXN-SBASE []i64` / 段数 `TXN-N []i64`，**四个 per-handle 池都
-      随 `cmp-alloc` 长并 `.push(0)`**。公开 `txn-count` /
+      随 `no-alloc` 长并 `.push(0)`**。公开 `txn-count` /
       `txn-run-text`（越界空串）/ `txn-run-color`（越界 -1）/ `txn-add`
       （返回插入下标）/ `txn-set-run`（越界写不影响）/ `txn-clear`
       （写操作先查 `F-DISABLED`）。渲染层 `cs-measure` 新增分支（宽 =
       `Σ cs-text-w(片段) + 2*CS-PAD`，无片段退回标题宽，下限 6400；高 =
-      `CS-LINE-H`）+ `cs-paint-text-node`（无片段时一条 `cmp-text(h)` 走
+      `CS-LINE-H`）+ `cs-paint-text-node`（无片段时一条 `no-text(h)` 走
       `cs-emit-text-align`，与补全前完全一致；有片段按对齐求起点后逐段发
       文本指令，片段色 -1 回落组件色）+ `cs-paint-leaf` 路由一行。
-      测试 `tests/cmp-text-node.no`（60 项断言：默认 / 片段池读写 / 多句柄
+      测试 `tests/no-text-node.no`（60 项断言：默认 / 片段池读写 / 多句柄
       隔离 / disabled / 测算 / 渲染几何配色）全绿；窗口 demo
       `tests/main-text-node.no` 实测
       `bye frames=900 keys=0 clicks=0 runs=2 w=53600 h=2400` +
       `text-node render OK` + `scene OK`。回归：`tests/*.no` 122 个，
       非 main 78 通过 / 1 失败（dva-editor rc=133，既有），main 43/43，
       logic `ALL TESTS PASSED`，`no vet noui/src/` 仍是既有 11 error
-      （全在 pm-lo / pm-up / pushmod*）。本轮记的坑：`cmp-set-align` 的
+      （全在 pm-lo / pm-up / pushmod*）。本轮记的坑：`no-set-align` 的
       对齐常量是 1/2/3 不是 0/1/2（0 = 未指定，由 `cs-align-of` 兜底）；
       `cs-measure` 返回 clamp 后的值；调试打印不能插值函数调用。详见 §5.66。
 - [x] 阶段 70：命令式抽屉面板（sheet）—
       `src/components.no` 新增 `sht-*` 段：每句柄两个池 `SHT-OPEN []i64`
       （展开位）/ `SHT-SIDE []i64`（停靠边 0=左 1=右 2=上 3=下），**都随
-      `cmp-alloc` 长并 `.push(0)`**；标题仍走 `CMP-TEXT[h]`，另加看
+      `no-alloc` 长并 `.push(0)`**；标题仍走 `NO-TEXT[h]`，另加看
       `F-DISABLED` 的 `sht-title` / `sht-set-title`。公开
       `sht-pad=1200` / `sht-gap=800` / `sht-bar-w=1200` / `sht-min-w=2400`
       / `sht-body-h=8000` + `sht-open` / `sht-set-open` / `sht-show` /
@@ -1427,11 +1427,11 @@ global；synthesizeMain 又把它 inline 成 main 局部 → 函数侧读到空 
       `2*sht-pad + CS-LINE-H`，展开再加 `sht-body-h`，下限 `CS-BTN-H`）+
       `cs-paint-sheet`（FIELD 底 + 四条边各一种 ACCENT 抓杆 + 标题 FG /
       收起 MUTED，停靠左侧时给抓杆让位）+ `cs-paint-leaf` 路由一行。
-      测试 `tests/cmp-sheet.no`（66 项断言：默认 / 标题读写 / 展开位 /
+      测试 `tests/no-sheet.no`（66 项断言：默认 / 标题读写 / 展开位 /
       停靠边夹紧 / 多句柄隔离 / disabled / 测算 / 渲染几何配色）全绿；
       窗口 demo `tests/main-sheet.no` 实测
       `bye frames=900 keys=0 clicks=0 open=1 w=53600 h=12800` +
-      `sheet render OK` + `scene OK`。本轮记的坑：全局 `cmp-set-text`
+      `sheet render OK` + `scene OK`。本轮记的坑：全局 `no-set-text`
       不看 `F-DISABLED`（组件必须自己包一层 setter）；空串也发文本指令；
       `app-hover` 纵坐标也是 `fx(...)`。详见 §5.65。
 - [x] 阶段 69：命令式侧栏（sidebar）—
@@ -1440,7 +1440,7 @@ global；synthesizeMain 又把它 inline 成 main 局部 → 函数侧读到空 
       条目走扁平只增池 `SDB-ITEM []str` 配一条平行的「所属组」
       `SDB-ITOG []i64` + 每句柄 `SDB-ISBASE []i64` / `SDB-IN []i64`
       （往任意组追加条目都不用搬移数组）；折叠位每句柄
-      `SDB-COLL []i64`（**五个 per-handle 池都必须在 `cmp-alloc` 里
+      `SDB-COLL []i64`（**五个 per-handle 池都必须在 `no-alloc` 里
       `.push(0)`**）；公开 `sdb-pad=1200` / `sdb-gap=800` /
       `sdb-indent=1600` / `sdb-line-h=2400` / `sdb-group-count` /
       `sdb-group` / `sdb-add-group`（返回插入下标）/ `sdb-set-group` /
@@ -1454,7 +1454,7 @@ global；synthesizeMain 又把它 inline 成 main 局部 → 函数侧读到空 
       该组条目数*sdb-line-h) + (N-1)*sdb-gap`，下限 `CS-BTN-H`）+
       `cs-paint-sidebar`（FIELD 底 + 组头 MUTED + 展开时属于该组的条目
       FG，缩进 `sdb-indent`，组间留 `sdb-gap`）+ `cs-paint-leaf` 路由
-      一行。测试 `tests/cmp-sidebar.no`（94 项断言：默认 / 组池 / 条目池
+      一行。测试 `tests/no-sidebar.no`（94 项断言：默认 / 组池 / 条目池
       与所属组 / 折叠位 / 清空 / 多句柄隔离 / disabled / 测算 / 渲染配色
       几何）全绿；窗口 demo `tests/main-sidebar.no` 实测
       `bye frames=900 keys=0 clicks=0 groups=2 w=53600 h=17600` +
@@ -1465,7 +1465,7 @@ global；synthesizeMain 又把它 inline 成 main 局部 → 函数侧读到空 
 - [x] 阶段 68：命令式工具栏（toolbar）—
       `src/components.no` 新增 `tlb-*` 段：条目走扁平只增池
       `TLB-ITEM []str` + 每句柄 `TLB-SBASE []i64` / `TLB-N []i64` /
-      `TLB-CUR []i64`（**三个 per-handle 池都必须在 `cmp-alloc` 里 `.push`**，
+      `TLB-CUR []i64`（**三个 per-handle 池都必须在 `no-alloc` 里 `.push`**，
       `TLB-CUR` 推 `-1`）；公开 `tlb-pad=1200` / `tlb-gap=800` /
       `tlb-chip-pad=800` / `tlb-bar-h=4000` / `tlb-count` / `tlb-item` /
       `tlb-add`（返回插入下标，首次有条目时自动高亮第 0 项）/
@@ -1477,17 +1477,17 @@ global；synthesizeMain 又把它 inline 成 main 局部 → 函数侧读到空 
       `2*tlb-pad + tlb-bar-h`，下限 `CS-BTN-H`）+ `cs-paint-toolbar`
       （FIELD 底 + 一条横排 chip：未选中 TRACK、当前项 ACCENT，文案 FG
       垂直居中）+ `cs-paint-leaf` 路由一行。测试
-      `tests/cmp-toolbar.no`（74 项断言：默认 / 条目池读写 / 自动高亮 /
+      `tests/no-toolbar.no`（74 项断言：默认 / 条目池读写 / 自动高亮 /
       选中夹紧与回绕 / 多句柄隔离 / disabled / 测算 / 渲染配色几何）全绿；
       窗口 demo `tests/main-toolbar.no` 实测
       `bye frames=900 keys=0 clicks=0 count=3 w=53600 h=6400` +
       `toolbar render OK` + `scene OK`。本轮记的坑：chip 盒宽随文案变，
       收尾断言别沿用上一状态的常量宽度。详见 §5.63。
 - [x] 阶段 67：命令式标题栏（title-bar）—
-      `src/components.no` 新增 `tb-*` 段：标题**复用 `CMP-TEXT[h]`**
-      （`tb-title` / `tb-set-title` 走 `cmp-text` / `cmp-set-text`），按钮走
+      `src/components.no` 新增 `tb-*` 段：标题**复用 `NO-TEXT[h]`**
+      （`tb-title` / `tb-set-title` 走 `no-text` / `no-set-text`），按钮走
       扁平只增池 `TTB-BTN []str` + 每句柄 `TTB-SBASE []i64` / `TTB-N []i64`
-      （**两个 per-handle 池都必须在 `cmp-alloc` 里 `.push(0)`**，见 §5.55）；
+      （**两个 per-handle 池都必须在 `no-alloc` 里 `.push(0)`**，见 §5.55）；
       公开 `tb-pad=1200` / `tb-gap=800` / `tb-btn-pad=800` /
       `tb-head-h=4000` / `tb-count` / `tb-button` / `tb-add`（返回插入下标）/
       `tb-set-button` / `tb-clear`（写操作先查 `F-DISABLED`），渲染层从
@@ -1496,7 +1496,7 @@ global；synthesizeMain 又把它 inline 成 main 局部 → 函数侧读到空 
       下限 6400；高 = `2*tb-pad + tb-head-h`，下限 `CS-BTN-H`）+
       `cs-paint-title-bar`（FIELD 底 + 左标题 FG + **右端一排** TRACK 按钮盒
       + FG 文案，文字垂直居中）+ `cs-paint-leaf` 路由一行。
-      测试 `tests/cmp-title-bar.no`（69 项断言：默认 / 标题读写 / 按钮池读写 /
+      测试 `tests/no-title-bar.no`（69 项断言：默认 / 标题读写 / 按钮池读写 /
       多句柄隔离 / disabled / 测算 / 渲染右对齐几何）全绿；窗口 demo
       `tests/main-title-bar.no` 实测
       `bye frames=900 keys=0 clicks=0 count=2 w=53600 h=6400` +
@@ -1507,8 +1507,8 @@ global；synthesizeMain 又把它 inline 成 main 局部 → 函数侧读到空 
       `src/components.no` 新增 `SL-ITEM []str`（扁平只增）+ 每句柄
       `SL-SBASE` / `SL-N`，过滤结果另开扁平池 `SL-MATCH []i64`（存条目
       下标）+ 每句柄 `SL-MBASE` / `SL-MN`，高亮 `SL-CUR`（**六个 per-handle
-      池都必须在 `cmp-alloc` 里 `.push(0)`，`SL-CUR` 推 -1**，见 §5.55）；
-      查询串复用 `CMP-TEXT[h]`，公开 `sl-pad` / `sl-gap` / `sl-min-w` /
+      池都必须在 `no-alloc` 里 `.push(0)`，`SL-CUR` 推 -1**，见 §5.55）；
+      查询串复用 `NO-TEXT[h]`，公开 `sl-pad` / `sl-gap` / `sl-min-w` /
       `sl-count` / `sl-item` / `sl-add` / `sl-set-item` / `sl-clear` /
       `sl-query` / `sl-set-query` / `sl-refresh` / `sl-match-count` /
       `sl-match` / `sl-highlight` / `sl-selected` / `sl-select` /
@@ -1516,7 +1516,7 @@ global；synthesizeMain 又把它 inline 成 main 局部 → 函数侧读到空 
       从 `cs-is-container` 白名单拿掉 + `cs-measure` 分支 + 
       `cs-paint-searchable-list`（FIELD 底 + 查询行 FG + TRACK 分隔线 +
       标签行 FG，高亮行铺 TRACK 整行底）+ `cs-paint-leaf` 路由一行。
-      测试 `tests/cmp-searchable-list.no`（84 项断言：默认 / 条目池读写 /
+      测试 `tests/no-searchable-list.no`（84 项断言：默认 / 条目池读写 /
       查询与过滤 / 高亮与选择 / 多句柄隔离 / disabled / 测算 / 渲染几何）
       全绿；窗口 demo `tests/main-searchable-list.no` 实测
       `bye frames=900 keys=0 clicks=0 items=0 match=0 w=53600 h=16900` +
@@ -1527,7 +1527,7 @@ global；synthesizeMain 又把它 inline 成 main 局部 → 函数侧读到空 
       `src/components.no` 新增三个严格同步增长的池
       `QA-PROMPT []str` / `QA-ANS []str` / `QA-REQ []i64`（扁平只增，每次
       `qa-add` 三池各 push 一条，所以基址只记一个）+ 每句柄
-      `QA-SBASE []i64` / `QA-N []i64`（**必须在 `cmp-alloc` 里 `.push(0)`**，
+      `QA-SBASE []i64` / `QA-N []i64`（**必须在 `no-alloc` 里 `.push(0)`**，
       见 §5.55），公开 `qa-pad` / `qa-gap` / `qa-min-w` / `qa-count` /
       `qa-prompt` / `qa-answer` / `qa-required` / `qa-answered` /
       `qa-progress` / `qa-complete` + `qa-add` / `qa-set-prompt` /
@@ -1537,7 +1537,7 @@ global；synthesizeMain 又把它 inline 成 main 局部 → 函数侧读到空 
       高 = `2*CS-PAD + N*2*CS-LINE_H + (N-1)*qa-gap()`，下限 `CS-BTN_H`）+
       `cs-paint-questionnaire`（FIELD 底 + 必答 TRACK 小方块标记 + 题干 FG
       一行、答案 ACCENT 一行，题间留 `qa-gap()`）+ `cs-paint-leaf` 路由
-      一行。测试 `tests/cmp-questionnaire.no`（63 项断言：默认 / 题池读写 /
+      一行。测试 `tests/no-questionnaire.no`（63 项断言：默认 / 题池读写 /
       必答与进度 / 多句柄隔离 / disabled / 测算 / 渲染几何）全绿；窗口 demo
       `tests/main-questionnaire.no`（`a` 追加题 / `t` 改第 0 题题干 /
       `w` 写清第 0 题答案 / `m` 切换必答 / `c` 清空 / `r` 重建 /
@@ -1552,10 +1552,10 @@ global；synthesizeMain 又把它 inline 成 main 局部 → 函数侧读到空 
 - [x] 阶段 64：命令式锚定弹层（popover）—
       上一阶段之后组件目录「只有构造函数、没有任何专属 API」的 kind 剩 12 个，
       第 42 行 `C-POPOVER` 写着「open, anchor, content」，但命令式侧只有一个
-      `cmp-popover()`，而且它还在 `cs-is-container` 白名单里（没有子节点时走
+      `no-popover()`，而且它还在 `cs-is-container` 白名单里（没有子节点时走
       通用兜底画成 0×0 FIELD）。正文行是**数据**不是视觉子节点，补 `pv-*` 段
       （正文行池 `PV-LINE []str` 扁平只增 + 每句柄 `PV-SBASE` / `PV-N`，随
-      `cmp-alloc` 长；开合走 `CMP-VALUE`、锚定边 0..3 走 `CMP-VALUE2`；
+      `no-alloc` 长；开合走 `NO-VALUE`、锚定边 0..3 走 `NO-VALUE2`；
       `pv-open` / `pv-set-open` / `pv-side` / `pv-set-side` / `pv-title` /
       `pv-set-title` / `pv-count` / `pv-line` / `pv-add` / `pv-set-line` /
       `pv-clear`，写操作先查 `F-DISABLED`），渲染层从 `cs-is-container`
@@ -1565,7 +1565,7 @@ global；synthesizeMain 又把它 inline 成 main 局部 → 函数侧读到空 
       N*CS-LINE_H`，下限 `CS-BTN_H`）+ `cs-paint-popover`（FIELD 底 + 按
       `side` 贴边的 800×800 ACCENT 箭头方块 + 标题 FG + 条件 TRACK 分隔线 +
       N 行正文 MUTED，关闭时一笔画不出）+ `cs-paint-leaf` 路由一行。测试
-      `tests/cmp-popover.no`（62 项断言：默认 / 开合与锚定边 / 标题与行池 /
+      `tests/no-popover.no`（62 项断言：默认 / 开合与锚定边 / 标题与行池 /
       多句柄隔离 / disabled / 测算 / 渲染几何）全绿；窗口 demo
       `tests/main-popover.no`（`o` 开合 / `s` 轮换锚定边 / `a` 追加行 /
       `t` 改标题 / `l` 改首行 / `c` 清空 / `r` 重建 / `d` 切换 disabled，
@@ -1577,28 +1577,28 @@ global；synthesizeMain 又把它 inline 成 main 局部 → 函数侧读到空 
   （`tests/dva-editor.no` rc=133，既有）；main 36/36；`tests/logic` ALL TESTS
   PASSED；`no vet src/` 11 错全在未触碰文件（`src/pm-lo.no` /
   `src/pm-up.no` / `src/pushmod*.no`），`src/components.no` +
-  `src/cmp-scene.no` 0 错（6 条既有 overflow warning），两个新测试 0 错；
+  `src/no-scene.no` 0 错（6 条既有 overflow warning），两个新测试 0 错；
   `make test` 仅既有 `TestS1RawCondFixturesAreExercised` 与 `src/mir` 的
   3 个自包含内联用例（`TestBorrowedEnumPayloadAliasIsCloned` /
   `TestNoReleaseWithoutARetain` / `TestLowerHIRControlFlow`）。`dist/` 已清回
   仅四个 shim 产物。
-- 本轮记一个**读取可选值的坑**：`pv-open` 一开始用「先 `k = CMP-VALUE[h]`、
+- 本轮记一个**读取可选值的坑**：`pv-open` 一开始用「先 `k = NO-VALUE[h]`、
   再 `v = k: { ok -> it … }`」的两步解包，写进去的值读不回来（set 后
   `ct-get` 已是 1 而 `pv-open` 恒 0）；改用仓库既有的单表达式内联匹配
-  `x = CMP-VALUE[h]: { ok -> it`（空行）`-> 0 }` 后恢复。详见 §5.59。
+  `x = NO-VALUE[h]: { ok -> it`（空行）`-> 0 }` 后恢复。详见 §5.59。
 - [x] 阶段 63：命令式状态条（status-bar）—
       `src/components.no` 新增分段池 `SB-SEG []str`（扁平只增）+ 每句柄
-      `SB-SBASE []i64` / `SB-N []i64`（**必须在 `cmp-alloc` 里 `.push(0)`**，
+      `SB-SBASE []i64` / `SB-N []i64`（**必须在 `no-alloc` 里 `.push(0)`**，
       见 §5.55），公开 `sb-pad` / `sb-div-w` / `sb-count` / `sb-seg` /
       `sb-add` / `sb-set-seg` / `sb-clear`（写操作先查 `F-DISABLED`）；
-      `src/cmp-scene.no` 把它从 `cs-is-container` 白名单里拿掉（分段是数据
+      `src/no-scene.no` 把它从 `cs-is-container` 白名单里拿掉（分段是数据
       不是视觉子节点，同 `C-HISTORY` / `C-INSPECTOR` /
       `C-MESSAGE-SCROLLER` 一路），`cs-measure` 新增分支（宽 = `2*CS-PAD +
       Σ cs-text-w(sb-seg) + (N-1)*sb-div-w()`，下限 `CS-MIN-LEAF-W`；
       **高固定 `CS-BTN-H`**）+ `cs-paint-status-bar`（FIELD 底 + 段 FG 文案
       + 段间 TRACK 竖分隔条，文字在细条内垂直居中）+ `cs-paint-leaf`
       一行路由。
-      验收：`tests/cmp-status-bar.no` 48 项断言全绿、
+      验收：`tests/no-status-bar.no` 48 项断言全绿、
       `tests/main-status-bar.no` 窗口 demo 900 帧
       （`bye frames=900 keys=0 clicks=0 segments=0 w=53600 h=4000` +
       `status-bar render OK` + `scene OK`）（见 §5.58）。
@@ -1606,7 +1606,7 @@ global；synthesizeMain 又把它 inline 成 main 局部 → 函数侧读到空 
       （`tests/dva-editor.no` rc=133，既有）；main 35/35（含新增
       `tests/main-status-bar.no`）；`tests/logic` ALL TESTS PASSED；
       `no vet src/` 11 错全在未触碰文件（`src/pm-lo.no` / `src/pm-up.no` /
-      `src/pushmod*.no`），`src/components.no` + `src/cmp-scene.no` 0 错
+      `src/pushmod*.no`），`src/components.no` + `src/no-scene.no` 0 错
       （6 条既有 overflow warning），两个新测试 0 错；`make test` 的失败
       全部来自工作区里既有的、与本阶段无关的改动——`src/mir` 3 个
       （`TestBorrowedEnumPayloadAliasIsCloned` /
@@ -1617,11 +1617,11 @@ global；synthesizeMain 又把它 inline 成 main 局部 → 函数侧读到空 
 - [x] 阶段 62：命令式消息流（message-scroller）—
       `src/components.no` 的新 `ms-*` 段：消息池 `MS-MSG []str` /
       `MS-AUTH []str`（扁平只增）+ 每句柄 `MS-SBASE []i64` / `MS-N []i64`
-      （随 `cmp-alloc` 长），「输入中」走 `CMP-VALUE`（0 / 1，负数归 0）；
+      （随 `no-alloc` 长），「输入中」走 `NO-VALUE`（0 / 1，负数归 0）；
       `ms-pad` / `ms-gap` / `ms-count` / `ms-text` / `ms-author` / `ms-add` /
       `ms-set-text` / `ms-set-author` / `ms-clear`（连输入中一起清）/
       `ms-typing` / `ms-set-typing`，写操作先查 `F-DISABLED` +
-      `src/cmp-scene.no` 把它从 `cs-is-container` 白名单里拿掉（消息是数据
+      `src/no-scene.no` 把它从 `cs-is-container` 白名单里拿掉（消息是数据
       不是视觉子节点，同 `C-PAGINATION` / `C-SELECT` / `C-TAB` /
       `C-DESCRIPTION-LIST` / `C-ACCORDION` / `C-CAROUSEL` / `C-HISTORY` /
       `C-INSPECTOR` 一路）+ `cs-measure` 分支（宽 = `2*CS-PAD +
@@ -1630,7 +1630,7 @@ global；synthesizeMain 又把它 inline 成 main 局部 → 函数侧读到空 
       `CS-BTN-H`）+ `cs-paint-message-scroller`（FIELD 底 + 作者 MUTED +
       正文 FG + 条间 TRACK 分隔线，输入中时末尾再补一条分隔线 +
       「typing...」ACCENT）+ `cs-paint-leaf` 一行路由（见 §5.57）。
-      验收：`tests/cmp-message-scroller.no` 63 项断言全绿、
+      验收：`tests/no-message-scroller.no` 63 项断言全绿、
       `tests/main-message-scroller.no` 窗口 demo 900 帧
       `bye frames=900 keys=0 clicks=0 messages=0 typing=0 w=53600 h=12100` +
       `message-scroller render OK` + `scene OK`（见 §5.57）。
@@ -1638,16 +1638,16 @@ global；synthesizeMain 又把它 inline 成 main 局部 → 函数侧读到空 
       （`tests/dva-editor.no` rc=133，既有）；main 34/34（含新增
       `tests/main-message-scroller.no`）；`tests/logic` ALL TESTS PASSED；
       `no vet src/` 11 错全在未触碰文件（`src/pm-lo.no` / `src/pm-up.no` /
-      `src/pushmod*.no`），`src/components.no` + `src/cmp-scene.no` 0 错
+      `src/pushmod*.no`），`src/components.no` + `src/no-scene.no` 0 错
       （6 条既有 overflow warning），两个新测试 0 错；`make test` 仅既有
       `TestS1RawCondFixturesAreExercised`。`dist/` 已清回仅四个 shim 产物。
 - [x] 阶段 61：命令式对象检查器（inspector）—
-      `src/components.no` 的新 `in-*` 段：目标名走 `CMP-TEXT`，字段池
+      `src/components.no` 的新 `in-*` 段：目标名走 `NO-TEXT`，字段池
       `IN-LAB []str` / `IN-VAL []str`（扁平只增）+ 每句柄 `IN-SBASE []i64` /
-      `IN-N []i64`（随 `cmp-alloc` 长）；`in-pad` / `in-marker-w` / `in-gap`
+      `IN-N []i64`（随 `no-alloc` 长）；`in-pad` / `in-marker-w` / `in-gap`
       / `in-target` / `in-set-target` / `in-count` / `in-label` / `in-value` /
       `in-add` / `in-set-label` / `in-set-value` / `in-clear`，写操作先查
-      `F-DISABLED` + `src/cmp-scene.no` 把它从 `cs-is-container` 白名单里
+      `F-DISABLED` + `src/no-scene.no` 把它从 `cs-is-container` 白名单里
       拿掉（字段是数据不是视觉子节点，同 `C-PAGINATION` / `C-TAB` /
       `C-DESCRIPTION-LIST` / `C-ACCORDION` / `C-CAROUSEL` / `C-HISTORY`
       一路）+ `cs-measure` 分支（宽 = `2*CS-PAD + 标记条 800 + 间隙 800 +
@@ -1656,7 +1656,7 @@ global；synthesizeMain 又把它 inline 成 main 局部 → 函数侧读到空 
       + `cs-paint-inspector`（FIELD 底 + 目标行 ACCENT 标记条 + FG 目标名，
       字段行 MUTED 标签 + FG 值，行间 TRACK 分隔线）+ `cs-paint-leaf`
       一行路由（见 §5.56）。
-      验收：`tests/cmp-inspector.no` 67 项断言全绿、
+      验收：`tests/no-inspector.no` 67 项断言全绿、
       `tests/main-inspector.no` 窗口 demo 900 帧
       `bye frames=900 keys=0 clicks=0 target=abcdefghij fields=0 w=53600
       h=12200` + `inspector render OK` + `scene OK`（见 §5.56）。
@@ -1664,17 +1664,17 @@ global；synthesizeMain 又把它 inline 成 main 局部 → 函数侧读到空 
       （`tests/dva-editor.no` rc=133，既有）；main 33/33（含新增
       `tests/main-inspector.no`）；`tests/logic` ALL TESTS PASSED；
       `no vet src/` 11 错全在未触碰文件（`src/pm-lo.no` / `src/pm-up.no` /
-      `src/pushmod*.no`），`src/components.no` + `src/cmp-scene.no` 0 错
+      `src/pushmod*.no`），`src/components.no` + `src/no-scene.no` 0 错
       （6 条既有 overflow warning），两个新测试 0 错；`make test` 仅既有
       `TestS1RawCondFixturesAreExercised`。`dist/` 已清回仅四个 shim 产物。
 - [x] 阶段 60：命令式历史条目（history）—
       `src/components.no` 的新 `hst-*` 段：扁平只增条目池 `HST-ENTRY`（`[]str`）
-      + 每句柄基址 `HST-SBASE` / 条数 `HST-N`（随 `cmp-alloc` 长），当前下标走
-      `CMP-VALUE`（`hst-index` 越界回落 0）；`hst-count` / `hst-entry` /
+      + 每句柄基址 `HST-SBASE` / 条数 `HST-N`（随 `no-alloc` 长），当前下标走
+      `NO-VALUE`（`hst-index` 越界回落 0）；`hst-count` / `hst-entry` /
       `hst-add`（返回新下标，disabled 时 -1）/ `hst-set-entry` / `hst-index` /
       `hst-set-index` / `hst-jump` / `hst-back` / `hst-forward` / `hst-clear`，
       写操作先查 `F-DISABLED`，`hst-back` / `hst-forward` 夹紧在 `[0, n-1]`
-      不环绕（历史不是循环的）+ `src/cmp-scene.no` 把它从 `cs-is-container`
+      不环绕（历史不是循环的）+ `src/no-scene.no` 把它从 `cs-is-container`
       白名单里拿掉（条目是数据不是视觉子节点，同 `C-PAGINATION` / `C-TAB` /
       `C-DESCRIPTION-LIST` / `C-ACCORDION` / `C-CAROUSEL` 一路）+ `cs-measure`
       分支（宽 = `2*CS-PAD + 标记条 800 + 间隙 800 + 最长条目文案`，下限
@@ -1682,7 +1682,7 @@ global；synthesizeMain 又把它 inline 成 main 局部 → 函数侧读到空 
       + `cs-paint-history`（FIELD 底 + 当前行 ACCENT 标记条 + FG 文本，其余行
       TRACK 标记条 + MUTED 文本，行间 TRACK 分隔线）+ `cs-paint-leaf` 一行
       路由（见 §5.55）。
-      验收：`tests/cmp-history.no` 72 项断言全绿、
+      验收：`tests/no-history.no` 72 项断言全绿、
       `tests/main-history.no` 窗口 demo 900 帧
       `bye frames=900 keys=0 clicks=0 entries=3 index=2 w=53600 h=9800` +
       `history render OK` + `scene OK`（见 §5.55）。
@@ -1690,22 +1690,22 @@ global；synthesizeMain 又把它 inline 成 main 局部 → 函数侧读到空 
       （`tests/dva-editor.no` rc=133，既有）；main 32/32（含新增
       `tests/main-history.no`）；`tests/logic` ALL TESTS PASSED；
       `no vet src/` 11 错全在未触碰文件（`src/pm-lo.no` / `src/pm-up.no` /
-      `src/pushmod*.no`），`src/components.no` + `src/cmp-scene.no` 0 错
+      `src/pushmod*.no`），`src/components.no` + `src/no-scene.no` 0 错
       （6 条既有 overflow warning），两个新测试 0 错；`make test` 仅既有
       `TestS1RawCondFixturesAreExercised`。`dist/` 已清回仅四个 shim 产物。
 - [x] 阶段 59：命令式标题容器（group-box）—
       `src/components.no` 的新 `gb-*` 段：`gb-title` / `gb-set-title`（写先查
       `F-DISABLED`）+ `gb-title-h()`（标题行高 4000，与 `CS-BTN-H` 同高），
-      标题走既有 `CMP-TEXT`，**不新增数据池**（子节点是视觉节点，
+      标题走既有 `NO-TEXT`，**不新增数据池**（子节点是视觉节点，
       `cs-is-container` 白名单**保留**——这是加法，与阶段 58 的减法相反）
-      + `src/cmp-scene.no` 先抽 `cs-measure-flow` / `cs-layout-flow` /
+      + `src/no-scene.no` 先抽 `cs-measure-flow` / `cs-layout-flow` /
       `cs-layout-overlay` 三个辅助函数（通用容器分支改为调用，避免 120 行
       重复），再补 `cs-measure` group-box 分支（宽 = `2*CS-PAD + max(标题宽,
       内容区宽)`，下限 `CS-MIN-LEAF-W`；高 = `2*CS-PAD + 标题行 4000`，有
       子节点再加 `间隙 800 + 内容区高`，下限 `CS-BTN-H`）/ `cs-layout`
       把「内容区」当矩形重排一次（后跑的赢）/ `cs-paint` 容器守卫放开到
       「没子节点也画面板」并叠标题（FG）+ TRACK 分隔线（见 §5.54）。
-      验收：`tests/cmp-group-box.no` 38 项断言全绿、
+      验收：`tests/no-group-box.no` 38 项断言全绿、
       `tests/main-group-box.no` 窗口 demo 900 帧
       `bye frames=900 keys=0 clicks=0 kids=3 w=53600 h=16000` +
       `group-box render OK` + `scene OK`（见 §5.54）。
@@ -1715,17 +1715,17 @@ global；synthesizeMain 又把它 inline 成 main 局部 → 函数侧读到空 
       退出，`_noui-quit()` 既有行为——只有这两个 demo 用它；已 `git stash`
       回退两文件复现，确认与阶段 59 无关）；`tests/logic` ALL TESTS
       PASSED；`no vet src/` 11 错全在未触碰文件，
-      `src/components.no` + `src/cmp-scene.no` 0 错（6 条既有
+      `src/components.no` + `src/no-scene.no` 0 错（6 条既有
       overflow-ineffective warning），两个新测试 0 错；
       `make test` 仅既有 `TestS1RawCondFixturesAreExercised`。`dist/` 已清回
       仅四个 shim 产物。
 - [x] 阶段 57：命令式走马灯（carousel）—
       `src/components.no` 的新 `cr-*` 段：扁平只增幻灯片池 `CR-SLIDE`（`[]str`）
-      + 每句柄 `CR-SBASE` / `CR-N`（随 `cmp-alloc` 长），当前张走 `CMP-VALUE`
+      + 每句柄 `CR-SBASE` / `CR-N`（随 `no-alloc` 长），当前张走 `NO-VALUE`
       （`cr-current` 越界回落 0）；`cr-count` / `cr-slide` / `cr-add`（返回新
       下标，disabled 时 -1）/ `cr-set-slide` / `cr-current` / `cr-set-current` /
       `cr-select` / `cr-next` / `cr-prev` / `cr-clear`，写操作先查
-      `F-DISABLED` + `src/cmp-scene.no` 的 `cs-measure` 分支（宽 =
+      `F-DISABLED` + `src/no-scene.no` 的 `cs-measure` 分支（宽 =
       `2*CS-PAD + 2*箭头 800 + 2*间隙 800 + 最长幻灯片文案`，下限
       `CS-MIN-LEAF-W`；高 = `2*CS-PAD + CS-BTN-H + CS-SEP-H + CS-LINE-H` =
       8900）/ `cs-paint-carousel`（FIELD 底 + 上带「`<` 当前幻灯片 `>`」，箭头
@@ -1733,7 +1733,7 @@ global；synthesizeMain 又把它 inline 成 main 局部 → 函数侧读到空 
       `cs-paint-leaf` 路由；本阶段同时把 `C-CAROUSEL` 从 `cs-is-container`
       白名单里拿掉（幻灯片是数据不是视觉子节点，同 `C-PAGINATION` / `C-TAB` /
       `C-DESCRIPTION-LIST` / `C-ACCORDION` 一路）（见 §5.52）。
-      验收：`tests/cmp-carousel.no` 70 项断言全绿、
+      验收：`tests/no-carousel.no` 70 项断言全绿、
       `tests/main-carousel.no` 窗口 demo 900 帧
       `bye frames=900 keys=0 clicks=0 slides=3 current=2 w=53600 h=8900` +
       `carousel render OK` + `scene OK`（见 §5.52）。
@@ -1747,12 +1747,12 @@ global；synthesizeMain 又把它 inline 成 main 局部 → 函数侧读到空 
 - [x] 阶段 56：命令式手风琴（accordion）—
       `src/components.no` 的新 `ac-*` 段：扁平只增组池 `AC-TITLE` / `AC-BODY`
       （`[]str`）+ `AC-EXP` / `AC-BBASE` / `AC-BN`（`[]i64`，与 `AC-TITLE`
-      同下标 / 同组号）+ 每句柄 `AC-SBASE` / `AC-N`（随 `cmp-alloc` 长）；
+      同下标 / 同组号）+ 每句柄 `AC-SBASE` / `AC-N`（随 `no-alloc` 长）；
       `ac-count` / `ac-title` / `ac-body-count` / `ac-body-line` /
       `ac-expanded` / `ac-open-count` / `ac-add` / `ac-add-open` /
       `ac-add-body` / `ac-set-title` / `ac-set-expanded` / `ac-expand` /
       `ac-collapse` / `ac-toggle` / `ac-clear`，写操作先查 `F-DISABLED` +
-      `src/cmp-scene.no` 的 `cs-measure` 分支（宽 = `2*CS-PAD + 800 + 800 +
+      `src/no-scene.no` 的 `cs-measure` 分支（宽 = `2*CS-PAD + 800 + 800 +
       标题列`，标题列取最长「组标题 / 展开组正文行」、下限 `CS-MIN-LEAF-W`；
       高 = `2*CS-PAD + Σ组头 4000 + 展开组正文行*CS-LINE-H + 组间分隔线
       CS-SEP-H`，下限 `CS-BTN-H`）/ `cs-paint-accordion`（FIELD 底 + 展开符
@@ -1760,7 +1760,7 @@ global；synthesizeMain 又把它 inline 成 main 局部 → 函数侧读到空 
       `cs-paint-leaf` 路由；本阶段同时把 `C-ACCORDION` 从 `cs-is-container`
       白名单里拿掉（组是数据不是视觉子节点，同 `C-PAGINATION` / `C-TAB` /
       `C-DESCRIPTION-LIST` 一路）（见 §5.51）。
-      验收：`tests/cmp-accordion.no` 74 项断言全绿、
+      验收：`tests/no-accordion.no` 74 项断言全绿、
       `tests/main-accordion.no` 窗口 demo 900 帧
       `bye frames=900 keys=0 clicks=0 sections=3 open=1 w=53600 h=17000` +
       `accordion render OK` + `scene OK`（见 §5.51）。
@@ -1773,17 +1773,17 @@ global；synthesizeMain 又把它 inline 成 main 局部 → 函数侧读到空 
       仅四个 shim 产物。
 - [x] 阶段 55：命令式描述列表（description-list）—
       `src/components.no` 的新 `dl-*` 段：扁平只增行池 `DL-LAB` / `DL-VAL`
-      （`[]str`，同下标）+ 每句柄 `DL-SBASE` / `DL-N`（随 `cmp-alloc` 长）；
+      （`[]str`，同下标）+ 每句柄 `DL-SBASE` / `DL-N`（随 `no-alloc` 长）；
       `dl-count` / `dl-label` / `dl-value` / `dl-add` / `dl-set-label` /
       `dl-set-value` / `dl-clear`，写操作先查 `F-DISABLED` +
-      `src/cmp-scene.no` 的 `cs-measure` 分支（宽 = `2*CS-PAD + 12000 + 800 +
+      `src/no-scene.no` 的 `cs-measure` 分支（宽 = `2*CS-PAD + 12000 + 800 +
       值列`，值列取最长值、下限 `CS-MIN-LEAF-W`；高 = `2*CS-PAD +
       N*CS-LINE-H + (N-1)*CS-SEP-H`，下限 `CS-BTN-H`）/
       `cs-paint-description-list`（FIELD 底 + 左标签 MUTED / 右值 FG 右对齐 +
       行间 TRACK 分隔线）/ `cs-paint-leaf` 路由；本阶段同时把
       `C-DESCRIPTION-LIST` 从 `cs-is-container` 白名单里拿掉（行是数据不是
       视觉子节点，同 `C-PAGINATION` 一路）（见 §5.50）。
-      验收：`tests/cmp-description-list.no` 64 项断言全绿、
+      验收：`tests/no-description-list.no` 64 项断言全绿、
       `tests/main-description-list.no` 窗口 demo 900 帧
       `bye frames=900 keys=0 clicks=0 rows=3 w=53600 h=9800` +
       `description-list render OK` + `scene OK`（见 §5.50）。
@@ -1797,14 +1797,14 @@ global；synthesizeMain 又把它 inline 成 main 局部 → 函数侧读到空 
 - [x] 阶段 54：命令式骨架屏（skeleton）—
       `src/components.no` 的新 `sk-*` 段：`sk-lines` / `sk-set-lines`（夹 0..8）/
       `sk-gap` / `sk-set-gap`（下限 800）/ `sk-phase` / `sk-set-phase`（夹
-      0..100），写操作先查 `F-DISABLED` + `src/cmp-scene.no` 的 `cs-measure`
+      0..100），写操作先查 `F-DISABLED` + `src/no-scene.no` 的 `cs-measure`
       `C-SKELETON` 分支（宽 `2*CS-PAD + 12000`，高
       `2*CS-PAD + N*CS-LINE-H + (N-1)*gap`，下限 `CS-BTN-H`）/
       `cs-paint-skeleton`（TRACK 底 + N 条 MUTED 占位条 + 相位扫光 FG 带，
       带宽 = 轨道宽 / 3，位置 = 轨道左缘 + 相位 * (轨道宽 − 带宽) / 100）/
       `cs-paint-leaf` 路由（见 §5.49）。槽位沿用 `VALUE` / `VALUE2` / `VALUE3`，
       **不新增节点种类**。
-      验收：`tests/cmp-skeleton.no` 43 项断言全绿、`tests/main-skeleton.no`
+      验收：`tests/no-skeleton.no` 43 项断言全绿、`tests/main-skeleton.no`
       窗口 demo 900 帧 `bye frames=900 keys=0 clicks=0 lines=4 gap=800 phase=50
       w=53600 h=14400` + `skeleton render OK` + `scene OK`（见 §5.49）。
       回归（2026-11-22 实测）：非 main 62 个文件 → 61 通过 / 1 失败
@@ -1825,14 +1825,14 @@ global；synthesizeMain 又把它 inline 成 main 局部 → 函数侧读到空 
       `pl-count` / `pl-set-count`（夹 0..16）/ `pl-scale` / `pl-set-scale`
       （≥1）/ `pl-x` / `pl-y` / `pl-set-x` / `pl-set-y`（夹 ±scale）/
       `pl-min-x` / `pl-max-x` / `pl-min-y` / `pl-max-y`；写先查 `F-DISABLED`
-      并 ensure 补格。`src/cmp-scene.no` 的新 `cs-paint-chart` /
+      并 ensure 补格。`src/no-scene.no` 的新 `cs-paint-chart` /
       `cs-paint-plot` + `cs-measure` 兜底分支的 `C-CHART` / `C-PLOT` +
       `cs-paint-leaf` 两行路由。**不新增节点种类**。
-      `tests/cmp-chart.no` 89 项断言全绿、`tests/main-chart.no` 窗口 demo
+      `tests/no-chart.no` 89 项断言全绿、`tests/main-chart.no` 窗口 demo
       900 帧 `series=3 points=6 max=100 peak=99 plot-n=5 scale=100`
       + `chart render OK`（见 §5.45）。
       回归：非 main 57/58（唯一失败 `tests/dva-editor` rc=133，用改动前的
-      `src/components.no` + `src/cmp-scene.no` 复跑同样 rc=133，属既有失败）、
+      `src/components.no` + `src/no-scene.no` 复跑同样 rc=133，属既有失败）、
       main 22/22、`tests/logic` ALL TESTS PASSED、`no vet` 在 `src/` 与
       `tests/` 上 0 错（全仓仅剩 16 条既有 lint，都在未改动的 `main.no` /
       `src/dv-app.no` / `src/pm-*.no` / `src/pushmod*.no` / `tests/interaction.no`
@@ -1845,9 +1845,9 @@ global；synthesizeMain 又把它 inline 成 main 局部 → 函数侧读到空 
       `df-row-new-no` + 统计 `df-hunks` / `df-hunk-start` / `df-count-add` /
       `df-count-del` / `df-max-len` / `df-summary`；内部 `df-split` 切行、
       `df-lcs` 动态规划、`df-backtrack` 回溯，结果缓存在 `DF-CACHE-*`。
-      `src/cmp-scene.no` 的新 `cs-paint-diff` + `cs-measure` 兜底分支的
+      `src/no-scene.no` 的新 `cs-paint-diff` + `cs-measure` 兜底分支的
       `C-DIFF` + `cs-paint-leaf` 一行路由。**不新增节点种类**。
-      `tests/cmp-diff.no` 67 项断言全绿、`tests/main-diff.no` 窗口 demo
+      `tests/no-diff.no` 67 项断言全绿、`tests/main-diff.no` 窗口 demo
       900 帧 `rows=4 hunks=1 +1 -1` + `diff render OK`（见 §5.44）。
       回归：见下方阶段 49 汇总。
 - [x] 阶段 47：命令式输入族（color-picker / date-picker）—
@@ -1856,11 +1856,11 @@ global；synthesizeMain 又把它 inline 成 main 局部 → 函数侧读到空 
       `cp-set-hue`（固定 S=191/255、V=235/255 正算 RGB）+ `cp-hue-of`（RGB 反算
       hue）+ `cp-hex` + `dp-year` / `dp-month` / `dp-day` + 四个 `dp-set-*` +
       `dp-set-date`（写月 / 年按当月天数重夹日）+ `dp-leap` / `dp-days` /
-      `dp-next-month` + `dp-label`；`src/cmp-scene.no` 的新
+      `dp-next-month` + `dp-label`；`src/no-scene.no` 的新
       `cs-paint-color-picker` / `cs-paint-date-picker` + `cs-measure` 兜底分支的
       `C-COLOR-PICKER` / `C-DATE-PICKER` + `cs-paint-leaf` 两行路由。槽位沿用
       `COLOR` / `VALUE` / `VALUE2` / `VALUE3`，**不新增节点种类**。
-      `tests/cmp-picker.no` 50 项断言全绿、`tests/main-picker.no` 窗口 demo
+      `tests/no-picker.no` 50 项断言全绿、`tests/main-picker.no` 窗口 demo
       900 帧 `hex=#3BD9EB hue=213 date=2026-11-21` + `picker render OK`
       （见 §5.42）。回归：见下方阶段 47 汇总。
 - [x] 阶段 46：命令式元数据族（attachment / clipboard / index-path）—
@@ -1868,24 +1868,24 @@ global；synthesizeMain 又把它 inline 成 main 局部 → 函数侧读到空 
       `att-set-size`（负数夹 0）/ `att-size-text`（1024 进位）+ `clip-content` /
       `clip-set-content` / `clip-len` + 扁平段池 `IP-SEG` / `IP-SBASE` / `IP-SN`
       与 `ip-count` / `ip-seg` / `ip-add-seg` / `ip-clear` / `ip-sep`；
-      `src/cmp-scene.no` 的新 `cs-paint-attachment` / `cs-paint-clipboard` /
+      `src/no-scene.no` 的新 `cs-paint-attachment` / `cs-paint-clipboard` /
       `cs-paint-index-path` + `cs-leaf-size` 一条 `C-CLIPBOARD` intrinsic +
       `cs-measure` 兜底分支的 `C-ATTACHMENT` / `C-INDEX-PATH` +
       `cs-paint-leaf` 三行路由。槽位沿用 `TEXT` / `VALUE` + 扁平段池，
       **不新增节点种类**。
-      `tests/cmp-meta.no` 46 项断言全绿、`tests/main-meta.no` 窗口 demo
+      `tests/no-meta.no` 46 项断言全绿、`tests/main-meta.no` 窗口 demo
       900 帧 `att-size=2048 clip-len=20 ip-segs=3` + `meta render OK`
       （见 §5.41）。回归：见下方阶段 46 汇总。
 - [x] 阶段 45：命令式会话族（bubble / speech）—
       `src/components.no` 的新段：`bb-pad` / `bb-tail`（两个几何常量）+
-      `bubble-pos` / `bubble-set-pos`（`CMP-VALUE` 存 position，夹紧 `0..1`）+
-      `speech-lang` / `speech-set-lang`（`CMP-TEXT2` 存语言标签）；
-      `src/cmp-scene.no` 的新 `cs-bubble-tail-x` / `cs-paint-bubble` /
+      `bubble-pos` / `bubble-set-pos`（`NO-VALUE` 存 position，夹紧 `0..1`）+
+      `speech-lang` / `speech-set-lang`（`NO-TEXT2` 存语言标签）；
+      `src/no-scene.no` 的新 `cs-bubble-tail-x` / `cs-paint-bubble` /
       `cs-paint-speech` + `cs-leaf-size` 一条 `C-BUBBLE` intrinsic（宽 = 文本宽 +
       左右内边距）+ `cs-measure` 兜底分支的 `C-SPEECH`（宽取文本 / 标签更宽者，
       高在标签非空时多一条分隔线 + 一行）+ `cs-paint-leaf` 两行路由。槽位沿用
       `VALUE` / `TEXT` / `TEXT2`，**不新增节点种类**。
-      `tests/cmp-bubble.no` 28 项断言全绿、`tests/main-bubble.no` 窗口 demo
+      `tests/no-bubble.no` 28 项断言全绿、`tests/main-bubble.no` 窗口 demo
       900 帧 `b1-pos=0 b2-pos=1 sp-lang=zh-CN sp2-lang=` + `bubble render OK`
       （见 §5.40）。回归：见下方阶段 45 汇总。
 - [x] 阶段 44：命令式提示族（message / alert / notification）—
@@ -1894,44 +1894,44 @@ global；synthesizeMain 又把它 inline 成 main 局部 → 函数侧读到空 
       `msg-set-level`；alert 的 `alert-closable` / `-set-closable` /
       `alert-close-w` / `alert-close-x` / `alert-hit`；notification 的
       `ntf-timeout` / `ntf-remain` / `ntf-set-timeout` / `ntf-set-remain` /
-      `ntf-ratio`；`src/cmp-scene.no` 的新 `cs-level-warn` / `cs-level-color` /
+      `ntf-ratio`；`src/no-scene.no` 的新 `cs-level-warn` / `cs-level-color` /
       `cs-level-glyph` / `cs-paint-message` / `cs-paint-alert` /
       `cs-paint-notification` + `cs-measure` 两条 intrinsic 分支（message /
       notification；`C-ALERT` 因关闭钮宽度必须在最小宽夹紧之前，整个改在
       `cs-measure` 的兜底分支里算）+ `cs-paint-leaf` 三行路由。槽位沿用
       `VALUE` / `VALUE2` / `VALUE3`，**不新增节点种类**。
-      `tests/cmp-alert.no` 62 项断言全绿、`tests/main-alert.no` 窗口 demo
+      `tests/no-alert.no` 62 项断言全绿、`tests/main-alert.no` 窗口 demo
       900 帧 `msg-level=0 alert-level=3 closable=1 ntf-level=2 ntf-ratio=10000`
       + `alert render OK`（见 §5.39）。回归：`tests/*.no` 排除 `main-*` 共 52 项
       PASS=51 FAIL=1（唯一红项仍是 `tests/dva-editor.no` 的既有工具链漂移）；
       16 个 `tests/main-*.no` 窗口 demo 全部 `rc=0`，`main-dv` 输出与阶段38–43
       基线逐字节相同（`ops=125`）；`no vet` `components.no` 0/6/139、
-      `cmp-scene.no` 0/0（hint 162）；`tests/logic` ALL TESTS PASSED；
+      `no-scene.no` 0/0（hint 162）；`tests/logic` ALL TESTS PASSED；
       `make test` 仍只有 `parser/dump` 的 `TestS1RawCondFixturesAreExercised`
       一个既有红项。
 - [x] 阶段 43：命令式值域型展示控件（rating / pagination / empty）+ slider 下限修复 —
       `src/components.no` 的新段：`slider-min` / `slider-max`（对称读取器）、
       `rating-max` / `-value` / `-set` / `-cell` / `-hit`、`pagination-total` /
       `-page` / `-clamp` / `-set` / `-prev` / `-next` / `-btn-w` / `-label` /
-      `-hit`；`src/cmp-scene.no` 的新 `cs-paint-rating` / `cs-paint-pagination` /
+      `-hit`；`src/no-scene.no` 的新 `cs-paint-rating` / `cs-paint-pagination` /
       `cs-paint-empty` + `cs-measure` 三条 intrinsic 分支 + `cs-paint-leaf` 的
       `C-SLIDER` 改读 `slider-min` / `slider-max` 并路由三个新 kind；
       `cs-is-container` 拿掉 `C-PAGINATION`（页码按钮是数据不是视觉子节点）。
       槽位沿用 `VALUE` / `VALUE2` / `VALUE3`，**不新增节点种类**。
-      **顺带修一条真 bug**：`cmp-slider(min,max)` 没写下限真源 `CMP-VALUE3`，
+      **顺带修一条真 bug**：`no-slider(min,max)` 没写下限真源 `NO-VALUE3`，
       `min != 0` 时 `slider-value-at` / `slider-set` / `cs-paint-leaf` 的左端点
       返回 0（既有测试全拿 `min == 0` 构造，故一直未暴露）。
-      `tests/cmp-rating.no` 54 项断言全绿、`tests/main-rating.no` 窗口 demo
+      `tests/no-rating.no` 54 项断言全绿、`tests/main-rating.no` 窗口 demo
       900 帧 `slider=40 rating=3/5 page=1/12 label=1/12` + `rating render OK`
       （见 §5.38）。回归：`tests/*.no` 排除 `main-*` 共 51 项 PASS=50 FAIL=1
       （唯一红项仍是 `tests/dva-editor.no` 的既有工具链漂移）；15 个
       `tests/main-*.no` 窗口 demo 全部 `rc=0`，`main-dv` 输出与阶段38–42 基线
-      逐字节相同（`ops=125`）；`no vet` `components.no` 0/6/139、`cmp-scene.no`
+      逐字节相同（`ops=125`）；`no vet` `components.no` 0/6/139、`no-scene.no`
       0/0（hint 162，行号 68–192）；`tests/logic` ALL TESTS PASSED；
       `make test` 仍只有 `parser/dump` 的 `TestS1RawCondFixturesAreExercised`
       一个既有红项。
-- [x] 阶段 8：组件渲染层 — `src/cmp-scene.no`（`cs-layout` / `cs-measure` / `cs-paint` / `cs-hit`
-      + Scene 指令池）；`tests/cmp-scene.no` 40 项断言全绿；`tests/main-app.no` 组件树 → 场景 → SDL 窗口跑通。
+- [x] 阶段 8：组件渲染层 — `src/no-scene.no`（`cs-layout` / `cs-measure` / `cs-paint` / `cs-hit`
+      + Scene 指令池）；`tests/no-scene.no` 40 项断言全绿；`tests/main-app.no` 组件树 → 场景 → SDL 窗口跑通。
 - [x] 阶段 9：应用装配层 — `src/app.no`（`app-init` / `app-frame` / `app-draw-scene` / `app-poll` /
       `app-hover` / `app-should-quit`）；`tests/app-assemble.no` 29 项断言全绿；
       `tests/main-form.no` 窗口端到端表单（输入 / 下拉 / 滑杆 / 勾选 / 弹窗）跑通。
@@ -1939,9 +1939,9 @@ global；synthesizeMain 又把它 inline 成 main 局部 → 函数侧读到空 
       + `dv-act`/`dv-dispatch` 动作数据 + `dv-apply` 状态归约器 + `dv-repeat` 重复原语
       + `dv-lay` 布局提示 / `dv-row` / `dv-fill` / `dv-size` / `dv-align` / `dv-live-deep`）
       叠加在阶段 8–9 命令式内核之上；构造器覆盖全部 83 kind（`dv-create` 全函数 +
-      `cmp-alloc` 兜底 + 整套命名构造器），flags 扩到 `DV-F-VIS/EN/CHK/SEL/ACT/OPEN`，
+      `no-alloc` 兜底 + 整套命名构造器），flags 扩到 `DV-F-VIS/EN/CHK/SEL/ACT/OPEN`，
       布局提示扩到 `L-H/L-GROW/L-AE/L-AC` + `gap`/`pad` 覆盖，
-      尺寸 / 对齐提示扩到 `CMP-SW/CMP-SH/CMP-ALIGN` + `dv-size`/`dv-align`；
+      尺寸 / 对齐提示扩到 `NO-SW/NO-SH/NO-ALIGN` + `dv-size`/`dv-align`；
       `tests/dv.no` 65 项断言全绿、`tests/dv-layout.no` 41 项断言全绿；
       `tests/main-dv.no` 窗口端到端（定宽两栏 + 居中标题，900 帧 `ops=40`）跑通。
 - [x] 阶段 11：声明式应用装配层 — `src/dv-app.no`（`dva-run(S, title, max-frames)` 一行接管
@@ -1949,9 +1949,9 @@ global；synthesizeMain 又把它 inline 成 main 局部 → 函数侧读到空 
       `dv-app-view`·`dv-app-reduce`·`dv-app-click` / 重建视图 / 调和 / 布局 / 上屏 /
       帧数上限收尾）叠加在阶段 10 之上；`tests/dva.no` 18 项断言全绿；
       `tests/main-dv.no` 主循环从 ~70 行降到三行，输出不变（`ops=40`）。
-- [x] 阶段 12：声明式样式的落点 — `src/cmp-scene.no` 的 `CS-TH` 九槽主题色板 +
+- [x] 阶段 12：声明式样式的落点 — `src/no-scene.no` 的 `CS-TH` 九槽主题色板 +
       `cs-theme`/`cs-theme-set`/`cs-theme-reset`（`cs-paint` 所有分支改读主题色，
-      默认值 = 旧常量，不写主题时渲染逐位不变）+ `src/components.no` 的 `CMP-VAR`
+      默认值 = 旧常量，不写主题时渲染逐位不变）+ `src/components.no` 的 `NO-VAR`
       变体池 + `src/dv.no` 的 `dv-variant` / `dv-var-*` / `dv-theme-set`；
       `dva-run` 启动时把 `CS-TH-BG` 接到窗口底色；`tests/dv-style.no` 29 项断言全绿；
       `tests/main-dv.no` 应用 9 槽主题 + 6 处变体，结构不变（仍 `ops=40`）。
@@ -1970,15 +1970,15 @@ global；synthesizeMain 又把它 inline 成 main 局部 → 函数侧读到空 
       `tests/main-dv.no` 三行各挂 `(DV-A-ITEM, 行号)`，点任意一行删掉它，结构不变（仍 `ops=40`）。
 - [x] 阶段 15：声明式模态弹层 — `src/components.no` 新 flag `F-OVERLAY`（512）；
       `src/dv.no` 新视图位 `DV-F-OVL`（64）+ `dv-overlay` / `dv-on-overlay`（经 `dv-apply-flags`
-      落到活节点）；`src/cmp-scene.no` 的 `cs-is-overlay` / `cs-child-flow` +
+      落到活节点）；`src/no-scene.no` 的 `cs-is-overlay` / `cs-child-flow` +
       测量 / 布局（父矩形内居中）/ 绘制（最后画）/ 命中（先命中，点不穿 -> `-2`）；
       `tests/dva-overlay.no` 17 项断言全绿（标记 / 测量 / 居中 / 命中阻隔 / 绘制顺序）；
       `tests/main-dv.no` 的 `dialog` 按钮写 `D-DIALOG=1`，视图里出现居中模态对话框
       （ok / cancel 写回 0），新增一个按钮后 `ops` 38 → 39。
-- [x] 阶段 16：声明式锚定浮层 — `src/components.no` 新活池 `CMP-ANCHOR`（锚点 key，-1 = 无）
-      + `cmp-anchor` / `cmp-set-anchor`；`src/dv.no` 新视图池 `DV-ANCHOR` + `dv-anchor-of` /
+- [x] 阶段 16：声明式锚定浮层 — `src/components.no` 新活池 `NO-ANCHOR`（锚点 key，-1 = 无）
+      + `no-anchor` / `no-set-anchor`；`src/dv.no` 新视图池 `DV-ANCHOR` + `dv-anchor-of` /
       `dv-overlay-anchor(node, anchor-key)`（= `dv-overlay` + 锚点 key，经 `dv-apply-props`
-      落到活节点）；`src/cmp-scene.no` 的 `cs-find-key`（线性扫 `CMP-KEY` 反查活句柄）+
+      落到活节点）；`src/no-scene.no` 的 `cs-find-key`（线性扫 `NO-KEY` 反查活句柄）+
       叠加层分支改「锚定优先」（锚点下方 -> 贴边翻上方 -> 两轴夹紧到父矩形；无锚点 /
       锚点找不到则保持居中）；`tests/dva-anchor.no` 18 项断言全绿（标记 / 调和 / 下方优先 /
       翻转夹紧 / 命中阻隔 / 绘制顺序）；`tests/main-dv.no` 的 `popover` 按钮写 `D-POP=1`，
@@ -1987,7 +1987,7 @@ global；synthesizeMain 又把它 inline 成 main 局部 → 函数侧读到空 
       `src/dv.no` 新视图位 `DV-F-PASS`（128）+ 新池 `DV-HOVER` + `dv-hover` / `dv-hover-of` /
       `dv-pass` / `dv-on-tip`（`dv-apply-flags` 覆盖式同步）；
       `src/dv-app.no` 的 `dva-sync-hover(S)` + `DVA-HIT` / `DVA-MOUSE` 命中缓存
-      （`cs-layout` 之后重算，建视图之前同步）；`src/cmp-scene.no` 的 `cs-hit` 分档
+      （`cs-layout` 之后重算，建视图之前同步）；`src/no-scene.no` 的 `cs-hit` 分档
       （模态竖 `-2` 屏障，非模态没接住就继续走流子节点）；
       `tests/dva-hover.no` 23 项断言全绿（标记 / 调和含降级清 `F-PASS` / 状态同步 /
       命中穿透 / 绘制顺序 / hover→tooltip 端到端）；`tests/main-dv.no` 里
@@ -2003,10 +2003,10 @@ global；synthesizeMain 又把它 inline 成 main 局部 → 函数侧读到空 
 - [x] 阶段 19：声明式标签页 — `src/dv.no` 新池 `DV-TAB-ACT` + `dv-tabs` /
       `dv-tab-active-of`（标题条 + n 个标题 + 内容容器，标题挂 `DV-A-SET`，
       选中态 `dv-on-sel`，越界 `active` 收敛到最后一页）；
-      `dv-sync` **末尾**按 `DV-TAB-ACT` 调 `tab-select` 回写 `CMP-VALUE`
+      `dv-sync` **末尾**按 `DV-TAB-ACT` 调 `tab-select` 回写 `NO-VALUE`
       （`cs-paint-tab` 画高亮读它；放末尾是因为属性同步跑在挂孩子之前）；
       `tests/dva-tabs.no` 27 项断言全绿（标记 / 调和含换页 `ops == 0` 与越界收敛 /
-      派发归约 / 布局 / 绘制 / `cs-hit`→`cmp-key`→`dispatch`→`apply`→重建端到端）；
+      派发归约 / 布局 / 绘制 / `cs-hit`→`no-key`→`dispatch`→`apply`→重建端到端）；
       `tests/main-dv.no` 右栏底部三页标签（`tab=` 回显，reset 回第 0 页），
       首帧 `ops` 40 → 47。
 - [x] 阶段 20：声明式多选列表 — `src/dv.no` 新全局 `DV-EMPTY-F` +
@@ -2015,7 +2015,7 @@ global；synthesizeMain 又把它 inline 成 main 局部 → 函数侧读到空 
       `dv-repeat-items` 签名不变、内部转调 f 版（既有调用零改动）；
       `tests/dva-sel.no` 28 项断言全绿（标记含旧签名回归与 n 收敛 / 推导 /
       调和含 `F-SELECTED`·`F-DISABLED`·禁用项不出动作 / 派发归约 /
-      `cs-hit`→`cmp-key`→`dispatch`→`apply`→用 `dv-sel-flags` 重建端到端，
+      `cs-hit`→`no-key`→`dispatch`→`apply`→用 `dv-sel-flags` 重建端到端，
       含绘制层 `CS-TH-OK` 计数随选中数变化）；
       `tests/main-dv.no` 右栏顶部三行多选（`sel=` 回显）+ `all` / `none` 幽灵按钮
       （`DV-A-CLICK` + `DEMO-CMD-ALL` / `DEMO-CMD-NONE`，命令分支一次写 3 个槽），
@@ -2028,7 +2028,7 @@ global；synthesizeMain 又把它 inline 成 main 局部 → 函数侧读到空 
       `C-SELECT` 分支表达「收起」，展开 / 收起零结构操作；
       `tests/dva-select.no` 32 项断言全绿（标记含未选 / 越界文案空 /
       调和含 `ops == 4` 与换选中·展开 `ops == 0` / 派发归约含写 2 槽与
-      `value2 < 0` 写 1 槽 / `cs-hit`→`cmp-key`→`dispatch`→`apply`→重建端到端，
+      `value2 < 0` 写 1 槽 / `cs-hit`→`no-key`→`dispatch`→`apply`→重建端到端，
       含 `CS-TH-ACCENT` 计数与「收起后同一坐标不再命中选项」）；
       `tests/main-dv.no` 左栏下拉换成这一行（事件侧两段 select 分支一并删除），
       右栏单选组文案改从 `DEMO-OPTS` 读，reset 多写 `D-SOPEN`，页头回显 `pick=`，
@@ -2050,10 +2050,10 @@ global；synthesizeMain 又把它 inline 成 main 局部 → 函数侧读到空 
 - [x] 阶段 23：声明式滚动 — `src/dv.no` 新原语 `dv-scroll(S, key, offslot, step,
       parent)`（`C-SCROLL`：`value = S[offslot]`、`value2 = step`、
       `DV-A-CHANGE` 载荷 = 偏移槽）+ `dv-apply-props` 的 `VALUE2` 同步补
-      `C-SCROLL` 分支；`src/components.no` 加 `CMP-SCROLL-MAX` 池 +
-      `cmp-scroll-max` / `cmp-set-scroll-max` + `cmp-parent-of`；
-      `src/cmp-scene.no` 加 `C-SCROLL` 的布局两遍（累加内容高 → 夹紧 `off`
-      写 `CMP-SCROLL-MAX` → 按 `off` 排版，**不写回状态**）、绘制推 `CS-CLIP`
+      `C-SCROLL` 分支；`src/components.no` 加 `NO-SCROLL-MAX` 池 +
+      `no-scroll-max` / `no-set-scroll-max` + `no-parent-of`；
+      `src/no-scene.no` 加 `C-SCROLL` 的布局两遍（累加内容高 → 夹紧 `off`
+      写 `NO-SCROLL-MAX` → 按 `off` 排版，**不写回状态**）、绘制推 `CS-CLIP`
       裁剪后画子树再恢复、命中包装（视口外不命中 / 视口内按全局坐标直接命中，
       阶段 24 修掉了多换算一次 `py + off`），
       通用布局分支显式加 `kind != C-SCROLL`（`->` 链不互斥），三条指令发射器
@@ -2068,7 +2068,7 @@ global；synthesizeMain 又把它 inline 成 main 局部 → 函数侧读到空 
       裁剪指令 / 视口命中换算 / 滚轮两端夹紧与父链查找）；
       `tests/main-dv.no` 右栏顶部加 10 行 · 视口 160px 的滚动列表
       （`dsc = dv-scroll(DEMO, 55, D-SCROLL, DEMO-SCROLL-STEP, rc)`，
-      内容约 336px、`cmp-scroll-max == 17600`），新增 `D-SCROLL` 槽 +
+      内容约 336px、`no-scroll-max == 17600`），新增 `D-SCROLL` 槽 +
       `DEMO-SCROLL*` 数据，页头回显 `scrl=`，reset 多写 `D-SCROLL`，
       `dv-app-click` 的 CHANGE 分支收紧为只认 `C-SLIDER`，
       首帧 `ops` 53 → 64，`bye … scrl=0`、`exit 0`。
@@ -2082,12 +2082,12 @@ global；synthesizeMain 又把它 inline 成 main 局部 → 函数侧读到空 
       窗口 `i0 = (off - pad - rowh)/行距 + 1` 夹到 `[0, n-1]`、
       `i1 = ceil((off - pad + viewh)/行距)` 夹到 `n`，声明内容高
       `n*rowh + (n-1)*CS-GAP + 2*CS-PAD`）；`src/components.no` 加
-      `CMP-SCROLL-CONTENT` / `CMP-SCROLL-START` 池与四个读写函数
-      （`cmp-alloc` 各 push 0）；`src/cmp-scene.no` 的 `C-SCROLL` 布局拆成
+      `NO-SCROLL-CONTENT` / `NO-SCROLL-START` 池与四个读写函数
+      （`no-alloc` 各 push 0）；`src/no-scene.no` 的 `C-SCROLL` 布局拆成
       实测 / 声明两遍（`decl > 0` 时内容高直接用声明值，第 j 个儿子排在
       `y + pad - off + (i0 + j) * 行距`），`cs-hit` 命中包装修正为「视口外
       不命中、视口内按全局坐标直接 `cs-hit-inner`」；
-      `tests/dva-virtual.no` 36 项断言全绿（标记 / 布局含 `cmp-scroll-max`、
+      `tests/dva-virtual.no` 36 项断言全绿（标记 / 布局含 `no-scroll-max`、
       只挂可见行、绝对行号定位、两端夹紧不写回 / 裁剪 / 命中 / 滚轮含窗口
       滑动复用 / 根下直接子与绝对行 key）；`tests/dva-scroll.no` 的命中断言点
       随修正从 `py = 2200` 改成 `py = 7000`；
@@ -2102,9 +2102,9 @@ global；synthesizeMain 又把它 inline 成 main 局部 → 函数侧读到空 
       `dv-filter-count`（查询来自动态字符串状态 `DV-BIND-T[qslot]`，两边
       `to-lower` 后 `str.index` —— 大小写不敏感，空查询命中全部）+
       `dv-filter-list`（`dv-list-view` 的过滤版，内容高
-      `命中数*rowh + (命中数-1)*CS-GAP + 2*CS-PAD`）；`src/cmp-scene.no` 的
+      `命中数*rowh + (命中数-1)*CS-GAP + 2*CS-PAD`）；`src/no-scene.no` 的
       `C-SCROLL` 布局分支去掉 `n > 0` 条件（命中 0 行时 `maxoff` 夹到 0，
-      否则 `cmp-scroll-max` 留旧值），第二遍排版改成
+      否则 `no-scroll-max` 留旧值），第二遍排版改成
       `(decl > 0) && (n > 0)`；`tests/dva-filter.no` 46 项断言全绿（标记 /
       过滤含大小写不敏感与无命中 / 布局含命中数驱动内容高 / 裁剪 / 命中 /
       滚轮含组件复用 / 映射含表长截断）；`tests/main-dv.no` 页头加搜索框、
@@ -2255,21 +2255,21 @@ global；synthesizeMain 又把它 inline 成 main 局部 → 函数侧读到空 
       + 清查询串 + `dv-pal-reset`」，显式命令分支在 `D-PAL-CMD` 被写时补 toast，
       首帧 `ops` 124 -> 125（多的 1 个是触发按钮）、`bye … pal=0`、`exit 0`
       （见 §5.26）。
-- [x] 阶段 33：命令式树 — `src/components.no` 补 `cmp-tree-*` 与 `ct-*` 工具
+- [x] 阶段 33：命令式树 — `src/components.no` 补 `no-tree-*` 与 `ct-*` 工具
       （`ct-get` / `ct-set` / `ct-add` / `ct-sub` / `ct-inc` / `ct-mul`）+ 模型池
       `TR-PAR` / `TR-FIRST` / `TR-NEXT` / `TR-OPEN` / `TR-ROW-NODE` / `TR-ARROW` /
-      `TR-TSTART` / `TR-TCOUNT`（随 `cmp-alloc` 逐槽 push，句柄即下标）+
-      `cmp-tree-add`（first-child / next-sibling 链 + 按树分段追加进 `TR-ALL`）+
-      `cmp-tree-flat`（**显式栈的迭代式先序**，把展开态作用到模型上，兄弟单向链表
-      先正序收进临时数组再倒着压栈）+ `cmp-tree-row-head` / `-row-body` /
+      `TR-TSTART` / `TR-TCOUNT`（随 `no-alloc` 逐槽 push，句柄即下标）+
+      `no-tree-add`（first-child / next-sibling 链 + 按树分段追加进 `TR-ALL`）+
+      `no-tree-flat`（**显式栈的迭代式先序**，把展开态作用到模型上，兄弟单向链表
+      先正序收进临时数组再倒着压栈）+ `no-tree-row-head` / `-row-body` /
       `-row`（一行 = `L-H` 的 `C-FORM` + 右对齐「缩进 + 箭头」`C-LABEL` + 文本
-      `C-LABEL`，选中态三处一起变）+ `cmp-tree-sync`（**两段式**重建：先挂全部
+      `C-LABEL`，选中态三处一起变）+ `no-tree-sync`（**两段式**重建：先挂全部
       行壳再逐行填内容 —— `CHILD-IDX` 是全局扁平数组，一个父的孩子必须连续挂载）+
-      `cmp-tree-selected` / `-select`（选中存 `CMP-VALUE[树]`，-1 = 没选中）+
-      `cmp-tree-row-of` / `-node-of` / `-arrow-of`（`cs-hit` 返回最深节点，沿
-      `CMP-PARENT` 上溯到行）+ `cmp-tree-open-all` / `-depth` / `-kids` /
-      `-has-kids` / `-toggle`；`cmp-tree()` 的 `value` 由 0 改成 -1；
-      `tests/cmp-tree.no` 36 项断言全绿（构造 / 模型 / 拍平 / 两段式重建 / 选中 /
+      `no-tree-selected` / `-select`（选中存 `NO-VALUE[树]`，-1 = 没选中）+
+      `no-tree-row-of` / `-node-of` / `-arrow-of`（`cs-hit` 返回最深节点，沿
+      `NO-PARENT` 上溯到行）+ `no-tree-open-all` / `-depth` / `-kids` /
+      `-has-kids` / `-toggle`；`no-tree()` 的 `value` 由 0 改成 -1；
+      `tests/no-tree.no` 36 项断言全绿（构造 / 模型 / 拍平 / 两段式重建 / 选中 /
       二次 sync / 命中上溯 / 两树隔离）；`tests/main-tree.no` 窗口 demo
       （19 节点全展开 45600 > 视口 39600 所以滚轮可用，点行选中 / 点箭头展开 /
       ↑↓ 移动 / ←→ 收起展开 / Enter 切换 / `e` `c` 全展开全收起 / `r` 重置），
@@ -2277,40 +2277,40 @@ global；synthesizeMain 又把它 inline 成 main 局部 → 函数侧读到空 
       验证 4 行 + 箭头槽的 `cs-hit` 全部上溯回行（`checks=5 bad=0`，见 §5.27）。
 - [x] 阶段 34：命令式代码编辑器 — `src/components.no` 补 `ed-lex-quote` /
       `ed-lex-line`（关键字 / 字符串 / 注释 / 数字 / 标识符 / 空白六类着色，
-      相邻同色合并）+ `cmp-editor()`（根就是 `C-SCROLL`，`value2` = 滚轮步长 3200，
+      相邻同色合并）+ `no-editor()`（根就是 `C-SCROLL`，`value2` = 滚轮步长 3200，
       `pad` / `gap` 写字面量 1200 / 800）+ 文本模型池 `ED-LINES` / `ED-KEEP` /
-      `ED-L` / `ED-C` / `ED-SEEN` / `ED-ROW` + `cmp-editor-clamp` / `-set-text` /
+      `ED-L` / `ED-C` / `ED-SEEN` / `ED-ROW` + `no-editor-clamp` / `-set-text` /
       `-text` / `-lines` / `-line` / `-set-line` / `-line-of` / `-col-of` /
       `-set-cur` / `-del-line` / `-ins-line` / `-insert` / `-backspace` /
-      `-enter` / `-move` / `-key` + `cmp-win-range`（与声明式 `dv-win-range`
-      同一套窗口公式，结果写进 `[]i64` 出参）+ `cmp-editor-follow`（光标没动
-      就不重排窗口，`ED-SEEN` 记上次跟随时的光标行）+ `cmp-editor-off` /
-      `-set-off` + `cmp-editor-row-head` / `-row-body` / `-row`（行 = `L-H` 的
+      `-enter` / `-move` / `-key` + `no-win-range`（与声明式 `dv-win-range`
+      同一套窗口公式，结果写进 `[]i64` 出参）+ `no-editor-follow`（光标没动
+      就不重排窗口，`ED-SEEN` 记上次跟随时的光标行）+ `no-editor-off` /
+      `-set-off` + `no-editor-row-head` / `-row-body` / `-row`（行 = `L-H` 的
       `C-FORM` + 右对齐行号 `C-LABEL` + 逐段着色 token `C-LABEL`，光标段 2px）+
-      `cmp-editor-row-of`（沿 `CMP-PARENT` 上溯到 `ED-ROW > 0`）+
-      `cmp-editor-sync`（**两段式**重建可见行 + 声明内容高 / 起始行号）；
+      `no-editor-row-of`（沿 `NO-PARENT` 上溯到 `ED-ROW > 0`）+
+      `no-editor-sync`（**两段式**重建可见行 + 声明内容高 / 起始行号）；
       顺带把三个编辑器函数的形参 `ok` 改名 `okc` —— `ok` 撞上 option 模式的
       `ok -> it` 绑定会误编译（返回值对、子链只挂一半、随后段错误，见 §5.28）；
-      `tests/cmp-editor.no` 65 项断言全绿（构造 / 文本模型 / 夹紧 / 编辑原语 /
+      `tests/no-editor.no` 65 项断言全绿（构造 / 文本模型 / 夹紧 / 编辑原语 /
       移动 / 按键 / 窗口 / 跟随 / 两段式重建 / 着色 / 多编辑器隔离十一组）；
-      `tests/main-editor.no` 窗口 demo（左 `cmp-editor()` + 右状态面板，
+      `tests/main-editor.no` 窗口 demo（左 `no-editor()` + 右状态面板，
       打字 / 退格 / 回车 / Tab / 方向键 / 点行 / 滚轮 / `r` 重置 / ESC `q` 退出），
       900 帧 `bye frames=900 keys=0 clicks=0 rows=7` + `editor render OK`、exit 0。
-      坑：`cmp-editor-sync` 曾在函数里拿到 `undef` 句柄（阶段 34 的库侧绕法，
+      坑：`no-editor-sync` 曾在函数里拿到 `undef` 句柄（阶段 34 的库侧绕法，
       2026-11-22 随编译器修复作废，见 §5.28）。
-- [x] 阶段 35：命令式虚拟表格 — `src/components.no` 补 `cmp-table()`（根是普通
+- [x] 阶段 35：命令式虚拟表格 — `src/components.no` 补 `no-table()`（根是普通
       `C-TABLE` 容器，`value` = 列数 / `value2` = 行数）+ 全局数据模型
-      `TB-HEAD` / `TB-COLW` / `TB-CELL` / `TB-KEY` / `TB-ORDER` + 随 `cmp-alloc`
+      `TB-HEAD` / `TB-COLW` / `TB-CELL` / `TB-KEY` / `TB-ORDER` + 随 `no-alloc`
       逐槽长的句柄状态池 `TB-OFF` / `TB-SEL` / `TB-HEAD-H` / `TB-SCR-H` /
       `TB-ROW-SRC` / `TB-CELL-SRC` / `TB-CELL-COL` + `tb-arr-set`（`[]i64` 下标写，
-      长不到就补 0）+ `cmp-table-set-head` / `-head` / `-set-col-w` / `-col-w` /
+      长不到就补 0）+ `no-table-set-head` / `-head` / `-set-col-w` / `-col-w` /
       `-set-cell` / `-cell` / `-set-key` / `-key` / `-cols` / `-rows` /
       `-reset-order` / `-sort`（按 `TB-KEY` 对 `TB-ORDER` 做稳定插入排序）/
       `-select` / `-selected` / `-scroll` / `-off` / `-set-off` /
       `-row-head` / `-row-body` / `-row-of` / `-cell-of` / `-cell-rc`（沿
-      `cmp-parent-of` 上溯到根 `h`）+ `tb-clear-marks`（摘旧滚动体前清掉旧标记）+
-      `cmp-table-sync`（表头 `C-GRID` + 滚动体 `C-SCROLL` + 可见行，声明内容高
-      `m*rowh + (m-1)*800 + 2*1200`）；`tests/cmp-table.no` 57 项断言全绿
+      `no-parent-of` 上溯到根 `h`）+ `tb-clear-marks`（摘旧滚动体前清掉旧标记）+
+      `no-table-sync`（表头 `C-GRID` + 滚动体 `C-SCROLL` + 可见行，声明内容高
+      `m*rowh + (m-1)*800 + 2*1200`）；`tests/no-table.no` 57 项断言全绿
       （构造 / 模型 / 键 / 两段式重建 / 选中 / 命中上溯 / 偏移 / 两表隔离 /
       排序 / 稳定性 / 降序 / 空表 / 重定义表头十三组）；
       `tests/main-table.no` 窗口 demo（3 列 20 行，左表格 + 右状态面板；
@@ -2321,16 +2321,16 @@ global；synthesizeMain 又把它 inline 成 main 局部 → 函数侧读到空 
       （表头标签插进了表头和滚动体之间）；`;` 是**行注释**不是语句分隔符，
       分支体里 `{ a; b; c }` 会把 `}` 一起注释掉、整段错版死循环。
 - [x] 阶段 36：命令式可拆面板（Dock）— `src/components.no` 补 `DK-SPLIT` /
-      `DK-SPLIT-V`（分栏位置真源，随 `cmp-alloc` 逐槽长）/ `DK-GRAB` 三个池 +
+      `DK-SPLIT-V`（分栏位置真源，随 `no-alloc` 逐槽长）/ `DK-GRAB` 三个池 +
       `ct-clamp`（`hi <= 0` = 不夹上限，与 `dv-clamp` 一致）+
-      `cmp-dock-split` / `cmp-dock-split-v`（把间隙声明成拖杆命中区，`minw` /
+      `no-dock-split` / `no-dock-split-v`（把间隙声明成拖杆命中区，`minw` /
       `maxw` 写进 `value` / `value2`，位置初始化成 `minw`）+
-      `cmp-dock-splittable` / `cmp-dock-split-val` / `cmp-dock-set-split` /
-      `cmp-dock-grab` / `cmp-dock-up`；`src/cmp-scene.no` 补 `cs-dock-down`
+      `no-dock-splittable` / `no-dock-split-val` / `no-dock-set-split` /
+      `no-dock-grab` / `no-dock-up`；`src/no-scene.no` 补 `cs-dock-down`
       （命中 -> 间隙判定 -> 抓住，返回 1 让调用方跳过点击路径）+
       `cs-dock-move`（光标换算成左屏宽 / 上屏高，夹紧到 `value` / `value2`，
       写回 `DK-SPLIT-V`）；**不新增节点种类** —— 复用 `cs-hit-inner` 的自身
-      矩形兜底，间隙自己就是拖杆。`tests/cmp-dock.no` 58 项断言全绿
+      矩形兜底，间隙自己就是拖杆。`tests/no-dock.no` 58 项断言全绿
       （标记 / 夹紧 / 布局 / 命中 / 拖拽 / 竖拆 / 双 dock 隔离 / 普通 dock 不抓
       八组）；`tests/main-dock.no` 窗口 demo（左 explorer + 右 detail 两块，
       拖缝改分栏，点行选中，`r` 重置），900 帧
@@ -2339,21 +2339,21 @@ global；synthesizeMain 又把它 inline 成 main 局部 → 函数侧读到空 
       `print` 字段必须先绑定；嵌套分支的 `->` else 臂要包 `{ ... }`；
       断言变量别用两字符短名。
 - [x] 阶段 37：命令式命令面板 — `src/components.no` 补 `CP-TEXT` / `CP-ACT`
-      （命令表，应用写）+ 随 `cmp-alloc` 逐槽长的 `CP-Q`（每面板查询串）/
+      （命令表，应用写）+ 随 `no-alloc` 逐槽长的 `CP-Q`（每面板查询串）/
       `CP-CUR`（游标 = 命中表下标，-1 = 无）/ `CP-OFF`（滚动偏移真源）/
       `CP-SB`（命中表在 `CP-SRC` 里的基址）+ 只增的 `CP-SRC`（命中源行号扁平
       抄本）/ `CP-INP-H` / `CP-SCR-H`（输入框 / 滚动体句柄，-1 = 没有）/
       `CP-ROW-SRC`（行句柄 -> 源行号，-1 = 不是面板行）八个池 +
-      `cmp-command-count` / `-add` / `-query` / `-set-query` / `-type` /
+      `no-command-count` / `-add` / `-query` / `-set-query` / `-type` /
       `-backspace` / `-off` / `-set-off` / `-scroll` / `-input` /
-      `cmp-command-sync`（根就是 `C-COMMAND`：输入框 + 滚动体第一次建好就复用，
+      `no-command-sync`（根就是 `C-COMMAND`：输入框 + 滚动体第一次建好就复用，
       命中表抄一份扁平副本，**全摘**旧行 -> 两段式重挂 -> 填内容；声明内容高
-      `m*rowh + (m-1)*800 + 2*1200`）+ `cmp-command-cur` / `-set-cur` /
+      `m*rowh + (m-1)*800 + 2*1200`）+ `no-command-cur` / `-set-cur` /
       `-move`（夹紧在命中区间内）/ `-cur-src` / `-run`（取 `CP-ACT[源行号]`）/
       `-row-of`（命中顺父链找行壳）/ `-row-src`；**不新增节点种类** —— 面板
       完全由应用调出来的真组件拼（行是 `C-FORM` + `C-LABEL`），渲染层只走通用
-      容器路径，模态标记由应用自己 `cmp-flag-set(panel, F-OVERLAY)`。
-      `tests/cmp-command.no` 90+ 项断言全绿（构造 / 命令表 / 查询编辑 / 两段式
+      容器路径，模态标记由应用自己 `no-flag-set(panel, F-OVERLAY)`。
+      `tests/no-command.no` 90+ 项断言全绿（构造 / 命令表 / 查询编辑 / 两段式
       重建结构 / 命中上溯 / 游标与执行 / 导航夹紧 / 过滤 / 空命中 / 滚动 /
       重复 sync 不累积 / 双面板隔离）；`tests/main-command.no` 窗口 demo
       （12 条命令的模态面板 + 主界面 5 个状态标签，打字过滤 / ↑↓ / 回车执行 /
@@ -2365,14 +2365,14 @@ global；synthesizeMain 又把它 inline 成 main 局部 → 函数侧读到空 
 - [x] 阶段 38：命令式输入框富文本 / 语法高亮 — `src/components.no` 补
       `INP-CAR`（光标字节下标）/ `INP-SY`（高亮开关）/ `INP-SGO` / `INP-SGN`
       （每句柄段基址 + 段数）+ 只增的 `INP-SG` / `INP-SGC`（扁平段文本 / 颜色）
-      五个池（前四个随 `cmp-alloc` 逐槽长）+ `input-caret` / `-set-caret` /
+      五个池（前四个随 `no-alloc` 逐槽长）+ `input-caret` / `-set-caret` /
       `-move` / `-insert`（光标处插入）/ `-delete`（向前删，`input-backspace`
       改删光标前一个）/ `-syntax` / `-syntax-mode` / `-lex-build` / `-lex-count` /
       `-lex-seg` / `-lex-color`；`input-append` 保持旧语义（追加到末尾并把光标
-      推过去），`input-set` / `input-clear` 同步重置光标。`src/cmp-scene.no` 补
+      推过去），`input-set` / `input-clear` 同步重置光标。`src/no-scene.no` 补
       `cs-paint-input`（纯文本 / 高亮两条路径）+ `cs-paint-input-lex`（逐段上色，
       光标落段边界时拆前缀 / 光标 / 后缀），`C-INPUT` 从 `cs-paint-field` 改走它；
-      **不新增节点种类**，富文本全靠多条 Scene text 指令。`tests/cmp-input.no`
+      **不新增节点种类**，富文本全靠多条 Scene text 指令。`tests/no-input.no`
       26 项断言全绿（编辑 13 / 词法 8 / 渲染 5）；`tests/main-input.no` 窗口 demo
       900 帧 `value=let x = 42 ; hi caret=15 lex=1 tokens=5` + `input render OK`、
       exit 0。坑见 §5.33：嵌套 guard 里的 `->` 兜底臂要再包一层裸 `{ }`
@@ -2398,9 +2398,9 @@ global；synthesizeMain 又把它 inline 成 main 局部 → 函数侧读到空 
   运行：`../bin/no build -cc ./ccwrap.sh -o dist/main-form tests/main-form.no`
   键盘输入 / 下拉选中 / 滑杆拖拽 / 勾选 / 提交弹窗全链路；900 帧自动收尾 `exit 0`。
 - `tests/main-dv.no`：**声明式窗口端到端**（`src/app.no` + `src/dv.no` + `src/dv-app.no` +
-  `src/cmp-scene.no` 主题层），已验证
+  `src/no-scene.no` 主题层），已验证
   运行：`../bin/no build -cc ./ccwrap.sh -o dist/main-dv tests/main-dv.no`
-  `dva-run(DEMO, title, 900)` 接管主循环：`cs-hit` → `cmp-key` → `dv-dispatch` 取视图动作 →
+  `dva-run(DEMO, title, 900)` 接管主循环：`cs-hit` → `no-key` → `dv-dispatch` 取视图动作 →
   按名调 `dv-app-reduce`（`dv-apply` 归约 `DEMO` 状态槽）/ `dv-app-click`（结构相关动作）→
   `dv-app-view()` 重建视图（页头全宽 + `dv-row`/`dv-size`/`dv-fill` 定宽两栏 + `dv-act` +
   `dv-repeat-items`）→ `dv-render` 调和；
@@ -2454,7 +2454,7 @@ global；synthesizeMain 又把它 inline 成 main 局部 → 函数侧读到空 
   阶段 23：右栏顶部加一条滚动列表 —— `dsc = dv-scroll(DEMO, 55, D-SCROLL,
   DEMO-SCROLL-STEP, rc)` + `dv-size(dsc, 0, DEMO-SCROLL-VIEW)`（视口 160px）+
   `dv-repeat-items(dsc, 93, 10, C-LABEL, DEMO-SCROLL, ...)`（10 行，内容约
-  336px，`cmp-scroll-max == 17600`）；偏移的真源是 `D-SCROLL` 槽，布局只夹紧
+  336px，`no-scroll-max == 17600`）；偏移的真源是 `D-SCROLL` 槽，布局只夹紧
   不写回，滚轮在装配层 `dva-wheel` 里顺父链找到容器、夹紧后写回同一个槽；
   页头回显 `scrl=`，reset 多写 `D-SCROLL = 0`；`dv-app-click` 的 CHANGE 分支
   收紧为只认 `C-SLIDER`（滚动的 `DV-A-CHANGE` 走 `dva-wheel`）；
@@ -2577,7 +2577,7 @@ global；synthesizeMain 又把它 inline 成 main 局部 → 函数侧读到空 
   `ops = 144`（+19 = 面板根 + 输入 + 滚动 + 8 行 × 2），去掉 `dv-command-palette`
   调用则回到 125，连跑两次除窗口句柄外逐字节一致。
 - `tests/main-input.no`：**阶段38 命令式输入框富文本 / 语法高亮窗口端到端**
-  （`src/app.no` + `src/cmp-scene.no` + `src/components.no` 的 `INP-*` / `input-*`），
+  （`src/app.no` + `src/no-scene.no` + `src/components.no` 的 `INP-*` / `input-*`），
   已验证。运行：`../bin/no build -cc ./ccwrap.sh -o dist/main-input tests/main-input.no`
   两个字段同一段样例 `'let x = 42 ; hi'`（一个开高亮、一个纯文本），点击聚焦 / 失焦，
   打字 / 退格 / 前删 / ←→ 移光标（都走 `input-insert` / `input-backspace` /
@@ -2585,7 +2585,7 @@ global；synthesizeMain 又把它 inline 成 main 局部 → 函数侧读到空 
   900 帧 `bye frames=900 keys=0 clicks=0 value=let x = 42 ; hi caret=15 lex=1 tokens=5`
   + `input render OK`，`exit 0`。
 - `tests/main-textarea.no`：**阶段39 命令式多行文本域窗口端到端**
-  （`src/app.no` + `src/cmp-scene.no` + `src/components.no` 的 `TA-OFF` / `ta-*`），
+  （`src/app.no` + `src/no-scene.no` + `src/components.no` 的 `TA-OFF` / `ta-*`），
   已验证。运行：`../bin/no build -cc ./ccwrap.sh -o dist/main-textarea tests/main-textarea.no`
   一个大字段（48000 × 16000 = 视口 6 行）+ 状态标签，点击聚焦 / 失焦，打字 / 回车换行 /
   退格 / 前删 / ↑↓←→（上下走 `ta-move-up` / `ta-move-down`），`r` 重置、`q` / ESC 退出；
@@ -2608,13 +2608,13 @@ global；synthesizeMain 又把它 inline 成 main 局部 → 函数侧读到空 
       `C-INPUT` 的富文本 / 语法高亮（`INP-*` + `cs-paint-input`，见 §5.33），
       阶段 39 补 `C-TEXTAREA` 的多行值 / 行几何 / 视口（`TA-OFF` + `ta-*` +
       `cs-paint-textarea`，见 §5.34），阶段 40 补 `C-NUMBER-INPUT` / `C-STEPPER` /
-      `C-SEARCH` 的值域 / 步长 / 吸附 / `[−]` `[+]` / 清除（`CMP-VALUE4` + `num-*` +
+      `C-SEARCH` 的值域 / 步长 / 吸附 / `[−]` `[+]` / 清除（`NO-VALUE4` + `num-*` +
       `search-*` / `stepper-hit` + `cs-paint-number-input` / `-stepper` / `-search`，
       见 §5.35），阶段 41 补 `C-OTP-INPUT` 的逐槽数字 / 活动槽 / 退格 / 灌入
-      （`OT-CODE` / `OT-CUR` + `otp-*` + `cs-paint-otp`，槽数沿用 `CMP-VALUE`，
+      （`OT-CODE` / `OT-CUR` + `otp-*` + `cs-paint-otp`，槽数沿用 `NO-VALUE`，
       见 §5.36），阶段 42 补 `C-COMBOBOX` 的查询过滤 / 匹配表 / 高亮 / 选中
       （`CB-MBASE` / `CB-MN` / `CB-MLIST` / `CB-MCUR` + `combobox-*` +
-      `cs-paint-combobox` / `cs-hit-child`，查询串沿用 `CMP-TEXT` + `INP-CAR`，
+      `cs-paint-combobox` / `cs-hit-child`，查询串沿用 `NO-TEXT` + `INP-CAR`，
       选项沿用 `CHILD-IDX`，见 §5.37），阶段 43 补 `C-RATING` / `C-PAGINATION` /
       `C-EMPTY` 的读数 / 写值（夹紧）/ 命中与各自渲染（`rating-*` / `pagination-*` +
       `slider-min` / `slider-max` + `cs-paint-rating` / `-pagination` / `-empty`，
@@ -2644,5 +2644,5 @@ global；synthesizeMain 又把它 inline 成 main 局部 → 函数侧读到空 
       「level, closable」「level, timeout」「text, position」「text, lang」
       「name, size」「content」「path segments」「old, new, hunks」这几句承诺此前都是空的。
 - [x] 每个命令式复合组件都有「无窗口断言测试 + 窗口 demo」双落点：
-      `tests/cmp-{tree,editor,table,dock,command,input,textarea,number,otp,combobox,rating,alert,bubble,meta,picker,code,diff}.no` + 
+      `tests/no-{tree,editor,table,dock,command,input,textarea,number,otp,combobox,rating,alert,bubble,meta,picker,code,diff}.no` + 
       `tests/main-{tree,editor,table,dock,command,input,textarea,number,otp,combobox,rating,alert,bubble,meta,picker,code,diff}.no`。

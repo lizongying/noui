@@ -1,0 +1,145 @@
+; ============================================================================
+; noui 组件 —— sidebar
+;
+; 从 widgets.no 拆分：struct + new-* 构造器 + 方法式 setter/getter。
+; 引擎函数（no-* / no-*）来自 components/core.no。
+; ============================================================================
+
+# noui/src/components/core
+
+; ---------- struct ----------
+sidebar {
+    h i64
+}
+
+; ---------- new-* 构造器 ----------
+new-sidebar = () (out sidebar) {
+    out.h = core.no-sidebar()
+}
+
+; ---------- 方法式 setter / getter ----------
+; sidebar
+sidebar.set-key = (k i64) {
+    core.no-set-key(.h, k)
+}
+
+sidebar.set-text = (s str) {
+    core.no-set-text(.h, s)
+}
+
+sidebar.set-text2 = (s str) {
+    core.no-set-text2(.h, s)
+}
+
+sidebar.set-color = (c i64) {
+    core.no-set-color(.h, c)
+}
+
+sidebar.set-value = (v i64) {
+    core.no-set-value(.h, v)
+}
+
+sidebar.set-value2 = (v i64) {
+    core.no-set-value2(.h, v)
+}
+
+sidebar.set-lay = (v i64) {
+    core.no-set-lay(.h, v)
+}
+
+sidebar.set-gap = (v i64) {
+    core.no-set-gap(.h, v)
+}
+
+sidebar.set-pad = (v i64) {
+    core.no-set-pad(.h, v)
+}
+
+sidebar.set-sw = (v i64) {
+    core.no-set-sw(.h, v)
+}
+
+sidebar.set-sh = (v i64) {
+    core.no-set-sh(.h, v)
+}
+
+sidebar.set-align = (v i64) {
+    core.no-set-align(.h, v)
+}
+
+sidebar.set-var = (v i64) {
+    core.no-set-var(.h, v)
+}
+
+sidebar.set-anchor = (k i64) {
+    core.no-set-anchor(.h, k)
+}
+
+sidebar.set-scroll-max = (v i64) {
+    core.no-set-scroll-max(.h, v)
+}
+
+sidebar.set-scroll-content = (v i64) {
+    core.no-set-scroll-content(.h, v)
+}
+
+sidebar.set-scroll-start = (v i64) {
+    core.no-set-scroll-start(.h, v)
+}
+
+sidebar.set-bounds = (x i64, y i64, w i64, ht i64) {
+    core.no-set-bounds(.h, x, y, w, ht)
+}
+
+sidebar.flag-set = (bit i64) {
+    core.no-flag-set(.h, bit)
+}
+
+sidebar.flag-clear = (bit i64) {
+    core.no-flag-clear(.h, bit)
+}
+
+sidebar.drop-zone = (on i64) {
+    core.no-drop-zone(.h, on)
+}
+
+sidebar.kind = () (k i64) {
+    k = core.no-kind(.h)
+}
+
+sidebar.text = () (s str) {
+    s = core.no-text(.h)
+}
+
+sidebar.text2 = () (s str) {
+    s = core.no-text2(.h)
+}
+
+sidebar.color = () (c i64) {
+    c = core.no-color(.h)
+}
+
+sidebar.value = () (v i64) {
+    v = core.no-value(.h)
+}
+
+sidebar.value2 = () (v i64) {
+    v = core.no-value2(.h)
+}
+
+sidebar.child-count = () (n i64) {
+    n = core.no-children(.h)
+}
+
+sidebar.is-drop = () (yes bool) {
+    yes = core.no-is-drop(.h)
+}
+
+sidebar.valid = () (ok bool) {
+    ok = core.no-valid(.h)
+}
+
+; ---------- 从裸句柄包装 ----------
+widget = (h i64) (out sidebar) {
+    out.h = h
+}

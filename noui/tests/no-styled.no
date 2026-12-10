@@ -1,0 +1,212 @@
+; ============================================================================
+; noui 纯逻辑：styled（基础样式容器，阶段 73）—— C-STYLED
+;
+;   # /noui/src/app          （组件目录 + no-scene 渲染层）
+;
+;   只 import app：`src/app.no` 聚合 components / no-scene，可直跑（无窗口）。
+;   构建运行：
+;     cd noui && ../bin/no build -cc ./ccwrap.sh -o dist/_t tests/no-styled.no
+;     DYLD_LIBRARY_PATH=... SDL_VIDEODRIVER=dummy ... ./dist/_t
+; ============================================================================
+# noui/src/app
+# noui/src/components/root
+
+; 注意挂载顺序：CHILD-IDX 要求同一父节点的直接子节点在扁平数组里**连续**，
+; 所以先把子树的子节点建完、再挂到父节点上，最后挂其余兄弟叶子。
+root-box = root.new-root()
+st = styled.new-styled()
+inner = label.new-label('inner')
+core.no-add-child(st.h, inner.h)
+core.no-add-child(root-box.h, st.h)
+r = label.new-label('r')
+core.no-add-child(root-box.h, r.h)
+
+; ---- 场景辅助 ----
+cs-rect-color-at = (x i64, y i64, w i64, ht i64) (c i64) {
+    c = -1
+    n = no-scene.cs-scene-count()
+    i = 0
+    !! {
+        (i >= n) -> { ** }
+        (c >= 0) -> { ** }
+        ((no-scene.cs-scene-kind(i) == CS-RECT) && (no-scene.cs-scene-x(i) == x) && (no-scene.cs-scene-y(i) == y) && (no-scene.cs-scene-w(i) == w) && (no-scene.cs-scene-h(i) == ht)) -> { c = no-scene.cs-scene-c(i) }
+        i = no-scene.cs-inc(i)
+    }
+    c = c
+}
+cs-text-color-at = (t str, x i64, y i64) (c i64) {
+    c = -1
+    n = no-scene.cs-scene-count()
+    i = 0
+    !! {
+        (i >= n) -> { ** }
+        (c >= 0) -> { ** }
+        ((no-scene.cs-scene-kind(i) == CS-TEXT) && (no-scene.cs-scene-t(i) == t) && (no-scene.cs-scene-x(i) == x) && (no-scene.cs-scene-y(i) == y)) -> { c = no-scene.cs-scene-c(i) }
+        i = no-scene.cs-inc(i)
+    }
+    c = c
+}
+cs-text-count = () (n i64) {
+    n = 0
+    m = no-scene.cs-scene-count()
+    i = 0
+    !! {
+        (i >= m) -> { ** }
+        (no-scene.cs-scene-kind(i) == CS-TEXT) -> { n = no-scene.cs-inc(n) }
+        i = no-scene.cs-inc(i)
+    }
+    n = n
+}
+
+; ============================================================================
+; 1. 默认状态
+; ============================================================================
+u1 = core.no-kind(st.h) == C-STYLED
+u2 = core.sty-bg(st.h) == -1
+u3 = core.sty-border(st.h) == -1
+u4 = core.sty-border-w(st.h) == 0
+u5 = core.no-has(st.h, F-DISABLED) == 0
+u6 = no-scene.cs-is-container(core.no-kind(st.h)) == 1
+
+; ============================================================================
+; 2. 底色 / 边框读写
+; ============================================================================
+core.sty-set-bg(st.h, 0x102030FF)
+u7 = core.sty-bg(st.h) == 0x102030FF
+core.sty-set-border(st.h, 0xFFD100FF)
+u8 = core.sty-border(st.h) == 0xFFD100FF
+core.sty-set-border-w(st.h, 200)
+u9 = core.sty-border-w(st.h) == 200
+; 厚度负数夹到 0
+core.sty-set-border-w(st.h, -5)
+u10 = core.sty-border-w(st.h) == 0
+
+; ============================================================================
+; 3. 多句柄隔离
+; ============================================================================
+st2 = styled.new-styled()
+core.sty-set-bg(st2.h, 0x223344FF)
+core.sty-set-border(st2.h, 0x00AAFFFF)
+core.sty-set-border-w(st2.h, 50)
+u11 = core.sty-bg(st.h) == 0x102030FF
+u12 = core.sty-border(st.h) == 0xFFD100FF
+u13 = core.sty-border-w(st.h) == 0
+u14 = core.sty-bg(st2.h) == 0x223344FF
+u15 = core.sty-border(st2.h) == 0x00AAFFFF
+u16 = core.sty-border-w(st2.h) == 50
+
+; ============================================================================
+; 4. disabled：写操作全空操作
+; ============================================================================
+st2.flag-set(F-DISABLED)
+core.sty-set-bg(st2.h, 9)
+core.sty-set-border(st2.h, 9)
+core.sty-set-border-w(st2.h, 9)
+core.sty-reset(st2.h)
+u17 = core.sty-bg(st2.h) == 0x223344FF
+u18 = core.sty-border(st2.h) == 0x00AAFFFF
+u19 = core.sty-border-w(st2.h) == 50
+st2.flag-clear(F-DISABLED)
+
+; ============================================================================
+; 5. reset 归位
+; ============================================================================
+core.sty-set-bg(st.h, 0x334455FF)
+core.sty-set-border(st.h, 0x556677FF)
+core.sty-set-border-w(st.h, 100)
+core.sty-reset(st.h)
+u20 = core.sty-bg(st.h) == -1
+u21 = core.sty-border(st.h) == -1
+u22 = core.sty-border-w(st.h) == 0
+
+; ============================================================================
+; 6. 渲染：默认 = 继承组件色、无边框
+; ============================================================================
+no-scene.cs-layout(root-box.h, 0, 0, 18000, 20000)
+no-scene.cs-clear()
+no-scene.cs-paint(root-box.h)
+bx, by, bw, bh = no-scene.cs-rect(st.h)
+u23 = bx == 1200
+u24 = by == 1200
+u25 = bw == 15600
+u26 = bh == 4800
+u27 = cs-rect-color-at(bx, by, bw, bh) == 0x2A2A3AFF
+u28 = cs-rect-color-at(bx, by, bw, 100) == -1
+u29 = cs-rect-color-at(bx, by, 100, bh) == -1
+u30 = cs-text-color-at('inner', 2400, 2400) == 0xE8E8F0FF
+u31 = cs-text-count() == 2
+
+; ============================================================================
+; 7. 渲染：底色 / 边框覆写
+; ============================================================================
+core.sty-set-bg(st.h, 0x102030FF)
+core.sty-set-border(st.h, 0xFFD100FF)
+core.sty-set-border-w(st.h, 100)
+no-scene.cs-clear()
+no-scene.cs-layout(root-box.h, 0, 0, 18000, 20000)
+no-scene.cs-paint(root-box.h)
+bx, by, bw, bh = no-scene.cs-rect(st.h)
+u32 = cs-rect-color-at(bx, by, bw, bh) == 0x102030FF
+u33 = cs-rect-color-at(bx, by, bw, 100) == 0xFFD100FF
+u34 = cs-rect-color-at(bx, no-scene.cs-sub(no-scene.cs-add(by, bh), 100), bw, 100) == 0xFFD100FF
+u35 = cs-rect-color-at(bx, by, 100, bh) == 0xFFD100FF
+u36 = cs-rect-color-at(no-scene.cs-sub(no-scene.cs-add(bx, bw), 100), by, 100, bh) == 0xFFD100FF
+u37 = cs-text-color-at('inner', 2400, 2400) == 0xE8E8F0FF
+
+; 只给色、不给厚度 = 不画框；只给厚度、不给色 = 也不画
+core.sty-set-border-w(st.h, 0)
+no-scene.cs-clear()
+no-scene.cs-layout(root-box.h, 0, 0, 18000, 20000)
+no-scene.cs-paint(root-box.h)
+u38 = cs-rect-color-at(bx, by, bw, 100) == -1
+core.sty-set-border-w(st.h, 100)
+core.sty-set-border(st.h, -1)
+no-scene.cs-clear()
+no-scene.cs-layout(root-box.h, 0, 0, 18000, 20000)
+no-scene.cs-paint(root-box.h)
+u39 = cs-rect-color-at(bx, by, bw, 100) == -1
+u40 = cs-rect-color-at(bx, by, bw, bh) == 0x102030FF
+
+; ============================================================================
+; 8. reset 后回到组件色 / 无边框
+; ============================================================================
+core.sty-reset(st.h)
+no-scene.cs-clear()
+no-scene.cs-layout(root-box.h, 0, 0, 18000, 20000)
+no-scene.cs-paint(root-box.h)
+bx, by, bw, bh = no-scene.cs-rect(st.h)
+u41 = cs-rect-color-at(bx, by, bw, bh) == 0x2A2A3AFF
+u42 = cs-rect-color-at(bx, by, bw, 100) == -1
+u43 = cs-rect-color-at(bx, by, 100, bh) == -1
+
+; ============================================================================
+; 9. 空盒子也要有底（无边框、无文本）
+; ============================================================================
+st3 = styled.new-styled()
+core.no-add-child(root-box.h, st3.h)
+no-scene.cs-clear()
+no-scene.cs-layout(root-box.h, 0, 0, 18000, 20000)
+no-scene.cs-paint(root-box.h)
+ex, ey, ew, eh = no-scene.cs-rect(st3.h)
+u44 = ex == 1200
+u45 = ey == 10000
+u46 = ew == 15600
+u47 = eh == 2400
+u48 = cs-rect-color-at(ex, ey, ew, eh) == 0x2A2A3AFF
+u49 = cs-text-count() == 2
+core.sty-set-bg(st3.h, 0x0F1B2AFF)
+core.sty-set-border(st3.h, 0x00FF88FF)
+core.sty-set-border-w(st3.h, 50)
+no-scene.cs-clear()
+no-scene.cs-layout(root-box.h, 0, 0, 18000, 20000)
+no-scene.cs-paint(root-box.h)
+ex, ey, ew, eh = no-scene.cs-rect(st3.h)
+u50 = cs-rect-color-at(ex, ey, ew, eh) == 0x0F1B2AFF
+u51 = cs-rect-color-at(ex, ey, ew, 50) == 0x00FF88FF
+
+; ============================================================================
+; 汇总
+; ============================================================================
+all = u1 & u2 & u3 & u4 & u5 & u6 & u7 & u8 & u9 & u10 & u11 & u12 & u13 & u14 & u15 & u16 & u17 & u18 & u19 & u20 & u21 & u22 & u23 & u24 & u25 & u26 & u27 & u28 & u29 & u30 & u31 & u32 & u33 & u34 & u35 & u36 & u37 & u38 & u39 & u40 & u41 & u42 & u43 & u44 & u45 & u46 & u47 & u48 & u49 & u50 & u51
+(all) -> { print('ALL STYLED TESTS PASSED') }
+(!(all)) -> { print('FAIL: styled mismatch') }

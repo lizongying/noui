@@ -1,0 +1,140 @@
+; ============================================================================
+; noui 组件 —— shimmer
+;
+; 从 widgets.no 拆分：struct + new-* 构造器 + 方法式 setter/getter。
+; 引擎函数（no-* / no-*）来自 components/core.no。
+; ============================================================================
+
+# noui/src/components/core
+
+; ---------- struct ----------
+shimmer {
+    h i64
+}
+
+; ---------- new-* 构造器 ----------
+new-shimmer = () (out shimmer) {
+    out.h = core.no-shimmer()
+}
+
+; ---------- 方法式 setter / getter ----------
+; shimmer
+shimmer.set-key = (k i64) {
+    core.no-set-key(.h, k)
+}
+
+shimmer.set-text = (s str) {
+    core.no-set-text(.h, s)
+}
+
+shimmer.set-text2 = (s str) {
+    core.no-set-text2(.h, s)
+}
+
+shimmer.set-color = (c i64) {
+    core.no-set-color(.h, c)
+}
+
+shimmer.set-value = (v i64) {
+    core.no-set-value(.h, v)
+}
+
+shimmer.set-value2 = (v i64) {
+    core.no-set-value2(.h, v)
+}
+
+shimmer.set-lay = (v i64) {
+    core.no-set-lay(.h, v)
+}
+
+shimmer.set-gap = (v i64) {
+    core.no-set-gap(.h, v)
+}
+
+shimmer.set-pad = (v i64) {
+    core.no-set-pad(.h, v)
+}
+
+shimmer.set-sw = (v i64) {
+    core.no-set-sw(.h, v)
+}
+
+shimmer.set-sh = (v i64) {
+    core.no-set-sh(.h, v)
+}
+
+shimmer.set-align = (v i64) {
+    core.no-set-align(.h, v)
+}
+
+shimmer.set-var = (v i64) {
+    core.no-set-var(.h, v)
+}
+
+shimmer.set-anchor = (k i64) {
+    core.no-set-anchor(.h, k)
+}
+
+shimmer.set-scroll-max = (v i64) {
+    core.no-set-scroll-max(.h, v)
+}
+
+shimmer.set-scroll-content = (v i64) {
+    core.no-set-scroll-content(.h, v)
+}
+
+shimmer.set-scroll-start = (v i64) {
+    core.no-set-scroll-start(.h, v)
+}
+
+shimmer.set-bounds = (x i64, y i64, w i64, ht i64) {
+    core.no-set-bounds(.h, x, y, w, ht)
+}
+
+shimmer.flag-set = (bit i64) {
+    core.no-flag-set(.h, bit)
+}
+
+shimmer.flag-clear = (bit i64) {
+    core.no-flag-clear(.h, bit)
+}
+
+shimmer.drop-zone = (on i64) {
+    core.no-drop-zone(.h, on)
+}
+
+shimmer.kind = () (k i64) {
+    k = core.no-kind(.h)
+}
+
+shimmer.text = () (s str) {
+    s = core.no-text(.h)
+}
+
+shimmer.text2 = () (s str) {
+    s = core.no-text2(.h)
+}
+
+shimmer.color = () (c i64) {
+    c = core.no-color(.h)
+}
+
+shimmer.value = () (v i64) {
+    v = core.no-value(.h)
+}
+
+shimmer.value2 = () (v i64) {
+    v = core.no-value2(.h)
+}
+
+shimmer.child-count = () (n i64) {
+    n = core.no-children(.h)
+}
+
+shimmer.is-drop = () (yes bool) {
+    yes = core.no-is-drop(.h)
+}
+
+shimmer.valid = () (ok bool) {
+    ok = core.no-valid(.h)
+}

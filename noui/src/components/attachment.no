@@ -1,0 +1,140 @@
+; ============================================================================
+; noui 组件 —— attachment
+;
+; 从 widgets.no 拆分：struct + new-* 构造器 + 方法式 setter/getter。
+; 引擎函数（no-* / no-*）来自 components/core.no。
+; ============================================================================
+
+# noui/src/components/core
+
+; ---------- struct ----------
+attachment {
+    h i64
+}
+
+; ---------- new-* 构造器 ----------
+new-attachment = (name str) (out attachment) {
+    out.h = core.no-attachment(name)
+}
+
+; ---------- 方法式 setter / getter ----------
+; attachment
+attachment.set-key = (k i64) {
+    core.no-set-key(.h, k)
+}
+
+attachment.set-text = (s str) {
+    core.no-set-text(.h, s)
+}
+
+attachment.set-text2 = (s str) {
+    core.no-set-text2(.h, s)
+}
+
+attachment.set-color = (c i64) {
+    core.no-set-color(.h, c)
+}
+
+attachment.set-value = (v i64) {
+    core.no-set-value(.h, v)
+}
+
+attachment.set-value2 = (v i64) {
+    core.no-set-value2(.h, v)
+}
+
+attachment.set-lay = (v i64) {
+    core.no-set-lay(.h, v)
+}
+
+attachment.set-gap = (v i64) {
+    core.no-set-gap(.h, v)
+}
+
+attachment.set-pad = (v i64) {
+    core.no-set-pad(.h, v)
+}
+
+attachment.set-sw = (v i64) {
+    core.no-set-sw(.h, v)
+}
+
+attachment.set-sh = (v i64) {
+    core.no-set-sh(.h, v)
+}
+
+attachment.set-align = (v i64) {
+    core.no-set-align(.h, v)
+}
+
+attachment.set-var = (v i64) {
+    core.no-set-var(.h, v)
+}
+
+attachment.set-anchor = (k i64) {
+    core.no-set-anchor(.h, k)
+}
+
+attachment.set-scroll-max = (v i64) {
+    core.no-set-scroll-max(.h, v)
+}
+
+attachment.set-scroll-content = (v i64) {
+    core.no-set-scroll-content(.h, v)
+}
+
+attachment.set-scroll-start = (v i64) {
+    core.no-set-scroll-start(.h, v)
+}
+
+attachment.set-bounds = (x i64, y i64, w i64, ht i64) {
+    core.no-set-bounds(.h, x, y, w, ht)
+}
+
+attachment.flag-set = (bit i64) {
+    core.no-flag-set(.h, bit)
+}
+
+attachment.flag-clear = (bit i64) {
+    core.no-flag-clear(.h, bit)
+}
+
+attachment.drop-zone = (on i64) {
+    core.no-drop-zone(.h, on)
+}
+
+attachment.kind = () (k i64) {
+    k = core.no-kind(.h)
+}
+
+attachment.text = () (s str) {
+    s = core.no-text(.h)
+}
+
+attachment.text2 = () (s str) {
+    s = core.no-text2(.h)
+}
+
+attachment.color = () (c i64) {
+    c = core.no-color(.h)
+}
+
+attachment.value = () (v i64) {
+    v = core.no-value(.h)
+}
+
+attachment.value2 = () (v i64) {
+    v = core.no-value2(.h)
+}
+
+attachment.child-count = () (n i64) {
+    n = core.no-children(.h)
+}
+
+attachment.is-drop = () (yes bool) {
+    yes = core.no-is-drop(.h)
+}
+
+attachment.valid = () (ok bool) {
+    ok = core.no-valid(.h)
+}

@@ -1,7 +1,7 @@
 ; ============================================================================
 ; noui 窗口 demo：尺寸约束盒（阶段 72）—— C-SIZING
 ;
-; 流水线：app-init -> cmp-sizing -> szg-set-size / szg-set-min / szg-set-max /
+; 流水线：app-init -> no-sizing -> szg-set-size / szg-set-min / szg-set-max /
 ;          szg-reset / szg-clamp 写入
 ;   -> cs-layout / cs-paint（走 cs-measure 的 C-SIZING 分支 + 四边 TRACK 细框）：
 ;      盒子目标尺寸压过父级拉伸，min/max 夹紧，内容只是默认值
@@ -25,45 +25,45 @@ SZG-H-DEF = 8000
 
 ; ---- 重建默认（收尾自检也用它）----
 szg-build-default = (h i64) () {
-    szg-reset(h)
-    szg-set-size(h, SZG-W-DEF, SZG-H-DEF)
+    core.szg-reset(h)
+    core.szg-set-size(h, SZG-W-DEF, SZG-H-DEF)
 }
 
 ; ---- 场景查找（收尾自检用）----
 find-text = (t str, x i64, y i64) (yes i64) {
     yes = 0
-    n = cs-scene-count()
+    n = no-scene.cs-scene-count()
     i = 0
     !! {
         (i >= n) -> { ** }
-        ((cs-scene-kind(i) == CS-TEXT) && (cs-scene-t(i) == t) && (cs-scene-x(i) == x) && (cs-scene-y(i) == y)) -> { yes = 1 }
-        i = cs-inc(i)
+        ((no-scene.cs-scene-kind(i) == CS-TEXT) && (no-scene.cs-scene-t(i) == t) && (no-scene.cs-scene-x(i) == x) && (no-scene.cs-scene-y(i) == y)) -> { yes = 1 }
+        i = no-scene.cs-inc(i)
     }
     yes = yes
 }
 
 find-text-color = (t str, x i64, y i64) (c i64) {
     c = -1
-    n = cs-scene-count()
+    n = no-scene.cs-scene-count()
     i = 0
     !! {
         (i >= n) -> { ** }
         (c >= 0) -> { ** }
-        ((cs-scene-kind(i) == CS-TEXT) && (cs-scene-t(i) == t) && (cs-scene-x(i) == x) && (cs-scene-y(i) == y)) -> { c = cs-scene-c(i) }
-        i = cs-inc(i)
+        ((no-scene.cs-scene-kind(i) == CS-TEXT) && (no-scene.cs-scene-t(i) == t) && (no-scene.cs-scene-x(i) == x) && (no-scene.cs-scene-y(i) == y)) -> { c = no-scene.cs-scene-c(i) }
+        i = no-scene.cs-inc(i)
     }
     c = c
 }
 
 find-rect-color = (x i64, y i64, w i64, ht i64) (c i64) {
     c = -1
-    n = cs-scene-count()
+    n = no-scene.cs-scene-count()
     i = 0
     !! {
         (i >= n) -> { ** }
         (c >= 0) -> { ** }
-        ((cs-scene-kind(i) == CS-RECT) && (cs-scene-x(i) == x) && (cs-scene-y(i) == y) && (cs-scene-w(i) == w) && (cs-scene-h(i) == ht)) -> { c = cs-scene-c(i) }
-        i = cs-inc(i)
+        ((no-scene.cs-scene-kind(i) == CS-RECT) && (no-scene.cs-scene-x(i) == x) && (no-scene.cs-scene-y(i) == y) && (no-scene.cs-scene-w(i) == w) && (no-scene.cs-scene-h(i) == ht)) -> { c = no-scene.cs-scene-c(i) }
+        i = no-scene.cs-inc(i)
     }
     c = c
 }
@@ -71,37 +71,37 @@ find-rect-color = (x i64, y i64, w i64, ht i64) (c i64) {
 ; ============================================================================
 ; 初始化
 ; ============================================================================
-ok = app-init('noui sizing')
+ok = app.app-init('noui sizing')
 (ok == 0) -> {
 
-root = app-root()
+root = app.app-root()
 
-title = cmp-label('noui 阶段72: sizing')
-hint = cmp-label('1/2=size a/z=wide m=min x=max d=disable r=rebuild q quit')
-stat = cmp-label('')
-stat2 = cmp-label('')
+title = label.new-label('noui 阶段72: sizing')
+hint = label.new-label('1/2=size a/z=wide m=min x=max d=disable r=rebuild q quit')
+stat = label.new-label('')
+stat2 = label.new-label('')
 
-box = cmp-sizing()
-inner = cmp-label('content area')
-cmp-add-child(box, inner)
-szg-build-default(box)
+box = sizing.new-sizing()
+inner = label.new-label('content area')
+core.no-add-child(box.h, inner.h)
+szg-build-default(box.h)
 
-cmp-add-child(root, title)
-cmp-add-child(root, stat)
-cmp-add-child(root, box)
-cmp-add-child(root, stat2)
-cmp-add-child(root, hint)
+core.no-add-child(root, title.h)
+core.no-add-child(root, stat.h)
+core.no-add-child(root, box.h)
+core.no-add-child(root, stat2.h)
+core.no-add-child(root, hint.h)
 
 ; ============================================================================
 ; 主循环
 ; ============================================================================
 !! {
-    t, mx, my = app-poll()
+    t, mx, my = app.app-poll()
 
-    (t == 3) -> { app-hover(root, fx(mx), fx(my)) }
+    (t == 3) -> { app.app-hover(root, app.fx(mx), app.fx(my)) }
 
     ; ---- 左键：展示件，只计数 ----
-    (t == 2) -> { rt-clicks = cs-inc(rt-clicks) }
+    (t == 2) -> { rt-clicks = no-scene.cs-inc(rt-clicks) }
 
     ; ---- 键盘 ----
     (t == 4) -> {
@@ -111,66 +111,66 @@ cmp-add-child(root, hint)
         (k == 113) -> { APP-QUIT[0] = 1 }
 
         ; 1 / 2：两套目标尺寸
-        (k == 49) -> { szg-set-size(box, 12000, 8000) }
-        (k == 50) -> { szg-set-size(box, 9000, 5000) }
+        (k == 49) -> { core.szg-set-size(box.h, 12000, 8000) }
+        (k == 50) -> { core.szg-set-size(box.h, 9000, 5000) }
         ; a / z：加宽 / 缩窄 2000
         (k == 97) -> {
-            w = szg-w(box)
+            w = core.szg-w(box.h)
             (w <= 0) -> { w = SZG-W-DEF }
-            szg-set-size(box, cs-add(w, 2000), szg-h(box))
+            core.szg-set-size(box.h, no-scene.cs-add(w, 2000), core.szg-h(box.h))
         }
         (k == 122) -> {
-            w = szg-w(box)
+            w = core.szg-w(box.h)
             (w <= 0) -> { w = SZG-W-DEF }
-            szg-set-size(box, cs-sub(w, 2000), szg-h(box))
+            core.szg-set-size(box.h, no-scene.cs-sub(w, 2000), core.szg-h(box.h))
         }
         ; m / x：轮换下限 / 上限
         (k == 109) -> {
-            mw = szg-minw(box)
-            (mw == 0) -> { szg-set-min(box, 8000, 6000) }
-            (mw == 8000) -> { szg-set-min(box, 6400, 4000) }
-            (mw == 6400) -> { szg-set-min(box, 0, 0) }
+            mw = core.szg-minw(box.h)
+            (mw == 0) -> { core.szg-set-min(box.h, 8000, 6000) }
+            (mw == 8000) -> { core.szg-set-min(box.h, 6400, 4000) }
+            (mw == 6400) -> { core.szg-set-min(box.h, 0, 0) }
         }
         (k == 120) -> {
-            mw = szg-maxw(box)
-            (mw == 0) -> { szg-set-max(box, 9000, 7000) }
-            (mw == 9000) -> { szg-set-max(box, 12000, 8000) }
-            (mw == 12000) -> { szg-set-max(box, 0, 0) }
+            mw = core.szg-maxw(box.h)
+            (mw == 0) -> { core.szg-set-max(box.h, 9000, 7000) }
+            (mw == 9000) -> { core.szg-set-max(box.h, 12000, 8000) }
+            (mw == 12000) -> { core.szg-set-max(box.h, 0, 0) }
         }
         ; d：切换 disabled（写操作应变空操作）
         (k == 100) -> {
-            v = cmp-has(box, F-DISABLED)
-            (v != 0) -> { cmp-flag-clear(box, F-DISABLED) }
-            (v == 0) -> { cmp-flag-set(box, F-DISABLED) }
+            v = core.no-has(box.h, F-DISABLED)
+            (v != 0) -> { box.flag-clear(F-DISABLED) }
+            (v == 0) -> { box.flag-set(F-DISABLED) }
         }
         ; r：重建默认
-        (k == 114) -> { szg-build-default(box) }
-        rt-keys = cs-inc(rt-keys)
+        (k == 114) -> { szg-build-default(box.h) }
+        rt-keys = no-scene.cs-inc(rt-keys)
     }
 
-    (app-quit()) -> { ** }
-    (app-should-quit()) -> { ** }
+    (app.app-quit()) -> { ** }
+    (app.app-should-quit()) -> { ** }
 
     ; ---- 状态 -> 标签 ----
-    cw = szg-w(box)
-    ch = szg-h(box)
-    mnw = szg-minw(box)
-    mnh = szg-minh(box)
-    mxw = szg-maxw(box)
-    dis = cmp-has(box, F-DISABLED)
-    cmp-set-text(stat, 'w={cw} h={ch} min={mnw}x{mnh} max={mxw} disabled={dis}')
-    cmp-set-text(stat2, 'kind=sizing inner=label')
+    cw = core.szg-w(box.h)
+    ch = core.szg-h(box.h)
+    mnw = core.szg-minw(box.h)
+    mnh = core.szg-minh(box.h)
+    mxw = core.szg-maxw(box.h)
+    dis = core.no-has(box.h, F-DISABLED)
+    stat.set-text('w={cw} h={ch} min={mnw}x{mnh} max={mxw} disabled={dis}')
+    stat2.set-text('kind=sizing inner=label')
 
     ; ---- 布局 -> 摊平 -> 上屏 ----
-    cs-layout(root, 0, 0, app-win-wf(), app-win-hf())
-    cs-clear()
-    cs-paint(root)
-    sc = cs-scene-count()
+    no-scene.cs-layout(root, 0, 0, app.app-win-wf(), app.app-win-hf())
+    no-scene.cs-clear()
+    no-scene.cs-paint(root)
+    sc = no-scene.cs-scene-count()
 
-    app-frame()
-    app-delay(16)
+    app.app-frame()
+    app.app-delay(16)
 
-    rt-frames = cs-inc(rt-frames)
+    rt-frames = no-scene.cs-inc(rt-frames)
     (RT-MAX-FRAMES > 0) -> {
         (rt-frames >= RT-MAX-FRAMES) -> { ** }
     }
@@ -182,83 +182,83 @@ cmp-add-child(root, hint)
 ;   内部标签在内容区左上 (bx+1200, by+1200)，文本高 2400。
 ;   场景里还有 title / hint / stat / stat2 四条标签文本。
 ; ============================================================================
-cmp-flag-clear(box, F-DISABLED)
-szg-build-default(box)
+box.flag-clear(F-DISABLED)
+szg-build-default(box.h)
 
-cs-layout(root, 0, 0, app-win-wf(), app-win-hf())
-cs-clear()
-cs-paint(root)
+no-scene.cs-layout(root, 0, 0, app.app-win-wf(), app.app-win-hf())
+no-scene.cs-clear()
+no-scene.cs-paint(root)
 
-bx, by, bw, bh = cs-rect(box)
+bx, by, bw, bh = no-scene.cs-rect(box.h)
 c1 = bw == SZG-W-DEF
 c2 = bh == SZG-H-DEF
 c3 = find-rect-color(bx, by, bw, bh) == 0x2A2A3AFF
-c4 = find-rect-color(bx, by, bw, 100) == cs-theme(CS-TH-TRACK)
-c5 = find-rect-color(bx, cs-sub(cs-add(by, bh), 100), bw, 100) == cs-theme(CS-TH-TRACK)
-c6 = find-rect-color(bx, by, 100, bh) == cs-theme(CS-TH-TRACK)
-c7 = find-rect-color(cs-sub(cs-add(bx, bw), 100), by, 100, bh) == cs-theme(CS-TH-TRACK)
-c8 = find-text('content area', cs-add(bx, 1200), cs-add(by, 1200)) == 1
+c4 = find-rect-color(bx, by, bw, 100) == no-scene.cs-theme(CS-TH-TRACK)
+c5 = find-rect-color(bx, no-scene.cs-sub(no-scene.cs-add(by, bh), 100), bw, 100) == no-scene.cs-theme(CS-TH-TRACK)
+c6 = find-rect-color(bx, by, 100, bh) == no-scene.cs-theme(CS-TH-TRACK)
+c7 = find-rect-color(no-scene.cs-sub(no-scene.cs-add(bx, bw), 100), by, 100, bh) == no-scene.cs-theme(CS-TH-TRACK)
+c8 = find-text('content area', no-scene.cs-add(bx, 1200), no-scene.cs-add(by, 1200)) == 1
 
 ; 换目标尺寸：盒子跟着变
-szg-set-size(box, 9000, 5000)
-cs-clear()
-cs-layout(root, 0, 0, app-win-wf(), app-win-hf())
-cs-paint(root)
-bx, by, bw, bh = cs-rect(box)
-c9 = szg-w(box) == 9000
-c10 = szg-h(box) == 5000
+core.szg-set-size(box.h, 9000, 5000)
+no-scene.cs-clear()
+no-scene.cs-layout(root, 0, 0, app.app-win-wf(), app.app-win-hf())
+no-scene.cs-paint(root)
+bx, by, bw, bh = no-scene.cs-rect(box.h)
+c9 = core.szg-w(box.h) == 9000
+c10 = core.szg-h(box.h) == 5000
 c11 = bw == 9000
 c12 = bh == 5000
-c13 = find-text-color('content area', cs-add(bx, 1200), cs-add(by, 1200)) == 0xE8E8F0FF
+c13 = find-text-color('content area', no-scene.cs-add(bx, 1200), no-scene.cs-add(by, 1200)) == 0xE8E8F0FF
 
 ; 上限把目标夹小
-szg-set-max(box, 7000, 4000)
-cs-clear()
-cs-layout(root, 0, 0, app-win-wf(), app-win-hf())
-cs-paint(root)
-bx, by, bw, bh = cs-rect(box)
-c14 = szg-maxw(box) == 7000
+core.szg-set-max(box.h, 7000, 4000)
+no-scene.cs-clear()
+no-scene.cs-layout(root, 0, 0, app.app-win-wf(), app.app-win-hf())
+no-scene.cs-paint(root)
+bx, by, bw, bh = no-scene.cs-rect(box.h)
+c14 = core.szg-maxw(box.h) == 7000
 c15 = bw == 7000
 c16 = bh == 4000
 
 ; 下限把它抬回去（下限优先于上限）
-szg-set-min(box, 8000, 6000)
-cs-clear()
-cs-layout(root, 0, 0, app-win-wf(), app-win-hf())
-cs-paint(root)
-bx, by, bw, bh = cs-rect(box)
+core.szg-set-min(box.h, 8000, 6000)
+no-scene.cs-clear()
+no-scene.cs-layout(root, 0, 0, app.app-win-wf(), app.app-win-hf())
+no-scene.cs-paint(root)
+bx, by, bw, bh = no-scene.cs-rect(box.h)
 c17 = bw == 8000
 c18 = bh == 6000
 
 ; 清空下限 / 上限，回到目标尺寸
-szg-set-min(box, 0, 0)
-szg-set-max(box, 0, 0)
-cs-clear()
-cs-layout(root, 0, 0, app-win-wf(), app-win-hf())
-cs-paint(root)
-bx, by, bw, bh = cs-rect(box)
+core.szg-set-min(box.h, 0, 0)
+core.szg-set-max(box.h, 0, 0)
+no-scene.cs-clear()
+no-scene.cs-layout(root, 0, 0, app.app-win-wf(), app.app-win-hf())
+no-scene.cs-paint(root)
+bx, by, bw, bh = no-scene.cs-rect(box.h)
 c19 = bw == 9000
 c20 = bh == 5000
 
 ; disabled：写操作全部空操作
-cmp-flag-set(box, F-DISABLED)
-szg-set-size(box, 1, 1)
-szg-set-min(box, 1, 1)
-szg-set-max(box, 1, 1)
-szg-reset(box)
-c21 = szg-w(box) == 9000
-c22 = szg-h(box) == 5000
-cmp-flag-clear(box, F-DISABLED)
+box.flag-set(F-DISABLED)
+core.szg-set-size(box.h, 1, 1)
+core.szg-set-min(box.h, 1, 1)
+core.szg-set-max(box.h, 1, 1)
+core.szg-reset(box.h)
+c21 = core.szg-w(box.h) == 9000
+c22 = core.szg-h(box.h) == 5000
+box.flag-clear(F-DISABLED)
 
 ; 重建默认：几何回到最初
-szg-build-default(box)
-cs-clear()
-cs-layout(root, 0, 0, app-win-wf(), app-win-hf())
-cs-paint(root)
-bx, by, bw, bh = cs-rect(box)
+szg-build-default(box.h)
+no-scene.cs-clear()
+no-scene.cs-layout(root, 0, 0, app.app-win-wf(), app.app-win-hf())
+no-scene.cs-paint(root)
+bx, by, bw, bh = no-scene.cs-rect(box.h)
 c23 = bw == SZG-W-DEF
 c24 = bh == SZG-H-DEF
-c25 = find-rect-color(bx, by, bw, 100) == cs-theme(CS-TH-TRACK)
+c25 = find-rect-color(bx, by, bw, 100) == no-scene.cs-theme(CS-TH-TRACK)
 
 fr = rt-frames
 kk = rt-keys
@@ -273,6 +273,6 @@ print('bye frames={fr} keys={kk} clicks={ck} w={bw} h={bh}')
 (sc > 0) -> { print('scene OK') }
 (sc <= 0) -> { print('FAIL: empty scene') }
 
-app-shutdown()
+app.app-shutdown()
 }
 (ok != 0) -> { print('app-init failed: {ok}') }

@@ -1,0 +1,140 @@
+; ============================================================================
+; noui 组件 —— grid
+;
+; 从 widgets.no 拆分：struct + new-* 构造器 + 方法式 setter/getter。
+; 引擎函数（no-* / no-*）来自 components/core.no。
+; ============================================================================
+
+# noui/src/components/core
+
+; ---------- struct ----------
+grid {
+    h i64
+}
+
+; ---------- new-* 构造器 ----------
+new-grid = (cols i64, rows i64) (out grid) {
+    out.h = core.no-grid(cols, rows)
+}
+
+; ---------- 方法式 setter / getter ----------
+; grid
+grid.set-key = (k i64) {
+    core.no-set-key(.h, k)
+}
+
+grid.set-text = (s str) {
+    core.no-set-text(.h, s)
+}
+
+grid.set-text2 = (s str) {
+    core.no-set-text2(.h, s)
+}
+
+grid.set-color = (c i64) {
+    core.no-set-color(.h, c)
+}
+
+grid.set-value = (v i64) {
+    core.no-set-value(.h, v)
+}
+
+grid.set-value2 = (v i64) {
+    core.no-set-value2(.h, v)
+}
+
+grid.set-lay = (v i64) {
+    core.no-set-lay(.h, v)
+}
+
+grid.set-gap = (v i64) {
+    core.no-set-gap(.h, v)
+}
+
+grid.set-pad = (v i64) {
+    core.no-set-pad(.h, v)
+}
+
+grid.set-sw = (v i64) {
+    core.no-set-sw(.h, v)
+}
+
+grid.set-sh = (v i64) {
+    core.no-set-sh(.h, v)
+}
+
+grid.set-align = (v i64) {
+    core.no-set-align(.h, v)
+}
+
+grid.set-var = (v i64) {
+    core.no-set-var(.h, v)
+}
+
+grid.set-anchor = (k i64) {
+    core.no-set-anchor(.h, k)
+}
+
+grid.set-scroll-max = (v i64) {
+    core.no-set-scroll-max(.h, v)
+}
+
+grid.set-scroll-content = (v i64) {
+    core.no-set-scroll-content(.h, v)
+}
+
+grid.set-scroll-start = (v i64) {
+    core.no-set-scroll-start(.h, v)
+}
+
+grid.set-bounds = (x i64, y i64, w i64, ht i64) {
+    core.no-set-bounds(.h, x, y, w, ht)
+}
+
+grid.flag-set = (bit i64) {
+    core.no-flag-set(.h, bit)
+}
+
+grid.flag-clear = (bit i64) {
+    core.no-flag-clear(.h, bit)
+}
+
+grid.drop-zone = (on i64) {
+    core.no-drop-zone(.h, on)
+}
+
+grid.kind = () (k i64) {
+    k = core.no-kind(.h)
+}
+
+grid.text = () (s str) {
+    s = core.no-text(.h)
+}
+
+grid.text2 = () (s str) {
+    s = core.no-text2(.h)
+}
+
+grid.color = () (c i64) {
+    c = core.no-color(.h)
+}
+
+grid.value = () (v i64) {
+    v = core.no-value(.h)
+}
+
+grid.value2 = () (v i64) {
+    v = core.no-value2(.h)
+}
+
+grid.child-count = () (n i64) {
+    n = core.no-children(.h)
+}
+
+grid.is-drop = () (yes bool) {
+    yes = core.no-is-drop(.h)
+}
+
+grid.valid = () (ok bool) {
+    ok = core.no-valid(.h)
+}

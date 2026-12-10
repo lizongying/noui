@@ -1,0 +1,140 @@
+; ============================================================================
+; noui 组件 —— alert
+;
+; 从 widgets.no 拆分：struct + new-* 构造器 + 方法式 setter/getter。
+; 引擎函数（no-* / no-*）来自 components/core.no。
+; ============================================================================
+
+# noui/src/components/core
+
+; ---------- struct ----------
+alert {
+    h i64
+}
+
+; ---------- new-* 构造器 ----------
+new-alert = (text str) (out alert) {
+    out.h = core.no-alert(text)
+}
+
+; ---------- 方法式 setter / getter ----------
+; alert
+alert.set-key = (k i64) {
+    core.no-set-key(.h, k)
+}
+
+alert.set-text = (s str) {
+    core.no-set-text(.h, s)
+}
+
+alert.set-text2 = (s str) {
+    core.no-set-text2(.h, s)
+}
+
+alert.set-color = (c i64) {
+    core.no-set-color(.h, c)
+}
+
+alert.set-value = (v i64) {
+    core.no-set-value(.h, v)
+}
+
+alert.set-value2 = (v i64) {
+    core.no-set-value2(.h, v)
+}
+
+alert.set-lay = (v i64) {
+    core.no-set-lay(.h, v)
+}
+
+alert.set-gap = (v i64) {
+    core.no-set-gap(.h, v)
+}
+
+alert.set-pad = (v i64) {
+    core.no-set-pad(.h, v)
+}
+
+alert.set-sw = (v i64) {
+    core.no-set-sw(.h, v)
+}
+
+alert.set-sh = (v i64) {
+    core.no-set-sh(.h, v)
+}
+
+alert.set-align = (v i64) {
+    core.no-set-align(.h, v)
+}
+
+alert.set-var = (v i64) {
+    core.no-set-var(.h, v)
+}
+
+alert.set-anchor = (k i64) {
+    core.no-set-anchor(.h, k)
+}
+
+alert.set-scroll-max = (v i64) {
+    core.no-set-scroll-max(.h, v)
+}
+
+alert.set-scroll-content = (v i64) {
+    core.no-set-scroll-content(.h, v)
+}
+
+alert.set-scroll-start = (v i64) {
+    core.no-set-scroll-start(.h, v)
+}
+
+alert.set-bounds = (x i64, y i64, w i64, ht i64) {
+    core.no-set-bounds(.h, x, y, w, ht)
+}
+
+alert.flag-set = (bit i64) {
+    core.no-flag-set(.h, bit)
+}
+
+alert.flag-clear = (bit i64) {
+    core.no-flag-clear(.h, bit)
+}
+
+alert.drop-zone = (on i64) {
+    core.no-drop-zone(.h, on)
+}
+
+alert.kind = () (k i64) {
+    k = core.no-kind(.h)
+}
+
+alert.text = () (s str) {
+    s = core.no-text(.h)
+}
+
+alert.text2 = () (s str) {
+    s = core.no-text2(.h)
+}
+
+alert.color = () (c i64) {
+    c = core.no-color(.h)
+}
+
+alert.value = () (v i64) {
+    v = core.no-value(.h)
+}
+
+alert.value2 = () (v i64) {
+    v = core.no-value2(.h)
+}
+
+alert.child-count = () (n i64) {
+    n = core.no-children(.h)
+}
+
+alert.is-drop = () (yes bool) {
+    yes = core.no-is-drop(.h)
+}
+
+alert.valid = () (ok bool) {
+    ok = core.no-valid(.h)
+}

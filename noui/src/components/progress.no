@@ -1,0 +1,140 @@
+; ============================================================================
+; noui 组件 —— progress
+;
+; 从 widgets.no 拆分：struct + new-* 构造器 + 方法式 setter/getter。
+; 引擎函数（no-* / no-*）来自 components/core.no。
+; ============================================================================
+
+# noui/src/components/core
+
+; ---------- struct ----------
+progress {
+    h i64
+}
+
+; ---------- new-* 构造器 ----------
+new-progress = () (out progress) {
+    out.h = core.no-progress()
+}
+
+; ---------- 方法式 setter / getter ----------
+; progress
+progress.set-key = (k i64) {
+    core.no-set-key(.h, k)
+}
+
+progress.set-text = (s str) {
+    core.no-set-text(.h, s)
+}
+
+progress.set-text2 = (s str) {
+    core.no-set-text2(.h, s)
+}
+
+progress.set-color = (c i64) {
+    core.no-set-color(.h, c)
+}
+
+progress.set-value = (v i64) {
+    core.no-set-value(.h, v)
+}
+
+progress.set-value2 = (v i64) {
+    core.no-set-value2(.h, v)
+}
+
+progress.set-lay = (v i64) {
+    core.no-set-lay(.h, v)
+}
+
+progress.set-gap = (v i64) {
+    core.no-set-gap(.h, v)
+}
+
+progress.set-pad = (v i64) {
+    core.no-set-pad(.h, v)
+}
+
+progress.set-sw = (v i64) {
+    core.no-set-sw(.h, v)
+}
+
+progress.set-sh = (v i64) {
+    core.no-set-sh(.h, v)
+}
+
+progress.set-align = (v i64) {
+    core.no-set-align(.h, v)
+}
+
+progress.set-var = (v i64) {
+    core.no-set-var(.h, v)
+}
+
+progress.set-anchor = (k i64) {
+    core.no-set-anchor(.h, k)
+}
+
+progress.set-scroll-max = (v i64) {
+    core.no-set-scroll-max(.h, v)
+}
+
+progress.set-scroll-content = (v i64) {
+    core.no-set-scroll-content(.h, v)
+}
+
+progress.set-scroll-start = (v i64) {
+    core.no-set-scroll-start(.h, v)
+}
+
+progress.set-bounds = (x i64, y i64, w i64, ht i64) {
+    core.no-set-bounds(.h, x, y, w, ht)
+}
+
+progress.flag-set = (bit i64) {
+    core.no-flag-set(.h, bit)
+}
+
+progress.flag-clear = (bit i64) {
+    core.no-flag-clear(.h, bit)
+}
+
+progress.drop-zone = (on i64) {
+    core.no-drop-zone(.h, on)
+}
+
+progress.kind = () (k i64) {
+    k = core.no-kind(.h)
+}
+
+progress.text = () (s str) {
+    s = core.no-text(.h)
+}
+
+progress.text2 = () (s str) {
+    s = core.no-text2(.h)
+}
+
+progress.color = () (c i64) {
+    c = core.no-color(.h)
+}
+
+progress.value = () (v i64) {
+    v = core.no-value(.h)
+}
+
+progress.value2 = () (v i64) {
+    v = core.no-value2(.h)
+}
+
+progress.child-count = () (n i64) {
+    n = core.no-children(.h)
+}
+
+progress.is-drop = () (yes bool) {
+    yes = core.no-is-drop(.h)
+}
+
+progress.valid = () (ok bool) {
+    ok = core.no-valid(.h)
+}

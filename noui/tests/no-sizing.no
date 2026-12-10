@@ -1,0 +1,246 @@
+; ============================================================================
+; noui 纯逻辑：sizing（尺寸约束盒，阶段 72）—— C-SIZING
+;
+;   # /noui/src/app          （组件目录 + no-scene 渲染层）
+;
+;   只 import app：`src/app.no` 聚合 components / no-scene，可直跑（无窗口）。
+;   构建运行：
+;     cd noui && ../bin/no build -cc ./ccwrap.sh -o dist/_t tests/no-sizing.no
+;     DYLD_LIBRARY_PATH=... SDL_VIDEODRIVER=dummy ... ./dist/_t
+; ============================================================================
+# noui/src/app
+# noui/src/components/root
+
+root-box = root.new-root()
+r = label.new-label('r')
+core.no-add-child(root-box.h, r.h)
+
+; ---- 场景辅助 ----
+cs-rect-color-at = (x i64, y i64, w i64, ht i64) (c i64) {
+    c = -1
+    n = no-scene.cs-scene-count()
+    i = 0
+    !! {
+        (i >= n) -> { ** }
+        (c >= 0) -> { ** }
+        ((no-scene.cs-scene-kind(i) == CS-RECT) && (no-scene.cs-scene-x(i) == x) && (no-scene.cs-scene-y(i) == y) && (no-scene.cs-scene-w(i) == w) && (no-scene.cs-scene-h(i) == ht)) -> { c = no-scene.cs-scene-c(i) }
+        i = no-scene.cs-inc(i)
+    }
+    c = c
+}
+cs-text-color-at = (t str, x i64, y i64) (c i64) {
+    c = -1
+    n = no-scene.cs-scene-count()
+    i = 0
+    !! {
+        (i >= n) -> { ** }
+        (c >= 0) -> { ** }
+        ((no-scene.cs-scene-kind(i) == CS-TEXT) && (no-scene.cs-scene-t(i) == t) && (no-scene.cs-scene-x(i) == x) && (no-scene.cs-scene-y(i) == y)) -> { c = no-scene.cs-scene-c(i) }
+        i = no-scene.cs-inc(i)
+    }
+    c = c
+}
+cs-text-count = () (n i64) {
+    n = 0
+    m = no-scene.cs-scene-count()
+    i = 0
+    !! {
+        (i >= m) -> { ** }
+        (no-scene.cs-scene-kind(i) == CS-TEXT) -> { n = no-scene.cs-inc(n) }
+        i = no-scene.cs-inc(i)
+    }
+    n = n
+}
+
+; ============================================================================
+; 1. 默认状态
+; ============================================================================
+sz = sizing.new-sizing()
+u1 = core.no-kind(sz.h) == C-SIZING
+u2 = core.szg-w(sz.h) == 0
+u3 = core.szg-h(sz.h) == 0
+u4 = core.szg-minw(sz.h) == 0
+u5 = core.szg-minh(sz.h) == 0
+u6 = core.szg-maxw(sz.h) == 0
+u7 = core.szg-maxh(sz.h) == 0
+u8 = core.no-has(sz.h, F-DISABLED) == 0
+
+; ============================================================================
+; 2. 目标尺寸读写
+; ============================================================================
+core.szg-set-size(sz.h, 12000, 8000)
+u9 = core.szg-w(sz.h) == 12000
+u10 = core.szg-h(sz.h) == 8000
+
+; ============================================================================
+; 3. 下限 / 上限读写
+; ============================================================================
+core.szg-set-min(sz.h, 8000, 7000)
+u11 = core.szg-minw(sz.h) == 8000
+u12 = core.szg-minh(sz.h) == 7000
+core.szg-set-max(sz.h, 9000, 5000)
+u13 = core.szg-maxw(sz.h) == 9000
+u14 = core.szg-maxh(sz.h) == 5000
+
+; ============================================================================
+; 4. 多句柄隔离
+; ============================================================================
+sz2 = sizing.new-sizing()
+core.szg-set-size(sz2.h, 111, 222)
+core.szg-set-min(sz2.h, 10, 20)
+core.szg-set-max(sz2.h, 300, 400)
+u15 = core.szg-w(sz.h) == 12000
+u16 = core.szg-h(sz.h) == 8000
+u17 = core.szg-w(sz2.h) == 111
+u18 = core.szg-h(sz2.h) == 222
+u19 = core.szg-minw(sz2.h) == 10
+u20 = core.szg-maxh(sz2.h) == 400
+
+; ============================================================================
+; 5. disabled：写操作全空操作
+; ============================================================================
+sz2.flag-set(F-DISABLED)
+core.szg-set-size(sz2.h, 9, 9)
+core.szg-set-min(sz2.h, 9, 9)
+core.szg-set-max(sz2.h, 9, 9)
+core.szg-reset(sz2.h)
+u21 = core.szg-w(sz2.h) == 111
+u22 = core.szg-minw(sz2.h) == 10
+u23 = core.szg-maxw(sz2.h) == 300
+sz2.flag-clear(F-DISABLED)
+
+; ============================================================================
+; 6. szg-clamp 语义（纯函数）
+;    先下限后上限；0 = 不限；上限比下限小时下限优先。
+; ============================================================================
+a1, a2 = core.szg-clamp(sz.h, 5000, 3000)         ; 下限 8000/7000 生效
+u24 = a1 == 8000
+u25 = a2 == 7000
+b1, b2 = core.szg-clamp(sz.h, 20000, 20000)       ; 上限 9000/5000 生效
+u26 = b1 == 9000
+u27 = b2 == 7000
+c1v, c2v = core.szg-clamp(sz2.h, 50, 50)          ; sz2 下限 10/20、上限 300/400
+u28 = c1v == 50
+u29 = c2v == 50
+d1, d2 = core.szg-clamp(sz2.h, 5000, 5000)
+u30 = d1 == 300
+u31 = d2 == 400
+e1, e2 = core.szg-clamp(sz2.h, 5, 5000)
+u32 = e1 == 10
+u33 = e2 == 400
+; 上限小于下限时下限优先
+core.szg-set-min(sz2.h, 5000, 5000)
+core.szg-set-max(sz2.h, 100, 100)
+f1, f2 = core.szg-clamp(sz2.h, 700, 700)
+u34 = f1 == 5000
+u35 = f2 == 5000
+core.szg-reset(sz2.h)
+u36 = core.szg-minw(sz2.h) == 0
+u37 = core.szg-maxh(sz2.h) == 0
+
+; ============================================================================
+; 7. 测算 intrinsic
+;    通用容器公式：pad*2 + 内容；空盒 = 叶子下限。
+; ============================================================================
+m0 = sizing.new-sizing()
+w0, h0 = no-scene.cs-measure(m0.h)
+u38 = w0 == 6400
+u39 = h0 == 4000
+
+; 一个 'abcdef' 标签子节点：叶子自带 7200×2400（含自身 padding）→ 9600×4800
+m1 = sizing.new-sizing()
+lab1 = label.new-label('abcdef')
+core.no-add-child(m1.h, lab1.h)
+w1, h1 = no-scene.cs-measure(m1.h)
+u40 = w1 == 9600
+u41 = h1 == 4800
+
+; 目标尺寸覆盖内容
+core.szg-set-size(m1.h, 10000, 6000)
+w2, h2 = no-scene.cs-measure(m1.h)
+u42 = w2 == 10000
+u43 = h2 == 6000
+
+; 上限把它夹小
+core.szg-set-max(m1.h, 9000, 5000)
+w3, h3 = no-scene.cs-measure(m1.h)
+u44 = w3 == 9000
+u45 = h3 == 5000
+
+; 下限把它抬大（清掉目标与上限）
+core.szg-reset(m1.h)
+core.szg-set-min(m1.h, 8000, 7000)
+w4, h4 = no-scene.cs-measure(m1.h)
+u46 = w4 == 9600
+u47 = h4 == 7000
+
+; 上限比叶子下限时，叶子下限兜底
+core.szg-reset(m1.h)
+core.szg-set-max(m1.h, 1000, 1000)
+w5, h5 = no-scene.cs-measure(m1.h)
+u48 = w5 == 6400
+u49 = h5 == 4000
+
+; no-set-sw/sh 在 cs-measure 末尾统一覆盖（与 sizing 的槽相互独立）
+core.szg-reset(m1.h)
+m1.set-sw(20000)
+m1.set-sh(9000)
+w6, h6 = no-scene.cs-measure(m1.h)
+u50 = w6 == 20000
+u51 = h6 == 9000
+m1.set-sw(0)
+m1.set-sh(0)
+
+; ============================================================================
+; 8. 渲染：盒子尺寸 + 四边 TRACK 细框 + 子节点
+;    root 18000×20000 → 内容宽 15600；sizing 目标 12000×8000 覆盖拉伸。
+; ============================================================================
+m2 = sizing.new-sizing()
+lab2 = label.new-label('hello')
+core.no-add-child(m2.h, lab2.h)
+core.szg-set-size(m2.h, 12000, 8000)
+root2 = root.new-root()
+core.no-add-child(root2.h, m2.h)
+no-scene.cs-layout(root2.h, 0, 0, 18000, 20000)
+no-scene.cs-clear()
+no-scene.cs-paint(root2.h)
+
+bx, by, bw, bh = no-scene.cs-rect(m2.h)
+u52 = bw == 12000
+u53 = bh == 8000
+u54 = cs-rect-color-at(bx, by, bw, bh) == 0x2A2A3AFF
+u55 = cs-rect-color-at(bx, by, bw, 100) == no-scene.cs-theme(CS-TH-TRACK)
+u56 = cs-rect-color-at(bx, no-scene.cs-sub(no-scene.cs-add(by, bh), 100), bw, 100) == no-scene.cs-theme(CS-TH-TRACK)
+u57 = cs-rect-color-at(bx, by, 100, bh) == no-scene.cs-theme(CS-TH-TRACK)
+u58 = cs-rect-color-at(no-scene.cs-sub(no-scene.cs-add(bx, bw), 100), by, 100, bh) == no-scene.cs-theme(CS-TH-TRACK)
+; 子标签在内容区左上 (bx+1200, by+1200)，文本色是标签自己的 0xE8E8F0FF
+u59 = cs-text-color-at('hello', no-scene.cs-add(bx, 1200), no-scene.cs-add(by, 1200)) == 0xE8E8F0FF
+u60 = cs-text-count() == 1
+
+; 没挂子节点的空盒也画面板 + 四边框（不是 0×0 兜底）
+m3 = sizing.new-sizing()
+root3 = root.new-root()
+core.no-add-child(root3.h, m3.h)
+no-scene.cs-layout(root3.h, 0, 0, 18000, 20000)
+no-scene.cs-clear()
+no-scene.cs-paint(root3.h)
+bx3, by3, bw3, bh3 = no-scene.cs-rect(m3.h)
+u61 = bw3 == 15600
+u62 = bh3 == 4000
+u63 = cs-rect-color-at(bx3, by3, bw3, bh3) == 0x2A2A3AFF
+u64 = cs-text-count() == 0
+
+; ============================================================================
+; 汇总
+; ============================================================================
+ok = 1
+ok = ok & u1 & u2 & u3 & u4 & u5 & u6 & u7 & u8 & u9 & u10 & u11 & u12
+ok = ok & u13 & u14 & u15 & u16 & u17 & u18 & u19 & u20 & u21 & u22 & u23
+ok = ok & u24 & u25 & u26 & u27 & u28 & u29 & u30 & u31 & u32 & u33
+ok = ok & u34 & u35 & u36 & u37 & u38 & u39 & u40 & u41 & u42 & u43
+ok = ok & u44 & u45 & u46 & u47 & u48 & u49 & u50 & u51
+ok = ok & u52 & u53 & u54 & u55 & u56 & u57 & u58 & u59 & u60
+ok = ok & u61 & u62 & u63 & u64
+
+(ok == 1) -> { print('ALL SIZING TESTS PASSED') }
+(ok == 0) -> { print('SOME SIZING TESTS FAILED'); exit(1) }

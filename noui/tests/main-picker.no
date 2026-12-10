@@ -1,7 +1,7 @@
 ; ============================================================================
 ; noui 窗口 demo：输入族（阶段 47）—— color-picker / date-picker
 ;
-; 流水线：app-init -> cmp-color-picker / cmp-date-picker
+; 流水线：app-init -> no-color-picker / no-date-picker
 ;   -> 鼠标：点取色器循环 hue（213 -> 0 -> 120 -> 240 -> 213）；点日期翻月
 ;   -> 键盘：o = 取色器 hue 循环；d = 日期翻月；y = 日期换年；
 ;     q / Esc 退出
@@ -35,50 +35,50 @@ g-dp-h = 0
 ; ============================================================================
 ; 初始化
 ; ============================================================================
-ok = app-init('noui picker')
+ok = app.app-init('noui picker')
 (ok == 0) -> {
 
-root = app-root()
+root = app.app-root()
 
-title = cmp-label('noui 阶段47: color-picker / date-picker')
-hint = cmp-label('click color=hue cycle, date=next month; o/d/y keys; q quit')
-stat = cmp-label('')
-stat2 = cmp-label('')
+title = label.new-label('noui 阶段47: color-picker / date-picker')
+hint = label.new-label('click color=hue cycle, date=next month; o/d/y keys; q quit')
+stat = label.new-label('')
+stat2 = label.new-label('')
 
-oc = cmp-color-picker()
-cp-set-hue(oc, 213)
-dp = cmp-date-picker()
-dp-set-date(dp, 2026, 11, 21)
+oc = color-picker.new-color-picker()
+core.cp-set-hue(oc.h, 213)
+dp = date-picker.new-date-picker()
+core.dp-set-date(dp.h, 2026, 11, 21)
 
-cmp-add-child(root, title)
-cmp-add-child(root, oc)
-cmp-add-child(root, dp)
-cmp-add-child(root, stat)
-cmp-add-child(root, hint)
+core.no-add-child(root, title.h)
+core.no-add-child(root, oc.h)
+core.no-add-child(root, dp.h)
+core.no-add-child(root, stat.h)
+core.no-add-child(root, hint.h)
 
 ; ============================================================================
 ; 主循环
 ; ============================================================================
 !! {
-    t, mx, my = app-poll()
+    t, mx, my = app.app-poll()
 
-    (t == 3) -> { app-hover(root, fx(mx), fx(my)) }
+    (t == 3) -> { app.app-hover(root, app.fx(mx), app.fx(my)) }
 
     ; ---- 左键 ----
     (t == 2) -> {
-        px = fx(mx)
-        py = fx(my)
-        hit = cs-hit(root, px, py)
+        px = app.fx(mx)
+        py = app.fx(my)
+        hit = no-scene.cs-hit(root, px, py)
 
-        (hit == oc) -> {
-            h = cp-hue(oc)
-            (h == 213) -> { cp-set-hue(oc, 0) }
-            (h == 0) -> { cp-set-hue(oc, 120) }
-            (h == 120) -> { cp-set-hue(oc, 240) }
-            (h == 240) -> { cp-set-hue(oc, 213) }
+        (hit == oc.h) -> {
+            h = core.cp-hue(oc.h)
+            (h == 213) -> { core.cp-set-hue(oc.h, 0) }
+            (h == 0) -> { core.cp-set-hue(oc.h, 120) }
+            (h == 120) -> { core.cp-set-hue(oc.h, 240) }
+            (h == 240) -> { core.cp-set-hue(oc.h, 213) }
         }
-        (hit == dp) -> { dp-next-month(dp) }
-        rt-clicks = cs-inc(rt-clicks)
+        (hit == dp.h) -> { core.dp-next-month(dp.h) }
+        rt-clicks = no-scene.cs-inc(rt-clicks)
     }
 
     ; ---- 键盘 ----
@@ -90,59 +90,59 @@ cmp-add-child(root, hint)
 
         ; o：取色器 hue 循环
         (k == 111) -> {
-            h = cp-hue(oc)
-            (h == 213) -> { cp-set-hue(oc, 0) }
-            (h == 0) -> { cp-set-hue(oc, 120) }
-            (h == 120) -> { cp-set-hue(oc, 240) }
-            (h == 240) -> { cp-set-hue(oc, 213) }
+            h = core.cp-hue(oc.h)
+            (h == 213) -> { core.cp-set-hue(oc.h, 0) }
+            (h == 0) -> { core.cp-set-hue(oc.h, 120) }
+            (h == 120) -> { core.cp-set-hue(oc.h, 240) }
+            (h == 240) -> { core.cp-set-hue(oc.h, 213) }
         }
         ; d：日期翻下一个月
-        (k == 100) -> { dp-next-month(dp) }
+        (k == 100) -> { core.dp-next-month(dp.h) }
         ; y：日期换年
         (k == 121) -> {
-            y = dp-year(dp)
-            (y == 2026) -> { dp-set-year(dp, 2024) }
-            (y == 2024) -> { dp-set-year(dp, 2026) }
+            y = core.dp-year(dp.h)
+            (y == 2026) -> { core.dp-set-year(dp.h, 2024) }
+            (y == 2024) -> { core.dp-set-year(dp.h, 2026) }
         }
-        rt-keys = cs-inc(rt-keys)
+        rt-keys = no-scene.cs-inc(rt-keys)
     }
 
-    (app-quit()) -> { ** }
-    (app-should-quit()) -> { ** }
+    (app.app-quit()) -> { ** }
+    (app.app-should-quit()) -> { ** }
 
     ; ---- 状态 -> 组件 ----
-    hx = cp-hex(oc)
-    hu = cp-hue(oc)
-    dl = dp-label(dp)
-    cmp-set-text(stat, 'color {hx}  hue={hu}')
-    cmp-set-text(stat2, 'date {dl}')
+    hx = core.cp-hex(oc.h)
+    hu = core.cp-hue(oc.h)
+    dl = core.dp-label(dp.h)
+    stat.set-text('color {hx}  hue={hu}')
+    stat2.set-text('date {dl}')
 
     ; ---- 布局 -> 摊平 -> 上屏 ----
-    cs-layout(root, 0, 0, app-win-wf(), app-win-hf())
-    cs-clear()
-    cs-paint(root)
-    sc = cs-scene-count()
+    no-scene.cs-layout(root, 0, 0, app.app-win-wf(), app.app-win-hf())
+    no-scene.cs-clear()
+    no-scene.cs-paint(root)
+    sc = no-scene.cs-scene-count()
 
-    g-oc-x, g-oc-y, g-oc-w, g-oc-h = cs-rect(oc)
-    g-dp-x, g-dp-y, g-dp-w, g-dp-h = cs-rect(dp)
+    g-oc-x, g-oc-y, g-oc-w, g-oc-h = no-scene.cs-rect(oc.h)
+    g-dp-x, g-dp-y, g-dp-w, g-dp-h = no-scene.cs-rect(dp.h)
 
-    app-frame()
-    app-delay(16)
+    app.app-frame()
+    app.app-delay(16)
 
-    rt-frames = cs-inc(rt-frames)
+    rt-frames = no-scene.cs-inc(rt-frames)
     (RT-MAX-FRAMES > 0) -> {
         (rt-frames >= RT-MAX-FRAMES) -> { ** }
     }
 }
 
-app-shutdown()
+app.app-shutdown()
 
 fr = rt-frames
 kk = rt-keys
 ck = rt-clicks
-hx = cp-hex(oc)
-hu = cp-hue(oc)
-dl = dp-label(dp)
+hx = core.cp-hex(oc.h)
+hu = core.cp-hue(oc.h)
+dl = core.dp-label(dp.h)
 print('bye frames={fr} keys={kk} clicks={ck} hex={hx} hue={hu} date={dl}')
 (sc > 0) -> { print('picker render OK') }
 (sc <= 0) -> { print('FAIL: empty scene') }

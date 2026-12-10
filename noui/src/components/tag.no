@@ -1,0 +1,140 @@
+; ============================================================================
+; noui 组件 —— tag
+;
+; 从 widgets.no 拆分：struct + new-* 构造器 + 方法式 setter/getter。
+; 引擎函数（no-* / no-*）来自 components/core.no。
+; ============================================================================
+
+# noui/src/components/core
+
+; ---------- struct ----------
+tag {
+    h i64
+}
+
+; ---------- new-* 构造器 ----------
+new-tag = (text str) (out tag) {
+    out.h = core.no-tag(text)
+}
+
+; ---------- 方法式 setter / getter ----------
+; tag
+tag.set-key = (k i64) {
+    core.no-set-key(.h, k)
+}
+
+tag.set-text = (s str) {
+    core.no-set-text(.h, s)
+}
+
+tag.set-text2 = (s str) {
+    core.no-set-text2(.h, s)
+}
+
+tag.set-color = (c i64) {
+    core.no-set-color(.h, c)
+}
+
+tag.set-value = (v i64) {
+    core.no-set-value(.h, v)
+}
+
+tag.set-value2 = (v i64) {
+    core.no-set-value2(.h, v)
+}
+
+tag.set-lay = (v i64) {
+    core.no-set-lay(.h, v)
+}
+
+tag.set-gap = (v i64) {
+    core.no-set-gap(.h, v)
+}
+
+tag.set-pad = (v i64) {
+    core.no-set-pad(.h, v)
+}
+
+tag.set-sw = (v i64) {
+    core.no-set-sw(.h, v)
+}
+
+tag.set-sh = (v i64) {
+    core.no-set-sh(.h, v)
+}
+
+tag.set-align = (v i64) {
+    core.no-set-align(.h, v)
+}
+
+tag.set-var = (v i64) {
+    core.no-set-var(.h, v)
+}
+
+tag.set-anchor = (k i64) {
+    core.no-set-anchor(.h, k)
+}
+
+tag.set-scroll-max = (v i64) {
+    core.no-set-scroll-max(.h, v)
+}
+
+tag.set-scroll-content = (v i64) {
+    core.no-set-scroll-content(.h, v)
+}
+
+tag.set-scroll-start = (v i64) {
+    core.no-set-scroll-start(.h, v)
+}
+
+tag.set-bounds = (x i64, y i64, w i64, ht i64) {
+    core.no-set-bounds(.h, x, y, w, ht)
+}
+
+tag.flag-set = (bit i64) {
+    core.no-flag-set(.h, bit)
+}
+
+tag.flag-clear = (bit i64) {
+    core.no-flag-clear(.h, bit)
+}
+
+tag.drop-zone = (on i64) {
+    core.no-drop-zone(.h, on)
+}
+
+tag.kind = () (k i64) {
+    k = core.no-kind(.h)
+}
+
+tag.text = () (s str) {
+    s = core.no-text(.h)
+}
+
+tag.text2 = () (s str) {
+    s = core.no-text2(.h)
+}
+
+tag.color = () (c i64) {
+    c = core.no-color(.h)
+}
+
+tag.value = () (v i64) {
+    v = core.no-value(.h)
+}
+
+tag.value2 = () (v i64) {
+    v = core.no-value2(.h)
+}
+
+tag.child-count = () (n i64) {
+    n = core.no-children(.h)
+}
+
+tag.is-drop = () (yes bool) {
+    yes = core.no-is-drop(.h)
+}
+
+tag.valid = () (ok bool) {
+    ok = core.no-valid(.h)
+}

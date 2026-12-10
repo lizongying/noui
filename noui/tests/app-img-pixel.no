@@ -16,25 +16,25 @@
 
 print('=== app-img-pixel tests ===')
 
-ok = app-init('img-pixel')
+ok = app.app-init('img-pixel')
 r0 = ok == 0
 
-id = app-img-load('tests/fixtures/dot.png')
-r1 = id > 0 && app-img-w(id) == 8 && app-img-h(id) == 6
+id = app.app-img-load('tests/fixtures/dot.png')
+r1 = id > 0 && app.app-img-w(id) == 8 && app.app-img-h(id) == 6
 
-blue = app-img-pixel(id, 0, 0)
-red = app-img-pixel(id, 2, 3)
-green = app-img-pixel(id, 5, 5)
+blue = app.app-img-pixel(id, 0, 0)
+red = app.app-img-pixel(id, 2, 3)
+green = app.app-img-pixel(id, 5, 5)
 r2 = blue == 0x0000FF80 && red == 0xFF0000FF && green == 0x00C800FF
 
 ; 失败路径：坏文件load=0；无效 id / 越界读回=0
-bad = app-img-load('tests/fixtures/__nope__.png')
-neg = app-img-pixel(-1, 0, 0)
-oobx = app-img-pixel(id, 99, 0)
-ooby = app-img-pixel(id, 0, 99)
+bad = app.app-img-load('tests/fixtures/__nope__.png')
+neg = app.app-img-pixel(-1, 0, 0)
+oobx = app.app-img-pixel(id, 99, 0)
+ooby = app.app-img-pixel(id, 0, 99)
 r3 = bad == 0 && neg == 0 && oobx == 0 && ooby == 0
 
-app-shutdown()
+app.app-shutdown()
 
 all-ok = r0 && r1 && r2 && r3
 print('init={r0} size={r1} channels={r2} invalid={r3}')

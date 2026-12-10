@@ -1,0 +1,140 @@
+; ============================================================================
+; noui 组件 —— accordion
+;
+; 从 widgets.no 拆分：struct + new-* 构造器 + 方法式 setter/getter。
+; 引擎函数（no-* / no-*）来自 components/core.no。
+; ============================================================================
+
+# noui/src/components/core
+
+; ---------- struct ----------
+accordion {
+    h i64
+}
+
+; ---------- new-* 构造器 ----------
+new-accordion = () (out accordion) {
+    out.h = core.no-accordion()
+}
+
+; ---------- 方法式 setter / getter ----------
+; accordion
+accordion.set-key = (k i64) {
+    core.no-set-key(.h, k)
+}
+
+accordion.set-text = (s str) {
+    core.no-set-text(.h, s)
+}
+
+accordion.set-text2 = (s str) {
+    core.no-set-text2(.h, s)
+}
+
+accordion.set-color = (c i64) {
+    core.no-set-color(.h, c)
+}
+
+accordion.set-value = (v i64) {
+    core.no-set-value(.h, v)
+}
+
+accordion.set-value2 = (v i64) {
+    core.no-set-value2(.h, v)
+}
+
+accordion.set-lay = (v i64) {
+    core.no-set-lay(.h, v)
+}
+
+accordion.set-gap = (v i64) {
+    core.no-set-gap(.h, v)
+}
+
+accordion.set-pad = (v i64) {
+    core.no-set-pad(.h, v)
+}
+
+accordion.set-sw = (v i64) {
+    core.no-set-sw(.h, v)
+}
+
+accordion.set-sh = (v i64) {
+    core.no-set-sh(.h, v)
+}
+
+accordion.set-align = (v i64) {
+    core.no-set-align(.h, v)
+}
+
+accordion.set-var = (v i64) {
+    core.no-set-var(.h, v)
+}
+
+accordion.set-anchor = (k i64) {
+    core.no-set-anchor(.h, k)
+}
+
+accordion.set-scroll-max = (v i64) {
+    core.no-set-scroll-max(.h, v)
+}
+
+accordion.set-scroll-content = (v i64) {
+    core.no-set-scroll-content(.h, v)
+}
+
+accordion.set-scroll-start = (v i64) {
+    core.no-set-scroll-start(.h, v)
+}
+
+accordion.set-bounds = (x i64, y i64, w i64, ht i64) {
+    core.no-set-bounds(.h, x, y, w, ht)
+}
+
+accordion.flag-set = (bit i64) {
+    core.no-flag-set(.h, bit)
+}
+
+accordion.flag-clear = (bit i64) {
+    core.no-flag-clear(.h, bit)
+}
+
+accordion.drop-zone = (on i64) {
+    core.no-drop-zone(.h, on)
+}
+
+accordion.kind = () (k i64) {
+    k = core.no-kind(.h)
+}
+
+accordion.text = () (s str) {
+    s = core.no-text(.h)
+}
+
+accordion.text2 = () (s str) {
+    s = core.no-text2(.h)
+}
+
+accordion.color = () (c i64) {
+    c = core.no-color(.h)
+}
+
+accordion.value = () (v i64) {
+    v = core.no-value(.h)
+}
+
+accordion.value2 = () (v i64) {
+    v = core.no-value2(.h)
+}
+
+accordion.child-count = () (n i64) {
+    n = core.no-children(.h)
+}
+
+accordion.is-drop = () (yes bool) {
+    yes = core.no-is-drop(.h)
+}
+
+accordion.valid = () (ok bool) {
+    ok = core.no-valid(.h)
+}

@@ -1,0 +1,140 @@
+; ============================================================================
+; noui 组件 —— carousel
+;
+; 从 widgets.no 拆分：struct + new-* 构造器 + 方法式 setter/getter。
+; 引擎函数（no-* / no-*）来自 components/core.no。
+; ============================================================================
+
+# noui/src/components/core
+
+; ---------- struct ----------
+carousel {
+    h i64
+}
+
+; ---------- new-* 构造器 ----------
+new-carousel = () (out carousel) {
+    out.h = core.no-carousel()
+}
+
+; ---------- 方法式 setter / getter ----------
+; carousel
+carousel.set-key = (k i64) {
+    core.no-set-key(.h, k)
+}
+
+carousel.set-text = (s str) {
+    core.no-set-text(.h, s)
+}
+
+carousel.set-text2 = (s str) {
+    core.no-set-text2(.h, s)
+}
+
+carousel.set-color = (c i64) {
+    core.no-set-color(.h, c)
+}
+
+carousel.set-value = (v i64) {
+    core.no-set-value(.h, v)
+}
+
+carousel.set-value2 = (v i64) {
+    core.no-set-value2(.h, v)
+}
+
+carousel.set-lay = (v i64) {
+    core.no-set-lay(.h, v)
+}
+
+carousel.set-gap = (v i64) {
+    core.no-set-gap(.h, v)
+}
+
+carousel.set-pad = (v i64) {
+    core.no-set-pad(.h, v)
+}
+
+carousel.set-sw = (v i64) {
+    core.no-set-sw(.h, v)
+}
+
+carousel.set-sh = (v i64) {
+    core.no-set-sh(.h, v)
+}
+
+carousel.set-align = (v i64) {
+    core.no-set-align(.h, v)
+}
+
+carousel.set-var = (v i64) {
+    core.no-set-var(.h, v)
+}
+
+carousel.set-anchor = (k i64) {
+    core.no-set-anchor(.h, k)
+}
+
+carousel.set-scroll-max = (v i64) {
+    core.no-set-scroll-max(.h, v)
+}
+
+carousel.set-scroll-content = (v i64) {
+    core.no-set-scroll-content(.h, v)
+}
+
+carousel.set-scroll-start = (v i64) {
+    core.no-set-scroll-start(.h, v)
+}
+
+carousel.set-bounds = (x i64, y i64, w i64, ht i64) {
+    core.no-set-bounds(.h, x, y, w, ht)
+}
+
+carousel.flag-set = (bit i64) {
+    core.no-flag-set(.h, bit)
+}
+
+carousel.flag-clear = (bit i64) {
+    core.no-flag-clear(.h, bit)
+}
+
+carousel.drop-zone = (on i64) {
+    core.no-drop-zone(.h, on)
+}
+
+carousel.kind = () (k i64) {
+    k = core.no-kind(.h)
+}
+
+carousel.text = () (s str) {
+    s = core.no-text(.h)
+}
+
+carousel.text2 = () (s str) {
+    s = core.no-text2(.h)
+}
+
+carousel.color = () (c i64) {
+    c = core.no-color(.h)
+}
+
+carousel.value = () (v i64) {
+    v = core.no-value(.h)
+}
+
+carousel.value2 = () (v i64) {
+    v = core.no-value2(.h)
+}
+
+carousel.child-count = () (n i64) {
+    n = core.no-children(.h)
+}
+
+carousel.is-drop = () (yes bool) {
+    yes = core.no-is-drop(.h)
+}
+
+carousel.valid = () (ok bool) {
+    ok = core.no-valid(.h)
+}

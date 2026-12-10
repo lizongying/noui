@@ -15,9 +15,9 @@
 
 print('=== app-text-cache tests ===')
 
-ok = app-init('tcache')
-r0 = ok == 0 && app-font-ready() == 1
-c0 = app-text-cache-count()
+ok = app.app-init('tcache')
+r0 = ok == 0 && app.app-font-ready() == 1
+c0 = app.app-text-cache-count()
 
 ; 同一串 20 帧：只占一条
 i <- [0..20): {
@@ -25,43 +25,43 @@ i <- [0..20): {
     _noui-font-draw(10.0, 10.0, 255, 255, 255, 255, 'same text')
     _noui-end-frame()
 }
-c1 = app-text-cache-count()
+c1 = app.app-text-cache-count()
 r1 = c1 == c0 + 1
 
 ; 换颜色 -> 新条目（颜色在 key 里）
 _noui-begin-frame(0, 0, 0, 255)
 _noui-font-draw(10.0, 10.0, 200, 120, 40, 255, 'same text')
 _noui-end-frame()
-c2 = app-text-cache-count()
+c2 = app.app-text-cache-count()
 r2 = c2 == c1 + 1
 
 ; 次窗同串：纹理属于各自的 renderer，必须另占一条
-w2 = app-window-create-extra('tc2', 320, 240)
+w2 = app.app-window-create-extra('tc2', 320, 240)
 _noui-begin-frame(0, 0, 0, 255)
 _noui-font-draw(10.0, 10.0, 255, 255, 255, 255, 'same text')
 _noui-end-frame()
-c3 = app-text-cache-count()
+c3 = app.app-text-cache-count()
 r3 = w2 > 0 && c3 == c2 + 1
 
 ; 关掉次窗：该窗的缓存必须一起清（否则指向已销毁的 renderer）
-app-window-close(w2)
-c4 = app-text-cache-count()
+app.app-window-close(w2)
+c4 = app.app-text-cache-count()
 r4 = c4 == c2
 
 ; 空串不建纹理（Text 节点清空时不该吃缓存）
 _noui-begin-frame(0, 0, 0, 255)
 _noui-font-draw(10.0, 10.0, 255, 255, 255, 255, '')
 _noui-end-frame()
-r5 = app-text-cache-count() == c4
+r5 = app.app-text-cache-count() == c4
 
 ; 字体重开清空整表（字号 / 字形都变了，旧 shaping 结果作废）
-app-window-attach(1)
-p = app-font-path()
-ok2 = app-font-open(p, 16.0)
-c5 = app-text-cache-count()
+app.app-window-attach(1)
+p = app.app-font-path()
+ok2 = app.app-font-open(p, 16.0)
+c5 = app.app-text-cache-count()
 r6 = ok2 == 1 && c5 == 0
 
-app-shutdown()
+app.app-shutdown()
 
 all-ok = r0 && r1 && r2 && r3 && r4 && r5 && r6
 print('init={r0} dedup={r1}({c1}) color={r2} window={r3} close={r4} empty={r5} reopen={r6}')

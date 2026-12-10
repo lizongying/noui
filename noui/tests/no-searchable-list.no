@@ -1,0 +1,309 @@
+; 阶段66：C-SEARCHABLE-LIST（条目池 + 查询过滤）无窗口断言
+; 纯逻辑：默认 / 条目池读写 / 查询与匹配 / 高亮与选择 /
+;          多句柄隔离 / disabled 空操作 / 测算 intrinsic / 渲染几何
+; ============================================================================
+# noui/src/no-scene
+# noui/src/components/root
+
+; ============================================================================
+; 辅助：场景遍历
+; ============================================================================
+cs-rect-color-at = (x i64, y i64, w i64, ht i64) (c i64) {
+    c = -1
+    n = no-scene.cs-scene-count()
+    i = 0
+    !! {
+        (i >= n) -> { ** }
+        (c >= 0) -> { ** }
+        ((no-scene.cs-scene-kind(i) == CS-RECT) && (no-scene.cs-scene-x(i) == x) && (no-scene.cs-scene-y(i) == y) && (no-scene.cs-scene-w(i) == w) && (no-scene.cs-scene-h(i) == ht)) -> { c = no-scene.cs-scene-c(i) }
+        i = no-scene.cs-inc(i)
+    }
+    c = c
+}
+
+cs-text-color-at = (t str, x i64, y i64) (c i64) {
+    c = -1
+    n = no-scene.cs-scene-count()
+    i = 0
+    !! {
+        (i >= n) -> { ** }
+        (c >= 0) -> { ** }
+        ((no-scene.cs-scene-kind(i) == CS-TEXT) && (no-scene.cs-scene-t(i) == t) && (no-scene.cs-scene-x(i) == x) && (no-scene.cs-scene-y(i) == y)) -> { c = no-scene.cs-scene-c(i) }
+        i = no-scene.cs-inc(i)
+    }
+    c = c
+}
+
+cs-text-count = () (n i64) {
+    n = 0
+    m = no-scene.cs-scene-count()
+    i = 0
+    !! {
+        (i >= m) -> { ** }
+        (no-scene.cs-scene-kind(i) == CS-TEXT) -> { n = no-scene.cs-inc(n) }
+        i = no-scene.cs-inc(i)
+    }
+    n = n
+}
+
+; ============================================================================
+; 1. 构造默认：0 条、越界读空串、空查询、未 disabled、不是视觉容器
+; ============================================================================
+sl = searchable-list.new-searchable-list()
+
+u1 = core.no-kind(sl.h) == C-SEARCHABLE-LIST
+u2 = core.sl-count(sl.h) == 0
+u3 = core.sl-item(sl.h, 0) == ''
+u4 = core.sl-item(sl.h, -1) == ''
+u5 = core.sl-query(sl.h) == ''
+u6 = core.sl-match-count(sl.h) == 0
+u7 = core.sl-match(sl.h, 0) == -1
+u8 = core.sl-highlight(sl.h) == -1
+u9 = core.sl-selected(sl.h) == -1
+u10 = core.no-has(sl.h, F-DISABLED) == 0
+u11 = no-scene.cs-is-container(core.no-kind(sl.h)) == 0
+
+; ============================================================================
+; 2. 条目池读写
+; ============================================================================
+i0 = core.sl-add(sl.h, 'alpha')
+i1 = core.sl-add(sl.h, 'beta')
+i2 = core.sl-add(sl.h, 'gamma longer')
+i3 = core.sl-add(sl.h, 'delta')
+u12 = (i0 == 0) & (i2 == 2)
+u13 = i3 == 3
+u14 = core.sl-count(sl.h) == 4
+u15 = core.sl-item(sl.h, 0) == 'alpha'
+u16 = core.sl-item(sl.h, 2) == 'gamma longer'
+u17 = core.sl-item(sl.h, 4) == ''
+
+core.sl-set-item(sl.h, 1, 'BETA')
+u18 = core.sl-item(sl.h, 1) == 'BETA'
+core.sl-set-item(sl.h, 9, 'x')
+u19 = core.sl-count(sl.h) == 4
+
+; ============================================================================
+; 3. 查询 / 过滤
+;    条目：alpha / BETA / gamma longer / delta
+; ============================================================================
+u20 = core.sl-match-count(sl.h) == 4
+core.sl-set-query(sl.h, 'a')
+u21 = core.sl-match-count(sl.h) == 4
+core.sl-set-query(sl.h, 'AL')
+u22 = core.sl-match-count(sl.h) == 1
+u23 = core.sl-match(sl.h, 0) == 0
+u24 = core.sl-match(sl.h, 1) == -1
+u25 = core.sl-match(sl.h, 2) == -1
+core.sl-set-query(sl.h, 'gamma')
+u26 = core.sl-match-count(sl.h) == 1
+u27 = core.sl-match(sl.h, 0) == 2
+core.sl-set-query(sl.h, 'xyz')
+u28 = core.sl-match-count(sl.h) == 0
+u29 = core.sl-highlight(sl.h) == -1
+u30 = core.sl-selected(sl.h) == -1
+core.sl-set-query(sl.h, '')
+u31 = core.sl-match-count(sl.h) == 4
+u32 = core.sl-item(sl.h, 3) == 'delta'
+
+; ============================================================================
+; 4. 高亮 / 选择
+; ============================================================================
+u33 = core.sl-highlight(sl.h) == 0
+u34 = core.sl-selected(sl.h) == 0
+core.sl-select(sl.h, 2)
+u35 = core.sl-highlight(sl.h) == 2
+u36 = core.sl-selected(sl.h) == 2
+core.sl-select(sl.h, -1)
+u37 = core.sl-highlight(sl.h) == -1
+u38 = core.sl-selected(sl.h) == -1
+core.sl-select-next(sl.h)
+u39 = core.sl-highlight(sl.h) == 0
+core.sl-select-prev(sl.h)
+u40 = core.sl-highlight(sl.h) == 0
+core.sl-select-prev(sl.h)
+u41 = core.sl-highlight(sl.h) == 0
+core.sl-select-next(sl.h)
+u42 = core.sl-highlight(sl.h) == 1
+core.sl-select-next(sl.h)
+u43 = core.sl-highlight(sl.h) == 2
+core.sl-select-next(sl.h)
+u44 = core.sl-highlight(sl.h) == 3
+core.sl-select(sl.h, 99)
+
+; ============================================================================
+; 5. 多句柄隔离
+; ============================================================================
+s2 = searchable-list.new-searchable-list()
+s3 = searchable-list.new-searchable-list()
+core.sl-add(s2.h, 'zzz')
+core.sl-add(s3.h, 'yyy')
+core.sl-add(s3.h, 'xxx')
+u45 = core.sl-count(s2.h) == 1
+u46 = core.sl-count(s3.h) == 2
+u47 = core.sl-item(s2.h, 0) == 'zzz'
+u48 = core.sl-item(s3.h, 1) == 'xxx'
+u49 = core.sl-count(sl.h) == 4
+
+core.sl-clear(s2.h)
+u50 = core.sl-count(s2.h) == 0
+u51 = core.sl-match-count(s2.h) == 0
+u52 = core.sl-count(s3.h) == 2
+core.sl-add(s2.h, 'again')
+u53 = core.sl-item(s2.h, 0) == 'again'
+u54 = core.sl-item(s3.h, 0) == 'yyy'
+
+; ============================================================================
+; 6. disabled：写操作一律空操作
+; ============================================================================
+s3.flag-set(F-DISABLED)
+core.sl-add(s3.h, 'no')
+core.sl-set-item(s3.h, 0, 'no')
+core.sl-set-query(s3.h, 'q')
+core.sl-select(s3.h, 0)
+core.sl-select-next(s3.h)
+core.sl-clear(s3.h)
+u55 = core.sl-count(s3.h) == 2
+u56 = core.sl-item(s3.h, 0) == 'yyy'
+u57 = core.sl-query(s3.h) == ''
+s3.flag-clear(F-DISABLED)
+
+; ============================================================================
+; 7. 测算 intrinsic
+;    空：宽下限 6400、高 = 2*CS-PAD + CS-LINE-H = 4800（查询行还在）
+;    宽 = 2*CS-PAD + max(查询串宽, 最长匹配标签)，高 = 2*CS-PAD +
+;         CS-LINE-H + (有匹配 ? CS-SEP-H + N*CS-LINE-H : 0)
+; ============================================================================
+m1 = searchable-list.new-searchable-list()
+v1w, v1h = no-scene.cs-measure(m1.h)
+u58 = v1w == 6400
+u59 = v1h == 4800
+
+; 单条 'abc'(2400)：宽 2400+2400=4800 夹 6400；高 2400+2400+100+2400=7300
+m2 = searchable-list.new-searchable-list()
+core.sl-add(m2.h, 'abc')
+v2w, v2h = no-scene.cs-measure(m2.h)
+u60 = v2w == 6400
+u61 = v2h == 7300
+
+; 长标签 'abcdefghij'(8000)：宽 2400+8000=10400；高 7300
+m3 = searchable-list.new-searchable-list()
+core.sl-add(m3.h, 'abcdefghij')
+v3w, v3h = no-scene.cs-measure(m3.h)
+u62 = v3w == 10400
+u63 = v3h == 7300
+
+; 两条：高 = 2400 + 2400+100+4800 = 9700
+m4 = searchable-list.new-searchable-list()
+core.sl-add(m4.h, 'aa')
+core.sl-add(m4.h, 'bb')
+v4w, v4h = no-scene.cs-measure(m4.h)
+u64 = v4w == 6400
+u65 = v4h == 9700
+
+; 只有查询串很宽、没有条目：宽 10400、高 2400+2400=4800
+m5 = searchable-list.new-searchable-list()
+core.sl-set-query(m5.h, 'abcdefghij')
+v5w, v5h = no-scene.cs-measure(m5.h)
+u66 = v5w == 10400
+u67 = v5h == 4800
+
+; 固定尺寸覆盖仍然生效
+m4.set-sw(20000)
+m4.set-sh(9000)
+v6w, v6h = no-scene.cs-measure(m4.h)
+u68 = v6w == 20000
+u69 = v6h == 9000
+m4.set-sw(0)
+m4.set-sh(0)
+
+; ============================================================================
+; 8. 渲染
+;    外层 18000 → 内容宽 15600（intrinsic 10400，叶子横向被拉伸到父内容宽）
+;    面板 (1200,1200,15600,14500) FIELD
+;    查询 'a' @ (bx+1200, by+1200) FG
+;    分隔线 (bx, by+1200+2400, bw, 100) TRACK
+;    第 0 行高亮底 (bx, ry0, bw, 2400) TRACK，'alpha' @ (bx+1200, ry0) FG
+;    其余三行 'BETA' / 'gamma longer' / 'delta' 各相隔 2400
+;    文本指令共 5 条
+; ============================================================================
+no-scene.cs-clear()
+r = searchable-list.new-searchable-list()
+core.sl-add(r.h, 'alpha')
+core.sl-add(r.h, 'BETA')
+core.sl-add(r.h, 'gamma longer')
+core.sl-add(r.h, 'delta')
+core.sl-set-query(r.h, 'a')
+rt = root.new-root()
+core.no-add-child(rt.h, r.h)
+no-scene.cs-layout(rt.h, 0, 0, 18000, 20000)
+no-scene.cs-paint(rt.h)
+
+p0 = 1200
+lh = 2400
+sep = 100
+
+bx, by, bw, bh = no-scene.cs-rect(r.h)
+tx = no-scene.cs-add(bx, p0)
+qy = no-scene.cs-add(by, p0)
+sy = no-scene.cs-add(qy, lh)
+ry0 = no-scene.cs-add(sy, sep)
+ry1 = no-scene.cs-add(ry0, lh)
+ry2 = no-scene.cs-add(ry1, lh)
+ry3 = no-scene.cs-add(ry2, lh)
+
+u70 = cs-rect-color-at(bx, by, bw, bh) == no-scene.cs-theme(CS-TH-FIELD)
+u71 = cs-text-color-at('a', tx, qy) == no-scene.cs-theme(CS-TH-FG)
+u72 = cs-rect-color-at(bx, sy, bw, sep) == no-scene.cs-theme(CS-TH-TRACK)
+u73 = cs-rect-color-at(bx, ry0, bw, lh) == no-scene.cs-theme(CS-TH-TRACK)
+u74 = cs-text-color-at('alpha', tx, ry0) == no-scene.cs-theme(CS-TH-FG)
+u75 = cs-text-color-at('BETA', tx, ry1) == no-scene.cs-theme(CS-TH-FG)
+u76 = cs-text-color-at('gamma longer', tx, ry2) == no-scene.cs-theme(CS-TH-FG)
+u77 = cs-text-color-at('delta', tx, ry3) == no-scene.cs-theme(CS-TH-FG)
+u78 = cs-text-count() == 5
+
+; 高亮切到第 2 行：高亮底跟着走
+core.sl-select(r.h, 2)
+no-scene.cs-clear()
+no-scene.cs-layout(rt.h, 0, 0, 18000, 20000)
+no-scene.cs-paint(rt.h)
+u79 = cs-rect-color-at(bx, ry0, bw, lh) == -1
+u80 = cs-rect-color-at(bx, ry2, bw, lh) == no-scene.cs-theme(CS-TH-TRACK)
+
+; 查询过滤成空：分隔线消失、只剩查询文本
+core.sl-set-query(r.h, 'xyz')
+no-scene.cs-clear()
+no-scene.cs-layout(rt.h, 0, 0, 18000, 20000)
+no-scene.cs-paint(rt.h)
+u81 = cs-rect-color-at(bx, sy, bw, sep) == -1
+u82 = cs-text-count() == 1
+
+; 清空条目：连查询文本一起没有（查询串还在，但一行文本是查询本身）
+core.sl-clear(r.h)
+no-scene.cs-clear()
+no-scene.cs-layout(rt.h, 0, 0, 18000, 20000)
+no-scene.cs-paint(rt.h)
+u83 = core.sl-count(r.h) == 0
+u84 = core.sl-match-count(r.h) == 0
+
+; ============================================================================
+; 汇总
+; ============================================================================
+ok = u1 & u2 & u3 & u4 & u5 & u6 & u7 & u8 & u9 & u10 & u11
+ok = ok & u12 & u13 & u14 & u15 & u16 & u17 & u18 & u19
+ok = ok & u20 & u21 & u22 & u23 & u24 & u25 & u26 & u27
+ok = ok & u28 & u29 & u30 & u31 & u32
+ok = ok & u33 & u34 & u35 & u36 & u37 & u38 & u39 & u40
+ok = ok & u41 & u42 & u43 & u44
+ok = ok & u45 & u46 & u47 & u48 & u49 & u50 & u51 & u52 & u53 & u54
+ok = ok & u55 & u56 & u57
+ok = ok & u58 & u59 & u60 & u61 & u62 & u63 & u64 & u65
+ok = ok & u66 & u67 & u68 & u69
+ok = ok & u70 & u71 & u72 & u73 & u74 & u75 & u76 & u77 & u78
+ok = ok & u79 & u80 & u81 & u82 & u83 & u84
+(ok == 1) -> {
+    print('ALL SEARCHABLE-LIST TESTS PASSED')
+}
+(ok == 0) -> {
+    print('SOME SEARCHABLE-LIST TESTS FAILED')
+    exit(1)
+}

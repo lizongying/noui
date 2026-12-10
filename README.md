@@ -1,7 +1,4 @@
-# noui — 用 Nolang 重写 GPUI 精神内核
-
-本仓库是 noui 的**独立工作区**，由 [nobootstrap](https://github.com/lizongying/nobootstrap)
-生成的骨架迁入完整实现而来（原位于 `nolang` 仓库根 `noui/`，2026-11-29 迁出）。
+# noui
 
 noui 是一个 GPUI 风格 UI 框架的可运行纵切面，用 Nolang 实现内核，C shim 摊平 SDL3
 （底层 Metal/Vulkan），FFI 只传标量 / str。共 90 个实现阶段，151 个测试档。
@@ -73,6 +70,63 @@ cd noui
 ```sh
 ./run.sh
 ```
+
+组件 Dashboard —— 用 noui 自身的组件系统把全部 82 个可独立展示的组件
+（86 个目录项减去 root / window-ext / sprite / dock-grab 四个特殊项）按 6 类分组
+渲染到一个可滚动窗口，点击组件会触发对应交互（按钮、复选框、开关、标签页、
+分页、滑块、对话框、评分、折叠面板、轮播等）：
+
+```sh
+./run-dashboard.sh
+```
+
+- 滚轮（或 ↑↓ / PageUp/PageDown）：上下浏览；鼠标移动：命中组件高亮，按钮类显示小手指针
+- `L`：循环切换 zh → ja → ko → en，标题/提示/分类标题实时刷新
+- 点击：分派到组件交互函数；ESC：退出
+- 82 个组件直接挂在滚动容器下用自然高度排列，6 个分类用标题行分隔
+- 末尾「布局专题」用真实嵌套容器演示布局行为：`C-GRID` 网格、`C-DOCK` 停靠、
+  `C-RESIZABLE` 固定视口、`C-SIZING` 尺寸约束、`C-STYLED` 样式容器、
+  `L-H` 横向流、`L-GROW` 剩余空间分配、`C-SCROLL` 嵌套滚动，共 8 组
+- 源码 `noui/dashboard.no` 由 `noui/tmp/gen_dashboard.py` 从
+  `docs/src/data/components.json` 生成，改组件清单后重跑生成脚本即可。
+  生成脚本按「先构造全部节点 → scroll 直接子一次挂完 → 各容器子各自成块挂完」
+  的顺序挂载：`CHILD-IDX` 是全局扁平数组，同一父的直接子必须连续，中间插别的父的子会让布局错位。
+
+## 国际化（中 / 日 / 韩 / 英）
+
+框架层 `noui/src/i18n.no` 提供轻量字符串表：按 `(语言, key)` 注册译文，运行时切 locale，
+查询顺序为「当前语言 → 回退语言 → key 本身」；语言代码直接用字符串比较，不依赖平台 API。
+
+```no
+# noui/src/i18n
+i18n-default('zh')                       ; 同时作为初始语言与回退语言
+i18n-set('zh', 'title', '标题')
+i18n-set('ja', 'title', 'タイトル')
+i18n-set('ko', 'title', '제목')
+i18n-locale('ja')                        ; 运行时切换
+print(i18n-t('title'))                   ; タイトル
+```
+
+`i18n-current()` / `i18n-index(cands)` 供 UI 做语言循环切换。Dashboard 已接入：按 `L` 键切换。
+
+CJK 字形回退在两个渲染后端都已启用：`shim.c` 与 `gpu_shim.c` 打开主字体后，
+自动把内置的中/日/韩/繁体字体挂成 SDL_ttf fallback（按字形补缺）。
+默认表覆盖 macOS 的 Hiragino Sans GB / ヒラギノ角ゴシック / Apple SDGothicNeo / Songti，
+以及 Linux 的 Noto Sans CJK 和 Windows 的雅黑 / 游ゴシック / malgun；路径不存在时静默跳过。
+通过 `app-font-cands-add(path)` 追加的候选也会加入回退链。
+注意 fallback 字体对象必须由 shim 持有到主字体关闭，提前 `TTF_CloseFont` 会让回退失效。
+
+文档站 `docs/` 支持 `zh-Hans` / `en` / `ja` / `ko` 四种语言：导航栏、页脚、首页、组件画廊、
+WASM 演示页均有本地化文案，`intro` / `installation` 两篇入门文档提供日文与韩文版；
+组件 API 表格页跟随默认语言。
+
+## 高 DPI / Retina 渲染
+
+窗口创建带 `SDL_WINDOW_HIGH_PIXEL_DENSITY`：Retina 屏上逻辑尺寸 480×320 对应物理 960×640
+后备缓冲，不再由系统放大 1x 画面。布局仍用逻辑坐标，`renderer` 每帧把 display scale
+同步到 `SDL_SetRenderScale`；文字纹理按「字号 × DPI」渲染成物理像素，绘制时临时切回 1:1
+原样贴纹理，避免二次放大发虚。窗口拖到不同缩放的显示器时自动重开字体，且用未乘 DPI
+的基准字号计算，不会逐次累积放大。两个渲染后端（SDL_Render / SDL_GPU）一致。
 
 ## Agent 配置
 

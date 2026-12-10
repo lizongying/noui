@@ -1,0 +1,257 @@
+; 阶段52：C-WINDOW-EXT（窗口选项）无窗口断言
+; 纯逻辑：构造默认 / 写入与夹紧 / disabled 空操作 / 总开关 /
+;         测算 intrinsic / 渲染几何（面板、标题、分隔线、8 行标签与右对齐数值）
+; ============================================================================
+# noui/src/no-scene
+# noui/src/components/root
+
+; ============================================================================
+; 辅助：场景遍历
+; ============================================================================
+cs-rect-color-at = (x i64, y i64, w i64, ht i64) (c i64) {
+    c = -1
+    n = no-scene.cs-scene-count()
+    i = 0
+    !! {
+        (i >= n) -> { ** }
+        (c >= 0) -> { ** }
+        ((no-scene.cs-scene-kind(i) == CS-RECT) && (no-scene.cs-scene-x(i) == x) && (no-scene.cs-scene-y(i) == y) && (no-scene.cs-scene-w(i) == w) && (no-scene.cs-scene-h(i) == ht)) -> { c = no-scene.cs-scene-c(i) }
+        i = no-scene.cs-inc(i)
+    }
+    c = c
+}
+
+cs-text-color-at = (t str, x i64, y i64) (c i64) {
+    c = -1
+    n = no-scene.cs-scene-count()
+    i = 0
+    !! {
+        (i >= n) -> { ** }
+        (c >= 0) -> { ** }
+        ((no-scene.cs-scene-kind(i) == CS-TEXT) && (no-scene.cs-scene-t(i) == t) && (no-scene.cs-scene-x(i) == x) && (no-scene.cs-scene-y(i) == y)) -> { c = no-scene.cs-scene-c(i) }
+        i = no-scene.cs-inc(i)
+    }
+    c = c
+}
+
+; ============================================================================
+; 1. 构造默认
+;    默认 flags = 可缩放 | 有边框 = 9；总开关 = 1（接管）；不透明度 100
+; ============================================================================
+W = window-ext.new-window-ext()
+
+t1 = core.no-kind(W.h) == C-WINDOW-EXT
+t2 = core.we-title(W.h) == ''
+t3 = core.no-text(W.h) == ''
+t4 = core.we-flags(W.h) == 9
+t5 = core.we-resizable(W.h) == 1
+t6 = core.we-fullscreen(W.h) == 0
+t7 = core.we-always-on-top(W.h) == 0
+t8 = core.we-bordered(W.h) == 1
+t9 = core.we-opacity(W.h) == 100
+t10 = core.we-min-x(W.h) == 0
+t11 = core.we-min-y(W.h) == 0
+t12 = core.we-max-x(W.h) == 0
+t13 = core.we-max-y(W.h) == 0
+t14 = core.we-w(W.h) == 0
+t15 = core.we-h(W.h) == 0
+t16 = core.we-on(W.h) == 1
+t17 = core.no-has(W.h, F-DISABLED) == 0
+
+; ============================================================================
+; 2. 写入 + 夹紧
+; ============================================================================
+core.we-set-title(W.h, 'hello')
+t18 = core.we-title(W.h) == 'hello'
+t19 = core.no-text(W.h) == 'hello'
+
+core.we-set-resizable(W.h, 0)
+t20 = core.we-resizable(W.h) == 0
+t21 = core.we-flags(W.h) == 8
+core.we-set-resizable(W.h, 1)
+t22 = core.we-resizable(W.h) == 1
+t23 = core.we-flags(W.h) == 9
+
+core.we-set-fullscreen(W.h, 1)
+t24 = core.we-fullscreen(W.h) == 1
+t25 = core.we-flags(W.h) == 11
+core.we-set-always-on-top(W.h, 1)
+t26 = core.we-always-on-top(W.h) == 1
+t27 = core.we-flags(W.h) == 15
+core.we-set-bordered(W.h, 0)
+t28 = core.we-bordered(W.h) == 0
+t29 = core.we-flags(W.h) == 7
+core.we-set-bordered(W.h, 1)
+core.we-set-always-on-top(W.h, 0)
+core.we-set-fullscreen(W.h, 0)
+t30 = core.we-flags(W.h) == 9
+
+core.we-set-opacity(W.h, 250)
+t31 = core.we-opacity(W.h) == 100
+core.we-set-opacity(W.h, -5)
+t32 = core.we-opacity(W.h) == 0
+core.we-set-opacity(W.h, 40)
+t33 = core.we-opacity(W.h) == 40
+
+core.we-set-min-size(W.h, 100, 80)
+t34 = core.we-min-x(W.h) == 100
+t35 = core.we-min-y(W.h) == 80
+core.we-set-min-size(W.h, -1, 5)
+t36 = core.we-min-x(W.h) == 0
+t37 = core.we-min-y(W.h) == 5
+
+core.we-set-max-size(W.h, 2000, 1000)
+t38 = core.we-max-x(W.h) == 2000
+t39 = core.we-max-y(W.h) == 1000
+core.we-set-max-size(W.h, -3, -4)
+t40 = core.we-max-x(W.h) == 0
+t41 = core.we-max-y(W.h) == 0
+
+core.we-set-size(W.h, 640, 480)
+t42 = core.we-w(W.h) == 640
+t43 = core.we-h(W.h) == 480
+core.we-set-size(W.h, -1, 10)
+t44 = core.we-w(W.h) == 0
+t45 = core.we-h(W.h) == 10
+
+core.we-set-flags(W.h, 2)
+t46 = core.we-flags(W.h) == 2
+t47 = core.no-value(W.h) == 2
+core.we-set-flags(W.h, 9)
+
+core.we-set-on(W.h, 0)
+t48 = core.we-on(W.h) == 0
+core.we-set-on(W.h, 1)
+t49 = core.we-on(W.h) == 1
+
+; ============================================================================
+; 3. disabled：写操作一律空操作
+; ============================================================================
+W.flag-set(F-DISABLED)
+core.we-set-title(W.h, 'nope')
+core.we-set-flags(W.h, 2)
+core.we-set-opacity(W.h, 0)
+core.we-set-min-size(W.h, 999, 999)
+core.we-set-max-size(W.h, 888, 888)
+core.we-set-size(W.h, 777, 777)
+core.we-set-on(W.h, 0)
+t50 = core.we-title(W.h) == 'hello'
+t51 = core.we-flags(W.h) == 9
+t52 = core.we-opacity(W.h) == 40
+t53 = core.we-min-x(W.h) == 0
+t54 = core.we-max-x(W.h) == 0
+t55 = core.we-w(W.h) == 0
+t56 = core.we-on(W.h) == 1
+W.flag-clear(F-DISABLED)
+
+; ============================================================================
+; 4. 测算 intrinsic
+;    宽 = 2*ch-pad() + 16000 = 2400 + 16000 = 18400
+;    高 = 2*ch-pad() + ch-title-h() + 8*CS-LINE-H = 2400 + 2400 + 19200 = 24000
+;    标题长短不影响宽（标题不是测算项）
+; ============================================================================
+mw, mh = no-scene.cs-measure(W.h)
+t57 = mw == 18400
+t58 = mh == 24000
+
+core.we-set-title(W.h, 'a much longer title than before')
+mw2, mh2 = no-scene.cs-measure(W.h)
+t59 = mw2 == 18400
+t60 = mh2 == 24000
+
+E = window-ext.new-window-ext()
+mw3, mh3 = no-scene.cs-measure(E.h)
+t61 = mw3 == 18400
+t62 = mh3 == 24000
+
+; 固定尺寸覆盖仍然生效
+W.set-sw(30000)
+W.set-sh(10000)
+mw4, mh4 = no-scene.cs-measure(W.h)
+t63 = mw4 == 30000
+t64 = mh4 == 10000
+W.set-sw(0)
+W.set-sh(0)
+
+; ============================================================================
+; 5. 渲染
+;     外层 20800 → 根内容宽 18400 = intrinsic，rect (1200,1200,18400,24000)
+;     标题 (2400,2400)；分隔线 (1200,4800,18400,100)
+;     行 i 的 y = 4800 + i*2400；标签列 x=2400 宽 12000（MUTED）
+;     数值列右对齐：vx=16000 宽 2400 → tx = 18400 - 文本宽
+; ============================================================================
+no-scene.cs-clear()
+W2 = window-ext.new-window-ext()
+core.we-set-title(W2.h, 'win')
+core.we-set-size(W2.h, 640, 480)
+R1 = root.new-root()
+core.no-add-child(R1.h, W2.h)
+no-scene.cs-layout(R1.h, 0, 0, 20800, 40000)
+no-scene.cs-paint(R1.h)
+
+t65 = cs-rect-color-at(1200, 1200, 18400, 24000) == no-scene.cs-theme(CS-TH-FIELD)
+t66 = cs-text-color-at('win', 2400, 2400) == no-scene.cs-theme(CS-TH-FG)
+t67 = cs-rect-color-at(1200, 4800, 18400, 100) == no-scene.cs-theme(CS-TH-TRACK)
+
+t68 = cs-text-color-at('on', 2400, 4800) == no-scene.cs-theme(CS-TH-MUTED)
+t69 = cs-text-color-at('title', 2400, 7200) == no-scene.cs-theme(CS-TH-MUTED)
+t70 = cs-text-color-at('resizable', 2400, 9600) == no-scene.cs-theme(CS-TH-MUTED)
+t71 = cs-text-color-at('fullscreen', 2400, 12000) == no-scene.cs-theme(CS-TH-MUTED)
+t72 = cs-text-color-at('always on top', 2400, 14400) == no-scene.cs-theme(CS-TH-MUTED)
+t73 = cs-text-color-at('bordered', 2400, 16800) == no-scene.cs-theme(CS-TH-MUTED)
+t74 = cs-text-color-at('opacity', 2400, 19200) == no-scene.cs-theme(CS-TH-MUTED)
+t75 = cs-text-color-at('size', 2400, 21600) == no-scene.cs-theme(CS-TH-MUTED)
+
+; 数值列右对齐：'on' 2 字 → 16800；'win' 3 字 → 16000；'1'/'0' 1 字 → 17600；
+; '100' 3 字 → 16000；'640x480' 6 字 → 13600
+t76 = cs-text-color-at('on', 16800, 4800) == no-scene.cs-theme(CS-TH-FG)
+t77 = cs-text-color-at('win', 16000, 7200) == no-scene.cs-theme(CS-TH-FG)
+t78 = cs-text-color-at('1', 17600, 9600) == no-scene.cs-theme(CS-TH-FG)
+t79 = cs-text-color-at('0', 17600, 12000) == no-scene.cs-theme(CS-TH-FG)
+t80 = cs-text-color-at('0', 17600, 14400) == no-scene.cs-theme(CS-TH-FG)
+t81 = cs-text-color-at('1', 17600, 16800) == no-scene.cs-theme(CS-TH-FG)
+t82 = cs-text-color-at('100', 16000, 19200) == no-scene.cs-theme(CS-TH-FG)
+t83 = cs-text-color-at('640x480', 12800, 21600) == no-scene.cs-theme(CS-TH-FG)
+
+; 关总开关后 'on' 行显示 'off'（3 字 → 16000）
+no-scene.cs-clear()
+core.we-set-on(W2.h, 0)
+no-scene.cs-paint(R1.h)
+t84 = cs-text-color-at('off', 16000, 4800) == no-scene.cs-theme(CS-TH-FG)
+t85 = cs-text-color-at('on', 16800, 4800) == -1
+
+; size = 0 x 0 → 'auto'
+no-scene.cs-clear()
+core.we-set-on(W2.h, 1)
+core.we-set-size(W2.h, 0, 0)
+no-scene.cs-paint(R1.h)
+t86 = cs-text-color-at('auto', 15200, 21600) == no-scene.cs-theme(CS-TH-FG)
+
+; 聚焦描边（四边 ACCENT）
+no-scene.cs-clear()
+W2.flag-set(F-FOCUSED)
+no-scene.cs-paint(R1.h)
+t87 = cs-rect-color-at(1200, 1200, 18400, 100) == no-scene.cs-theme(CS-TH-ACCENT)
+t88 = cs-rect-color-at(1200, 25100, 18400, 100) == no-scene.cs-theme(CS-TH-ACCENT)
+t89 = cs-rect-color-at(1200, 1200, 100, 24000) == no-scene.cs-theme(CS-TH-ACCENT)
+t90 = cs-rect-color-at(19500, 1200, 100, 24000) == no-scene.cs-theme(CS-TH-ACCENT)
+
+; ============================================================================
+; 6. 汇总
+; ============================================================================
+ok = 1
+ok = ok & t1 & t2 & t3 & t4 & t5 & t6 & t7 & t8 & t9 & t10 & t11 & t12 & t13 & t14 & t15 & t16 & t17
+ok = ok & t18 & t19 & t20 & t21 & t22 & t23 & t24 & t25 & t26 & t27 & t28 & t29 & t30
+ok = ok & t31 & t32 & t33 & t34 & t35 & t36 & t37 & t38 & t39 & t40 & t41 & t42 & t43 & t44 & t45
+ok = ok & t46 & t47 & t48 & t49 & t50 & t51 & t52 & t53 & t54 & t55 & t56
+ok = ok & t57 & t58 & t59 & t60 & t61 & t62 & t63 & t64
+ok = ok & t65 & t66 & t67 & t68 & t69 & t70 & t71 & t72 & t73 & t74 & t75
+ok = ok & t76 & t77 & t78 & t79 & t80 & t81 & t82 & t83 & t84 & t85 & t86 & t87 & t88 & t89 & t90
+
+(ok == 1) -> {
+    print('ALL WINDOW-EXT TESTS PASSED')
+}
+(ok == 0) -> {
+    print('SOME WINDOW-EXT TESTS FAILED')
+    exit(1)
+}

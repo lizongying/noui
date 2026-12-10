@@ -1,8 +1,8 @@
 ; ============================================================================
 ; noui 窗口 demo：值域型展示控件（阶段 43）—— slider 下限 / rating / pagination / empty
 ;
-; 流水线：app-init -> cmp-slider(20,100) / cmp-rating(5) / cmp-pagination(12) /
-;   cmp-empty(标题) + cmp-set-text2(描述)
+; 流水线：app-init -> no-slider(20,100) / no-rating(5) / no-pagination(12) /
+;   no-empty(标题) + no-set-text2(描述)
 ;   -> 鼠标：点星条设星数 / 点页码钮翻页 / 点滑条设值
 ;   -> 键盘：a d = 星数 -1 / +1；z x = 上一页 / 下一页；s w = 滑条 -10 / +10；
 ;     e = 空态描述开关；r = 重置；q / Esc 退出
@@ -42,64 +42,64 @@ g-pg-h = 0
 ; ============================================================================
 ; 初始化
 ; ============================================================================
-ok = app-init('noui rating')
+ok = app.app-init('noui rating')
 (ok == 0) -> {
 
 ; ---- 组装组件树 ----
-root = app-root()
+root = app.app-root()
 
-title = cmp-label('noui 阶段43: slider 下限 / rating / pagination / empty')
-hint = cmp-label('click stars/pager/slider; a d stars; z x page; s w slider; e empty desc; r reset; q quit')
-stat = cmp-label('')
-stat2 = cmp-label('')
-stat3 = cmp-label('')
+title = label.new-label('noui 阶段43: slider 下限 / rating / pagination / empty')
+hint = label.new-label('click stars/pager/slider; a d stars; z x page; s w slider; e empty desc; r reset; q quit')
+stat = label.new-label('')
+stat2 = label.new-label('')
+stat3 = label.new-label('')
 
-sld = cmp-slider(20, 100)
-cmp-set-value(sld, 40)
-rt = cmp-rating(5)
-rating-set(rt, 3)
-pg = cmp-pagination(12)
-em = cmp-empty('nothing here')
-cmp-set-text2(em, 'try again')
+sld = slider.new-slider(20, 100)
+sld.set-value(40)
+rt = rating.new-rating(5)
+core.rating-set(rt.h, 3)
+pg = pagination.new-pagination(12)
+em = empty.new-empty('nothing here')
+em.set-text2('try again')
 
-cmp-add-child(root, title)
-cmp-add-child(root, sld)
-cmp-add-child(root, rt)
-cmp-add-child(root, pg)
-cmp-add-child(root, em)
-cmp-add-child(root, stat)
-cmp-add-child(root, stat2)
-cmp-add-child(root, hint)
+core.no-add-child(root, title.h)
+core.no-add-child(root, sld.h)
+core.no-add-child(root, rt.h)
+core.no-add-child(root, pg.h)
+core.no-add-child(root, em.h)
+core.no-add-child(root, stat.h)
+core.no-add-child(root, stat2.h)
+core.no-add-child(root, hint.h)
 
 ; ============================================================================
 ; 主循环
 ; ============================================================================
 !! {
-    t, mx, my = app-poll()
+    t, mx, my = app.app-poll()
 
     ; ---- 鼠标移动：hover ----
-    (t == 3) -> { app-hover(root, fx(mx), fx(my)) }
+    (t == 3) -> { app.app-hover(root, app.fx(mx), app.fx(my)) }
 
     ; ---- 左键：星条 / 页码钮 / 滑条 ----
     (t == 2) -> {
-        px = fx(mx)
-        py = fx(my)
-        hit = cs-hit(root, px, py)
+        px = app.fx(mx)
+        py = app.fx(my)
+        hit = no-scene.cs-hit(root, px, py)
 
-        (hit == rt) -> {
-            r = rating-hit(rt, px, py, g-rt-x, g-rt-y, g-rt-w, g-rt-h)
-            (r >= 0) -> { rating-set(rt, cs-inc(r)) }
+        (hit == rt.h) -> {
+            r = core.rating-hit(rt.h, px, py, g-rt-x, g-rt-y, g-rt-w, g-rt-h)
+            (r >= 0) -> { core.rating-set(rt.h, no-scene.cs-inc(r)) }
         }
-        (hit == pg) -> {
-            r = pagination-hit(pg, px, py, g-pg-x, g-pg-y, g-pg-w, g-pg-h)
-            (r == 0) -> { pagination-prev(pg) }
-            (r == 2) -> { pagination-next(pg) }
+        (hit == pg.h) -> {
+            r = core.pagination-hit(pg.h, px, py, g-pg-x, g-pg-y, g-pg-w, g-pg-h)
+            (r == 0) -> { core.pagination-prev(pg.h) }
+            (r == 2) -> { core.pagination-next(pg.h) }
         }
-        (hit == sld) -> {
-            v = slider-value-at(sld, px, g-sld-x, g-sld-w)
-            slider-set(sld, v)
+        (hit == sld.h) -> {
+            v = core.slider-value-at(sld.h, px, g-sld-x, g-sld-w)
+            core.slider-set(sld.h, v)
         }
-        rt-clicks = cs-inc(rt-clicks)
+        rt-clicks = no-scene.cs-inc(rt-clicks)
     }
 
     ; ---- 键盘 ----
@@ -110,82 +110,82 @@ cmp-add-child(root, hint)
         (k == 113) -> { APP-QUIT[0] = 1 }
 
         ; a / d：星数 -1 / +1
-        (k == 97) -> { rating-set(rt, cs-sub(rating-value(rt), 1)) }
-        (k == 100) -> { rating-set(rt, cs-add(rating-value(rt), 1)) }
+        (k == 97) -> { core.rating-set(rt.h, no-scene.cs-sub(core.rating-value(rt.h), 1)) }
+        (k == 100) -> { core.rating-set(rt.h, no-scene.cs-add(core.rating-value(rt.h), 1)) }
         ; z / x：上一页 / 下一页
-        (k == 122) -> { pagination-prev(pg) }
-        (k == 120) -> { pagination-next(pg) }
+        (k == 122) -> { core.pagination-prev(pg.h) }
+        (k == 120) -> { core.pagination-next(pg.h) }
         ; s / w：滑条 -10 / +10（夹在 20..100）
-        (k == 115) -> { slider-set(sld, cs-sub(slider-value(sld), 10)) }
-        (k == 119) -> { slider-set(sld, cs-add(slider-value(sld), 10)) }
+        (k == 115) -> { core.slider-set(sld.h, no-scene.cs-sub(core.slider-value(sld.h), 10)) }
+        (k == 119) -> { core.slider-set(sld.h, no-scene.cs-add(core.slider-value(sld.h), 10)) }
         ; e：空态描述开关
         (k == 101) -> {
-            d = cmp-text2(em)
-            (d.len() > 0) -> { cmp-set-text2(em, '') }
-            (d.len() == 0) -> { cmp-set-text2(em, 'try again') }
+            d = core.no-text2(em.h)
+            (d.len() > 0) -> { em.set-text2('') }
+            (d.len() == 0) -> { em.set-text2('try again') }
         }
         ; r：重置
         (k == 114) -> {
-            cmp-set-value(sld, 40)
-            rating-set(rt, 3)
-            pagination-set(pg, 1)
-            cmp-set-text2(em, 'try again')
+            sld.set-value(40)
+            core.rating-set(rt.h, 3)
+            core.pagination-set(pg.h, 1)
+            em.set-text2('try again')
         }
-        rt-keys = cs-inc(rt-keys)
+        rt-keys = no-scene.cs-inc(rt-keys)
     }
 
     ; ---- 退出条件 ----
-    (app-quit()) -> { ** }
-    (app-should-quit()) -> { ** }
+    (app.app-quit()) -> { ** }
+    (app.app-should-quit()) -> { ** }
 
     ; ---- 状态 -> 组件（插值不支持函数调用，先取局部）----
-    sv = slider-value(sld)
-    rv = rating-value(rt)
-    rm = rating-max(rt)
-    pv = pagination-page(pg)
-    pt = pagination-total(pg)
-    pl = pagination-label(pg)
-    dl = cmp-text2(em).len()
+    sv = core.slider-value(sld.h)
+    rv = core.rating-value(rt.h)
+    rm = core.rating-max(rt.h)
+    pv = core.pagination-page(pg.h)
+    pt = core.pagination-total(pg.h)
+    pl = core.pagination-label(pg.h)
+    dl = core.no-text2(em.h).len()
     ; 滑条下限回归的现场：按 intrinsic 宽取左 / 中 / 右三个采样点
-    mw, mh = cs-measure(sld)
-    la = slider-value-at(sld, 0, 0, mw)
-    lm = slider-value-at(sld, cs-div(mw, 2), 0, mw)
-    lr = slider-value-at(sld, mw, 0, mw)
-    cmp-set-text(stat, 'slider={sv} (min 20 max 100)  rating={rv}/{rm}  page={pv}/{pt}')
-    cmp-set-text(stat2, 'pager label={pl}  empty desc len={dl}')
-    cmp-set-text(stat3, 'slider at-left={la} at-mid={lm} at-right={lr}')
+    mw, mh = no-scene.cs-measure(sld.h)
+    la = core.slider-value-at(sld.h, 0, 0, mw)
+    lm = core.slider-value-at(sld.h, no-scene.cs-div(mw, 2), 0, mw)
+    lr = core.slider-value-at(sld.h, mw, 0, mw)
+    stat.set-text('slider={sv} (min 20 max 100)  rating={rv}/{rm}  page={pv}/{pt}')
+    stat2.set-text('pager label={pl}  empty desc len={dl}')
+    stat3.set-text('slider at-left={la} at-mid={lm} at-right={lr}')
 
     ; ---- 布局 -> 摊平 -> 上屏 ----
-    cs-layout(root, 0, 0, app-win-wf(), app-win-hf())
-    cs-clear()
-    cs-paint(root)
-    sc = cs-scene-count()
+    no-scene.cs-layout(root, 0, 0, app.app-win-wf(), app.app-win-hf())
+    no-scene.cs-clear()
+    no-scene.cs-paint(root)
+    sc = no-scene.cs-scene-count()
 
     ; 存下本帧矩形，给下一帧的命中用
-    g-sld-x, g-sld-y, g-sld-w, g-sld-h = cs-rect(sld)
-    g-rt-x, g-rt-y, g-rt-w, g-rt-h = cs-rect(rt)
-    g-pg-x, g-pg-y, g-pg-w, g-pg-h = cs-rect(pg)
+    g-sld-x, g-sld-y, g-sld-w, g-sld-h = no-scene.cs-rect(sld.h)
+    g-rt-x, g-rt-y, g-rt-w, g-rt-h = no-scene.cs-rect(rt.h)
+    g-pg-x, g-pg-y, g-pg-w, g-pg-h = no-scene.cs-rect(pg.h)
 
-    app-frame()
-    app-delay(16)
+    app.app-frame()
+    app.app-delay(16)
 
-    rt-frames = cs-inc(rt-frames)
+    rt-frames = no-scene.cs-inc(rt-frames)
     (RT-MAX-FRAMES > 0) -> {
         (rt-frames >= RT-MAX-FRAMES) -> { ** }
     }
 }
 
-app-shutdown()
+app.app-shutdown()
 
 fr = rt-frames
 kk = rt-keys
 ck = rt-clicks
-sv = slider-value(sld)
-rv = rating-value(rt)
-rm = rating-max(rt)
-pv = pagination-page(pg)
-pt = pagination-total(pg)
-pl = pagination-label(pg)
+sv = core.slider-value(sld.h)
+rv = core.rating-value(rt.h)
+rm = core.rating-max(rt.h)
+pv = core.pagination-page(pg.h)
+pt = core.pagination-total(pg.h)
+pl = core.pagination-label(pg.h)
 print('bye frames={fr} keys={kk} clicks={ck} slider={sv} rating={rv}/{rm} page={pv}/{pt} label={pl}')
 (sc > 0) -> { print('rating render OK') }
 (sc <= 0) -> { print('FAIL: empty scene') }

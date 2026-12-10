@@ -1,0 +1,140 @@
+; ============================================================================
+; noui 组件 —— searchable-list
+;
+; 从 widgets.no 拆分：struct + new-* 构造器 + 方法式 setter/getter。
+; 引擎函数（no-* / no-*）来自 components/core.no。
+; ============================================================================
+
+# noui/src/components/core
+
+; ---------- struct ----------
+searchable-list {
+    h i64
+}
+
+; ---------- new-* 构造器 ----------
+new-searchable-list = () (out searchable-list) {
+    out.h = core.no-searchable-list()
+}
+
+; ---------- 方法式 setter / getter ----------
+; searchable-list
+searchable-list.set-key = (k i64) {
+    core.no-set-key(.h, k)
+}
+
+searchable-list.set-text = (s str) {
+    core.no-set-text(.h, s)
+}
+
+searchable-list.set-text2 = (s str) {
+    core.no-set-text2(.h, s)
+}
+
+searchable-list.set-color = (c i64) {
+    core.no-set-color(.h, c)
+}
+
+searchable-list.set-value = (v i64) {
+    core.no-set-value(.h, v)
+}
+
+searchable-list.set-value2 = (v i64) {
+    core.no-set-value2(.h, v)
+}
+
+searchable-list.set-lay = (v i64) {
+    core.no-set-lay(.h, v)
+}
+
+searchable-list.set-gap = (v i64) {
+    core.no-set-gap(.h, v)
+}
+
+searchable-list.set-pad = (v i64) {
+    core.no-set-pad(.h, v)
+}
+
+searchable-list.set-sw = (v i64) {
+    core.no-set-sw(.h, v)
+}
+
+searchable-list.set-sh = (v i64) {
+    core.no-set-sh(.h, v)
+}
+
+searchable-list.set-align = (v i64) {
+    core.no-set-align(.h, v)
+}
+
+searchable-list.set-var = (v i64) {
+    core.no-set-var(.h, v)
+}
+
+searchable-list.set-anchor = (k i64) {
+    core.no-set-anchor(.h, k)
+}
+
+searchable-list.set-scroll-max = (v i64) {
+    core.no-set-scroll-max(.h, v)
+}
+
+searchable-list.set-scroll-content = (v i64) {
+    core.no-set-scroll-content(.h, v)
+}
+
+searchable-list.set-scroll-start = (v i64) {
+    core.no-set-scroll-start(.h, v)
+}
+
+searchable-list.set-bounds = (x i64, y i64, w i64, ht i64) {
+    core.no-set-bounds(.h, x, y, w, ht)
+}
+
+searchable-list.flag-set = (bit i64) {
+    core.no-flag-set(.h, bit)
+}
+
+searchable-list.flag-clear = (bit i64) {
+    core.no-flag-clear(.h, bit)
+}
+
+searchable-list.drop-zone = (on i64) {
+    core.no-drop-zone(.h, on)
+}
+
+searchable-list.kind = () (k i64) {
+    k = core.no-kind(.h)
+}
+
+searchable-list.text = () (s str) {
+    s = core.no-text(.h)
+}
+
+searchable-list.text2 = () (s str) {
+    s = core.no-text2(.h)
+}
+
+searchable-list.color = () (c i64) {
+    c = core.no-color(.h)
+}
+
+searchable-list.value = () (v i64) {
+    v = core.no-value(.h)
+}
+
+searchable-list.value2 = () (v i64) {
+    v = core.no-value2(.h)
+}
+
+searchable-list.child-count = () (n i64) {
+    n = core.no-children(.h)
+}
+
+searchable-list.is-drop = () (yes bool) {
+    yes = core.no-is-drop(.h)
+}
+
+searchable-list.valid = () (ok bool) {
+    ok = core.no-valid(.h)
+}

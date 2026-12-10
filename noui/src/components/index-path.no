@@ -1,0 +1,140 @@
+; ============================================================================
+; noui 组件 —— index-path
+;
+; 从 widgets.no 拆分：struct + new-* 构造器 + 方法式 setter/getter。
+; 引擎函数（no-* / no-*）来自 components/core.no。
+; ============================================================================
+
+# noui/src/components/core
+
+; ---------- struct ----------
+index-path {
+    h i64
+}
+
+; ---------- new-* 构造器 ----------
+new-index-path = () (out index-path) {
+    out.h = core.no-index-path()
+}
+
+; ---------- 方法式 setter / getter ----------
+; index-path
+index-path.set-key = (k i64) {
+    core.no-set-key(.h, k)
+}
+
+index-path.set-text = (s str) {
+    core.no-set-text(.h, s)
+}
+
+index-path.set-text2 = (s str) {
+    core.no-set-text2(.h, s)
+}
+
+index-path.set-color = (c i64) {
+    core.no-set-color(.h, c)
+}
+
+index-path.set-value = (v i64) {
+    core.no-set-value(.h, v)
+}
+
+index-path.set-value2 = (v i64) {
+    core.no-set-value2(.h, v)
+}
+
+index-path.set-lay = (v i64) {
+    core.no-set-lay(.h, v)
+}
+
+index-path.set-gap = (v i64) {
+    core.no-set-gap(.h, v)
+}
+
+index-path.set-pad = (v i64) {
+    core.no-set-pad(.h, v)
+}
+
+index-path.set-sw = (v i64) {
+    core.no-set-sw(.h, v)
+}
+
+index-path.set-sh = (v i64) {
+    core.no-set-sh(.h, v)
+}
+
+index-path.set-align = (v i64) {
+    core.no-set-align(.h, v)
+}
+
+index-path.set-var = (v i64) {
+    core.no-set-var(.h, v)
+}
+
+index-path.set-anchor = (k i64) {
+    core.no-set-anchor(.h, k)
+}
+
+index-path.set-scroll-max = (v i64) {
+    core.no-set-scroll-max(.h, v)
+}
+
+index-path.set-scroll-content = (v i64) {
+    core.no-set-scroll-content(.h, v)
+}
+
+index-path.set-scroll-start = (v i64) {
+    core.no-set-scroll-start(.h, v)
+}
+
+index-path.set-bounds = (x i64, y i64, w i64, ht i64) {
+    core.no-set-bounds(.h, x, y, w, ht)
+}
+
+index-path.flag-set = (bit i64) {
+    core.no-flag-set(.h, bit)
+}
+
+index-path.flag-clear = (bit i64) {
+    core.no-flag-clear(.h, bit)
+}
+
+index-path.drop-zone = (on i64) {
+    core.no-drop-zone(.h, on)
+}
+
+index-path.kind = () (k i64) {
+    k = core.no-kind(.h)
+}
+
+index-path.text = () (s str) {
+    s = core.no-text(.h)
+}
+
+index-path.text2 = () (s str) {
+    s = core.no-text2(.h)
+}
+
+index-path.color = () (c i64) {
+    c = core.no-color(.h)
+}
+
+index-path.value = () (v i64) {
+    v = core.no-value(.h)
+}
+
+index-path.value2 = () (v i64) {
+    v = core.no-value2(.h)
+}
+
+index-path.child-count = () (n i64) {
+    n = core.no-children(.h)
+}
+
+index-path.is-drop = () (yes bool) {
+    yes = core.no-is-drop(.h)
+}
+
+index-path.valid = () (ok bool) {
+    ok = core.no-valid(.h)
+}

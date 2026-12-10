@@ -98,4 +98,8 @@ long long noui_window_get_size(void);
 long long noui_window_get_flags(void);
 const char *noui_window_get_title(void);
 
+/* 鼠标指针：pointer=1 用系统小手（链接指针），0 恢复默认箭头。
+ * 系统 cursor 由 shim 缓存复用，调用方每帧传标量即可。 */
+void noui_set_cursor(int pointer);
+
 #endif

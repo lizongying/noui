@@ -8,64 +8,61 @@
 ; 运行：../bin/no run -cc ./ccwrap.sh tests/dva-default-submit.no
 ; ============================================================================
 # noui/src/dv-app
+# noui/src/components/root
 
 CLICKS []i64 = with-len(1)
 S []i64 = with-len(8)
 
 dv-app-view = () (page i64) {
-    page = dv-form(1, -1)
+    page = dv.dv-form(1, -1)
 }
 dv-app-reduce = (S []i64, k i64) (nw i64) {
-    nw = dv-apply(S, k)
+    nw = dv.dv-apply(S, k)
 }
 dv-app-click = (S []i64, k i64, act i64, pay i64, nw i64) () {
-    _ = S
-    _ = k
-    _ = act
-    _ = pay
-    CLICKS[0] = dv-inc(CLICKS[0])
+    CLICKS[0] = dv.dv-inc(CLICKS[0])
 }
 
 print('=== dva-default-submit tests ===')
 
-root = cmp-root()
-dv-clear()
-pv = dv-form(1, -1)
-h-in = dv-node(C-INPUT, 1, '', '', 0, 0, 0, dv-on(), pv)
-h-btn = dv-node(C-BUTTON, 2, 'go', '', 0, 0, 0, dv-on(), pv)
-dv-act(h-btn, DV-A-SET, 3)
-ops = dv-render(root, pv)
-lin = dv-live-by-key(root, 1)
-lbtn = dv-live-by-key(root, 2)
+root-box = root.new-root()
+dv.dv-clear()
+pv = dv.dv-form(1, -1)
+h-in = dv.dv-node(C-INPUT, 1, '', '', 0, 0, 0, dv.dv-on(), pv)
+h-btn = dv.dv-node(C-BUTTON, 2, 'go', '', 0, 0, 0, dv.dv-on(), pv)
+dv.dv-act(h-btn, DV-A-SET, 3)
+ops = dv.dv-render(root-box.h, pv)
+lin = dv.dv-live-by-key(root-box.h, 1)
+lbtn = dv.dv-live-by-key(root-box.h, 2)
 r0 = lin >= 0 && lbtn >= 0 && ops >= 0
 
 ; 无焦点：Enter 什么都不做
 DVA-FOCUS[0] = -1
 CLICKS[0] = 0
-dva-default-submit(S, root)
+dv-app.dva-default-submit(S, root-box.h)
 r1 = CLICKS[0] == 0
 
 ; 输入框聚焦：它没有 dv-act，Enter 不触发点击
 DVA-FOCUS[0] = lin
-input-focus(lin, true)
-dva-default-submit(S, root)
+core.input-focus(lin, true)
+dv-app.dva-default-submit(S, root-box.h)
 r2 = CLICKS[0] == 0
 
 ; 按钮聚焦：Enter = 激活（点击回调 +1）
 DVA-FOCUS[0] = lbtn
-input-focus(lbtn, true)
-dva-default-submit(S, root)
+core.input-focus(lbtn, true)
+dv-app.dva-default-submit(S, root-box.h)
 r3 = CLICKS[0] == 1
 
 ; 连续 Enter：每次都激活
-dva-default-submit(S, root)
-dva-default-submit(S, root)
+dv-app.dva-default-submit(S, root-box.h)
+dv-app.dva-default-submit(S, root-box.h)
 r4 = CLICKS[0] == 3
 
 ; 焦点撤掉后：不再触发
-input-focus(lbtn, false)
+core.input-focus(lbtn, false)
 DVA-FOCUS[0] = -1
-dva-default-submit(S, root)
+dv-app.dva-default-submit(S, root-box.h)
 r5 = CLICKS[0] == 3
 
 all-ok = r1 && r2 && r3 && r4 && r5

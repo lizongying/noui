@@ -1,0 +1,203 @@
+; ============================================================================
+; noui 命令式「虚拟表格」测试（阶段 35）—— src/components.no
+;
+; 缺口：内核有 C-TABLE（只有 kind + cols/rows 两个值）与 C-SCROLL 虚拟列表，
+; 声明式侧有 dv-table-list，但命令式侧没有对应的表格原语（阶段 35 之前）。
+; 阶段 35 补：
+;   - 全局数据模型 TB-HEAD / TB-COLW / TB-CELL / TB-KEY / TB-ORDER。
+;   - 句柄级状态 TB-OFF / TB-SEL / TB-HEAD-H / TB-SCR-H /
+;     TB-ROW-SRC / TB-CELL-SRC / TB-CELL-COL（随 no-alloc 一起长）。
+;   - no-table-* 读写 + no-table-sort 稳定插入排序 + no-table-reset-order。
+;   - no-table-sync：表头（不滚）+ 滚动体 + 任意时刻只挂可见行；
+;     内容高声明给布局（m*rowh + (m-1)*gap + 2*pad）。
+;   - no-table-row-of / -cell-of / -cell-rc：命中上溯到源行号 / 行列。
+;
+; 注意（阶段 34 的踩坑同样适用）：no-table-sync 必须在**顶层作用域**调用，
+; 经函数中转会挂歪子链。本文件所有 sync 都在顶层。
+;
+; 运行：cd noui && ../bin/no build -cc ./ccwrap.sh -o dist/no-table tests/no-table.no
+;       DYLD_LIBRARY_PATH=... SDL_VIDEODRIVER=dummy ./dist/no-table
+; ============================================================================
+# noui/src/components
+
+FG = 0xE8E8F0FF
+ACC = 0x4A90E2FF
+SELB = 0x2A3A5AFF
+HC = 0x9AA7C7FF
+
+COLS = 3
+NROWS = 10
+ROWH = 2400
+VIEWH = 24000
+
+; 在 scr 的子节点里找 row_of == want 的第一个（返回句柄，没找到 -1）
+tb-find-row = (t i64, scr i64, want i64) (h i64) {
+    h = -1
+    i = 0
+    n = core.no-children(scr)
+    !! {
+        (i >= n) -> { ** }
+        (h >= 0) -> { ** }
+        r = core.no-child(scr, i)
+        (core.no-table-row-of(t, r) == want) -> { h = r }
+        i = core.ct-inc(i)
+    }
+    h = h
+}
+
+; ---- 1. 构造：根是 C-TABLE，value = 列数、value2 = 行数 ----
+t = table.new-table(3, 10)
+k1 = core.no-kind(t.h) == C-TABLE
+k2 = core.no-value(t.h) == 3 && core.no-value2(t.h) == 10
+k3 = core.no-children(t.h) == 0 && core.no-table-selected(t.h) == -1 && core.no-table-off(t.h) == 0
+
+; ---- 2. 数据模型：表头 / 列宽 / 单元格 ----
+core.no-table-set-head(0, 'name')
+core.no-table-set-head(1, 'key')
+core.no-table-set-head(2, 'grp')
+m1 = core.no-table-cols() == 3
+core.no-table-set-col-w(0, 120000)
+core.no-table-set-col-w(1, 60000)
+m2 = core.no-table-col-w(0) == 120000 && core.no-table-col-w(2) == 0
+m3 = core.no-table-head(1) == 'key' && core.no-table-head(7) == ''
+
+r = 0
+!! {
+    (r >= NROWS) -> { ** }
+    c = 0
+    !! {
+        (c >= COLS) -> { ** }
+        core.no-table-set-cell(r, c, 'v')
+        c = core.ct-inc(c)
+    }
+    r = core.ct-inc(r)
+}
+core.no-table-set-cell(0, 0, 'A')
+core.no-table-set-cell(9, 2, 'B')
+m4 = core.no-table-rows() == 10
+m5 = core.no-table-cell(0, 0) == 'A' && core.no-table-cell(9, 2) == 'B' && core.no-table-cell(5, 0) == 'v'
+m6 = core.no-table-cell(99, 0) == '' && core.no-table-cell(0, 99) == '' && core.no-table-cell(-1, 0) == ''
+
+; ---- 3. 排序键：缺省 0，显式设键 ----
+r = 0
+!! {
+    (r >= NROWS) -> { ** }
+    core.no-table-set-key(r, core.ct-mul(r, 7) % 20)
+    r = core.ct-inc(r)
+}
+g1 = core.no-table-key(0) == 0 && core.no-table-key(1) == 7 && core.no-table-key(9) == 3
+g2 = core.no-table-key(99) == 0
+
+; ---- 4. sync 结构：表头 + 滚动体 + 可见行（8 行 / 共 10 行）----
+w = core.no-table-sync(t.h, VIEWH, ROWH, FG, ACC, SELB, HC)
+s1 = w == 10
+s2 = core.no-children(t.h) == 2
+hg = core.no-child(t.h, 0)
+scr = core.no-child(t.h, 1)
+s3 = core.no-kind(hg) == C-GRID && core.no-kind(scr) == C-SCROLL
+s4 = core.no-children(hg) == 3
+h0 = core.no-child(hg, 0)
+s5 = core.no-kind(h0) == C-LABEL && core.no-text(h0) == 'name' && core.no-color(h0) == HC
+s6 = core.no-sw(core.no-child(hg, 0)) == 120000 && core.no-sw(core.no-child(hg, 1)) == 60000 && core.no-sw(core.no-child(hg, 2)) == 0
+s7 = core.no-lay(hg) == L-H && core.no-sh(hg) == core.ct-add(1200, ROWH) && core.no-sh(scr) == VIEWH && core.no-lay(scr) == L-GROW
+s8 = core.no-scroll-content(scr) == 33600
+s9 = core.no-scroll-start(scr) == 0
+s10 = core.no-children(scr) == 8
+r0 = core.no-child(scr, 0)
+s11 = core.no-kind(r0) == C-GRID && core.no-children(r0) == 3 && core.no-sh(r0) == ROWH && core.no-lay(r0) == L-H
+c0 = core.no-child(r0, 0)
+s12 = core.no-kind(c0) == C-LABEL && core.no-text(c0) == 'A' && core.no-sw(c0) == 120000
+s13 = core.no-color(c0) == FG
+
+; ---- 5. 选中：标记 / 底色 / 文字色 ----
+core.no-table-select(t.h, 4)
+w2 = core.no-table-sync(t.h, VIEWH, ROWH, FG, ACC, SELB, HC)
+s14 = core.no-table-selected(t.h) == 4 && w2 == 10
+rs = tb-find-row(t.h, core.no-child(t.h, 1), 4)
+s15 = rs >= 0 && (core.no-flags(rs) & F-SELECTED) != 0 && core.no-color(rs) == SELB
+s16 = core.no-color(core.no-child(rs, 0)) == ACC
+s17 = (core.no-flags(core.no-child(core.no-child(t.h, 1), 0)) & F-SELECTED) == 0
+
+; ---- 6. 命中上溯：源行号 / 单元格 / 行列 ----
+s18 = core.no-table-row-of(t.h, core.no-child(core.no-child(t.h, 1), 0)) == 0
+s19 = core.no-table-row-of(t.h, rs) == 4
+cc = core.no-child(rs, 2)
+s20 = core.no-table-cell-of(t.h, cc) == cc
+s21 = core.no-table-row-of(t.h, cc) == 4
+rc []i64 = with-len(2)
+core.no-table-cell-rc(t.h, cc, rc)
+s22 = rc[0] == 4 && rc[1] == 2
+s23 = core.no-table-row-of(t.h, hg) == -1 && core.no-table-cell-of(t.h, h0) == -1 && core.no-table-row-of(t.h, t.h) == -1
+
+; ---- 7. 滚动：窗口跟着偏移走 ----
+core.no-table-set-off(t.h, 4000)
+w3 = core.no-table-sync(t.h, VIEWH, ROWH, FG, ACC, SELB, HC)
+s24 = w3 == 10 && core.no-scroll-start(core.no-child(t.h, 1)) == 1 && core.no-children(core.no-child(t.h, 1)) == 8
+s25 = core.no-table-row-of(t.h, core.no-child(core.no-child(t.h, 1), 0)) == 1
+s26 = core.no-scroll-content(core.no-child(t.h, 1)) == 33600
+
+; ---- 8. 两个句柄：数据共享、选中 / 偏移各自独立 ----
+t2 = table.new-table(3, 0)
+core.no-table-select(t2.h, 2)
+core.no-table-set-off(t2.h, 8000)
+w4 = core.no-table-sync(t2.h, VIEWH, ROWH, FG, ACC, SELB, HC)
+s27 = core.no-table-selected(t2.h) == 2 && core.no-table-selected(t.h) == 4 && w4 == 10
+s28 = core.no-table-off(t.h) == 4000 && core.no-table-off(t2.h) == 8000
+s29 = core.no-children(t2.h) == 2 && core.no-table-row-of(t2.h, core.no-child(core.no-child(t2.h, 1), 0)) == 2
+s30 = core.no-table-row-of(t.h, core.no-child(core.no-child(t.h, 1), 0)) == 1
+
+; ---- 9. 恢复源顺序 ----
+core.no-table-set-off(t.h, 0)
+core.no-table-reset-order()
+w5 = core.no-table-sync(t.h, VIEWH, ROWH, FG, ACC, SELB, HC)
+s31 = w5 == 10 && core.no-table-row-of(t.h, core.no-child(core.no-child(t.h, 1), 0)) == 0
+s32 = core.no-table-row-of(t.h, core.no-child(core.no-child(t.h, 1), 5)) == 5
+s33 = core.no-table-row-of(t.h, core.no-child(core.no-child(t.h, 1), 7)) == 7
+
+; ---- 10. 稳定排序：同键保持源序 ----
+r = 0
+!! {
+    (r >= NROWS) -> { ** }
+    core.no-table-set-key(r, 0)
+    r = core.ct-inc(r)
+}
+core.no-table-set-key(2, 5)
+core.no-table-set-key(7, 5)
+core.no-table-sort(0)
+w6 = core.no-table-sync(t.h, VIEWH, ROWH, FG, ACC, SELB, HC)
+s34 = w6 == 10 && core.no-table-row-of(t.h, core.no-child(core.no-child(t.h, 1), 0)) == 0
+s35 = core.no-table-row-of(t.h, core.no-child(core.no-child(t.h, 1), 1)) == 1
+s36 = core.no-table-row-of(t.h, core.no-child(core.no-child(t.h, 1), 2)) == 3
+s37 = core.no-table-row-of(t.h, core.no-child(core.no-child(t.h, 1), 7)) == 9
+core.no-table-sort(1)
+core.no-table-sync(t.h, VIEWH, ROWH, FG, ACC, SELB, HC)
+s38 = core.no-table-row-of(t.h, core.no-child(core.no-child(t.h, 1), 0)) == 2
+s39 = core.no-table-row-of(t.h, core.no-child(core.no-child(t.h, 1), 1)) == 7
+s40 = core.no-table-row-of(t.h, core.no-child(core.no-child(t.h, 1), 2)) == 0
+
+; ---- 11. 空表头：行数为 0，sync 不挂任何东西 ----
+TB-HEAD.truncate(0)
+s41 = core.no-table-cols() == 0 && core.no-table-rows() == 0
+w8 = core.no-table-sync(t.h, VIEWH, ROWH, FG, ACC, SELB, HC)
+s42 = w8 == 0 && core.no-children(t.h) == 2 && core.no-children(core.no-child(t.h, 1)) == 0
+s43 = core.no-scroll-content(core.no-child(t.h, 1)) == 2400
+
+; ---- 12. 重新定义表头后恢复 ----
+TB-CELL.truncate(0)
+core.no-table-set-head(0, 'x')
+s44 = core.no-table-cols() == 1 && core.no-table-rows() == 0
+core.no-table-set-cell(0, 0, 'q')
+s45 = core.no-table-rows() == 1 && core.no-table-cell(0, 0) == 'q'
+w9 = core.no-table-sync(t.h, VIEWH, ROWH, FG, ACC, SELB, HC)
+s46 = w9 == 1 && core.no-children(core.no-child(t.h, 0)) == 1 && core.no-children(core.no-child(t.h, 1)) == 1
+
+all-ok = k1 && k2 && k3 && m1 && m2 && m3 && m4 && m5 && m6 && g1 && g2 && s1 && s2 && s3 && s4 && s5 && s6 && s7 && s8 && s9 && s10 && s11 && s12 && s13 && s14 && s15 && s16 && s17 && s18 && s19 && s20 && s21 && s22 && s23 && s24 && s25 && s26 && s27 && s28 && s29 && s30 && s31 && s32 && s33 && s34 && s35 && s36 && s37 && s38 && s39 && s40 && s41 && s42 && s43 && s44 && s45 && s46
+print('ctor={k1}{k2}{k3} model={m1}{m2}{m3}{m4}{m5}{m6} key={g1}{g2}')
+print('sync={s1}{s2}{s3}{s4}{s5}{s6}{s7}{s8}{s9}{s10}{s11}{s12}{s13}')
+print('sel={s14}{s15}{s16}{s17} hit={s18}{s19}{s20}{s21}{s22}{s23}')
+print('off={s24}{s25}{s26} two={s27}{s28}{s29}{s30}')
+print('order={s31}{s32}{s33} stable={s34}{s35}{s36}{s37} desc={s38}{s39}{s40}')
+print('empty={s41}{s42}{s43} redef={s44}{s45}{s46}')
+print('all-ok={all-ok}')
+(all-ok) -> { print('ALL TABLE TESTS PASSED') }
+(all-ok == 0) -> { print('TABLE TESTS FAILED'); exit(1) }

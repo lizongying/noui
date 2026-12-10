@@ -1,0 +1,140 @@
+; ============================================================================
+; noui 组件 —— icon
+;
+; 从 widgets.no 拆分：struct + new-* 构造器 + 方法式 setter/getter。
+; 引擎函数（no-* / no-*）来自 components/core.no。
+; ============================================================================
+
+# noui/src/components/core
+
+; ---------- struct ----------
+icon {
+    h i64
+}
+
+; ---------- new-* 构造器 ----------
+new-icon = (name str) (out icon) {
+    out.h = core.no-icon(name)
+}
+
+; ---------- 方法式 setter / getter ----------
+; icon
+icon.set-key = (k i64) {
+    core.no-set-key(.h, k)
+}
+
+icon.set-text = (s str) {
+    core.no-set-text(.h, s)
+}
+
+icon.set-text2 = (s str) {
+    core.no-set-text2(.h, s)
+}
+
+icon.set-color = (c i64) {
+    core.no-set-color(.h, c)
+}
+
+icon.set-value = (v i64) {
+    core.no-set-value(.h, v)
+}
+
+icon.set-value2 = (v i64) {
+    core.no-set-value2(.h, v)
+}
+
+icon.set-lay = (v i64) {
+    core.no-set-lay(.h, v)
+}
+
+icon.set-gap = (v i64) {
+    core.no-set-gap(.h, v)
+}
+
+icon.set-pad = (v i64) {
+    core.no-set-pad(.h, v)
+}
+
+icon.set-sw = (v i64) {
+    core.no-set-sw(.h, v)
+}
+
+icon.set-sh = (v i64) {
+    core.no-set-sh(.h, v)
+}
+
+icon.set-align = (v i64) {
+    core.no-set-align(.h, v)
+}
+
+icon.set-var = (v i64) {
+    core.no-set-var(.h, v)
+}
+
+icon.set-anchor = (k i64) {
+    core.no-set-anchor(.h, k)
+}
+
+icon.set-scroll-max = (v i64) {
+    core.no-set-scroll-max(.h, v)
+}
+
+icon.set-scroll-content = (v i64) {
+    core.no-set-scroll-content(.h, v)
+}
+
+icon.set-scroll-start = (v i64) {
+    core.no-set-scroll-start(.h, v)
+}
+
+icon.set-bounds = (x i64, y i64, w i64, ht i64) {
+    core.no-set-bounds(.h, x, y, w, ht)
+}
+
+icon.flag-set = (bit i64) {
+    core.no-flag-set(.h, bit)
+}
+
+icon.flag-clear = (bit i64) {
+    core.no-flag-clear(.h, bit)
+}
+
+icon.drop-zone = (on i64) {
+    core.no-drop-zone(.h, on)
+}
+
+icon.kind = () (k i64) {
+    k = core.no-kind(.h)
+}
+
+icon.text = () (s str) {
+    s = core.no-text(.h)
+}
+
+icon.text2 = () (s str) {
+    s = core.no-text2(.h)
+}
+
+icon.color = () (c i64) {
+    c = core.no-color(.h)
+}
+
+icon.value = () (v i64) {
+    v = core.no-value(.h)
+}
+
+icon.value2 = () (v i64) {
+    v = core.no-value2(.h)
+}
+
+icon.child-count = () (n i64) {
+    n = core.no-children(.h)
+}
+
+icon.is-drop = () (yes bool) {
+    yes = core.no-is-drop(.h)
+}
+
+icon.valid = () (ok bool) {
+    ok = core.no-valid(.h)
+}

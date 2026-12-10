@@ -7,45 +7,62 @@ sidebar_position: 3
 noui 的 UI 由三层组成：
 
 ```
-组件树 (src/components.no)  →  Scene 指令池 (src/cmp-scene.no)  →  SDL3 绘制 (shim)
+组件树 (src/components.no)  →  Scene 指令池 (src/no-scene.no)  →  SDL3 绘制 (shim)
         ↑
    声明式视图 (src/dv.no)
 ```
 
 ## 命令式：直接构造组件
 
-所有组件实例存在大写全局 SoA 池，构造函数返回 `i64` 句柄；属性通过 `cmp-set-*` 设置。
+所有组件实例存在大写全局 SoA 池。底层 `no-*` 构造函数返回 `i64` 句柄，用 `ui()`
+包成 `widget` 后即可写方法式链式调用；原有 `no-set-*` 自由函数仍然有效，两套写法
+可混用（也为避免改动 151 个既有测试的调用约定）。
 
 ```no
 # noui/src/components
 
-; 创建一个按钮
-btn = cmp-button('提交')
+; 创建一个按钮（ui-button('提交') 等价于 ui(no-button('提交'))）
+btn = ui-button('提交')
 
 ; 颜色 0xRRGGBBAA
-cmp-set-color(btn, 0x4A90E2FF)
+btn.set-color(0x4A90E2FF)
 
 ; 布局：LAY-ROW / LAY-COL
-cmp-set-lay(btn, LAY-ROW)
+btn.set-lay(LAY-ROW)
 
 ; 尺寸（单位 1/100 px）
-cmp-set-sw(btn, 16000)
-cmp-set-sh(btn, 6400)
+btn.set-sw(16000)
+btn.set-sh(6400)
 
 ; 文本 / 数值
-cmp-set-text(btn, '确定')
-cmp-set-value(btn, 1)
+btn.set-text('确定')
+btn.set-value(1)
+
+; setter 返回 widget，可链式
+btn.set-color(0x4A90E2FF).set-sw(16000).set-text('确定')
 ```
+
+任意组件都能包装：`t = ui(no-table(3, 2))`；需要原始句柄时用 `btn.h`，例如
+`no-set-sh(btn.h, 6400)`。方法清单见 [组件 API](./components/catalog.md)。
 
 ## 容器与子节点
 
 ```no
-root = cmp-root()
-panel = cmp-group-box('设置')
-child = cmp-label('亮度')
+; 自由函数写法
+root = no-root()
+panel = no-group-box('设置')
+child = no-label('亮度')
 
-cmp-add-child(panel, child)
-cmp-add-child(root, panel)
+no-add-child(panel, child)
+no-add-child(root, panel)
+
+; 等价的方法式写法
+root = ui-root()
+panel = ui(no-group-box('设置'))
+child = ui-label('亮度')
+
+panel.add-child(child)
+root.add-child(panel)
 ```
 
 ## 复杂组件：填数据池
@@ -53,7 +70,7 @@ cmp-add-child(root, panel)
 带多行数据的组件（table / tree / list / breadcrumb 等）用「先 add、再 set」的池式 API：
 
 ```no
-table = cmp-table(3, 2)
+table = no-table(3, 2)
 
 r0 = tbl-add-row(table)
 tbl-set-cell(table, r0, 0, 'Name')
@@ -70,10 +87,10 @@ tbl-set-cell(table, r0, 1, 'Lang')
 # noui/src/dv
 # noui/src/components
 
-root = cmp-root()
-btn = cmp-button('点击')
+root = no-root()
+btn = no-button('点击')
 
-cmp-add-child(root, btn)
+no-add-child(root, btn)
 dv-root(root)
 dv-sync()
 ```
@@ -103,7 +120,7 @@ dv-sync()
 | 项 | 约定 |
 | --- | --- |
 | 颜色 | `0xRRGGBBAA`，例如 `0x4A90E2FF` |
-| 尺寸 / 坐标 | 组件内部单位为 1/100 px（`cmp-set-sw(h, 16000)` = 160px） |
+| 尺寸 / 坐标 | 组件内部单位为 1/100 px（`no-set-sw(h, 16000)` = 160px） |
 | FFI 标量 | `i32` / `i64` / `f64` / `str`，不传结构体 |
 | 行注释 | `;`（不是 `//`，也不是语句分隔符） |
 
@@ -111,8 +128,9 @@ dv-sync()
 
 | 分类 | 函数 |
 | --- | --- |
-| 构造 | `cmp-label` / `cmp-button` / `cmp-input` / `cmp-table` / `cmp-root` … |
-| 属性 | `cmp-set-text` / `-text2` / `-color` / `-value` / `-lay` / `-gap` / `-pad` |
-| 结构 | `cmp-add-child` / `cmp-child` / `cmp-detach` / `cmp-parent-of` |
-| 状态 | `cmp-valid` / `cmp-has` / `cmp-flag-set` / `cmp-flag-clear` |
+| 方法式 | `ui(h)` / `ui-button` / `ui-label` / `ui-root` / `ui-input`；`widget.set-*` / `.text()` / `.color()` / `.add-child()`；`.h` 取回原始句柄 |
+| 构造 | `no-label` / `no-button` / `no-input` / `no-table` / `no-root` … |
+| 属性 | `no-set-text` / `-text2` / `-color` / `-value` / `-lay` / `-gap` / `-pad` |
+| 结构 | `no-add-child` / `no-child` / `no-detach`；内部只读 `_no-parent-of` |
+| 状态 | `no-flag-set` / `no-flag-clear`；内部只读 `_no-valid` / `_no-has` |
 | 帧 | `app-frame` / `app-draw` / `app-event-poll` |

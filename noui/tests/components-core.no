@@ -2,103 +2,103 @@
 ; 覆盖 hover/click/focus/键盘/勾选/值域，验证状态机而非仅构造。
 ;   cd noui && ../bin/no run -cc ./ccwrap.sh tests/components-core.no
 # noui/src/components
-
+# noui/src/components/toggle
 ; ---- 1. Button：hover / click 计数 / disabled ----
-btn = cmp-button('OK')
-button-hover(btn, true)
-btn-hover = cmp-has(btn, F-HOVERED)
-button-click(btn)
-button-click(btn)
-btn-clicks = button-clicks(btn)
-cmp-flag-set(btn, F-DISABLED)
-button-click(btn)
-btn-disabled-ok = button-clicks(btn) == 2 && btn-hover && !cmp-has(btn, F-FOCUSED)
+btn = button.new-button('OK')
+core.button-hover(btn.h, true)
+btn-hover = core.no-has(btn.h, F-HOVERED)
+core.button-click(btn.h)
+core.button-click(btn.h)
+btn-clicks = core.button-clicks(btn.h)
+btn.flag-set(F-DISABLED)
+core.button-click(btn.h)
+btn-disabled-ok = core.button-clicks(btn.h) == 2 && btn-hover && !core.no-has(btn.h, F-FOCUSED)
 
 ; ---- 2. Input：追加 / 退格 / 清空 / 焦点 / disabled ----
-inp = cmp-input('name')
-input-focus(inp, true)
-inp-focus = cmp-has(inp, F-FOCUSED)
-input-append(inp, 'a')
-input-append(inp, 'b')
-inp-v1 = input-value(inp) == 'ab'
-input-backspace(inp)
-inp-v2 = input-value(inp) == 'a'
-input-clear(inp)
-inp-v3 = input-value(inp) == ''
-cmp-flag-set(inp, F-DISABLED)
-input-append(inp, 'x')
-inp-disabled-ok = input-value(inp) == ''
+inp = input.new-input('name')
+core.input-focus(inp.h, true)
+inp-focus = core.no-has(inp.h, F-FOCUSED)
+core.input-append(inp.h, 'a')
+core.input-append(inp.h, 'b')
+inp-v1 = core.input-value(inp.h) == 'ab'
+core.input-backspace(inp.h)
+inp-v2 = core.input-value(inp.h) == 'a'
+core.input-clear(inp.h)
+inp-v3 = core.input-value(inp.h) == ''
+inp.flag-set(F-DISABLED)
+core.input-append(inp.h, 'x')
+inp-disabled-ok = core.input-value(inp.h) == ''
 
 ; ---- 3. Checkbox：toggle 往返 ----
-cb = cmp-checkbox('remember')
-cb0 = !checkbox-checked(cb)
-checkbox-toggle(cb)
-cb1 = checkbox-checked(cb)
-checkbox-toggle(cb)
-cb2 = !checkbox-checked(cb)
+cb = checkbox.new-checkbox('remember')
+cb0 = !core.checkbox-checked(cb.h)
+core.checkbox-toggle(cb.h)
+cb1 = core.checkbox-checked(cb.h)
+core.checkbox-toggle(cb.h)
+cb2 = !core.checkbox-checked(cb.h)
 
 ; ---- 4. Switch：toggle + disabled ----
-sw = cmp-switch()
-switch-toggle(sw)
-sw1 = switch-on(sw)
-cmp-flag-set(sw, F-DISABLED)
-switch-toggle(sw)
-sw2 = switch-on(sw)
+sw = toggle.new-switch()
+core.switch-toggle(sw.h)
+sw1 = core.switch-on(sw.h)
+sw.flag-set(F-DISABLED)
+core.switch-toggle(sw.h)
+sw2 = core.switch-on(sw.h)
 
 ; ---- 5. Select：add-option / open / choose / close ----
-sel = cmp-select('choose')
-i0 = select-add-option(sel, 'Alpha')
-i1 = select-add-option(sel, 'Beta')
-select-open(sel)
-sel-open = cmp-has(sel, F-OPEN)
-select-choose(sel, 1)
-sel-val = select-selected(sel) == 1
-sel-text = cmp-text(sel) == 'Beta'
-sel-closed = !cmp-has(sel, F-OPEN)
+sel = select.new-select('choose')
+i0 = core.select-add-option(sel.h, 'Alpha')
+i1 = core.select-add-option(sel.h, 'Beta')
+core.select-open(sel.h)
+sel-open = core.no-has(sel.h, F-OPEN)
+core.select-choose(sel.h, 1)
+sel-val = core.select-selected(sel.h) == 1
+sel-text = core.no-text(sel.h) == 'Beta'
+sel-closed = !core.no-has(sel.h, F-OPEN)
 
 ; ---- 6. Tab：add / select / next / prev 环绕 ----
-tabs = cmp-tab()
-t0 = tab-add(tabs, 'One')
-t1 = tab-add(tabs, 'Two')
-t2 = tab-add(tabs, 'Three')
-tab-select(tabs, 0)
-tab-next(tabs)
-tab-next(tabs)
-tab-next(tabs)
-tn-wrap = tab-active(tabs) == 0
-tab-prev(tabs)
-tp-wrap = tab-active(tabs) == 2
+tabs = tab.new-tab()
+t0 = core.tab-add(tabs.h, 'One')
+t1 = core.tab-add(tabs.h, 'Two')
+t2 = core.tab-add(tabs.h, 'Three')
+core.tab-select(tabs.h, 0)
+core.tab-next(tabs.h)
+core.tab-next(tabs.h)
+core.tab-next(tabs.h)
+tn-wrap = core.tab-active(tabs.h) == 0
+core.tab-prev(tabs.h)
+tp-wrap = core.tab-active(tabs.h) == 2
 
 ; ---- 7. Dialog：open/confirm/close ----
-dlg = cmp-dialog('Confirm')
-dialog-open(dlg)
-dlg-open = dialog-is-open(dlg)
-dialog-confirm(dlg)
-dlg-closed = !dialog-is-open(dlg) && cmp-value(dlg) == 1
+dlg = dialog.new-dialog('Confirm')
+core.dialog-open(dlg.h)
+dlg-open = core.dialog-is-open(dlg.h)
+core.dialog-confirm(dlg.h)
+dlg-closed = !core.dialog-is-open(dlg.h) && core.no-value(dlg.h) == 1
 
 ; ---- 8. Tooltip：show/hide ----
-tip = cmp-tooltip('hint')
-tooltip-show(tip)
-tip1 = tooltip-visible(tip)
-tooltip-hide(tip)
-tip2 = !tooltip-visible(tip)
+tip = tooltip.new-tooltip('hint')
+core.tooltip-show(tip.h)
+tip1 = core.tooltip-visible(tip.h)
+core.tooltip-hide(tip.h)
+tip2 = !core.tooltip-visible(tip.h)
 
 ; ---- 9. Progress：钳制 + 百分比 ----
-pg = cmp-progress()
-progress-set(pg, 150, 100)
-pg-clamp = cmp-value(pg) == 100
-progress-set(pg, 25, 100)
-pg-pct = progress-percent(pg) == 25
+pg = progress.new-progress()
+core.progress-set(pg.h, 150, 100)
+pg-clamp = core.no-value(pg.h) == 100
+core.progress-set(pg.h, 25, 100)
+pg-pct = core.progress-percent(pg.h) == 25
 
 ; ---- 10. Slider：set/step + 边界 ----
-sld = cmp-slider(0, 10)
-slider-range(sld, 0, 10)
-slider-set(sld, 5)
-sl1 = slider-value(sld) == 5
-slider-step(sld, 3)
-sl2 = slider-value(sld) == 8
-slider-step(sld, 5)
-sl3 = slider-value(sld) == 10
+sld = slider.new-slider(0, 10)
+core.slider-range(sld.h, 0, 10)
+core.slider-set(sld.h, 5)
+sl1 = core.slider-value(sld.h) == 5
+core.slider-step(sld.h, 3)
+sl2 = core.slider-value(sld.h) == 8
+core.slider-step(sld.h, 5)
+sl3 = core.slider-value(sld.h) == 10
 
 all-ok = btn-disabled-ok && inp-focus && inp-v1 && inp-v2 && inp-v3 && inp-disabled-ok && cb0 && cb1 && cb2 && sw1 && sw2 && sel-open && sel-val && sel-text && sel-closed && tn-wrap && tp-wrap && dlg-open && dlg-closed && tip1 && tip2 && pg-clamp && pg-pct && sl1 && sl2 && sl3
 print('button={btn-disabled-ok} input={inp-focus}{inp-v1}{inp-v2}{inp-v3}{inp-disabled-ok}')

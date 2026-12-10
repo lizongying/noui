@@ -1,0 +1,140 @@
+; ============================================================================
+; noui 组件 —— date-picker
+;
+; 从 widgets.no 拆分：struct + new-* 构造器 + 方法式 setter/getter。
+; 引擎函数（no-* / no-*）来自 components/core.no。
+; ============================================================================
+
+# noui/src/components/core
+
+; ---------- struct ----------
+date-picker {
+    h i64
+}
+
+; ---------- new-* 构造器 ----------
+new-date-picker = () (out date-picker) {
+    out.h = core.no-date-picker()
+}
+
+; ---------- 方法式 setter / getter ----------
+; date-picker
+date-picker.set-key = (k i64) {
+    core.no-set-key(.h, k)
+}
+
+date-picker.set-text = (s str) {
+    core.no-set-text(.h, s)
+}
+
+date-picker.set-text2 = (s str) {
+    core.no-set-text2(.h, s)
+}
+
+date-picker.set-color = (c i64) {
+    core.no-set-color(.h, c)
+}
+
+date-picker.set-value = (v i64) {
+    core.no-set-value(.h, v)
+}
+
+date-picker.set-value2 = (v i64) {
+    core.no-set-value2(.h, v)
+}
+
+date-picker.set-lay = (v i64) {
+    core.no-set-lay(.h, v)
+}
+
+date-picker.set-gap = (v i64) {
+    core.no-set-gap(.h, v)
+}
+
+date-picker.set-pad = (v i64) {
+    core.no-set-pad(.h, v)
+}
+
+date-picker.set-sw = (v i64) {
+    core.no-set-sw(.h, v)
+}
+
+date-picker.set-sh = (v i64) {
+    core.no-set-sh(.h, v)
+}
+
+date-picker.set-align = (v i64) {
+    core.no-set-align(.h, v)
+}
+
+date-picker.set-var = (v i64) {
+    core.no-set-var(.h, v)
+}
+
+date-picker.set-anchor = (k i64) {
+    core.no-set-anchor(.h, k)
+}
+
+date-picker.set-scroll-max = (v i64) {
+    core.no-set-scroll-max(.h, v)
+}
+
+date-picker.set-scroll-content = (v i64) {
+    core.no-set-scroll-content(.h, v)
+}
+
+date-picker.set-scroll-start = (v i64) {
+    core.no-set-scroll-start(.h, v)
+}
+
+date-picker.set-bounds = (x i64, y i64, w i64, ht i64) {
+    core.no-set-bounds(.h, x, y, w, ht)
+}
+
+date-picker.flag-set = (bit i64) {
+    core.no-flag-set(.h, bit)
+}
+
+date-picker.flag-clear = (bit i64) {
+    core.no-flag-clear(.h, bit)
+}
+
+date-picker.drop-zone = (on i64) {
+    core.no-drop-zone(.h, on)
+}
+
+date-picker.kind = () (k i64) {
+    k = core.no-kind(.h)
+}
+
+date-picker.text = () (s str) {
+    s = core.no-text(.h)
+}
+
+date-picker.text2 = () (s str) {
+    s = core.no-text2(.h)
+}
+
+date-picker.color = () (c i64) {
+    c = core.no-color(.h)
+}
+
+date-picker.value = () (v i64) {
+    v = core.no-value(.h)
+}
+
+date-picker.value2 = () (v i64) {
+    v = core.no-value2(.h)
+}
+
+date-picker.child-count = () (n i64) {
+    n = core.no-children(.h)
+}
+
+date-picker.is-drop = () (yes bool) {
+    yes = core.no-is-drop(.h)
+}
+
+date-picker.valid = () (ok bool) {
+    ok = core.no-valid(.h)
+}

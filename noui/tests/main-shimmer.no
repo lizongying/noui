@@ -1,10 +1,10 @@
 ; ============================================================================
 ; noui 窗口 demo：扫光占位（阶段 74）—— C-SHIMMER
 ;
-; 流水线：app-init -> cmp-shimmer -> shm-set-duration / shm-set-band /
+; 流水线：app-init -> no-shimmer -> shm-set-duration / shm-set-band /
 ;          shm-set-color / shm-set-phase / shm-advance / shm-reset 写入
 ;   -> cs-layout / cs-paint（TRACK 底 + 随相位移动的高光带）：
-;      带宽 SHM-BAND%（0=默认 30）、色 SHM-COL（-1=MUTED）、相位 CMP-VALUE 0..100
+;      带宽 SHM-BAND%（0=默认 30）、色 SHM-COL（-1=MUTED）、相位 NO-VALUE 0..100
 ;   -> 键盘：a=推进 100ms / s=自动走 / d=轮换时长 / b=轮换带宽 /
 ;            c=轮换颜色 / r=重置 / q / Esc 退出
 ;
@@ -30,42 +30,42 @@ SHM-COL-B = 0xFFD100FF
 
 ; ---- 重建默认（收尾自检也用它）----
 shm-build-default = (h i64) () {
-    shm-reset(h)
+    core.shm-reset(h)
 }
 
 ; ---- 场景查找（收尾自检用）----
 find-rect-color = (x i64, y i64, w i64, ht i64) (c i64) {
     c = -1
-    n = cs-scene-count()
+    n = no-scene.cs-scene-count()
     i = 0
     !! {
         (i >= n) -> { ** }
         (c >= 0) -> { ** }
-        ((cs-scene-kind(i) == CS-RECT) && (cs-scene-x(i) == x) && (cs-scene-y(i) == y) && (cs-scene-w(i) == w) && (cs-scene-h(i) == ht)) -> { c = cs-scene-c(i) }
-        i = cs-inc(i)
+        ((no-scene.cs-scene-kind(i) == CS-RECT) && (no-scene.cs-scene-x(i) == x) && (no-scene.cs-scene-y(i) == y) && (no-scene.cs-scene-w(i) == w) && (no-scene.cs-scene-h(i) == ht)) -> { c = no-scene.cs-scene-c(i) }
+        i = no-scene.cs-inc(i)
     }
     c = c
 }
 find-text-color = (t str, x i64, y i64) (c i64) {
     c = -1
-    n = cs-scene-count()
+    n = no-scene.cs-scene-count()
     i = 0
     !! {
         (i >= n) -> { ** }
         (c >= 0) -> { ** }
-        ((cs-scene-kind(i) == CS-TEXT) && (cs-scene-t(i) == t) && (cs-scene-x(i) == x) && (cs-scene-y(i) == y)) -> { c = cs-scene-c(i) }
-        i = cs-inc(i)
+        ((no-scene.cs-scene-kind(i) == CS-TEXT) && (no-scene.cs-scene-t(i) == t) && (no-scene.cs-scene-x(i) == x) && (no-scene.cs-scene-y(i) == y)) -> { c = no-scene.cs-scene-c(i) }
+        i = no-scene.cs-inc(i)
     }
     c = c
 }
 text-count = () (n i64) {
     n = 0
-    m = cs-scene-count()
+    m = no-scene.cs-scene-count()
     i = 0
     !! {
         (i >= m) -> { ** }
-        (cs-scene-kind(i) == CS-TEXT) -> { n = cs-inc(n) }
-        i = cs-inc(i)
+        (no-scene.cs-scene-kind(i) == CS-TEXT) -> { n = no-scene.cs-inc(n) }
+        i = no-scene.cs-inc(i)
     }
     n = n
 }
@@ -73,34 +73,34 @@ text-count = () (n i64) {
 ; ============================================================================
 ; 初始化
 ; ============================================================================
-ok = app-init('noui shimmer')
+ok = app.app-init('noui shimmer')
 (ok == 0) -> {
 
-root = app-root()
+root = app.app-root()
 
-shm = cmp-shimmer()
-cmp-add-child(root, shm)
+shm = shimmer.new-shimmer()
+core.no-add-child(root, shm.h)
 
-title = cmp-label('noui 阶段74: shimmer')
-hint = cmp-label('a=step100ms s=auto d=dur b=band c=color r=reset q quit')
-stat = cmp-label('')
-stat2 = cmp-label('kind=shimmer leaf')
+title = label.new-label('noui 阶段74: shimmer')
+hint = label.new-label('a=step100ms s=auto d=dur b=band c=color r=reset q quit')
+stat = label.new-label('')
+stat2 = label.new-label('kind=shimmer leaf')
 
-cmp-add-child(root, title)
-cmp-add-child(root, stat)
-cmp-add-child(root, stat2)
-cmp-add-child(root, hint)
+core.no-add-child(root, title.h)
+core.no-add-child(root, stat.h)
+core.no-add-child(root, stat2.h)
+core.no-add-child(root, hint.h)
 
 ; ============================================================================
 ; 主循环
 ; ============================================================================
 !! {
-    t, mx, my = app-poll()
+    t, mx, my = app.app-poll()
 
-    (t == 3) -> { app-hover(root, fx(mx), fx(my)) }
+    (t == 3) -> { app.app-hover(root, app.fx(mx), app.fx(my)) }
 
     ; ---- 左键：展示件，只计数 ----
-    (t == 2) -> { rt-clicks = cs-inc(rt-clicks) }
+    (t == 2) -> { rt-clicks = no-scene.cs-inc(rt-clicks) }
 
     ; ---- 键盘 ----
     (t == 4) -> {
@@ -110,7 +110,7 @@ cmp-add-child(root, hint)
         (k == 113) -> { APP-QUIT[0] = 1 }
 
         ; a：推进 100ms
-        (k == 97) -> { shm-advance(shm, 100) }
+        (k == 97) -> { core.shm-advance(shm.h, 100) }
         ; s：开关自动走（每帧 ~16ms）
         (k == 115) -> {
             {
@@ -120,55 +120,55 @@ cmp-add-child(root, hint)
         }
         ; d：时长 0(默认1200) -> 600 -> 2400 -> 0
         (k == 100) -> {
-            cur = shm-duration(shm)
-            (cur == 0) -> { shm-set-duration(shm, SHM-DUR-A) }
-            (cur == SHM-DUR-A) -> { shm-set-duration(shm, SHM-DUR-B) }
-            (cur == SHM-DUR-B) -> { shm-set-duration(shm, 0) }
+            cur = core.shm-duration(shm.h)
+            (cur == 0) -> { core.shm-set-duration(shm.h, SHM-DUR-A) }
+            (cur == SHM-DUR-A) -> { core.shm-set-duration(shm.h, SHM-DUR-B) }
+            (cur == SHM-DUR-B) -> { core.shm-set-duration(shm.h, 0) }
         }
         ; b：带宽 0(默认30) -> 30 -> 60 -> 0
         (k == 98) -> {
-            cur = shm-band(shm)
-            (cur == 0) -> { shm-set-band(shm, SHM-BAND-A) }
-            (cur == SHM-BAND-A) -> { shm-set-band(shm, SHM-BAND-B) }
-            (cur == SHM-BAND-B) -> { shm-set-band(shm, 0) }
+            cur = core.shm-band(shm.h)
+            (cur == 0) -> { core.shm-set-band(shm.h, SHM-BAND-A) }
+            (cur == SHM-BAND-A) -> { core.shm-set-band(shm.h, SHM-BAND-B) }
+            (cur == SHM-BAND-B) -> { core.shm-set-band(shm.h, 0) }
         }
         ; c：颜色 -1(MUTED) -> A -> B -> -1
         (k == 99) -> {
-            cur = shm-color(shm)
-            (cur == -1) -> { shm-set-color(shm, SHM-COL-A) }
-            (cur == SHM-COL-A) -> { shm-set-color(shm, SHM-COL-B) }
-            (cur == SHM-COL-B) -> { shm-set-color(shm, -1) }
+            cur = core.shm-color(shm.h)
+            (cur == -1) -> { core.shm-set-color(shm.h, SHM-COL-A) }
+            (cur == SHM-COL-A) -> { core.shm-set-color(shm.h, SHM-COL-B) }
+            (cur == SHM-COL-B) -> { core.shm-set-color(shm.h, -1) }
         }
         ; r：重建默认
-        (k == 114) -> { shm-build-default(shm) }
-        rt-keys = cs-inc(rt-keys)
+        (k == 114) -> { shm-build-default(shm.h) }
+        rt-keys = no-scene.cs-inc(rt-keys)
     }
 
-    (app-quit()) -> { ** }
-    (app-should-quit()) -> { ** }
+    (app.app-quit()) -> { ** }
+    (app.app-should-quit()) -> { ** }
 
     ; 自动走：每帧按 ~16ms 推进（演示用，真实应用有自己的时钟）
-    ((rt-auto != 0) && (rt-frames > 60)) -> { shm-advance(shm, 16) }
+    ((rt-auto != 0) && (rt-frames > 60)) -> { core.shm-advance(shm.h, 16) }
 
     ; ---- 状态 -> 标签 ----
-    cd = shm-duration(shm)
-    cb = shm-band(shm)
-    cc = shm-color(shm)
-    cp = shm-phase(shm)
+    cd = core.shm-duration(shm.h)
+    cb = core.shm-band(shm.h)
+    cc = core.shm-color(shm.h)
+    cp = core.shm-phase(shm.h)
     au = rt-auto
-    cmp-set-text(stat, 'dur={cd} band={cb} color={cc} phase={cp}')
-    cmp-set-text(stat2, 'auto={au} kind=shimmer')
+    stat.set-text('dur={cd} band={cb} color={cc} phase={cp}')
+    stat2.set-text('auto={au} kind=shimmer')
 
     ; ---- 布局 -> 摊平 -> 上屏 ----
-    cs-layout(root, 0, 0, app-win-wf(), app-win-hf())
-    cs-clear()
-    cs-paint(root)
-    sc = cs-scene-count()
+    no-scene.cs-layout(root, 0, 0, app.app-win-wf(), app.app-win-hf())
+    no-scene.cs-clear()
+    no-scene.cs-paint(root)
+    sc = no-scene.cs-scene-count()
 
-    app-frame()
-    app-delay(16)
+    app.app-frame()
+    app.app-delay(16)
 
-    rt-frames = cs-inc(rt-frames)
+    rt-frames = no-scene.cs-inc(rt-frames)
     (RT-MAX-FRAMES > 0) -> {
         (rt-frames >= RT-MAX-FRAMES) -> { ** }
     }
@@ -179,74 +179,74 @@ cmp-add-child(root, hint)
 ;   底 = TRACK；相位 0 = 只有底。子节点无（叶子），另有四条标签文本。
 ; ============================================================================
 rt-auto = 0
-shm-build-default(shm)
-cs-clear()
-cs-layout(root, 0, 0, app-win-wf(), app-win-hf())
-cs-paint(root)
-bx, by, bw, bh = cs-rect(shm)
+shm-build-default(shm.h)
+no-scene.cs-clear()
+no-scene.cs-layout(root, 0, 0, app.app-win-wf(), app.app-win-hf())
+no-scene.cs-paint(root)
+bx, by, bw, bh = no-scene.cs-rect(shm.h)
 c1 = bx == 1200
 c2 = by == 1200
 c3 = bw > 0
 c4 = bh == 2400
-c5 = find-rect-color(bx, by, bw, bh) == cs-theme(CS-TH-TRACK)
+c5 = find-rect-color(bx, by, bw, bh) == no-scene.cs-theme(CS-TH-TRACK)
 c6 = text-count() == 4
 
 ; 相位 50 / 默认带宽 30% → MUTED 高光带
-shm-set-phase(shm, 50)
-cs-clear()
-cs-layout(root, 0, 0, app-win-wf(), app-win-hf())
-cs-paint(root)
-band = cs-div(cs-mul(bw, 30), 100)
-span = cs-sub(bw, band)
-off = cs-div(cs-mul(50, span), 100)
+core.shm-set-phase(shm.h, 50)
+no-scene.cs-clear()
+no-scene.cs-layout(root, 0, 0, app.app-win-wf(), app.app-win-hf())
+no-scene.cs-paint(root)
+band = no-scene.cs-div(no-scene.cs-mul(bw, 30), 100)
+span = no-scene.cs-sub(bw, band)
+off = no-scene.cs-div(no-scene.cs-mul(50, span), 100)
 c7 = band > 0
 c8 = off > 0
-c9 = find-rect-color(cs-add(bx, off), by, band, bh) == cs-theme(CS-TH-MUTED)
+c9 = find-rect-color(no-scene.cs-add(bx, off), by, band, bh) == no-scene.cs-theme(CS-TH-MUTED)
 
 ; 自定义带宽 20% / 颜色 A / 相位 100 → 贴右缘
-shm-set-band(shm, 20)
-shm-set-color(shm, SHM-COL-A)
-shm-set-phase(shm, 100)
-cs-clear()
-cs-layout(root, 0, 0, app-win-wf(), app-win-hf())
-cs-paint(root)
-band2 = cs-div(cs-mul(bw, 20), 100)
+core.shm-set-band(shm.h, 20)
+core.shm-set-color(shm.h, SHM-COL-A)
+core.shm-set-phase(shm.h, 100)
+no-scene.cs-clear()
+no-scene.cs-layout(root, 0, 0, app.app-win-wf(), app.app-win-hf())
+no-scene.cs-paint(root)
+band2 = no-scene.cs-div(no-scene.cs-mul(bw, 20), 100)
 c10 = band2 > 0
-c11 = find-rect-color(cs-add(bx, cs-sub(bw, band2)), by, band2, bh) == SHM-COL-A
+c11 = find-rect-color(no-scene.cs-add(bx, no-scene.cs-sub(bw, band2)), by, band2, bh) == SHM-COL-A
 
 ; advance 的算术在渲染层不可见，但相位会被推进（这里核对一次绕回）
-shm-set-duration(shm, 1000)
-shm-set-phase(shm, 90)
-shm-advance(shm, 200)
-c12 = shm-phase(shm) == 10
-shm-advance(shm, 1000)
-c13 = shm-phase(shm) == 10
+core.shm-set-duration(shm.h, 1000)
+core.shm-set-phase(shm.h, 90)
+core.shm-advance(shm.h, 200)
+c12 = core.shm-phase(shm.h) == 10
+core.shm-advance(shm.h, 1000)
+c13 = core.shm-phase(shm.h) == 10
 
 ; disabled：写操作全部空操作（含 advance）
-shm-set-phase(shm, 100)
-cmp-flag-set(shm, F-DISABLED)
-shm-set-duration(shm, 999)
-shm-set-band(shm, 99)
-shm-set-color(shm, 0x999999FF)
-shm-set-phase(shm, 99)
-shm-advance(shm, 500)
-shm-reset(shm)
-c14 = shm-duration(shm) == 1000
-c15 = shm-band(shm) == 20
-c16 = shm-color(shm) == SHM-COL-A
-c17 = shm-phase(shm) == 100
-cs-clear()
-cs-layout(root, 0, 0, app-win-wf(), app-win-hf())
-cs-paint(root)
-c18 = find-rect-color(cs-add(bx, cs-sub(bw, band2)), by, band2, bh) == SHM-COL-A
-cmp-flag-clear(shm, F-DISABLED)
+core.shm-set-phase(shm.h, 100)
+shm.flag-set(F-DISABLED)
+core.shm-set-duration(shm.h, 999)
+core.shm-set-band(shm.h, 99)
+core.shm-set-color(shm.h, 0x999999FF)
+core.shm-set-phase(shm.h, 99)
+core.shm-advance(shm.h, 500)
+core.shm-reset(shm.h)
+c14 = core.shm-duration(shm.h) == 1000
+c15 = core.shm-band(shm.h) == 20
+c16 = core.shm-color(shm.h) == SHM-COL-A
+c17 = core.shm-phase(shm.h) == 100
+no-scene.cs-clear()
+no-scene.cs-layout(root, 0, 0, app.app-win-wf(), app.app-win-hf())
+no-scene.cs-paint(root)
+c18 = find-rect-color(no-scene.cs-add(bx, no-scene.cs-sub(bw, band2)), by, band2, bh) == SHM-COL-A
+shm.flag-clear(F-DISABLED)
 
 ; reset 后：回到默认（不扫光）
-shm-build-default(shm)
-cs-clear()
-cs-layout(root, 0, 0, app-win-wf(), app-win-hf())
-cs-paint(root)
-c19 = find-rect-color(bx, by, bw, bh) == cs-theme(CS-TH-TRACK)
+shm-build-default(shm.h)
+no-scene.cs-clear()
+no-scene.cs-layout(root, 0, 0, app.app-win-wf(), app.app-win-hf())
+no-scene.cs-paint(root)
+c19 = find-rect-color(bx, by, bw, bh) == no-scene.cs-theme(CS-TH-TRACK)
 c20 = text-count() == 4
 
 fr = rt-frames
@@ -262,6 +262,6 @@ print('bye frames={fr} keys={kk} clicks={ck} bx={bx} by={by} bw={bw} bh={bh}')
 (sc > 0) -> { print('scene OK') }
 (sc <= 0) -> { print('FAIL: empty scene') }
 
-app-shutdown()
+app.app-shutdown()
 }
 (ok != 0) -> { print('app-init failed: {ok}') }

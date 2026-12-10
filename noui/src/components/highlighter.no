@@ -1,0 +1,140 @@
+; ============================================================================
+; noui 组件 —— highlighter
+;
+; 从 widgets.no 拆分：struct + new-* 构造器 + 方法式 setter/getter。
+; 引擎函数（no-* / no-*）来自 components/core.no。
+; ============================================================================
+
+# noui/src/components/core
+
+; ---------- struct ----------
+highlighter {
+    h i64
+}
+
+; ---------- new-* 构造器 ----------
+new-highlighter = (code str) (out highlighter) {
+    out.h = core.no-highlighter(code)
+}
+
+; ---------- 方法式 setter / getter ----------
+; highlighter
+highlighter.set-key = (k i64) {
+    core.no-set-key(.h, k)
+}
+
+highlighter.set-text = (s str) {
+    core.no-set-text(.h, s)
+}
+
+highlighter.set-text2 = (s str) {
+    core.no-set-text2(.h, s)
+}
+
+highlighter.set-color = (c i64) {
+    core.no-set-color(.h, c)
+}
+
+highlighter.set-value = (v i64) {
+    core.no-set-value(.h, v)
+}
+
+highlighter.set-value2 = (v i64) {
+    core.no-set-value2(.h, v)
+}
+
+highlighter.set-lay = (v i64) {
+    core.no-set-lay(.h, v)
+}
+
+highlighter.set-gap = (v i64) {
+    core.no-set-gap(.h, v)
+}
+
+highlighter.set-pad = (v i64) {
+    core.no-set-pad(.h, v)
+}
+
+highlighter.set-sw = (v i64) {
+    core.no-set-sw(.h, v)
+}
+
+highlighter.set-sh = (v i64) {
+    core.no-set-sh(.h, v)
+}
+
+highlighter.set-align = (v i64) {
+    core.no-set-align(.h, v)
+}
+
+highlighter.set-var = (v i64) {
+    core.no-set-var(.h, v)
+}
+
+highlighter.set-anchor = (k i64) {
+    core.no-set-anchor(.h, k)
+}
+
+highlighter.set-scroll-max = (v i64) {
+    core.no-set-scroll-max(.h, v)
+}
+
+highlighter.set-scroll-content = (v i64) {
+    core.no-set-scroll-content(.h, v)
+}
+
+highlighter.set-scroll-start = (v i64) {
+    core.no-set-scroll-start(.h, v)
+}
+
+highlighter.set-bounds = (x i64, y i64, w i64, ht i64) {
+    core.no-set-bounds(.h, x, y, w, ht)
+}
+
+highlighter.flag-set = (bit i64) {
+    core.no-flag-set(.h, bit)
+}
+
+highlighter.flag-clear = (bit i64) {
+    core.no-flag-clear(.h, bit)
+}
+
+highlighter.drop-zone = (on i64) {
+    core.no-drop-zone(.h, on)
+}
+
+highlighter.kind = () (k i64) {
+    k = core.no-kind(.h)
+}
+
+highlighter.text = () (s str) {
+    s = core.no-text(.h)
+}
+
+highlighter.text2 = () (s str) {
+    s = core.no-text2(.h)
+}
+
+highlighter.color = () (c i64) {
+    c = core.no-color(.h)
+}
+
+highlighter.value = () (v i64) {
+    v = core.no-value(.h)
+}
+
+highlighter.value2 = () (v i64) {
+    v = core.no-value2(.h)
+}
+
+highlighter.child-count = () (n i64) {
+    n = core.no-children(.h)
+}
+
+highlighter.is-drop = () (yes bool) {
+    yes = core.no-is-drop(.h)
+}
+
+highlighter.valid = () (ok bool) {
+    ok = core.no-valid(.h)
+}

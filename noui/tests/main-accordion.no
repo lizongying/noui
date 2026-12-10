@@ -1,7 +1,7 @@
 ; ============================================================================
 ; noui 窗口 demo：手风琴（阶段 56）—— C-ACCORDION
 ;
-; 流水线：app-init -> cmp-accordion -> ac-add / ac-add-open / ac-add-body /
+; 流水线：app-init -> no-accordion -> ac-add / ac-add-open / ac-add-body /
 ;          ac-set-title / ac-set-expanded 写入
 ;   -> cs-layout / cs-paint（走 cs-measure 的 C-ACCORDION 分支 +
 ;      cs-paint-accordion）：FIELD 底 + 展开符（ACCENT）+ 组标题（FG）+
@@ -35,36 +35,36 @@ ac-cand = (i i64) (s str) {
 
 ; ---- 重建默认三组（收尾自检也用它）----
 ac-build-default = (h i64) () {
-    ac-clear(h)
-    ac-add(h, 'alpha')
-    ac-add-open(h, 'beta')
-    ac-add-body(h, 1, 'beta line one')
-    ac-add(h, 'gamma')
-    ac-add-body(h, 2, 'gamma hidden')
+    core.ac-clear(h)
+    core.ac-add(h, 'alpha')
+    core.ac-add-open(h, 'beta')
+    core.ac-add-body(h, 1, 'beta line one')
+    core.ac-add(h, 'gamma')
+    core.ac-add-body(h, 2, 'gamma hidden')
 }
 
 ; ---- 场景文本查找（收尾自检用）----
 find-text = (t str, x i64, y i64) (yes i64) {
     yes = 0
-    n = cs-scene-count()
+    n = no-scene.cs-scene-count()
     i = 0
     !! {
         (i >= n) -> { ** }
-        ((cs-scene-kind(i) == CS-TEXT) && (cs-scene-t(i) == t) && (cs-scene-x(i) == x) && (cs-scene-y(i) == y)) -> { yes = 1 }
-        i = cs-inc(i)
+        ((no-scene.cs-scene-kind(i) == CS-TEXT) && (no-scene.cs-scene-t(i) == t) && (no-scene.cs-scene-x(i) == x) && (no-scene.cs-scene-y(i) == y)) -> { yes = 1 }
+        i = no-scene.cs-inc(i)
     }
     yes = yes
 }
 
 find-text-color = (t str, x i64, y i64) (c i64) {
     c = -1
-    n = cs-scene-count()
+    n = no-scene.cs-scene-count()
     i = 0
     !! {
         (i >= n) -> { ** }
         (c >= 0) -> { ** }
-        ((cs-scene-kind(i) == CS-TEXT) && (cs-scene-t(i) == t) && (cs-scene-x(i) == x) && (cs-scene-y(i) == y)) -> { c = cs-scene-c(i) }
-        i = cs-inc(i)
+        ((no-scene.cs-scene-kind(i) == CS-TEXT) && (no-scene.cs-scene-t(i) == t) && (no-scene.cs-scene-x(i) == x) && (no-scene.cs-scene-y(i) == y)) -> { c = no-scene.cs-scene-c(i) }
+        i = no-scene.cs-inc(i)
     }
     c = c
 }
@@ -72,35 +72,35 @@ find-text-color = (t str, x i64, y i64) (c i64) {
 ; ============================================================================
 ; 初始化
 ; ============================================================================
-ok = app-init('noui accordion')
+ok = app.app-init('noui accordion')
 (ok == 0) -> {
 
-root = app-root()
+root = app.app-root()
 
-title = cmp-label('noui 阶段56: accordion')
-hint = cmp-label('a=add o=add-open b=body t=toggle0 n=toggle-next r=rebuild d=disable q quit')
-stat = cmp-label('')
-stat2 = cmp-label('')
+title = label.new-label('noui 阶段56: accordion')
+hint = label.new-label('a=add o=add-open b=body t=toggle0 n=toggle-next r=rebuild d=disable q quit')
+stat = label.new-label('')
+stat2 = label.new-label('')
 
-ac = cmp-accordion()
-ac-build-default(ac)
+ac = accordion.new-accordion()
+ac-build-default(ac.h)
 
-cmp-add-child(root, title)
-cmp-add-child(root, ac)
-cmp-add-child(root, stat)
-cmp-add-child(root, stat2)
-cmp-add-child(root, hint)
+core.no-add-child(root, title.h)
+core.no-add-child(root, ac.h)
+core.no-add-child(root, stat.h)
+core.no-add-child(root, stat2.h)
+core.no-add-child(root, hint.h)
 
 ; ============================================================================
 ; 主循环
 ; ============================================================================
 !! {
-    t, mx, my = app-poll()
+    t, mx, my = app.app-poll()
 
-    (t == 3) -> { app-hover(root, fx(mx), fx(my)) }
+    (t == 3) -> { app.app-hover(root, app.fx(mx), app.fx(my)) }
 
     ; ---- 左键：手风琴是展示件，只计数 ----
-    (t == 2) -> { rt-clicks = cs-inc(rt-clicks) }
+    (t == 2) -> { rt-clicks = no-scene.cs-inc(rt-clicks) }
 
     ; ---- 键盘 ----
     (t == 4) -> {
@@ -111,62 +111,62 @@ cmp-add-child(root, hint)
 
         ; a：追加一个收起组
         (k == 97) -> {
-            n = ac-count(ac)
-            ac-add(ac, ac-cand(ct-rem(n, 7)))
+            n = core.ac-count(ac.h)
+            core.ac-add(ac.h, ac-cand(core.ct-rem(n, 7)))
         }
         ; o：追加一个展开组
         (k == 111) -> {
-            n = ac-count(ac)
-            ac-add-open(ac, ac-cand(ct-rem(cs-add(n, 3), 7)))
+            n = core.ac-count(ac.h)
+            core.ac-add-open(ac.h, ac-cand(core.ct-rem(no-scene.cs-add(n, 3), 7)))
         }
         ; b：给末组加一行正文
         (k == 98) -> {
-            n = ac-count(ac)
-            (n > 0) -> { ac-add-body(ac, cs-sub(n, 1), 'extra line') }
+            n = core.ac-count(ac.h)
+            (n > 0) -> { core.ac-add-body(ac.h, no-scene.cs-sub(n, 1), 'extra line') }
         }
         ; t：切换第 0 组
         (k == 116) -> {
-            (ac-count(ac) > 0) -> { ac-toggle(ac, 0) }
+            (core.ac-count(ac.h) > 0) -> { core.ac-toggle(ac.h, 0) }
         }
         ; n：切换下一组（在组数内轮转）
         (k == 110) -> {
-            n = ac-count(ac)
+            n = core.ac-count(ac.h)
             (n > 0) -> {
-                i = ct-rem(rt-keys, n)
-                ac-toggle(ac, i)
+                i = core.ct-rem(rt-keys, n)
+                core.ac-toggle(ac.h, i)
             }
         }
         ; r：重建默认三组
-        (k == 114) -> { ac-build-default(ac) }
+        (k == 114) -> { ac-build-default(ac.h) }
         ; d：切换 disabled（写操作应变空操作）
         (k == 100) -> {
-            v = cmp-has(ac, F-DISABLED)
-            (v != 0) -> { cmp-flag-clear(ac, F-DISABLED) }
-            (v == 0) -> { cmp-flag-set(ac, F-DISABLED) }
+            v = core.no-has(ac.h, F-DISABLED)
+            (v != 0) -> { ac.flag-clear(F-DISABLED) }
+            (v == 0) -> { ac.flag-set(F-DISABLED) }
         }
-        rt-keys = cs-inc(rt-keys)
+        rt-keys = no-scene.cs-inc(rt-keys)
     }
 
-    (app-quit()) -> { ** }
-    (app-should-quit()) -> { ** }
+    (app.app-quit()) -> { ** }
+    (app.app-should-quit()) -> { ** }
 
     ; ---- 状态 -> 标签 ----
-    cn = ac-count(ac)
-    op = ac-open-count(ac)
-    dis = cmp-has(ac, F-DISABLED)
-    cmp-set-text(stat, 'n={cn} open={op} disabled={dis}')
-    cmp-set-text(stat2, 'title[0]={ac-title(ac, 0)} expanded[0]={ac-expanded(ac, 0)} body0={ac-body-count(ac, 0)}')
+    cn = core.ac-count(ac.h)
+    op = core.ac-open-count(ac.h)
+    dis = core.no-has(ac.h, F-DISABLED)
+    stat.set-text('n={cn} open={op} disabled={dis}')
+    stat2.set-text('title[0]={core.ac-title(ac, 0)} expanded[0]={core.ac-expanded(ac, 0)} body0={core.ac-body-count(ac, 0)}')
 
     ; ---- 布局 -> 摊平 -> 上屏 ----
-    cs-layout(root, 0, 0, app-win-wf(), app-win-hf())
-    cs-clear()
-    cs-paint(root)
-    sc = cs-scene-count()
+    no-scene.cs-layout(root, 0, 0, app.app-win-wf(), app.app-win-hf())
+    no-scene.cs-clear()
+    no-scene.cs-paint(root)
+    sc = no-scene.cs-scene-count()
 
-    app-frame()
-    app-delay(16)
+    app.app-frame()
+    app.app-delay(16)
 
-    rt-frames = cs-inc(rt-frames)
+    rt-frames = no-scene.cs-inc(rt-frames)
     (RT-MAX-FRAMES > 0) -> {
         (rt-frames >= RT-MAX-FRAMES) -> { ** }
     }
@@ -177,12 +177,12 @@ cmp-add-child(root, hint)
 ;   内边距 1200 / 展开符宽 800 / 符后间隙 800 / 组头高 4000 / 行高 2400 /
 ;   分隔线 100；文字垂直居中（组头文字 y = 组头顶 + 800）
 ; ============================================================================
-cmp-flag-clear(ac, F-DISABLED)
-ac-build-default(ac)
+ac.flag-clear(F-DISABLED)
+ac-build-default(ac.h)
 
-cs-layout(root, 0, 0, app-win-wf(), app-win-hf())
-cs-clear()
-cs-paint(root)
+no-scene.cs-layout(root, 0, 0, app.app-win-wf(), app.app-win-hf())
+no-scene.cs-clear()
+no-scene.cs-paint(root)
 
 p0 = 1200
 gw0 = 800
@@ -191,22 +191,22 @@ hh0 = 4000
 lh0 = 2400
 sp0 = 100
 
-bx, by, bw, bh = cs-rect(ac)
-gx = cs-add(bx, p0)
-tx = cs-add(cs-add(bx, p0), cs-add(gw0, gg0))
-top0 = cs-add(by, p0)
-top1 = cs-add(cs-add(top0, hh0), sp0)
-top2 = cs-add(cs-add(cs-add(top1, hh0), lh0), sp0)
-hy0 = cs-add(top0, 800)
-hy1 = cs-add(top1, 800)
-hy2 = cs-add(top2, 800)
-byy1 = cs-add(top1, hh0)
+bx, by, bw, bh = no-scene.cs-rect(ac.h)
+gx = no-scene.cs-add(bx, p0)
+tx = no-scene.cs-add(no-scene.cs-add(bx, p0), no-scene.cs-add(gw0, gg0))
+top0 = no-scene.cs-add(by, p0)
+top1 = no-scene.cs-add(no-scene.cs-add(top0, hh0), sp0)
+top2 = no-scene.cs-add(no-scene.cs-add(no-scene.cs-add(top1, hh0), lh0), sp0)
+hy0 = no-scene.cs-add(top0, 800)
+hy1 = no-scene.cs-add(top1, 800)
+hy2 = no-scene.cs-add(top2, 800)
+byy1 = no-scene.cs-add(top1, hh0)
 
-c1 = ac-count(ac) == 3
-c2 = ac-title(ac, 0) == 'alpha'
-c3 = ac-expanded(ac, 1) == 1
-c4 = ac-body-line(ac, 1, 0) == 'beta line one'
-c5 = ac-body-line(ac, 2, 0) == 'gamma hidden'
+c1 = core.ac-count(ac.h) == 3
+c2 = core.ac-title(ac.h, 0) == 'alpha'
+c3 = core.ac-expanded(ac.h, 1) == 1
+c4 = core.ac-body-line(ac.h, 1, 0) == 'beta line one'
+c5 = core.ac-body-line(ac.h, 2, 0) == 'gamma hidden'
 c6 = find-text('>', gx, hy0) == 1
 c7 = find-text('alpha', tx, hy0) == 1
 c8 = find-text('-', gx, hy1) == 1
@@ -214,16 +214,16 @@ c9 = find-text('beta', tx, hy1) == 1
 c10 = find-text('beta line one', tx, byy1) == 1
 c11 = find-text('>', gx, hy2) == 1
 c12 = find-text('gamma', tx, hy2) == 1
-c13 = find-text-color('>', gx, hy0) == cs-theme(CS-TH-ACCENT)
-c14 = find-text-color('alpha', tx, hy0) == cs-theme(CS-TH-FG)
-c15 = find-text-color('beta line one', tx, byy1) == cs-theme(CS-TH-MUTED)
-c16 = find-text-color('gamma', tx, hy2) == cs-theme(CS-TH-FG)
+c13 = find-text-color('>', gx, hy0) == no-scene.cs-theme(CS-TH-ACCENT)
+c14 = find-text-color('alpha', tx, hy0) == no-scene.cs-theme(CS-TH-FG)
+c15 = find-text-color('beta line one', tx, byy1) == no-scene.cs-theme(CS-TH-MUTED)
+c16 = find-text-color('gamma', tx, hy2) == no-scene.cs-theme(CS-TH-FG)
 
 fr = rt-frames
 kk = rt-keys
 ck = rt-clicks
-n0 = ac-count(ac)
-op0 = ac-open-count(ac)
+n0 = core.ac-count(ac.h)
+op0 = core.ac-open-count(ac.h)
 print('bye frames={fr} keys={kk} clicks={ck} sections={n0} open={op0} w={bw} h={bh}')
 (c1 && c2 && c3 && c4 && c5 && c6 && c7 && c8 && c9 && c10 && c11 && c12 && c13 && c14 && c15 && c16) -> {
     print('accordion render OK')
@@ -234,6 +234,6 @@ print('bye frames={fr} keys={kk} clicks={ck} sections={n0} open={op0} w={bw} h={
 (sc > 0) -> { print('scene OK') }
 (sc <= 0) -> { print('FAIL: empty scene') }
 
-app-shutdown()
+app.app-shutdown()
 }
 (ok != 0) -> { print('app-init failed: {ok}') }

@@ -2,7 +2,7 @@
 # run-noui-tests.sh — noui 无头全量测试运行器
 #
 # 为什么需要它：noui 的测试分两类，两类都要真编真跑（语言没有解释器）：
-#   1. 纯逻辑测试（tests/cmp-*.no / app-*.no / dv-*.no …）
+#   1. 纯逻辑测试（tests/no-*.no / app-*.no / dv-*.no …）
 #      —— 直接跑，靠自己的断言 + exit(1) 报错；
 #   2. 窗口 demo（tests/main-*.no）
 #      —— 要 SDL，且主循环是「等到退出事件」；dummy 视频驱动不投递
@@ -16,7 +16,7 @@
 #   ./scripts/run-noui-tests.sh                       # 跑 tests/*.no
 #   JOBS=8 ./scripts/run-noui-tests.sh                # 并行度（默认 = CPU 核数）
 #   NOUI_MAX_FRAMES=120 ./scripts/run-noui-tests.sh
-#   ./scripts/run-noui-tests.sh tests/cmp-popover.no  # 只跑指定文件
+#   ./scripts/run-noui-tests.sh tests/no-popover.no  # 只跑指定文件
 #
 # 环境：SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy（脚本自带，无需 export）
 set -u
