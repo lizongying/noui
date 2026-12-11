@@ -102,4 +102,14 @@ const char *noui_window_get_title(void);
  * 系统 cursor 由 shim 缓存复用，调用方每帧传标量即可。 */
 void noui_set_cursor(int pointer);
 
+/* 阶段91：原生文件 / 文件夹选择对话框（SDL3 >= 3.2.0，跨平台）。
+ * open-file 带图片过滤器（png/jpg/jpeg/bmp/gif/tiff/webp/tga/pnm/ppm/pgm/pbm/pam）；
+ * open-folder 选目录。两者都是异步：调用后立即返回，回调把首个选择写入内部
+ * 缓冲并置 ready；dialog_take 取走（读完即空，返回 "" 表示尚未完成 / 取消 / 错误）。
+ * default_location 可为 ""（== NULL，交给系统默认）。窗口 modal 用当前 attach 窗口。 */
+void  noui_dialog_open_file(const char *default_location);
+void  noui_dialog_open_folder(const char *default_location);
+const char *noui_dialog_take(void);
+long long noui_dialog_ready(void);
+
 #endif

@@ -252,6 +252,14 @@ _noui-window-close = (id i64) (ok i32)
 #{c}
 _noui-window-event = () (id i64)
 #{c}
+; 阶段91：原生文件 / 文件夹选择对话框（SDL3 >= 3.2.0，异步回调）。
+_noui-dialog-open-file = (loc str) ()
+#{c}
+_noui-dialog-open-folder = (loc str) ()
+#{c}
+_noui-dialog-take = () (s str)
+#{c}
+_noui-dialog-ready = () (yes i64)
 
 # noui/src/no-scene
 # noui/src/components/root
@@ -832,6 +840,29 @@ app-display-scale1000 = () (v i64) {
 ; ============================================================================
 app-drop = () (s str) {
     s = _noui-drop-take()
+}
+
+; ============================================================================
+; 阶段91：原生文件 / 文件夹选择对话框。
+;   app-open-file(default) / app-open-folder(default) 发起对话框后立即返回；
+;   对话框异步，结果由 app-dialog-take() 在后续帧取（读完即空，"" = 未完成 /
+;   取消 / 错误）。default 传 "" 交给系统默认位置。调用方主循环须持续
+;   app-poll() 驱动底层事件泵，否则回调不会触发。
+; ============================================================================
+app-open-file = (loc str) () {
+    _noui-dialog-open-file(loc)
+}
+
+app-open-folder = (loc str) () {
+    _noui-dialog-open-folder(loc)
+}
+
+app-dialog-ready = () (yes i64) {
+    yes = _noui-dialog-ready()
+}
+
+app-dialog-take = () (s str) {
+    s = _noui-dialog-take()
 }
 
 ; 阶段83：把打包好的事件 i64 注入轮询队列（测试 / demo 用）。下一轮 app-poll

@@ -9,6 +9,7 @@
 #include <string.h>
 #include <stdio.h>
 #include <math.h>
+#include <stdatomic.h>
 #include "shim.h"
 #include "img_png.h"
 
@@ -1170,4 +1171,67 @@ void noui_draw_image_rot(double x, double y, double w, double h, long long id,
     if (flip & 2) mode |= SDL_FLIP_VERTICAL;
     SDL_RenderTextureRotated(g_renderer, tex, NULL, &dst,
                              angle, NULL, mode);
+}
+
+/* ==========================================================================
+ * 阶段91：原生文件 / 文件夹选择对话框（SDL3 >= 3.2.0）。
+ * SDL 回调可能来自不同线程，故用 atomic_int 保护 ready 状态：
+ *   open_* 先把 ready 清 0 再发起；回调写 g_dialog_path 后用 release 置 1；
+ *   take 用 acquire 读 1 后拷出并清 0（读完即空）。单写单读，路径缓冲在
+ *   ready=1 的 happens-before 内，无数据竞争。
+ * 对话框异步：主循环必须持续 SDL_PollEvent（noui_poll 已做）才能驱动回调。
+ * ========================================================================== */
+static char g_dialog_path[4096];
+static atomic_int g_dialog_ready = 0;
+
+/* 图片过滤器必须是静态存活到回调之后（SDL 文档要求 filters 至少活到回调）。 */
+static const SDL_DialogFileFilter g_dialog_filters[] = {
+    { "Images", "png;jpg;jpeg;bmp;gif;tif;tiff;webp;tga;pnm;ppm;pgm;pbm;pam" },
+    { "All files", "*" }
+};
+
+static void SDLCALL noui_dialog_cb(void *userdata, const char * const *filelist,
+                                   int filter) {
+    (void)userdata;
+    (void)filter;
+    g_dialog_path[0] = '\0';
+    /* filelist==NULL 表示错误；*filelist==NULL 表示用户取消。两者都当空结果。 */
+    if (filelist && filelist[0]) {
+        strncpy(g_dialog_path, filelist[0], sizeof(g_dialog_path) - 1);
+        g_dialog_path[sizeof(g_dialog_path) - 1] = '\0';
+    }
+    atomic_store_explicit(&g_dialog_ready, 1, memory_order_release);
+}
+
+static void noui_dialog_begin(const char *default_location) {
+    /* 先清路径再清 ready，避免与在飞回调交错把刚写入的结果抹掉。 */
+    g_dialog_path[0] = '\0';
+    atomic_store_explicit(&g_dialog_ready, 0, memory_order_relaxed);
+    const char *loc = (default_location && default_location[0]) ? default_location : NULL;
+    /* g_window 是当前 attach 的窗口；无窗口时传 NULL 也合法。 */
+    SDL_ShowOpenFileDialog(noui_dialog_cb, NULL, g_window,
+                           g_dialog_filters, 2, loc, false);
+}
+
+void noui_dialog_open_file(const char *default_location) {
+    noui_dialog_begin(default_location);
+}
+
+void noui_dialog_open_folder(const char *default_location) {
+    const char *loc = (default_location && default_location[0]) ? default_location : NULL;
+    g_dialog_path[0] = '\0';
+    atomic_store_explicit(&g_dialog_ready, 0, memory_order_relaxed);
+    SDL_ShowOpenFolderDialog(noui_dialog_cb, NULL, g_window, loc, false);
+}
+
+long long noui_dialog_ready(void) {
+    return atomic_load_explicit(&g_dialog_ready, memory_order_acquire) ? 1 : 0;
+}
+
+const char *noui_dialog_take(void) {
+    static char out[sizeof(g_dialog_path)];
+    if (!atomic_exchange_explicit(&g_dialog_ready, 0, memory_order_acq_rel)) return "";
+    memcpy(out, g_dialog_path, sizeof(out));
+    g_dialog_path[0] = '\0';
+    return out;
 }
