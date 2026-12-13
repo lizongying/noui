@@ -1598,7 +1598,8 @@ options」，是命令式侧最后一个只有构造函数的叶子——阶段 
   `components` import `app.no` 就成环。所以拆成两半：组件层只留**纯状态**
   （`we-*` 池），推窗口那一步整个放 `app.no`（同 `cs-dock-*` 的分工思路）。
 - **槽位**：`NO-TEXT` = 标题、`NO-VALUE` = flags（`WE-F-RES = 1` 可缩放 /
-  `WE-F-FS = 2` 全屏 / `WE-F-TOP = 4` 置顶 / `WE-F-BRD = 8` 边框）、
+  `WE-F-FS = 2` 全屏 / `WE-F-TOP = 4` 置顶 / `WE-F-BRD = 8` 边框 /
+  `WE-F-MAX = 16` 最大化）、
   `NO-VALUE2` = 总开关（`1` = 接管真窗口，`0` = 只存状态）、`NO-COLOR` =
   强调色。
 - **每句柄定步长的数据池**（`src/components.no`）：`WE-TITLE` / `WE-FLAGS` /
@@ -1607,37 +1608,43 @@ options」，是命令式侧最后一个只有构造函数的叶子——阶段 
   100、其余 0）。
 - **API**：`we-title` / `we-set-title`（同步 `TEXT`）/ `we-flags` /
   `we-set-flags`（同步 `VALUE`）/ `we-resizable` / `we-set-resizable` /
-  `we-fullscreen` / `we-set-fullscreen` / `we-always-on-top` /
+  `we-fullscreen` / `we-set-fullscreen` / `we-maximized` / `we-set-maximized` /
+  `we-always-on-top` /
   `we-set-always-on-top` / `we-bordered` / `we-set-bordered` / `we-opacity` /
   `we-set-opacity`（夹 0..100）/ `we-min-x` / `we-min-y` / `we-set-min-size` /
   `we-max-x` / `we-max-y` / `we-set-max-size` / `we-w` / `we-h` /
   `we-set-size`（夹 ≥0，`0` = 不覆盖）/ `we-on` / `we-set-on`。写操作一律先查
   `F-DISABLED`。
-- **装配层**（`src/app.no`）：12 个 `#{c}` FFI + `app-window-apply(h)`
+- **装配层**（`src/app.no`）：13 个 `#{c}` FFI + `app-window-apply(h)`
   （`h < 0` / 非 `C-WINDOW-EXT` / `we-on(h) == 0` 三种静默跳过）+
   `app-window-apply-all()`（遍历 `no-count()` 个句柄挑 `C-WINDOW-EXT`）+
   读回 `app-window-title()` / `app-window-size()`（`get_size` 返回
-  `(w << 32) | h` 打包值）/ `app-window-flags()`，加 `APP-WF-*` 四个 SDL
+  `(w << 32) | h` 打包值）/ `app-window-flags()`，加 `APP-WF-*` 五个 SDL
   标志位常量。每帧 `app-frame()` 开头调 `app-window-apply-all()`。
   **注意 `app-window-apply-all` 是 O(句柄数) 每帧**，目前句柄数在几十到几百
   量级，可接受；真要优化就维护一个「已挂载的 window-ext 句柄列表」。
 - **shim**（`src/shim/shim.h` / `shim.c`）：新增 `noui_window_set_title` /
   `set_resizable` / `set_min_size` / `set_max_size` / `set_fullscreen` /
-  `set_always_on_top` / `set_bordered` / `set_opacity` / `set_size` /
-  `get_size` / `get_flags` / `get_title`，全部 `if (g_window ...)`
+  `set_maximized` / `set_always_on_top` / `set_bordered` / `set_opacity` /
+  `set_size` / `get_size` / `get_flags` / `get_title`，全部 `if (g_window ...)`
   保护。**SDL3 删了 `SDL_TRUE` / `SDL_FALSE`**，一律写 `true` / `false`。
+  最大化走 `SDL_MaximizeWindow` / `SDL_RestoreWindow`（撤销不能用 `set_size`，
+  否则掉回建窗尺寸）。**GPU 后端同形一套**：`gpu_shim.c` 的
+  `noui_gpu_window_*` 作用于 `g_win`，`app-window-apply` 按后端分派到
+  `app-window-push-sdl` / `app-window-push-gpu`，读回同理——此前 GPU 模式下
+  窗口属性整体空转，现在两个后端语义一致。
 - **渲染层**（`src/no-scene.no`）：`cs-measure` 加分支——宽 =
   `2*ch-pad() + 16000` = 18400，高 = `2*ch-pad() + ch-title-h() +
-  WE-ROWS*CS-LINE-H` = 2400 + 2400 + 19200 = **24000**。
+  WE-ROWS*CS-LINE-H` = 2400 + 2400 + 21600 = **26400**。
   `cs-paint-window-ext` 画字段底 + 标题（`ch-pad()` 处 `FG`）+ 标题下 `TRACK`
-  分隔线 + 8 行状态（`WE-ROWS = 8`：on / title / resizable / fullscreen /
-  always on top / bordered / opacity / size），标签列宽 12000 `MUTED` 左对齐、
+  分隔线 + 9 行状态（`WE-ROWS = 9`：on / title / resizable / fullscreen /
+  maximized / always on top / bordered / opacity / size），标签列宽 12000 `MUTED` 左对齐、
   数值列宽 2400 `FG` 右对齐（`cs-emit-text-align(..., A-RIGHT)`），`size` 行
   在宽或高为 0 时显示 `auto`；聚焦时四边 `ACCENT` 描边。`cs-paint-leaf` 加
   一行路由。**不新增节点种类**。
-- 测试：`tests/no-window-ext.no` 90 项断言全绿（默认 17 / 写入 + 夹紧 32 /
-  disabled 7 / 测算 8 / 渲染 26）；`tests/main-window-ext.no` 窗口 demo
-  （`t` / `r` / `f` / `a` / `b` / `o` / `=` / `-` / `m` 逐项改真窗口，
+- 测试：`tests/no-window-ext.no` 100 项断言全绿（默认 17 / 写入 + 夹紧 32 /
+  disabled 7 / 最大化位 7 / 测算 8 / 渲染 29）；`tests/main-window-ext.no` 窗口 demo
+  （`t` / `r` / `f` / `x` / `a` / `b` / `o` / `=` / `-` / `m` 逐项改真窗口，
   真窗口读回与面板状态双显示，`q` 退出），900 帧
   `bye frames=900 keys=0 applied=900 live=final check 800x600 res=true` +
   `win-ext render OK` + `win-ext live OK`、exit 0。

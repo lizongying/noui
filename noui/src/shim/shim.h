@@ -90,6 +90,9 @@ void noui_window_set_resizable(int yes);
 void noui_window_set_min_size(int w, int h);
 void noui_window_set_max_size(int w, int h);
 void noui_window_set_fullscreen(int yes);
+/* 最大化（保留边框 / 标题栏，与全屏两回事）：yes=1 走 SDL_MaximizeWindow，
+ * 0 走 SDL_RestoreWindow。未建窗口时空操作。 */
+void noui_window_set_maximized(int yes);
 void noui_window_set_always_on_top(int yes);
 void noui_window_set_bordered(int yes);
 void noui_window_set_opacity(double o);

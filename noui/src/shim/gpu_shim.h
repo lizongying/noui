@@ -6,6 +6,21 @@ int  noui_gpu_active(void);
 void noui_gpu_set_clear(int r, int g, int b, int a);
 long long noui_gpu_window_create(const char *title, int w, int h);
 long long noui_gpu_window_get_size(void);
+/* 窗口选项（与 shim.c 的 noui_window_* 同一套标量接口）。GPU 后端的窗口在
+ * gpu_shim 自己手里（g_win），软件后端那套作用于 g_window（GPU 模式下为 NULL），
+ * 所以两边各留一份出口，app-window-apply 按后端分派。未建窗口时空操作。 */
+void noui_gpu_window_set_title(const char *title);
+void noui_gpu_window_set_resizable(int yes);
+void noui_gpu_window_set_min_size(int w, int h);
+void noui_gpu_window_set_max_size(int w, int h);
+void noui_gpu_window_set_fullscreen(int yes);
+void noui_gpu_window_set_maximized(int yes);
+void noui_gpu_window_set_always_on_top(int yes);
+void noui_gpu_window_set_bordered(int yes);
+void noui_gpu_window_set_opacity(double o);
+void noui_gpu_window_set_size(int w, int h);
+long long noui_gpu_window_get_flags(void);
+const char *noui_gpu_window_get_title(void);
 /* 坐标一律用 double（与 app.no 的 f64 FFI 声明一致，避免 float/double ABI 错位） */
 void noui_gpu_draw_rect(double x, double y, double w, double h, int r, int g, int b, int a);
 

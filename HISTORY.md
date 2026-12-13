@@ -1,5 +1,13 @@
 # noui Release History
 
+## v0.1.13
+
+- chore(deps): bump pinned Nolang compiler to v0.4.60 (package.noml, CI test/release, install docs)
+- feat(window-ext): add maximized state (WE-F-MAX=16) via SDL_MaximizeWindow/RestoreWindow; status panel 8 to 9 rows
+- fix(window-ext): dispatch window properties to GPU backend (app-window-push-gpu / -sdl) — GPU window lives in g_win, not g_window, so the SDL_Render setters were no-ops
+- test: extend no-window-ext to 100 assertions, add maximized key `x` to main-window-ext demo
+- docs: sync README / ARCHITECTURE-NOTES / components-catalog for maximized flag and GPU dispatch
+
 ## v0.1.10
 
 - feat(app): add `app-img-free`, `app-img-pixel`, `app-text-cache-count`, `app-handle-close`

@@ -133,7 +133,7 @@
 | 81 | `sizing` | `C-SIZING` | `no-sizing()` | width, height, min/max（阶段72：尺寸约束盒。六个 per-handle 池 `SZG-W` / `SZG-H`（目标，0 = 跟随内容）/ `SZG-MINW` / `SZG-MINH`（下限，0 = 无）/ `SZG-MAXW` / `SZG-MAXH`（上限，0 = 不限），**都随 `no-alloc` 长并 `.push(0)`**；`szg-w/-h/-minw/-minh/-maxw/-maxh` 六个 getter + `szg-set-size` / `szg-set-min` / `szg-set-max` / `szg-reset`（写操作先查 `F-DISABLED`）+ 纯夹紧函数 `szg-clamp`（**先上限后下限，冲突时下限优先**）；`cs-is-container` 白名单保留 + `cs-measure` 分支（先按通用容器算内容盒，再套目标 / 下限 / 上限，最后叶子下限兜底）+ `cs-layout` 同语义夹紧 + `cs-paint` 把 `C-SIZING` 折进通用容器臂（空盒也画面板）并补四边 `CS-SEP-H` 厚 TRACK 细框，**不新增节点种类**） |
 | 82 | `styled` | `C-STYLED` | `no-styled()` | base style container（阶段73：基础样式容器 —— 给子树提供一层可覆写的「底子」。三个 per-handle 池 `STY-BG`（底色，-1 = 继承组件自身 `NO-COLOR[h]`）/ `STY-BC`（边框色，-1 = 不画）/ `STY-BW`（边框厚度，0 = 不画；负数夹到 0），**都随 `no-alloc` 长并 `.push(-1/-1/0)`**；`sty-bg` / `sty-border` / `sty-border-w` 三个 getter + `sty-set-bg` / `sty-set-border` / `sty-set-border-w` / `sty-reset`（写操作先查 `F-DISABLED`）；`cs-is-container` 白名单保留，布局仍走通用容器分支；渲染只在通用容器臂把面板色换成 `STY-BG`（-1 不动），并在装饰位补四条 `STY-BW` 厚 `STY-BC` 边框（色或厚任一为「不画」就整组跳过），空盒也画面板，**不新增节点种类**） |
 | 83 | `root` | `C-ROOT` | `no-root()` | root container |
-| 84 | `window_ext` | `C-WINDOW-EXT` | `no-window-ext()` | window options（阶段52：`NO-TEXT` = 标题、`VALUE` = flags（1 可缩放 / 2 全屏 / 4 置顶 / 8 边框）、`VALUE2` = 总开关（1 = 接管真窗口，0 = 只存状态）、`COLOR` = 强调色；`we-title` / `we-set-title`（同步 `TEXT`）/ `we-flags` / `we-set-flags`（同步 `VALUE`）/ `we-resizable` / `we-set-resizable` / `we-fullscreen` / `we-set-fullscreen` / `we-always-on-top` / `we-set-always-on-top` / `we-bordered` / `we-set-bordered` / `we-opacity` / `we-set-opacity`（夹 0..100）/ `we-min-x` / `we-min-y` / `we-set-min-size`（夹 ≥0）/ `we-max-x` / `we-max-y` / `we-set-max-size`（夹 ≥0）/ `we-w` / `we-h` / `we-set-size`（夹 ≥0，0 = 不覆盖）/ `we-on` / `we-set-on`；数据池 `WE-TITLE` / `WE-FLAGS` / `WE-OP` 每句柄一格、`WE-MIN` / `WE-MAX` / `WE-SIZE` 每句柄两格，均随 `we-ensure` 按需长；真窗口调用不在组件层 —— `components.no` 不能 `import app.no`（`app -> no-scene -> components` 成环），改由 `app.no` 的 `app-window-apply(h)` / `app-window-apply-all()`（每帧 `app-frame()` 调）经 12 个 `#{c}` FFI 推给 SDL，读回走 `app-window-title()` / `app-window-size()` / `app-window-flags()`；`cs-measure` 给 intrinsic 宽（`2*ch-pad() + 16000`）/ 高（`2*ch-pad() + ch-title-h() + 8*CS-LINE-H` = 24000），`cs-paint-window-ext` 画字段底 + 标题 + 分隔线 + 8 行状态（标签列 `MUTED` 左对齐、数值列 `FG` 右对齐），聚焦时四边 `ACCENT` 描边，**不新增节点种类**） |
+| 84 | `window_ext` | `C-WINDOW-EXT` | `no-window-ext()` | window options（阶段52：`NO-TEXT` = 标题、`VALUE` = flags（1 可缩放 / 2 全屏 / 4 置顶 / 8 边框 / 16 最大化）、`VALUE2` = 总开关（1 = 接管真窗口，0 = 只存状态）、`COLOR` = 强调色；`we-title` / `we-set-title`（同步 `TEXT`）/ `we-flags` / `we-set-flags`（同步 `VALUE`）/ `we-resizable` / `we-set-resizable` / `we-fullscreen` / `we-set-fullscreen` / `we-maximized` / `we-set-maximized` / `we-always-on-top` / `we-set-always-on-top` / `we-bordered` / `we-set-bordered` / `we-opacity` / `we-set-opacity`（夹 0..100）/ `we-min-x` / `we-min-y` / `we-set-min-size`（夹 ≥0）/ `we-max-x` / `we-max-y` / `we-set-max-size`（夹 ≥0）/ `we-w` / `we-h` / `we-set-size`（夹 ≥0，0 = 不覆盖）/ `we-on` / `we-set-on`；数据池 `WE-TITLE` / `WE-FLAGS` / `WE-OP` 每句柄一格、`WE-MIN` / `WE-MAX` / `WE-SIZE` 每句柄两格，均随 `we-ensure` 按需长；真窗口调用不在组件层 —— `components.no` 不能 `import app.no`（`app -> no-scene -> components` 成环），改由 `app.no` 的 `app-window-apply(h)` / `app-window-apply-all()`（每帧 `app-frame()` 调）经 12 个 `#{c}` FFI 推给 SDL，读回走 `app-window-title()` / `app-window-size()` / `app-window-flags()`；`cs-measure` 给 intrinsic 宽（`2*ch-pad() + 16000`）/ 高（`2*ch-pad() + ch-title-h() + 9*CS-LINE-H` = 26400），`cs-paint-window-ext` 画字段底 + 标题 + 分隔线 + 9 行状态（标签列 `MUTED` 左对齐、数值列 `FG` 右对齐），聚焦时四边 `ACCENT` 描边，**不新增节点种类**） |
 
 ### G. 搜索 / 其他（2）
 | # | 模块 | kind | 构造函数 | 能力 |
@@ -202,7 +202,8 @@
   **不新增节点种类**）、
   `C-WINDOW-EXT`（阶段 52：`we-title` / `we-set-title`（同步 `TEXT`）/
   `we-flags` / `we-set-flags`（同步 `VALUE`）/ `we-resizable` / `we-set-resizable` /
-  `we-fullscreen` / `we-set-fullscreen` / `we-always-on-top` / `we-set-always-on-top` /
+  `we-fullscreen` / `we-set-fullscreen` / `we-maximized` / `we-set-maximized` /
+  `we-always-on-top` / `we-set-always-on-top` /
   `we-bordered` / `we-set-bordered` / `we-opacity` / `we-set-opacity`（夹 0..100）/
   `we-min-x` / `we-min-y` / `we-set-min-size` / `we-max-x` / `we-max-y` /
   `we-set-max-size` / `we-w` / `we-h` / `we-set-size`（夹 ≥0）/ `we-on` /
@@ -217,15 +218,15 @@
   声明式层的超集分别是阶段 28–32。
 - 阶段 52 的 `C-WINDOW-EXT` 是唯一「真的改窗口」的组件，也是最容易踩层依赖的一个：
   `components.no` **不能** `import app.no`（`app.no -> no-scene -> components` 会成环），
-  所以组件层只留纯状态（`we-*` 池），把 12 个 `#{c}` FFI 与 `app-window-apply` /
+  所以组件层只留纯状态（`we-*` 池），把 13 个 `#{c}` FFI 与 `app-window-apply` /
   `app-window-apply-all` / `app-window-title` / `app-window-size` /
   `app-window-flags` 全放在 `app.no`，由每帧 `app-frame()` 统一扫已挂载的面板。
   坑三条：① `we-title` 是 `[]str`，`ct-get` 是 `[]i64` 专用的，必须走
   `ed-arr-get-s` / `ed-arr-set-s`，否则报 `cannot assign i64 value to str variable`；
   ② `ct-or` / `ct-and` / `ct-not` 原本不存在，位运算只能写 `a | b`，而
   「清掉某一位」需要 `ct-and(f, ct-not(bit))`（`ct-not` 用 `ct-sub(-1, a)` 实现）；
-  ③ `cs-measure` 的 intrinsic 高是 `2*ch-pad() + ch-title-h() + 8*CS-LINE-H`
-  = 2400 + 2400 + 19200 = **24000**（`ch-title-h()` 是 2400，不是 3200；
+  ③ `cs-measure` 的 intrinsic 高是 `2*ch-pad() + ch-title-h() + 9*CS-LINE-H`
+  = 2400 + 2400 + 21600 = **26400**（`ch-title-h()` 是 2400，不是 3200；
   `ch-plot-h()` 才是 32000），写测试时按错记的常量算会整段渲染断言漂移。
 - 阶段 53 的 `C-BREADCRUMB` 是阶段 46 `C-INDEX-PATH` 的孪生（同样是「条目池 + 基址」
   的扁平只增结构），但配色分「祖先 / 当前页」两档：除最后一项外画 `MUTED`，

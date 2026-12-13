@@ -257,6 +257,68 @@ long long noui_gpu_window_get_size(void) {
     return ((long long)w << 32) | (unsigned int)h;
 }
 
+/* ============================================================================
+ * 窗口选项（阶段52 补齐 GPU 侧）
+ * 与 shim.c 的同名函数一一对应，只是作用对象从 g_window 换成 g_win。
+ * app-window-apply 每帧无脑推，所以每个 setter 都必须是幂等的空转友好。
+ * ========================================================================== */
+void noui_gpu_window_set_title(const char *title) {
+    if (g_win && title) SDL_SetWindowTitle(g_win, title);
+}
+
+void noui_gpu_window_set_resizable(int yes) {
+    if (g_win) SDL_SetWindowResizable(g_win, yes ? true : false);
+}
+
+void noui_gpu_window_set_min_size(int w, int h) {
+    if (g_win) SDL_SetWindowMinimumSize(g_win, w, h);
+}
+
+void noui_gpu_window_set_max_size(int w, int h) {
+    if (g_win) SDL_SetWindowMaximumSize(g_win, w, h);
+}
+
+void noui_gpu_window_set_fullscreen(int yes) {
+    if (g_win) SDL_SetWindowFullscreen(g_win, yes ? true : false);
+}
+
+/* 最大化保留边框 / 标题栏，撤销走 SDL_RestoreWindow（set_size 会掉回建窗尺寸）。 */
+void noui_gpu_window_set_maximized(int yes) {
+    if (!g_win) return;
+    if (yes) SDL_MaximizeWindow(g_win);
+    else SDL_RestoreWindow(g_win);
+}
+
+void noui_gpu_window_set_always_on_top(int yes) {
+    if (g_win) SDL_SetWindowAlwaysOnTop(g_win, yes ? true : false);
+}
+
+void noui_gpu_window_set_bordered(int yes) {
+    if (g_win) SDL_SetWindowBordered(g_win, yes ? true : false);
+}
+
+void noui_gpu_window_set_opacity(double o) {
+    if (!g_win) return;
+    if (o < 0.0) o = 0.0;
+    if (o > 1.0) o = 1.0;
+    SDL_SetWindowOpacity(g_win, (float)o);
+}
+
+void noui_gpu_window_set_size(int w, int h) {
+    if (g_win) SDL_SetWindowSize(g_win, w, h);
+}
+
+long long noui_gpu_window_get_flags(void) {
+    if (!g_win) return 0;
+    return (long long)SDL_GetWindowFlags(g_win);
+}
+
+const char *noui_gpu_window_get_title(void) {
+    if (!g_win) return "";
+    const char *t = SDL_GetWindowTitle(g_win);
+    return t ? t : "";
+}
+
 long long noui_gpu_display_scale1000(void) {
     if (!g_win) return 1000;
     float s = SDL_GetWindowDisplayScale(g_win);

@@ -22,7 +22,7 @@ no version
 NO=/path/to/no ./scripts/run-noui-tests.sh
 ```
 
-noui 锁定编译器版本 `v0.4.51`（见 `noui/package.noml`）。
+noui 锁定编译器版本 `v0.4.60`（见 `noui/package.noml`）。
 
 ## 2. 系统依赖
 

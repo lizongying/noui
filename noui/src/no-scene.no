@@ -1033,7 +1033,7 @@ cs-measure-calc = (h i64) (w i64, ht i64) {
             }
         }
         ; 阶段52：窗口选项面板 —— 宽 = 左右内边距 + 标签列 + 间隙 + 数值列；
-        ; 高 = 上下内边距 + 标题行 + 8 行状态（WE-ROWS）。
+        ; 高 = 上下内边距 + 标题行 + WE-ROWS 行状态（9 行）。
         ; 同 C-HIGHLIGHTER 的理由：这里才有句柄 h，才读得到 we-* 状态。
         (kind == C-WINDOW-EXT) -> {
             w = cs-add(cs-mul(core.ch-pad(), 2), 16000)
@@ -2545,8 +2545,9 @@ cs-menu-hit = (h i64, px i64, py i64) (idx i64) {
     idx = idx
 }
 
-; 阶段52：窗口选项面板。8 行状态（WE-ROWS）：
-;   on / title / resizable / fullscreen / always on top / bordered / opacity / size
+; 阶段52：窗口选项面板。9 行状态（WE-ROWS）：
+;   on / title / resizable / fullscreen / maximized / always on top / bordered /
+;   opacity / size
 ; 面板只反映 components.no 里的 we-* 状态；真正推给 SDL 是 app.no 的
 ; app-window-apply（components.no 不能 import app.no，会成环）。
 cs-paint-window-ext = (h i64, x i64, y i64, w i64, ht i64, color i64, t str) {
@@ -2589,18 +2590,22 @@ cs-paint-window-ext = (h i64, x i64, y i64, w i64, ht i64, color i64, t str) {
             val = core.we-fullscreen(h).to-str()
         }
         (i == 4) -> {
+            lab = 'maximized'
+            val = core.we-maximized(h).to-str()
+        }
+        (i == 5) -> {
             lab = 'always on top'
             val = core.we-always-on-top(h).to-str()
         }
-        (i == 5) -> {
+        (i == 6) -> {
             lab = 'bordered'
             val = core.we-bordered(h).to-str()
         }
-        (i == 6) -> {
+        (i == 7) -> {
             lab = 'opacity'
             val = core.we-opacity(h).to-str()
         }
-        (i == 7) -> {
+        (i == 8) -> {
             lab = 'size'
             val = 'auto'
             (core.we-w(h) > 0) -> {

@@ -5357,7 +5357,8 @@ nm-toggle = (h i64) {
 
 ; ==========================================================================
 ; 阶段52：C-WINDOW-EXT —— 窗口选项
-;   槽位：TEXT = 标题；VALUE = flags（1 可缩放 / 2 全屏 / 4 置顶 / 8 边框）；
+;   槽位：TEXT = 标题；VALUE = flags（1 可缩放 / 2 全屏 / 4 置顶 / 8 边框 /
+;         16 最大化）；
 ;         VALUE2 = 总开关（1 = 接管，0 = 只存状态不动窗口）；COLOR = 强调色。
 ;   数据池每句柄一格（WE-MIN / WE-MAX / WE-SIZE 每句柄两格），we-ensure 按需补格。
 ;   真源在组件里；「推到真窗口」那一步在装配层（app.no 的 app-window-apply），
@@ -5369,12 +5370,13 @@ WE-OP []i64 = with-len(0)
 WE-MIN []i64 = with-len(0)
 WE-MAX []i64 = with-len(0)
 WE-SIZE []i64 = with-len(0)
-WE-ROWS = 8
+WE-ROWS = 9
 
 WE-F-RES = 1
 WE-F-FS = 2
 WE-F-TOP = 4
 WE-F-BRD = 8
+WE-F-MAX = 16
 
 we-ensure = (h i64) {
     need = ct-inc(h)
@@ -5475,6 +5477,26 @@ we-set-fullscreen = (h i64, yes i64) {
     }
     (yes == 0) -> {
         f = ct-and(f, ct-not(WE-F-FS))
+    }
+    we-set-flags(h, f)
+}
+
+; 最大化：与全屏是两回事（全屏盖住任务栏 / Dock，最大化保留边框与标题栏）。
+; 真窗口侧用 SDL_MaximizeWindow / SDL_RestoreWindow 实现，见 app-window-apply。
+we-maximized = (h i64) (v i64) {
+    v = 0
+    ((ct-get(WE-FLAGS, h) & WE-F-MAX) != 0) -> {
+        v = 1
+    }
+}
+
+we-set-maximized = (h i64, yes i64) {
+    f = we-flags(h)
+    (yes != 0) -> {
+        f = ct-or(f, WE-F-MAX)
+    }
+    (yes == 0) -> {
+        f = ct-and(f, ct-not(WE-F-MAX))
     }
     we-set-flags(h, f)
 }

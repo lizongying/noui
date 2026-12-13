@@ -671,6 +671,15 @@ void noui_window_set_fullscreen(int yes) {
     if (g_window) SDL_SetWindowFullscreen(g_window, yes ? true : false);
 }
 
+/* 最大化：SDL 里 maximize / fullscreen 是两套独立状态。撤销最大化用
+ * SDL_RestoreWindow（不是 set_size），否则窗口会掉回建窗时的默认尺寸。
+ * 重复 maximize 幂等，所以 app 每帧无脑推也不会抖。 */
+void noui_window_set_maximized(int yes) {
+    if (!g_window) return;
+    if (yes) SDL_MaximizeWindow(g_window);
+    else SDL_RestoreWindow(g_window);
+}
+
 void noui_window_set_always_on_top(int yes) {
     if (g_window) SDL_SetWindowAlwaysOnTop(g_window, yes ? true : false);
 }

@@ -143,6 +143,33 @@ _noui-gpu-window-create = (title str, w i32, h i32) (handle i64)
 #{c}
 _noui-gpu-window-get-size = () (wh i64)
 #{c}
+; 阶段52 补齐：GPU 后端的窗口在 gpu_shim 的 g_win 里，软件后端那套
+; noui_window_* 作用于 shim.c 的 g_window（GPU 模式下为 NULL）。两边接口同形，
+; app-window-apply 按后端分派，窗口属性在两个后端语义一致。
+_noui-gpu-window-set-title = (t str) ()
+#{c}
+_noui-gpu-window-set-resizable = (yes i32) ()
+#{c}
+_noui-gpu-window-set-min-size = (w i32, h i32) ()
+#{c}
+_noui-gpu-window-set-max-size = (w i32, h i32) ()
+#{c}
+_noui-gpu-window-set-fullscreen = (yes i32) ()
+#{c}
+_noui-gpu-window-set-maximized = (yes i32) ()
+#{c}
+_noui-gpu-window-set-always-on-top = (yes i32) ()
+#{c}
+_noui-gpu-window-set-bordered = (yes i32) ()
+#{c}
+_noui-gpu-window-set-opacity = (o f64) ()
+#{c}
+_noui-gpu-window-set-size = (w i32, h i32) ()
+#{c}
+_noui-gpu-window-get-flags = () (f i64)
+#{c}
+_noui-gpu-window-get-title = () (t str)
+#{c}
 _noui-gpu-draw-rect = (x f64, y f64, w f64, h f64, r i32, g i32, b i32, a i32) ()
 #{c}
 _noui-gpu-frame = () ()
@@ -219,6 +246,9 @@ _noui-window-set-min-size = (w i32, h i32) ()
 _noui-window-set-max-size = (w i32, h i32) ()
 #{c}
 _noui-window-set-fullscreen = (yes i32) ()
+#{c}
+; 最大化：保留边框 / 标题栏，与全屏是两套独立状态。
+_noui-window-set-maximized = (yes i32) ()
 #{c}
 _noui-window-set-always-on-top = (yes i32) ()
 #{c}
@@ -988,33 +1018,63 @@ app-img-free = (id i64) (ok i64) {
 APP-WF-FULLSCREEN = 1
 APP-WF-BORDERLESS = 16
 APP-WF-RESIZABLE = 32
+APP-WF-MAXIMIZED = 128
 APP-WF-ALWAYS-ON-TOP = 65536
+
+; 软件后端（SDL_Render）：shim.c 的 g_window
+app-window-push-sdl = (h i64) () {
+    _noui-window-set-title(core.we-title(h))
+    _noui-window-set-resizable(core.we-resizable(h))
+    _noui-window-set-min-size(core.we-min-x(h), core.we-min-y(h))
+    _noui-window-set-max-size(core.we-max-x(h), core.we-max-y(h))
+    _noui-window-set-fullscreen(core.we-fullscreen(h))
+    _noui-window-set-maximized(core.we-maximized(h))
+    _noui-window-set-always-on-top(core.we-always-on-top(h))
+    _noui-window-set-bordered(core.we-bordered(h))
+    _noui-window-set-opacity(core.we-opacity(h).to-f64() / 100.0)
+    ; 显式尺寸：两边都 >0 才覆盖窗口大小
+    (core.we-w(h) > 0) -> {
+        (core.we-h(h) > 0) -> {
+            _noui-window-set-size(core.we-w(h), core.we-h(h))
+        }
+    }
+}
+
+; GPU 后端：窗口在 gpu_shim 的 g_win 里，接口同形
+app-window-push-gpu = (h i64) () {
+    _noui-gpu-window-set-title(core.we-title(h))
+    _noui-gpu-window-set-resizable(core.we-resizable(h))
+    _noui-gpu-window-set-min-size(core.we-min-x(h), core.we-min-y(h))
+    _noui-gpu-window-set-max-size(core.we-max-x(h), core.we-max-y(h))
+    _noui-gpu-window-set-fullscreen(core.we-fullscreen(h))
+    _noui-gpu-window-set-maximized(core.we-maximized(h))
+    _noui-gpu-window-set-always-on-top(core.we-always-on-top(h))
+    _noui-gpu-window-set-bordered(core.we-bordered(h))
+    _noui-gpu-window-set-opacity(core.we-opacity(h).to-f64() / 100.0)
+    (core.we-w(h) > 0) -> {
+        (core.we-h(h) > 0) -> {
+            _noui-gpu-window-set-size(core.we-w(h), core.we-h(h))
+        }
+    }
+}
 
 ; 把一个 C-WINDOW-EXT 的状态推到真窗口；h 非法/非该类型/on=0 时静默跳过
 app-window-apply = (h i64) () {
     (h < 0) -> return
     (core.no-kind(h) != C-WINDOW-EXT) -> return
     (core.we-on(h) == 0) -> return
-    ; 阶段79：GPU 后端的窗口在 gpu shim 里，shim.c 的 g_window 为 NULL，
-    ; 下面的 SDL_Render 侧 setter 全部空转 —— 直接跳过，避免误解为已生效。
+    ; 阶段52 补齐：两个后端各有一套出口。GPU 模式下 shim.c 的 g_window 为 NULL，
+    ; 软件后端那套 setter 全是空转，所以必须按后端分派，而不是一味跳过。
     gpu = APP-GPU[0]: {
         ok -> it
 
         -> 0
     }
-    (gpu != 0) -> return
-    _noui-window-set-title(core.we-title(h))
-    _noui-window-set-resizable(core.we-resizable(h))
-    _noui-window-set-min-size(core.we-min-x(h), core.we-min-y(h))
-    _noui-window-set-max-size(core.we-max-x(h), core.we-max-y(h))
-    _noui-window-set-fullscreen(core.we-fullscreen(h))
-    _noui-window-set-always-on-top(core.we-always-on-top(h))
-    _noui-window-set-bordered(core.we-bordered(h))
-    _noui-window-set-opacity(core.we-opacity(h).to-f64() / 100.0)
-    ; 显式尺寸：两边都 >0 才覆盖窗口大小，并同步 app 侧的布局尺寸
+    (gpu != 0) -> { app-window-push-gpu(h) }
+    (gpu == 0) -> { app-window-push-sdl(h) }
+    ; 布局尺寸跟着显式尺寸走（两个后端一致）
     (core.we-w(h) > 0) -> {
         (core.we-h(h) > 0) -> {
-            _noui-window-set-size(core.we-w(h), core.we-h(h))
             APP-WIN-W = core.we-w(h)
             APP-WIN-H = core.we-h(h)
             APP-WIN-WF = no-scene.cs-mul(core.we-w(h), 100)
@@ -1033,12 +1093,25 @@ app-window-apply-all = () () {
 
 ; 真窗口标题（供 demo / 断言读回）
 app-window-title = () (t str) {
-    t = _noui-window-get-title()
+    gpu = APP-GPU[0]: {
+        ok -> it
+
+        -> 0
+    }
+    (gpu != 0) -> { t = _noui-gpu-window-get-title() }
+    (gpu == 0) -> { t = _noui-window-get-title() }
 }
 
 ; 真窗口像素尺寸（宽、高）
 app-window-size = () (w i64, h i64) {
-    wh = _noui-window-get-size()
+    gpu = APP-GPU[0]: {
+        ok -> it
+
+        -> 0
+    }
+    wh = 0
+    (gpu != 0) -> { wh = _noui-gpu-window-get-size() }
+    (gpu == 0) -> { wh = _noui-window-get-size() }
     w = wh >> 32
     h = wh & 0xFFFFFFFF
     (w < 0) -> { w = 0 }
@@ -1047,7 +1120,13 @@ app-window-size = () (w i64, h i64) {
 
 ; 真窗口 SDL 标志位（用 APP-WF-* 常量判位）
 app-window-flags = () (f i64) {
-    f = _noui-window-get-flags()
+    gpu = APP-GPU[0]: {
+        ok -> it
+
+        -> 0
+    }
+    (gpu != 0) -> { f = _noui-gpu-window-get-flags() }
+    (gpu == 0) -> { f = _noui-window-get-flags() }
 }
 
 ; ============================================================================
