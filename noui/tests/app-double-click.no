@@ -1,0 +1,47 @@
+; ============================================================================
+; 左键双击事件回归（阶段92）—— shim 事件 26 + app-poll / app-mods
+;
+; 钉住：双击事件 26 与鼠标事件同构（x/y 为像素，aux 为修饰键位图）。
+; shim 在 SDL clicks>=2 时把第二次 LDOWN 改发本事件；真实鼠标在 dummy
+; 驱动下不产生，故这里用 app-event-push 注入打包后的 26 号事件，验证
+; app 层能原样解出类型 / 坐标 / 修饰键，且被正确归类为鼠标（带 mods）事件。
+;
+;   ../bin/no run -cc ./ccwrap.sh tests/app-double-click.no
+; ============================================================================
+
+# noui/src/app
+
+B256 = 256
+B32 = 4294967296
+B56 = 72057594037927936
+
+print('=== app-double-click tests ===')
+
+ok = app.app-init('dblclick')
+r0 = ok == 0
+
+; type=26, x=210, y=120, aux=Shift|Ctrl=3
+e = 26 + 210 * B256 + 120 * B32 + 3 * B56
+app.app-event-push(e)
+t, x, y = app.app-poll()
+m = app.app-mods()
+r1 = t == 26 && x == 210.0 && y == 120.0
+r2 = m == 3
+
+; 无修饰键的双击：aux=0，仍应解出类型与坐标
+app.app-event-push(26 + 5 * B256 + 9 * B32)
+t2, x2, y2 = app.app-poll()
+m2 = app.app-mods()
+r3 = t2 == 26 && x2 == 5.0 && y2 == 9.0 && m2 == 0
+
+app.app-shutdown()
+
+all-ok = r0 && r1 && r2 && r3
+print('init={r0} decode={r1} mods={r2} plain={r3}')
+print('all-ok={all-ok}')
+(all-ok) -> {
+    print('ALL APP-DOUBLE-CLICK TESTS PASSED')
+}
+(! all-ok) -> {
+    print('APP-DOUBLE-CLICK TESTS FAILED'); exit(1) }
+}

@@ -65,8 +65,9 @@ long long noui_img_pixel(long long id, int x, int y);
 int noui_img_release(long long id);
 void noui_draw_image(double x, double y, double w, double h, long long id);
 
-/* 阶段81：事件面扩展。类型码 1..25 见 shim.c 顶部常量表（25 = 多窗口下的
- * 关窗请求，最后一个窗口仍走类型 1）；鼠标/键盘 aux 字节带
+/* 阶段81/92：事件面扩展。类型码 1..26 见 shim.c 顶部常量表（25 = 多窗口下的
+ * 关窗请求，最后一个窗口仍走类型 1；26 = 左键双击，取代第二次 LDOWN，
+ * 由 SDL 的 clicks>=2 判定）；鼠标/键盘 aux 字节带
  * 修饰键位（bit0 Shift / bit1 Ctrl / bit2 Alt / bit3 Meta），触摸 aux 带压力
  * （0..255）。drop_take 取走最近一次 DROP_FILE / DROP_TEXT 的路径或文本
  * （读完即空，配合类型 19 / 24）；display_scale1000 返回窗口 DPI 缩放 x1000。 */

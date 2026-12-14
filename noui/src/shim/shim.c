@@ -72,6 +72,10 @@ static int g_inj_head = 0, g_inj_tail = 0;
 /* 阶段90：多窗口下的关窗请求（SDL_EVENT_WINDOW_CLOSE_REQUESTED）。
  * 只有一个窗口时仍发 QUIT（保持单窗应用「点红叉就退出」的既有语义）。 */
 #define NOUI_EV_CLOSE_REQ       25
+/* 阶段92：左键双击。SDL3 的 SDL_MouseButtonEvent.clicks 由平台按系统阈值
+ * 判定（1=单击 2=双击…），第二次按下时改发本事件，不另起计时器。坐标与
+ * 修饰键槽和 LDOWN 一致，应用拿到后可直接复用命中测试。 */
+#define NOUI_EV_LDOUBLE         26
 
 /* 修饰键位（aux 字节 bit0..3）。 */
 #define NOUI_MOD_SHIFT 1
@@ -807,7 +811,11 @@ long long noui_poll(void) {
             }
             break;
         }
-        /* 阶段81：左 / 右 / 中键的按下与抬起统一编码；修饰键走 aux 字节。 */
+        /* 阶段81：左 / 右 / 中键的按下与抬起统一编码；修饰键走 aux 字节。
+         * 阶段92：左键按下时若 SDL 判定为连击（clicks>=2），改发双击事件 26，
+         * 取代第二次 LDOWN —— 这样应用收到的是「LDOWN, 26, LUP」而非两次
+         * LDOWN，点击/双击可被分别处理，且无需另起计时器或改注入队列顺序。
+         * 抬起始终是 LUP，拖拽的按下/抬起配对不受影响。 */
         case SDL_EVENT_MOUSE_BUTTON_DOWN:
         case SDL_EVENT_MOUSE_BUTTON_UP: {
             int up = (e.type == SDL_EVENT_MOUSE_BUTTON_UP);
@@ -819,6 +827,9 @@ long long noui_poll(void) {
             if (e.button.button != SDL_BUTTON_LEFT &&
                 e.button.button != SDL_BUTTON_RIGHT &&
                 e.button.button != SDL_BUTTON_MIDDLE) return 0;
+            /* 只替换第二次及以后的左键按下；右键 / 中键连击维持原义。 */
+            if (!up && e.button.button == SDL_BUTTON_LEFT && e.button.clicks >= 2)
+                type = NOUI_EV_LDOUBLE;
             x = (long long)e.button.x;
             y = (long long)e.button.y;
             d = mods_byte();

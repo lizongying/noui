@@ -22,7 +22,7 @@ no version
 NO=/path/to/no ./scripts/run-noui-tests.sh
 ```
 
-noui는 컴파일러 버전 `v0.4.60`로 고정되어 있습니다(`noui/package.noml` 참조).
+noui는 컴파일러 버전 `v0.4.67`로 고정되어 있습니다(`noui/package.noml` 참조).
 
 ## 2. 시스템 의존성
 
