@@ -1,5 +1,10 @@
 # noui Release History
 
+## v0.1.15
+
+- chore(deps): bump the pinned Nolang compiler to v0.4.70 in package.noml and CI test/release workflows
+- docs(downstream): update the AST package Nolang requirement note to v0.4.70
+
 ## v0.1.13
 
 - chore(deps): bump pinned Nolang compiler to v0.4.60 (package.noml, CI test/release, install docs)

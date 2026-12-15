@@ -9,7 +9,7 @@ noui 包在 nohub 上的页面：[noui on nohub](https://lizongying.github.io/no
 
 ## 作为 Nolang 依赖导入（`no add`）
 
-每个 Release 都附带与平台无关的预编 AST 包 `noui-ast.zip`（需 Nolang v0.4.51+，
+每个 Release 都附带与平台无关的预编 AST 包 `noui-ast.zip`（需 Nolang v0.4.70+，
 逐模块 gob 格式），无需本地 LLVM/SDL 即可让编译器解析 noui 的源码模块。
 在自己的工程里按 tag 引入：
 

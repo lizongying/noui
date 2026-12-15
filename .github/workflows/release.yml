@@ -43,7 +43,7 @@ jobs:
       # latest 会让同一 tag 在不同时间重跑得到不同二进制。
       - uses: ./.github/actions/setup-nolang
         with:
-          version: v0.4.67
+          version: v0.4.70
 
       - name: Install LLVM + SDL3 + TTF + zig + cmake (brew)
         run: brew install llvm sdl3 sdl3_ttf zig cmake
