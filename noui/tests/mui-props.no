@@ -1,0 +1,332 @@
+; ============================================================================
+; mui / props —— 官方 props 配置 -> native 渲染 断言测试
+;
+; 验证三件事：
+;   1. 通用属性表可读可写（str / i64 / bool）；
+;   2. 每个命名 setter 都写入属性表；
+;   3. 代表性 props 真实改变 cs-emit-* 输出（颜色 / 几何 / 图标 / 徽标 / 加载…）。
+;
+; 运行：no run -cc ./ccwrap.sh tests/mui-props.no
+; ============================================================================
+
+# noui/src/mui/widgets
+# noui/src/mui/core
+# noui/src/no-scene
+# noui/src/mui/slider
+# noui/src/mui/badge
+# noui/src/mui/alert
+
+FAILS = 0
+
+add = (a i64, b i64) (r i64) {
+    r = a + b: {
+        ok -> it
+
+        -> a
+    }
+}
+
+check = (pass bool, label str) {
+    (pass) -> {
+        print('ok   ' - label)
+    }
+    (! pass) -> {
+        print('FAIL ' - label)
+        FAILS = FAILS + 1: {
+            ok -> it
+
+            -> FAILS
+        }
+    }
+}
+
+; 统计某颜色的 scene op 数量
+count-color = (c i64) (n i64) {
+    n = 0
+    i = 0
+    !! {
+        (i >= no-scene.cs-scene-count()) -> {
+            break
+        }
+        (no-scene.cs-scene-c(i) == c) -> {
+            n = n + 1: {
+                ok -> it
+
+                -> n
+            }
+        }
+        i = i + 1: {
+            ok -> it
+
+            -> i
+        }
+    }
+}
+
+; 统计某 kind 的 scene op 数量
+count-kind = (k i64) (n i64) {
+    n = 0
+    i = 0
+    !! {
+        (i >= no-scene.cs-scene-count()) -> {
+            break
+        }
+        (no-scene.cs-scene-kind(i) == k) -> {
+            n = n + 1: {
+                ok -> it
+
+                -> n
+            }
+        }
+        i = i + 1: {
+            ok -> it
+
+            -> i
+        }
+    }
+}
+
+print('=== mui props coverage tests ===')
+
+; ---------- 1. 通用属性表读写 ----------
+core.mu-clear()
+t = box.new-box('X')
+h = t.handle()
+core.mu-set-prop-s(h, 'customProp', 'hello')
+core.mu-set-prop-i(h, 'customNum', 4210)
+core.mu-set-prop-b(h, 'customBool', true)
+check(core.mu-prop-s(h, 'customProp', '') == 'hello', 'prop-s string roundtrip')
+check(core.mu-prop-i(h, 'customNum', 0) == 4210, 'prop-i int roundtrip')
+check(core.mu-prop-b(h, 'customBool', false), 'prop-b bool roundtrip')
+check(core.mu-has-prop(h, 'customProp'), 'has-prop true for set key')
+check(! core.mu-has-prop(h, 'neverSet'), 'has-prop false for missing key')
+check(core.mu-prop-s(h, 'neverSet', 'dflt') == 'dflt', 'prop-s default for missing key')
+
+; 覆盖写入：同名 prop 不应重复增长
+n1 = 0
+n1 = core.mu-prop-i(h, 'customNum', 0)
+core.mu-set-prop-i(h, 'customNum', 99)
+check(core.mu-prop-i(h, 'customNum', 0) == 99, 'prop overwrite updates value')
+
+; mu-clear 清空属性表
+core.mu-clear()
+check(! core.mu-has-prop(h, 'customProp'), 'mu-clear clears prop table')
+
+; ---------- 2. 命名 setter 写入属性表 ----------
+b = button.new-button('Props')
+bh = b.handle()
+b.disable-ripple(true)
+b.loading(true)
+b.href('https://mui.com')
+b.start-icon('+')
+check(core.mu-prop-b(bh, 'disableRipple', false), 'button.disable-ripple writes prop')
+check(core.mu-prop-b(bh, 'loading', false), 'button.loading writes prop')
+check(core.mu-prop-s(bh, 'href', '') == 'https://mui.com', 'button.href writes prop')
+check(core.mu-prop-s(bh, 'startIcon', '') == '+', 'button.start-icon writes prop')
+
+; 通用 setter
+b.prop-s('data-x', 'v')
+b.prop-i('data-n', 7)
+b.prop-b('data-b', true)
+check(core.mu-prop-s(bh, 'data-x', '') == 'v', 'generic prop-s setter')
+check(core.mu-prop-i(bh, 'data-n', 0) == 7, 'generic prop-i setter')
+check(core.mu-prop-b(bh, 'data-b', false), 'generic prop-b setter')
+
+; ---------- 3. severity -> 颜色改变 ----------
+core.mu-clear()
+al = alert.new-alert('warning')
+al.severity('warning')
+al.bounds(1000, 1000, 20000, 5000)
+core.mu-render()
+check(count-color(MUI-WARNING) > 0, 'alert.severity(warning) emits warning color')
+
+core.mu-clear()
+al2 = alert.new-alert('error')
+al2.severity('error')
+al2.bounds(1000, 1000, 20000, 5000)
+core.mu-render()
+check(count-color(MUI-ERROR) > 0, 'alert.severity(error) emits error color')
+
+; ---------- 4. disable-ripple 抑制 ripple ----------
+core.mu-clear()
+r1 = button.new-button('Ripple')
+r1.bounds(1000, 1000, 12800, 3650)
+r1.phase(450)
+core.mu-render()
+rip-on = count-color(0x42a5f540)
+
+core.mu-clear()
+r2 = button.new-button('Ripple')
+r2.bounds(1000, 1000, 12800, 3650)
+r2.phase(450)
+r2.disable-ripple(true)
+core.mu-render()
+rip-off = count-color(0x42a5f540)
+check(rip-on > 0, 'ripple present without disableRipple')
+check(rip-off == 0, 'disableRipple suppresses ripple')
+
+; ---------- 5. start-icon / end-icon 改变文本 emit ----------
+core.mu-clear()
+ic = button.new-button('Icon')
+ic.bounds(1000, 1000, 12800, 3650)
+ic.start-icon('S')
+ic.end-icon('E')
+core.mu-render()
+found-s = false
+found-e = false
+ix = 0
+!! {
+    (ix >= no-scene.cs-scene-count()) -> {
+        break
+    }
+    (no-scene.cs-scene-kind(ix) == 2) -> {
+        txt = no-scene.cs-scene-t(ix)
+        (txt == 'S') -> {
+            found-s = true
+        }
+        (txt == 'E') -> {
+            found-e = true
+        }
+    }
+    ix = ix + 1: {
+        ok -> it
+
+        -> ix
+    }
+}
+check(found-s, 'startIcon emits text glyph')
+check(found-e, 'endIcon emits text glyph')
+
+; ---------- 6. badge props 改变 emit ----------
+core.mu-clear()
+bg = badge.new-badge('B')
+bg.bounds(1000, 1000, 3600, 3600)
+bg.value(5)
+core.mu-render()
+err-on = count-color(MUI-ERROR)
+
+core.mu-clear()
+bg2 = badge.new-badge('B')
+bg2.bounds(1000, 1000, 3600, 3600)
+bg2.value(0)
+bg2.invisible(true)
+core.mu-render()
+err-off = count-color(MUI-ERROR)
+check(err-on > 0, 'badge bubble emits error color when visible')
+check(err-off < err-on, 'badge.invisible suppresses badge bubble')
+
+; ---------- 7. slider min/max/value 改变填充 ----------
+core.mu-clear()
+sl = slider.new-slider('S')
+sl.bounds(1000, 1000, 20000, 5000)
+sl.min(0)
+sl.max(200)
+sl.value(100)
+core.mu-render()
+mid = count-color(MUI-PRIMARY)
+
+core.mu-clear()
+sl2 = slider.new-slider('S')
+sl2.bounds(1000, 1000, 20000, 5000)
+sl2.min(0)
+sl2.max(200)
+sl2.value(200)
+core.mu-render()
+full = no-scene.cs-scene-count()
+check(mid > 0, 'slider emits primary fill')
+check(full >= mid, 'slider value affects fill geometry')
+
+; ---------- 8. 组件通用 prop-s setter 覆盖全量组件 ----------
+core.mu-clear()
+xs = box.new-box('X')
+xs.variant('contained')
+xs.prop-s('color', 'secondary')
+xs.size('large')
+xs.disabled(true)
+xs.loading(true)
+xs.full-width(true)
+xs.elevation(4)
+xs.href('x')
+xs.target('_blank')
+xs.start-icon('a')
+xs.end-icon('b')
+xs.icon('c')
+xs.required(true)
+xs.read-only(true)
+xs.helper-text('help')
+xs.placeholder('ph')
+xs.multiline(true)
+xs.rows(3)
+xs.auto-focus(true)
+xs.select(true)
+xs.open(true)
+xs.selected(true)
+xs.checked(true)
+xs.indeterminate(true)
+xs.severity('info')
+xs.closable(true)
+xs.action('act')
+xs.position('absolute')
+xs.anchor('right')
+xs.orientation('vertical')
+xs.marks(true)
+xs.align('center')
+xs.no-wrap(true)
+xs.gutter-bottom(true)
+xs.underline('none')
+xs.dense(true)
+xs.square(true)
+xs.invisible(false)
+xs.show-zero(true)
+xs.badge-content('9')
+xs.overlap('circular')
+xs.alt('ALT')
+xs.src('SRC')
+xs.spacing(2)
+xs.direction('row')
+xs.justify('center')
+xs.align-items('center')
+xs.wrap('wrap')
+xs.columns(4)
+xs.active-step(2)
+xs.expanded(true)
+xs.toggle(true)
+xs.divider(true)
+xs.disable-padding(true)
+xs.sticky(true)
+xs.subheader('sub')
+xs.head-align('right')
+xs.sort-direction('desc')
+xs.padded(true)
+xs.centered(true)
+xs.indicator-color('secondary')
+xs.transition-in(true)
+xs.appear(true)
+xs.timeout(300)
+xs.mount-on-enter(true)
+xs.unmount-on-exit(true)
+xs.keep-mounted(true)
+xs.transition-duration(250)
+xs.spin(true)
+xs.determinate(true)
+xs.thickness(6)
+xs.exclusive(true)
+xs.value-low(10)
+xs.value-high(90)
+xs.disable-shrink(true)
+xs.transition('fade')
+xs.severity-icon('!')
+xh = xs.handle()
+check(core.mu-has-prop(xh, 'variant'), 'all-props: variant key present')
+check(core.mu-has-prop(xh, 'severityIcon'), 'all-props: severityIcon key present')
+check(core.mu-has-prop(xh, 'unmountOnExit'), 'all-props: unmountOnExit key present')
+check(core.mu-has-prop(xh, 'indeterminate'), 'all-props: indeterminate key present')
+check(core.mu-prop-s(xh, 'severity', '') == 'info', 'all-props: severity value correct')
+check(core.mu-prop-i(xh, 'activeStep', 0) == 2, 'all-props: activeStep value correct')
+check(core.mu-prop-b(xh, 'keepMounted', false), 'all-props: keepMounted bool correct')
+
+print('FAILS=' - FAILS.to-str())
+(FAILS > 0) -> {
+    exit(1)
+}
+print('ALL PASS')

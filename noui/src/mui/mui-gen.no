@@ -1,0 +1,978 @@
+; 自动生成，勿手改 —— 源：src/mui/mui.noml ; 生成器：scripts/gen-mui.no
+
+# noui/src/mui/tokens
+# noui/src/mui/core
+# noui/src/mui/button
+# noui/src/mui/icon-button
+# noui/src/mui/text-field
+# noui/src/mui/chip
+# noui/src/mui/card
+# noui/src/mui/app-bar
+# noui/src/mui/paper
+# noui/src/mui/box
+# noui/src/mui/container
+# noui/src/mui/divider
+# noui/src/mui/typography
+# noui/src/mui/link
+# noui/src/mui/alert
+# noui/src/mui/snackbar
+# noui/src/mui/skeleton
+# noui/src/mui/backdrop
+# noui/src/mui/tooltip
+# noui/src/mui/dialog
+# noui/src/mui/checkbox
+# noui/src/mui/radio
+# noui/src/mui/mui-switch
+# noui/src/mui/slider
+# noui/src/mui/rating
+# noui/src/mui/input
+# noui/src/mui/select
+# noui/src/mui/autocomplete
+# noui/src/mui/button-group
+# noui/src/mui/toggle-button
+# noui/src/mui/fab
+# noui/src/mui/form-control
+# noui/src/mui/transfer-list
+# noui/src/mui/avatar
+# noui/src/mui/badge
+# noui/src/mui/list
+# noui/src/mui/table
+# noui/src/mui/menu
+# noui/src/mui/tabs
+# noui/src/mui/stepper
+# noui/src/mui/breadcrumbs
+# noui/src/mui/bottom-navigation
+# noui/src/mui/drawer
+# noui/src/mui/speed-dial
+# noui/src/mui/pagination
+# noui/src/mui/image-list
+# noui/src/mui/timeline
+# noui/src/mui/linear-progress
+# noui/src/mui/circular-progress
+# noui/src/mui/fade
+# noui/src/mui/grow
+# noui/src/mui/zoom
+# noui/src/mui/collapse
+# noui/src/mui/accordion
+# noui/src/mui/stack
+# noui/src/mui/grid
+# noui/src/mui/modal
+# noui/src/mui/popover
+# noui/src/mui/popper
+# noui/src/mui/mobile-stepper
+# noui/src/mui/data-grid
+# noui/src/mui/date-picker
+# noui/src/mui/calendar
+# noui/src/mui/tree-view
+# noui/src/mui/icon
+# noui/src/mui/masonry
+# noui/src/mui/banner
+# noui/src/mui/number-field
+# noui/src/mui/swipeable-drawer
+# noui/src/mui/grid-v2
+# noui/src/mui/slide
+# noui/src/mui/accordion-summary
+# noui/src/mui/accordion-details
+# noui/src/mui/alert-title
+# noui/src/mui/avatar-group
+# noui/src/mui/card-content
+# noui/src/mui/card-actions
+# noui/src/mui/card-header
+# noui/src/mui/card-media
+# noui/src/mui/card-action-area
+# noui/src/mui/dialog-title
+# noui/src/mui/dialog-content
+# noui/src/mui/dialog-content-text
+# noui/src/mui/dialog-actions
+# noui/src/mui/form-label
+# noui/src/mui/form-helper-text
+# noui/src/mui/form-group
+# noui/src/mui/form-control-label
+# noui/src/mui/radio-group
+# noui/src/mui/toggle-button-group
+# noui/src/mui/input-label
+# noui/src/mui/input-adornment
+# noui/src/mui/outlined-input
+# noui/src/mui/filled-input
+# noui/src/mui/input-base
+# noui/src/mui/native-select
+# noui/src/mui/list-item
+# noui/src/mui/list-item-text
+# noui/src/mui/list-item-icon
+# noui/src/mui/list-item-avatar
+# noui/src/mui/list-item-button
+# noui/src/mui/list-item-secondary-action
+# noui/src/mui/list-subheader
+# noui/src/mui/table-head
+# noui/src/mui/table-body
+# noui/src/mui/table-row
+# noui/src/mui/table-cell
+# noui/src/mui/table-container
+# noui/src/mui/table-footer
+# noui/src/mui/table-sort-label
+# noui/src/mui/table-pagination
+# noui/src/mui/step
+# noui/src/mui/step-label
+# noui/src/mui/step-icon
+# noui/src/mui/step-connector
+# noui/src/mui/step-content
+# noui/src/mui/step-button
+# noui/src/mui/tab
+# noui/src/mui/toolbar
+# noui/src/mui/button-base
+# noui/src/mui/image-list-item
+# noui/src/mui/image-list-item-bar
+# noui/src/mui/timeline-item
+# noui/src/mui/timeline-separator
+# noui/src/mui/timeline-connector
+# noui/src/mui/timeline-content
+# noui/src/mui/timeline-dot
+# noui/src/mui/tree-item
+# noui/src/mui/bottom-navigation-action
+# noui/src/mui/pagination-item
+# noui/src/mui/snackbar-content
+# noui/src/mui/speed-dial-action
+# noui/src/mui/speed-dial-icon
+
+mb-0 = () {
+    wa = app-bar.new-app-bar('MUI / Nolang')
+    core.mu-set-text2(wa.h, 'Actions')
+    core.mu-set-role(wa.h, MR-PRIMARY)
+    core.mu-set-bounds(wa.h, 0, 0, 64000, 6400)
+}
+
+mb-1 = () {
+    wa = button.new-button('Contained')
+    core.mu-set-var(wa.h, MV-CONTAINED)
+    core.mu-set-role(wa.h, MR-PRIMARY)
+    core.mu-on(wa.h, 'onClick', 'on-contained-click')
+    core.mu-on(wa.h, 'onMouseEnter', 'on-contained-hover')
+    core.mu-call(wa.h, 'focus')
+    core.mu-call-i(wa.h, 'setValue', 50)
+    core.mu-set-bounds(wa.h, 2400, 9600, 12800, 3700)
+}
+
+mb-2 = () {
+    wa = button.new-button('Outlined')
+    core.mu-set-var(wa.h, MV-OUTLINED)
+    core.mu-set-role(wa.h, MR-PRIMARY)
+    core.mu-set-bounds(wa.h, 16800, 9600, 12800, 3700)
+}
+
+mb-3 = () {
+    wa = button.new-button('Text')
+    core.mu-set-var(wa.h, MV-TEXT)
+    core.mu-set-role(wa.h, MR-PRIMARY)
+    core.mu-set-bounds(wa.h, 31200, 9600, 9600, 3700)
+}
+
+mb-4 = () {
+    wa = button.new-button('Disabled')
+    core.mu-set-var(wa.h, MV-CONTAINED)
+    core.mu-set-disabled(wa.h, true)
+    core.mu-set-bounds(wa.h, 42400, 9600, 12800, 3700)
+}
+
+mb-5 = () {
+    wa = icon-button.new-icon-button('+')
+    core.mu-place(wa.h, 2400, 16800)
+}
+
+mb-6 = () {
+    wa = text-field.new-text-field('Label')
+    core.mu-set-var(wa.h, MV-OUTLINED)
+    core.mu-set-focus(wa.h, true)
+    core.mu-set-bounds(wa.h, 9600, 16800, 22000, 5600)
+}
+
+mb-7 = () {
+    wa = chip.new-chip('Default')
+    core.mu-place(wa.h, 2400, 24800)
+}
+
+mb-8 = () {
+    wa = chip.new-chip('Deletable')
+    core.mu-set-var(wa.h, MV-OUTLINED)
+    core.mu-flag-set(wa.h, M2-DELETABLE)
+    core.mu-place(wa.h, 12800, 24800)
+}
+
+mb-9 = () {
+    wa = card.new-card('Title')
+    core.mu-set-text2(wa.h, 'Body — card content area.')
+    core.mu-set-bounds(wa.h, 2400, 30400, 28000, 9600)
+}
+
+mb-10 = () {
+    wa = paper.new-paper('paper')
+    core.mu-set-bounds(wa.h, 2400, 42000, 20000, 5600)
+}
+
+mb-11 = () {
+    wa = box.new-box('box')
+    core.mu-set-bounds(wa.h, 2400, 49000, 20000, 5600)
+}
+
+mb-12 = () {
+    wa = container.new-container('container')
+    core.mu-set-bounds(wa.h, 2400, 56000, 20000, 5600)
+}
+
+mb-13 = () {
+    wa = divider.new-divider('divider')
+    core.mu-set-bounds(wa.h, 2400, 63000, 20000, 5600)
+}
+
+mb-14 = () {
+    wa = typography.new-typography('typography')
+    core.mu-set-bounds(wa.h, 2400, 70000, 20000, 5600)
+}
+
+mb-15 = () {
+    wa = link.new-link('link')
+    core.mu-set-bounds(wa.h, 2400, 77000, 20000, 5600)
+}
+
+mb-16 = () {
+    wa = alert.new-alert('alert')
+    core.mu-set-bounds(wa.h, 2400, 84000, 20000, 5600)
+}
+
+mb-17 = () {
+    wa = snackbar.new-snackbar('snackbar')
+    core.mu-set-bounds(wa.h, 2400, 91000, 20000, 5600)
+}
+
+mb-18 = () {
+    wa = skeleton.new-skeleton('skeleton')
+    core.mu-set-bounds(wa.h, 2400, 98000, 20000, 5600)
+}
+
+mb-19 = () {
+    wa = backdrop.new-backdrop('backdrop')
+    core.mu-set-bounds(wa.h, 2400, 105000, 20000, 5600)
+}
+
+mb-20 = () {
+    wa = tooltip.new-tooltip('tooltip')
+    core.mu-set-bounds(wa.h, 2400, 112000, 20000, 5600)
+}
+
+mb-21 = () {
+    wa = dialog.new-dialog('dialog')
+    core.mu-set-bounds(wa.h, 2400, 119000, 20000, 5600)
+}
+
+mb-22 = () {
+    wa = checkbox.new-checkbox('checkbox')
+    core.mu-set-bounds(wa.h, 2400, 126000, 20000, 5600)
+}
+
+mb-23 = () {
+    wa = radio.new-radio('radio')
+    core.mu-set-bounds(wa.h, 2400, 133000, 20000, 5600)
+}
+
+mb-24 = () {
+    wa = mui-switch.new-mui-switch('mui-switch')
+    core.mu-set-bounds(wa.h, 2400, 140000, 20000, 5600)
+}
+
+mb-25 = () {
+    wa = slider.new-slider('slider')
+    core.mu-set-bounds(wa.h, 26400, 42000, 20000, 5600)
+}
+
+mb-26 = () {
+    wa = rating.new-rating('rating')
+    core.mu-set-bounds(wa.h, 26400, 49000, 20000, 5600)
+}
+
+mb-27 = () {
+    wa = input.new-input('input')
+    core.mu-set-bounds(wa.h, 26400, 56000, 20000, 5600)
+}
+
+mb-28 = () {
+    wa = select.new-select('select')
+    core.mu-set-bounds(wa.h, 26400, 63000, 20000, 5600)
+}
+
+mb-29 = () {
+    wa = autocomplete.new-autocomplete('autocomplete')
+    core.mu-set-bounds(wa.h, 26400, 70000, 20000, 5600)
+}
+
+mb-30 = () {
+    wa = button-group.new-button-group('button-group')
+    core.mu-set-bounds(wa.h, 26400, 77000, 20000, 5600)
+}
+
+mb-31 = () {
+    wa = toggle-button.new-toggle-button('toggle-button')
+    core.mu-set-bounds(wa.h, 26400, 84000, 20000, 5600)
+}
+
+mb-32 = () {
+    wa = fab.new-fab('fab')
+    core.mu-set-bounds(wa.h, 26400, 91000, 20000, 5600)
+}
+
+mb-33 = () {
+    wa = form-control.new-form-control('form-control')
+    core.mu-set-bounds(wa.h, 26400, 98000, 20000, 5600)
+}
+
+mb-34 = () {
+    wa = transfer-list.new-transfer-list('transfer-list')
+    core.mu-set-bounds(wa.h, 26400, 105000, 20000, 5600)
+}
+
+mb-35 = () {
+    wa = avatar.new-avatar('avatar')
+    core.mu-set-bounds(wa.h, 26400, 112000, 20000, 5600)
+}
+
+mb-36 = () {
+    wa = badge.new-badge('badge')
+    core.mu-set-bounds(wa.h, 26400, 119000, 20000, 5600)
+}
+
+mb-37 = () {
+    wa = list.new-list('list')
+    core.mu-set-bounds(wa.h, 26400, 126000, 20000, 5600)
+}
+
+mb-38 = () {
+    wa = table.new-table('table')
+    core.mu-set-bounds(wa.h, 26400, 133000, 20000, 5600)
+}
+
+mb-39 = () {
+    wa = menu.new-menu('menu')
+    core.mu-set-bounds(wa.h, 26400, 140000, 20000, 5600)
+}
+
+mb-40 = () {
+    wa = tabs.new-tabs('tabs')
+    core.mu-set-bounds(wa.h, 50400, 42000, 20000, 5600)
+}
+
+mb-41 = () {
+    wa = stepper.new-stepper('stepper')
+    core.mu-set-bounds(wa.h, 50400, 49000, 20000, 5600)
+}
+
+mb-42 = () {
+    wa = breadcrumbs.new-breadcrumbs('breadcrumbs')
+    core.mu-set-bounds(wa.h, 50400, 56000, 20000, 5600)
+}
+
+mb-43 = () {
+    wa = bottom-navigation.new-bottom-navigation('bottom-navigation')
+    core.mu-set-bounds(wa.h, 50400, 63000, 20000, 5600)
+}
+
+mb-44 = () {
+    wa = drawer.new-drawer('drawer')
+    core.mu-set-bounds(wa.h, 50400, 70000, 20000, 5600)
+}
+
+mb-45 = () {
+    wa = speed-dial.new-speed-dial('speed-dial')
+    core.mu-set-bounds(wa.h, 50400, 77000, 20000, 5600)
+}
+
+mb-46 = () {
+    wa = pagination.new-pagination('pagination')
+    core.mu-set-bounds(wa.h, 50400, 84000, 20000, 5600)
+}
+
+mb-47 = () {
+    wa = image-list.new-image-list('image-list')
+    core.mu-set-bounds(wa.h, 50400, 91000, 20000, 5600)
+}
+
+mb-48 = () {
+    wa = timeline.new-timeline('timeline')
+    core.mu-set-bounds(wa.h, 50400, 98000, 20000, 5600)
+}
+
+mb-49 = () {
+    wa = linear-progress.new-linear-progress('linear-progress')
+    core.mu-set-bounds(wa.h, 50400, 105000, 20000, 5600)
+}
+
+mb-50 = () {
+    wa = circular-progress.new-circular-progress('circular-progress')
+    core.mu-set-bounds(wa.h, 50400, 112000, 20000, 5600)
+}
+
+mb-51 = () {
+    wa = fade.new-fade('fade')
+    core.mu-set-bounds(wa.h, 50400, 119000, 20000, 5600)
+}
+
+mb-52 = () {
+    wa = grow.new-grow('grow')
+    core.mu-set-bounds(wa.h, 50400, 126000, 20000, 5600)
+}
+
+mb-53 = () {
+    wa = zoom.new-zoom('zoom')
+    core.mu-set-bounds(wa.h, 50400, 133000, 20000, 5600)
+}
+
+mb-54 = () {
+    wa = collapse.new-collapse('collapse')
+    core.mu-set-bounds(wa.h, 50400, 140000, 20000, 5600)
+}
+
+mb-55 = () {
+    wa = accordion.new-accordion('accordion')
+    core.mu-set-bounds(wa.h, 74400, 42000, 20000, 5600)
+}
+
+mb-56 = () {
+    wa = stack.new-stack('stack')
+    core.mu-set-bounds(wa.h, 74400, 49000, 20000, 5600)
+}
+
+mb-57 = () {
+    wa = grid.new-grid('grid')
+    core.mu-set-bounds(wa.h, 74400, 56000, 20000, 5600)
+}
+
+mb-58 = () {
+    wa = modal.new-modal('modal')
+    core.mu-set-bounds(wa.h, 74400, 63000, 20000, 5600)
+}
+
+mb-59 = () {
+    wa = popover.new-popover('popover')
+    core.mu-set-bounds(wa.h, 74400, 70000, 20000, 5600)
+}
+
+mb-60 = () {
+    wa = popper.new-popper('popper')
+    core.mu-set-bounds(wa.h, 74400, 77000, 20000, 5600)
+}
+
+mb-61 = () {
+    wa = mobile-stepper.new-mobile-stepper('mobile-stepper')
+    core.mu-set-bounds(wa.h, 74400, 84000, 20000, 5600)
+}
+
+mb-62 = () {
+    wa = data-grid.new-data-grid('data-grid')
+    core.mu-set-bounds(wa.h, 74400, 91000, 20000, 5600)
+}
+
+mb-63 = () {
+    wa = date-picker.new-date-picker('date-picker')
+    core.mu-set-bounds(wa.h, 74400, 98000, 20000, 5600)
+}
+
+mb-64 = () {
+    wa = tree-view.new-tree-view('tree-view')
+    core.mu-set-bounds(wa.h, 74400, 105000, 20000, 5600)
+}
+
+mb-65 = () {
+    wa = icon.new-icon('Icon')
+    core.mu-set-bounds(wa.h, 2400, 160000, 24000, 6400)
+}
+
+mb-66 = () {
+    wa = masonry.new-masonry('Masonry')
+    core.mu-set-bounds(wa.h, 2400, 167000, 24000, 6400)
+}
+
+mb-67 = () {
+    wa = banner.new-banner('Banner')
+    core.mu-set-bounds(wa.h, 2400, 174000, 24000, 6400)
+}
+
+mb-68 = () {
+    wa = number-field.new-number-field('Number Field')
+    core.mu-set-bounds(wa.h, 2400, 181000, 24000, 6400)
+}
+
+mb-69 = () {
+    wa = swipeable-drawer.new-swipeable-drawer('Swipeable Drawer')
+    core.mu-set-bounds(wa.h, 2400, 188000, 24000, 6400)
+}
+
+mb-70 = () {
+    wa = grid-v2.new-grid-v2('Grid v2')
+    core.mu-set-bounds(wa.h, 2400, 195000, 24000, 6400)
+}
+
+mb-71 = () {
+    wa = slide.new-slide('Slide')
+    core.mu-set-bounds(wa.h, 2400, 202000, 24000, 6400)
+}
+
+mb-72 = () {
+    wa = accordion-summary.new-accordion-summary('Accordion Summary')
+    core.mu-set-bounds(wa.h, 2400, 209000, 24000, 6400)
+}
+
+mb-73 = () {
+    wa = accordion-details.new-accordion-details('Accordion Details')
+    core.mu-set-bounds(wa.h, 2400, 216000, 24000, 6400)
+}
+
+mb-74 = () {
+    wa = alert-title.new-alert-title('Alert Title')
+    core.mu-set-bounds(wa.h, 2400, 223000, 24000, 6400)
+}
+
+mb-75 = () {
+    wa = avatar-group.new-avatar-group('Avatar Group')
+    core.mu-set-bounds(wa.h, 2400, 230000, 24000, 6400)
+}
+
+mb-76 = () {
+    wa = card-content.new-card-content('Card Content')
+    core.mu-set-bounds(wa.h, 2400, 237000, 24000, 6400)
+}
+
+mb-77 = () {
+    wa = card-actions.new-card-actions('Card Actions')
+    core.mu-set-bounds(wa.h, 2400, 244000, 24000, 6400)
+}
+
+mb-78 = () {
+    wa = card-header.new-card-header('Card Header')
+    core.mu-set-bounds(wa.h, 2400, 251000, 24000, 6400)
+}
+
+mb-79 = () {
+    wa = card-media.new-card-media('Card Media')
+    core.mu-set-bounds(wa.h, 2400, 258000, 24000, 6400)
+}
+
+mb-80 = () {
+    wa = card-action-area.new-card-action-area('Card Action Area')
+    core.mu-set-bounds(wa.h, 30400, 160000, 24000, 6400)
+}
+
+mb-81 = () {
+    wa = dialog-title.new-dialog-title('Dialog Title')
+    core.mu-set-bounds(wa.h, 30400, 167000, 24000, 6400)
+}
+
+mb-82 = () {
+    wa = dialog-content.new-dialog-content('Dialog Content')
+    core.mu-set-bounds(wa.h, 30400, 174000, 24000, 6400)
+}
+
+mb-83 = () {
+    wa = dialog-content-text.new-dialog-content-text('Dialog Content Text')
+    core.mu-set-bounds(wa.h, 30400, 181000, 24000, 6400)
+}
+
+mb-84 = () {
+    wa = dialog-actions.new-dialog-actions('Dialog Actions')
+    core.mu-set-bounds(wa.h, 30400, 188000, 24000, 6400)
+}
+
+mb-85 = () {
+    wa = form-label.new-form-label('Form Label')
+    core.mu-set-bounds(wa.h, 30400, 195000, 24000, 6400)
+}
+
+mb-86 = () {
+    wa = form-helper-text.new-form-helper-text('Form Helper Text')
+    core.mu-set-bounds(wa.h, 30400, 202000, 24000, 6400)
+}
+
+mb-87 = () {
+    wa = form-group.new-form-group('Form Group')
+    core.mu-set-bounds(wa.h, 30400, 209000, 24000, 6400)
+}
+
+mb-88 = () {
+    wa = form-control-label.new-form-control-label('Form Control Label')
+    core.mu-set-bounds(wa.h, 30400, 216000, 24000, 6400)
+}
+
+mb-89 = () {
+    wa = radio-group.new-radio-group('Radio Group')
+    core.mu-set-bounds(wa.h, 30400, 223000, 24000, 6400)
+}
+
+mb-90 = () {
+    wa = toggle-button-group.new-toggle-button-group('Toggle Button Group')
+    core.mu-set-bounds(wa.h, 30400, 230000, 24000, 6400)
+}
+
+mb-91 = () {
+    wa = input-label.new-input-label('Input Label')
+    core.mu-set-bounds(wa.h, 30400, 237000, 24000, 6400)
+}
+
+mb-92 = () {
+    wa = input-adornment.new-input-adornment('Input Adornment')
+    core.mu-set-bounds(wa.h, 30400, 244000, 24000, 6400)
+}
+
+mb-93 = () {
+    wa = outlined-input.new-outlined-input('Outlined Input')
+    core.mu-set-bounds(wa.h, 30400, 251000, 24000, 6400)
+}
+
+mb-94 = () {
+    wa = filled-input.new-filled-input('Filled Input')
+    core.mu-set-bounds(wa.h, 30400, 258000, 24000, 6400)
+}
+
+mb-95 = () {
+    wa = input-base.new-input-base('Input Base')
+    core.mu-set-bounds(wa.h, 58400, 160000, 24000, 6400)
+}
+
+mb-96 = () {
+    wa = native-select.new-native-select('Native Select')
+    core.mu-set-bounds(wa.h, 58400, 167000, 24000, 6400)
+}
+
+mb-97 = () {
+    wa = list-item.new-list-item('List Item')
+    core.mu-set-bounds(wa.h, 58400, 174000, 24000, 6400)
+}
+
+mb-98 = () {
+    wa = list-item-text.new-list-item-text('List Item Text')
+    core.mu-set-bounds(wa.h, 58400, 181000, 24000, 6400)
+}
+
+mb-99 = () {
+    wa = list-item-icon.new-list-item-icon('List Item Icon')
+    core.mu-set-bounds(wa.h, 58400, 188000, 24000, 6400)
+}
+
+mb-100 = () {
+    wa = list-item-avatar.new-list-item-avatar('List Item Avatar')
+    core.mu-set-bounds(wa.h, 58400, 195000, 24000, 6400)
+}
+
+mb-101 = () {
+    wa = list-item-button.new-list-item-button('List Item Button')
+    core.mu-set-bounds(wa.h, 58400, 202000, 24000, 6400)
+}
+
+mb-102 = () {
+    wa = list-item-secondary-action.new-list-item-secondary-action('List Item Secondary Action')
+    core.mu-set-bounds(wa.h, 58400, 209000, 24000, 6400)
+}
+
+mb-103 = () {
+    wa = list-subheader.new-list-subheader('List Subheader')
+    core.mu-set-bounds(wa.h, 58400, 216000, 24000, 6400)
+}
+
+mb-104 = () {
+    wa = table-head.new-table-head('Table Head')
+    core.mu-set-bounds(wa.h, 58400, 223000, 24000, 6400)
+}
+
+mb-105 = () {
+    wa = table-body.new-table-body('Table Body')
+    core.mu-set-bounds(wa.h, 58400, 230000, 24000, 6400)
+}
+
+mb-106 = () {
+    wa = table-row.new-table-row('Table Row')
+    core.mu-set-bounds(wa.h, 58400, 237000, 24000, 6400)
+}
+
+mb-107 = () {
+    wa = table-cell.new-table-cell('Table Cell')
+    core.mu-set-bounds(wa.h, 58400, 244000, 24000, 6400)
+}
+
+mb-108 = () {
+    wa = table-container.new-table-container('Table Container')
+    core.mu-set-bounds(wa.h, 58400, 251000, 24000, 6400)
+}
+
+mb-109 = () {
+    wa = table-footer.new-table-footer('Table Footer')
+    core.mu-set-bounds(wa.h, 58400, 258000, 24000, 6400)
+}
+
+mb-110 = () {
+    wa = table-sort-label.new-table-sort-label('Table Sort Label')
+    core.mu-set-bounds(wa.h, 86400, 160000, 24000, 6400)
+}
+
+mb-111 = () {
+    wa = table-pagination.new-table-pagination('Table Pagination')
+    core.mu-set-bounds(wa.h, 86400, 167000, 24000, 6400)
+}
+
+mb-112 = () {
+    wa = step.new-step('Step')
+    core.mu-set-bounds(wa.h, 86400, 174000, 24000, 6400)
+}
+
+mb-113 = () {
+    wa = step-label.new-step-label('Step Label')
+    core.mu-set-bounds(wa.h, 86400, 181000, 24000, 6400)
+}
+
+mb-114 = () {
+    wa = step-icon.new-step-icon('Step Icon')
+    core.mu-set-bounds(wa.h, 86400, 188000, 24000, 6400)
+}
+
+mb-115 = () {
+    wa = step-connector.new-step-connector('Step Connector')
+    core.mu-set-bounds(wa.h, 86400, 195000, 24000, 6400)
+}
+
+mb-116 = () {
+    wa = step-content.new-step-content('Step Content')
+    core.mu-set-bounds(wa.h, 86400, 202000, 24000, 6400)
+}
+
+mb-117 = () {
+    wa = step-button.new-step-button('Step Button')
+    core.mu-set-bounds(wa.h, 86400, 209000, 24000, 6400)
+}
+
+mb-118 = () {
+    wa = tab.new-tab('Tab')
+    core.mu-set-bounds(wa.h, 86400, 216000, 24000, 6400)
+}
+
+mb-119 = () {
+    wa = toolbar.new-toolbar('Toolbar')
+    core.mu-set-bounds(wa.h, 86400, 223000, 24000, 6400)
+}
+
+mb-120 = () {
+    wa = button-base.new-button-base('Button Base')
+    core.mu-set-bounds(wa.h, 86400, 230000, 24000, 6400)
+}
+
+mb-121 = () {
+    wa = image-list-item.new-image-list-item('Image List Item')
+    core.mu-set-bounds(wa.h, 86400, 237000, 24000, 6400)
+}
+
+mb-122 = () {
+    wa = image-list-item-bar.new-image-list-item-bar(' Image List Item Bar')
+    core.mu-set-bounds(wa.h, 86400, 244000, 24000, 6400)
+}
+
+mb-123 = () {
+    wa = timeline-item.new-timeline-item('Timeline Item')
+    core.mu-set-bounds(wa.h, 86400, 251000, 24000, 6400)
+}
+
+mb-124 = () {
+    wa = timeline-separator.new-timeline-separator('Timeline Separator')
+    core.mu-set-bounds(wa.h, 86400, 258000, 24000, 6400)
+}
+
+mb-125 = () {
+    wa = timeline-connector.new-timeline-connector('Timeline Connector')
+    core.mu-set-bounds(wa.h, 114400, 160000, 24000, 6400)
+}
+
+mb-126 = () {
+    wa = timeline-content.new-timeline-content('Timeline Content')
+    core.mu-set-bounds(wa.h, 114400, 167000, 24000, 6400)
+}
+
+mb-127 = () {
+    wa = timeline-dot.new-timeline-dot('Timeline Dot')
+    core.mu-set-bounds(wa.h, 114400, 174000, 24000, 6400)
+}
+
+mb-128 = () {
+    wa = tree-item.new-tree-item('Tree Item')
+    core.mu-set-bounds(wa.h, 114400, 181000, 24000, 6400)
+}
+
+mb-129 = () {
+    wa = bottom-navigation-action.new-bottom-navigation-action('Bottom Navigation Action')
+    core.mu-set-bounds(wa.h, 114400, 188000, 24000, 6400)
+}
+
+mb-130 = () {
+    wa = pagination-item.new-pagination-item('Pagination Item')
+    core.mu-set-bounds(wa.h, 114400, 195000, 24000, 6400)
+}
+
+mb-131 = () {
+    wa = snackbar-content.new-snackbar-content('Snackbar Content')
+    core.mu-set-bounds(wa.h, 114400, 202000, 24000, 6400)
+}
+
+mb-132 = () {
+    wa = speed-dial-action.new-speed-dial-action('Speed Dial Action')
+    core.mu-set-bounds(wa.h, 114400, 209000, 24000, 6400)
+}
+
+mb-133 = () {
+    wa = speed-dial-icon.new-speed-dial-icon('Speed Dial Icon')
+    core.mu-set-bounds(wa.h, 114400, 216000, 24000, 6400)
+}
+
+mb-134 = () {
+    wa = calendar.new-calendar('Calendar')
+    core.mu-on(wa.h, 'onDateChange', 'on-calendar-date-change')
+    core.mu-call-i(wa.h, 'goTo', 15)
+    core.mu-set-prop-i(wa.h, 'viewY', 2026)
+    core.mu-set-prop-i(wa.h, 'viewM', 12)
+    core.mu-set-prop-i(wa.h, 'selD', 18)
+    core.mu-set-prop-i(wa.h, 'todayY', 2026)
+    core.mu-set-prop-i(wa.h, 'todayM', 12)
+    core.mu-set-prop-i(wa.h, 'todayD', 18)
+    core.mu-set-bounds(wa.h, 2400, 2400, 37200, 50000)
+}
+
+mui-build = () {
+    mb-0()
+    mb-1()
+    mb-2()
+    mb-3()
+    mb-4()
+    mb-5()
+    mb-6()
+    mb-7()
+    mb-8()
+    mb-9()
+    mb-10()
+    mb-11()
+    mb-12()
+    mb-13()
+    mb-14()
+    mb-15()
+    mb-16()
+    mb-17()
+    mb-18()
+    mb-19()
+    mb-20()
+    mb-21()
+    mb-22()
+    mb-23()
+    mb-24()
+    mb-25()
+    mb-26()
+    mb-27()
+    mb-28()
+    mb-29()
+    mb-30()
+    mb-31()
+    mb-32()
+    mb-33()
+    mb-34()
+    mb-35()
+    mb-36()
+    mb-37()
+    mb-38()
+    mb-39()
+    mb-40()
+    mb-41()
+    mb-42()
+    mb-43()
+    mb-44()
+    mb-45()
+    mb-46()
+    mb-47()
+    mb-48()
+    mb-49()
+    mb-50()
+    mb-51()
+    mb-52()
+    mb-53()
+    mb-54()
+    mb-55()
+    mb-56()
+    mb-57()
+    mb-58()
+    mb-59()
+    mb-60()
+    mb-61()
+    mb-62()
+    mb-63()
+    mb-64()
+    mb-65()
+    mb-66()
+    mb-67()
+    mb-68()
+    mb-69()
+    mb-70()
+    mb-71()
+    mb-72()
+    mb-73()
+    mb-74()
+    mb-75()
+    mb-76()
+    mb-77()
+    mb-78()
+    mb-79()
+    mb-80()
+    mb-81()
+    mb-82()
+    mb-83()
+    mb-84()
+    mb-85()
+    mb-86()
+    mb-87()
+    mb-88()
+    mb-89()
+    mb-90()
+    mb-91()
+    mb-92()
+    mb-93()
+    mb-94()
+    mb-95()
+    mb-96()
+    mb-97()
+    mb-98()
+    mb-99()
+    mb-100()
+    mb-101()
+    mb-102()
+    mb-103()
+    mb-104()
+    mb-105()
+    mb-106()
+    mb-107()
+    mb-108()
+    mb-109()
+    mb-110()
+    mb-111()
+    mb-112()
+    mb-113()
+    mb-114()
+    mb-115()
+    mb-116()
+    mb-117()
+    mb-118()
+    mb-119()
+    mb-120()
+    mb-121()
+    mb-122()
+    mb-123()
+    mb-124()
+    mb-125()
+    mb-126()
+    mb-127()
+    mb-128()
+    mb-129()
+    mb-130()
+    mb-131()
+    mb-132()
+    mb-133()
+    mb-134()
+}
+
+; 作为入口直接运行：no run -cc ./ccwrap.sh src/mui/mui-gen.no
+mui-build()

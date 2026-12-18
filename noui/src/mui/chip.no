@@ -1,0 +1,1034 @@
+; ============================================================================
+; mui / Chip —— <Chip label variant color onDelete disabled>
+; API 对齐 https://mui.com/material-ui/react-chip/
+; ============================================================================
+
+# noui/src/mui/core
+
+chip {
+    h i64
+}
+
+new-chip = (label str) (out chip) {
+    out.h = core.mu-alloc(MK-CHIP, label, '', MR-PRIMARY)
+}
+
+chip.variant = (v i64) {
+    core.mu-set-var(.h, v)
+}
+
+chip.color = (role i64) {
+    core.mu-set-role(.h, role)
+}
+
+chip.label = (s str) {
+    core.mu-set-text(.h, s)
+}
+
+chip.selected = (on bool) {
+    core.mu-set-selected(.h, on)
+}
+
+chip.disabled = (on bool) {
+    core.mu-set-disabled(.h, on)
+}
+
+chip.hover = (on bool) {
+    core.mu-set-hover(.h, on)
+}
+
+chip.deletable = (on bool) {
+    (on) -> {
+        core.mu-flag-set(.h, M2-DELETABLE)
+    }
+    (! on) -> {
+        core.mu-flag-clear(.h, M2-DELETABLE)
+    }
+}
+
+chip.bounds = (x i64, y i64, w i64, ht i64) {
+    core.mu-set-bounds(.h, x, y, w, ht)
+}
+
+chip.measure = () (w i64, ht i64) {
+    w, ht = core.mu-measure(.h)
+}
+
+chip.handle = () (h i64) {
+    h = .h
+}
+
+chip.text2 = (s str) {
+    core.mu-set-text2(.h, s)
+}
+
+chip.prop-s = (key str, s str) {
+    core.mu-set-prop-s(.h, key, s)
+}
+
+chip.prop-i = (key str, v i64) {
+    core.mu-set-prop-i(.h, key, v)
+}
+
+chip.prop-b = (key str, on bool) {
+    core.mu-set-prop-b(.h, key, on)
+}
+
+chip.size = (s str) {
+    core.mu-set-prop-s(.h, MP-SIZE, s)
+}
+
+chip.elevation = (v i64) {
+    core.mu-set-prop-i(.h, MP-ELEVATION, v)
+}
+
+chip.full-width = (on bool) {
+    core.mu-set-prop-b(.h, MP-FULL-WIDTH, on)
+}
+
+chip.disable-elevation = (on bool) {
+    core.mu-set-prop-b(.h, MP-DISABLE-ELEVATION, on)
+}
+
+chip.disable-ripple = (on bool) {
+    core.mu-set-prop-b(.h, MP-DISABLE-RIPPLE, on)
+}
+
+chip.loading = (on bool) {
+    core.mu-set-prop-b(.h, MP-LOADING, on)
+}
+
+chip.loading-position = (s str) {
+    core.mu-set-prop-s(.h, MP-LOADING-POSITION, s)
+}
+
+chip.href = (s str) {
+    core.mu-set-prop-s(.h, MP-HREF, s)
+}
+
+chip.target = (s str) {
+    core.mu-set-prop-s(.h, MP-TARGET, s)
+}
+
+chip.start-icon = (s str) {
+    core.mu-set-prop-s(.h, MP-START-ICON, s)
+}
+
+chip.end-icon = (s str) {
+    core.mu-set-prop-s(.h, MP-END-ICON, s)
+}
+
+chip.icon = (s str) {
+    core.mu-set-prop-s(.h, MP-ICON, s)
+}
+
+chip.icon-position = (s str) {
+    core.mu-set-prop-s(.h, MP-ICON-POSITION, s)
+}
+
+chip.required = (on bool) {
+    core.mu-set-prop-b(.h, MP-REQUIRED, on)
+}
+
+chip.read-only = (on bool) {
+    core.mu-set-prop-b(.h, MP-READ-ONLY, on)
+}
+
+chip.error = (on bool) {
+    core.mu-set-prop-b(.h, MP-ERROR, on)
+}
+
+chip.helper-text = (s str) {
+    core.mu-set-prop-s(.h, MP-HELPER-TEXT, s)
+}
+
+chip.placeholder = (s str) {
+    core.mu-set-prop-s(.h, MP-PLACEHOLDER, s)
+}
+
+chip.multiline = (on bool) {
+    core.mu-set-prop-b(.h, MP-MULTILINE, on)
+}
+
+chip.rows = (v i64) {
+    core.mu-set-prop-i(.h, MP-ROWS, v)
+}
+
+chip.type = (s str) {
+    core.mu-set-prop-s(.h, MP-TYPE, s)
+}
+
+chip.auto-focus = (on bool) {
+    core.mu-set-prop-b(.h, MP-AUTO-FOCUS, on)
+}
+
+chip.select = (on bool) {
+    core.mu-set-prop-b(.h, MP-SELECT, on)
+}
+
+chip.is-native = (on bool) {
+    core.mu-set-prop-b(.h, MP-NATIVE, on)
+}
+
+chip.value = (v i64) {
+    core.mu-set-prop-i(.h, MP-VALUE, v)
+}
+
+chip.min = (v i64) {
+    core.mu-set-prop-i(.h, MP-MIN, v)
+}
+
+chip.max = (v i64) {
+    core.mu-set-prop-i(.h, MP-MAX, v)
+}
+
+chip.step = (v i64) {
+    core.mu-set-prop-i(.h, MP-STEP, v)
+}
+
+chip.open = (on bool) {
+    core.mu-set-prop-b(.h, MP-OPEN, on)
+}
+
+chip.checked = (on bool) {
+    core.mu-set-prop-b(.h, MP-CHECKED, on)
+}
+
+chip.default-checked = (on bool) {
+    core.mu-set-prop-b(.h, MP-DEFAULT-CHECKED, on)
+}
+
+chip.indeterminate = (on bool) {
+    core.mu-set-prop-b(.h, MP-INDETERMINATE, on)
+}
+
+chip.severity = (s str) {
+    core.mu-set-prop-s(.h, MP-SEVERITY, s)
+}
+
+chip.closable = (on bool) {
+    core.mu-set-prop-b(.h, MP-CLOSABLE, on)
+}
+
+chip.action = (s str) {
+    core.mu-set-prop-s(.h, MP-ACTION, s)
+}
+
+chip.position = (s str) {
+    core.mu-set-prop-s(.h, MP-POSITION, s)
+}
+
+chip.anchor = (s str) {
+    core.mu-set-prop-s(.h, MP-ANCHOR, s)
+}
+
+chip.anchor-origin = (s str) {
+    core.mu-set-prop-s(.h, MP-ANCHOR-ORIGIN, s)
+}
+
+chip.orientation = (s str) {
+    core.mu-set-prop-s(.h, MP-ORIENTATION, s)
+}
+
+chip.marks = (on bool) {
+    core.mu-set-prop-b(.h, MP-MARKS, on)
+}
+
+chip.value-label = (s str) {
+    core.mu-set-prop-s(.h, MP-VALUE-LABEL, s)
+}
+
+chip.align = (s str) {
+    core.mu-set-prop-s(.h, MP-ALIGN, s)
+}
+
+chip.no-wrap = (on bool) {
+    core.mu-set-prop-b(.h, MP-NO-WRAP, on)
+}
+
+chip.gutter-bottom = (on bool) {
+    core.mu-set-prop-b(.h, MP-GUTTER-BOTTOM, on)
+}
+
+chip.underline = (s str) {
+    core.mu-set-prop-s(.h, MP-UNDERLINE, s)
+}
+
+chip.dense = (on bool) {
+    core.mu-set-prop-b(.h, MP-DENSE, on)
+}
+
+chip.square = (on bool) {
+    core.mu-set-prop-b(.h, MP-SQUARE, on)
+}
+
+chip.invisible = (on bool) {
+    core.mu-set-prop-b(.h, MP-INVISIBLE, on)
+}
+
+chip.show-zero = (on bool) {
+    core.mu-set-prop-b(.h, MP-SHOW-ZERO, on)
+}
+
+chip.badge-content = (s str) {
+    core.mu-set-prop-s(.h, MP-BADGE-CONTENT, s)
+}
+
+chip.overlap = (s str) {
+    core.mu-set-prop-s(.h, MP-OVERLAP, s)
+}
+
+chip.alt = (s str) {
+    core.mu-set-prop-s(.h, MP-ALT, s)
+}
+
+chip.src = (s str) {
+    core.mu-set-prop-s(.h, MP-SRC, s)
+}
+
+chip.spacing = (v i64) {
+    core.mu-set-prop-i(.h, MP-SPACING, v)
+}
+
+chip.direction = (s str) {
+    core.mu-set-prop-s(.h, MP-DIRECTION, s)
+}
+
+chip.justify = (s str) {
+    core.mu-set-prop-s(.h, MP-JUSTIFY, s)
+}
+
+chip.align-items = (s str) {
+    core.mu-set-prop-s(.h, MP-ALIGN-ITEMS, s)
+}
+
+chip.wrap = (s str) {
+    core.mu-set-prop-s(.h, MP-WRAP, s)
+}
+
+chip.columns = (v i64) {
+    core.mu-set-prop-i(.h, MP-COLUMNS, v)
+}
+
+chip.active-step = (v i64) {
+    core.mu-set-prop-i(.h, MP-ACTIVE-STEP, v)
+}
+
+chip.expanded = (on bool) {
+    core.mu-set-prop-b(.h, MP-EXPANDED, on)
+}
+
+chip.toggle = (on bool) {
+    core.mu-set-prop-b(.h, MP-TOGGLE, on)
+}
+
+chip.divider = (on bool) {
+    core.mu-set-prop-b(.h, MP-DIVIDER, on)
+}
+
+chip.disable-padding = (on bool) {
+    core.mu-set-prop-b(.h, MP-DISABLE-PADDING, on)
+}
+
+chip.sticky = (on bool) {
+    core.mu-set-prop-b(.h, MP-STICKY, on)
+}
+
+chip.subheader = (s str) {
+    core.mu-set-prop-s(.h, MP-SUBHEADER, s)
+}
+
+chip.head-align = (s str) {
+    core.mu-set-prop-s(.h, MP-HEAD-ALIGN, s)
+}
+
+chip.sort-direction = (s str) {
+    core.mu-set-prop-s(.h, MP-SORT-DIRECTION, s)
+}
+
+chip.is-active = (on bool) {
+    core.mu-set-prop-b(.h, MP-ACTIVE, on)
+}
+
+chip.padded = (on bool) {
+    core.mu-set-prop-b(.h, MP-PADDED, on)
+}
+
+chip.centered = (on bool) {
+    core.mu-set-prop-b(.h, MP-CENTERED, on)
+}
+
+chip.tabs-variant = (s str) {
+    core.mu-set-prop-s(.h, MP-VARIANT-TAB, s)
+}
+
+chip.indicator-color = (s str) {
+    core.mu-set-prop-s(.h, MP-INDICATOR-COLOR, s)
+}
+
+chip.transition-in = (on bool) {
+    core.mu-set-prop-b(.h, MP-IN, on)
+}
+
+chip.appear = (on bool) {
+    core.mu-set-prop-b(.h, MP-APPEAR, on)
+}
+
+chip.timeout = (v i64) {
+    core.mu-set-prop-i(.h, MP-TIMEOUT, v)
+}
+
+chip.mount-on-enter = (on bool) {
+    core.mu-set-prop-b(.h, MP-MOUNT-ON-ENTER, on)
+}
+
+chip.unmount-on-exit = (on bool) {
+    core.mu-set-prop-b(.h, MP-UNMOUNT-ON-EXIT, on)
+}
+
+chip.keep-mounted = (on bool) {
+    core.mu-set-prop-b(.h, MP-KEEP-MOUNTED, on)
+}
+
+chip.transition-duration = (v i64) {
+    core.mu-set-prop-i(.h, MP-TRANSITION-DURATION, v)
+}
+
+chip.spin = (on bool) {
+    core.mu-set-prop-b(.h, MP-SPIN, on)
+}
+
+chip.determinate = (on bool) {
+    core.mu-set-prop-b(.h, MP-DETERMINATE, on)
+}
+
+chip.thickness = (v i64) {
+    core.mu-set-prop-i(.h, MP-THICKNESS, v)
+}
+
+chip.exclusive = (on bool) {
+    core.mu-set-prop-b(.h, MP-EXCLUSIVE, on)
+}
+
+chip.row = (on bool) {
+    core.mu-set-prop-b(.h, MP-ROW, on)
+}
+
+chip.is-last = (on bool) {
+    core.mu-set-prop-b(.h, MP-LAST, on)
+}
+
+chip.value-low = (v i64) {
+    core.mu-set-prop-i(.h, MP-VALUE-LOW, v)
+}
+
+chip.value-high = (v i64) {
+    core.mu-set-prop-i(.h, MP-VALUE-HIGH, v)
+}
+
+chip.disable-shrink = (on bool) {
+    core.mu-set-prop-b(.h, MP-DISABLE-SHRINK, on)
+}
+
+chip.transition = (s str) {
+    core.mu-set-prop-s(.h, MP-TRANSITION, s)
+}
+
+chip.severity-icon = (s str) {
+    core.mu-set-prop-s(.h, MP-SEVERITY-ICON, s)
+}
+
+chip.on-click = (tag str) {
+    core.mu-on(.h, ME-CLICK, tag)
+}
+
+chip.on-double-click = (tag str) {
+    core.mu-on(.h, ME-DOUBLE-CLICK, tag)
+}
+
+chip.on-mouse-down = (tag str) {
+    core.mu-on(.h, ME-MOUSE-DOWN, tag)
+}
+
+chip.on-mouse-up = (tag str) {
+    core.mu-on(.h, ME-MOUSE-UP, tag)
+}
+
+chip.on-mouse-enter = (tag str) {
+    core.mu-on(.h, ME-MOUSE-ENTER, tag)
+}
+
+chip.on-mouse-leave = (tag str) {
+    core.mu-on(.h, ME-MOUSE-LEAVE, tag)
+}
+
+chip.on-mouse-move = (tag str) {
+    core.mu-on(.h, ME-MOUSE-MOVE, tag)
+}
+
+chip.on-mouse-over = (tag str) {
+    core.mu-on(.h, ME-MOUSE-OVER, tag)
+}
+
+chip.on-mouse-out = (tag str) {
+    core.mu-on(.h, ME-MOUSE-OUT, tag)
+}
+
+chip.on-context-menu = (tag str) {
+    core.mu-on(.h, ME-CONTEXT-MENU, tag)
+}
+
+chip.on-pointer-down = (tag str) {
+    core.mu-on(.h, ME-POINTER-DOWN, tag)
+}
+
+chip.on-pointer-up = (tag str) {
+    core.mu-on(.h, ME-POINTER-UP, tag)
+}
+
+chip.on-pointer-move = (tag str) {
+    core.mu-on(.h, ME-POINTER-MOVE, tag)
+}
+
+chip.on-pointer-enter = (tag str) {
+    core.mu-on(.h, ME-POINTER-ENTER, tag)
+}
+
+chip.on-pointer-leave = (tag str) {
+    core.mu-on(.h, ME-POINTER-LEAVE, tag)
+}
+
+chip.on-touch-start = (tag str) {
+    core.mu-on(.h, ME-TOUCH-START, tag)
+}
+
+chip.on-touch-move = (tag str) {
+    core.mu-on(.h, ME-TOUCH-MOVE, tag)
+}
+
+chip.on-touch-end = (tag str) {
+    core.mu-on(.h, ME-TOUCH-END, tag)
+}
+
+chip.on-touch-cancel = (tag str) {
+    core.mu-on(.h, ME-TOUCH-CANCEL, tag)
+}
+
+chip.on-key-down = (tag str) {
+    core.mu-on(.h, ME-KEY-DOWN, tag)
+}
+
+chip.on-key-up = (tag str) {
+    core.mu-on(.h, ME-KEY-UP, tag)
+}
+
+chip.on-key-press = (tag str) {
+    core.mu-on(.h, ME-KEY-PRESS, tag)
+}
+
+chip.on-focus = (tag str) {
+    core.mu-on(.h, ME-FOCUS, tag)
+}
+
+chip.on-blur = (tag str) {
+    core.mu-on(.h, ME-BLUR, tag)
+}
+
+chip.on-change = (tag str) {
+    core.mu-on(.h, ME-CHANGE, tag)
+}
+
+chip.on-input = (tag str) {
+    core.mu-on(.h, ME-INPUT, tag)
+}
+
+chip.on-invalid = (tag str) {
+    core.mu-on(.h, ME-INVALID, tag)
+}
+
+chip.on-submit = (tag str) {
+    core.mu-on(.h, ME-SUBMIT, tag)
+}
+
+chip.on-reset = (tag str) {
+    core.mu-on(.h, ME-RESET, tag)
+}
+
+chip.on-select = (tag str) {
+    core.mu-on(.h, ME-SELECT, tag)
+}
+
+chip.on-scroll = (tag str) {
+    core.mu-on(.h, ME-SCROLL, tag)
+}
+
+chip.on-wheel = (tag str) {
+    core.mu-on(.h, ME-WHEEL, tag)
+}
+
+chip.on-drag-start = (tag str) {
+    core.mu-on(.h, ME-DRAG-START, tag)
+}
+
+chip.on-drag-enter = (tag str) {
+    core.mu-on(.h, ME-DRAG-ENTER, tag)
+}
+
+chip.on-drag-over = (tag str) {
+    core.mu-on(.h, ME-DRAG-OVER, tag)
+}
+
+chip.on-drag-leave = (tag str) {
+    core.mu-on(.h, ME-DRAG-LEAVE, tag)
+}
+
+chip.on-drag-end = (tag str) {
+    core.mu-on(.h, ME-DRAG-END, tag)
+}
+
+chip.on-drop = (tag str) {
+    core.mu-on(.h, ME-DROP, tag)
+}
+
+chip.on-copy = (tag str) {
+    core.mu-on(.h, ME-COPY, tag)
+}
+
+chip.on-cut = (tag str) {
+    core.mu-on(.h, ME-CUT, tag)
+}
+
+chip.on-paste = (tag str) {
+    core.mu-on(.h, ME-PASTE, tag)
+}
+
+chip.on-composition-start = (tag str) {
+    core.mu-on(.h, ME-COMPOSITION-START, tag)
+}
+
+chip.on-composition-end = (tag str) {
+    core.mu-on(.h, ME-COMPOSITION-END, tag)
+}
+
+chip.on-animation-start = (tag str) {
+    core.mu-on(.h, ME-ANIMATION-START, tag)
+}
+
+chip.on-animation-end = (tag str) {
+    core.mu-on(.h, ME-ANIMATION-END, tag)
+}
+
+chip.on-transition-end = (tag str) {
+    core.mu-on(.h, ME-TRANSITION-END, tag)
+}
+
+chip.on-load = (tag str) {
+    core.mu-on(.h, ME-LOAD, tag)
+}
+
+chip.on-error = (tag str) {
+    core.mu-on(.h, ME-ERROR, tag)
+}
+
+chip.on-close = (tag str) {
+    core.mu-on(.h, ME-CLOSE, tag)
+}
+
+chip.on-open = (tag str) {
+    core.mu-on(.h, ME-OPEN, tag)
+}
+
+chip.on-toggle = (tag str) {
+    core.mu-on(.h, ME-TOGGLE, tag)
+}
+
+chip.on-expanded-change = (tag str) {
+    core.mu-on(.h, ME-EXPANDED-CHANGE, tag)
+}
+
+chip.on-toggle-index-change = (tag str) {
+    core.mu-on(.h, ME-TOGGLE-INDEX-CHANGE, tag)
+}
+
+chip.on-active-step-change = (tag str) {
+    core.mu-on(.h, ME-ACTIVE-STEP-CHANGE, tag)
+}
+
+chip.on-page-change = (tag str) {
+    core.mu-on(.h, ME-PAGE-CHANGE, tag)
+}
+
+chip.on-rows-per-page-change = (tag str) {
+    core.mu-on(.h, ME-ROWS-PER-PAGE-CHANGE, tag)
+}
+
+chip.on-selection-change = (tag str) {
+    core.mu-on(.h, ME-SELECTION-CHANGE, tag)
+}
+
+chip.on-sort-change = (tag str) {
+    core.mu-on(.h, ME-SORT-CHANGE, tag)
+}
+
+chip.on-tab-change = (tag str) {
+    core.mu-on(.h, ME-TAB-CHANGE, tag)
+}
+
+chip.on-index-change = (tag str) {
+    core.mu-on(.h, ME-INDEX-CHANGE, tag)
+}
+
+chip.on-value-change = (tag str) {
+    core.mu-on(.h, ME-VALUE-CHANGE, tag)
+}
+
+chip.on-rating-change = (tag str) {
+    core.mu-on(.h, ME-RATING-CHANGE, tag)
+}
+
+chip.on-input-change = (tag str) {
+    core.mu-on(.h, ME-INPUT-CHANGE, tag)
+}
+
+chip.on-highlight-change = (tag str) {
+    core.mu-on(.h, ME-HIGHLIGHT-CHANGE, tag)
+}
+
+chip.on-autocomplete-change = (tag str) {
+    core.mu-on(.h, ME-AUTOCOMPLETE-CHANGE, tag)
+}
+
+chip.on-date-change = (tag str) {
+    core.mu-on(.h, ME-DATE-CHANGE, tag)
+}
+
+chip.on-accept = (tag str) {
+    core.mu-on(.h, ME-ACCEPT, tag)
+}
+
+chip.on-dismiss = (tag str) {
+    core.mu-on(.h, ME-DISMISS, tag)
+}
+
+chip.on-row-click = (tag str) {
+    core.mu-on(.h, ME-ROW-CLICK, tag)
+}
+
+chip.on-cell-click = (tag str) {
+    core.mu-on(.h, ME-CELL-CLICK, tag)
+}
+
+chip.on-mouse-capture = (tag str) {
+    core.mu-on(.h, ME-MOUSE-CAPTURE, tag)
+}
+
+chip.on-got-focus = (tag str) {
+    core.mu-on(.h, ME-GOT-FOCUS, tag)
+}
+
+chip.on-lost-focus = (tag str) {
+    core.mu-on(.h, ME-LOST-FOCUS, tag)
+}
+
+; ---------- 命令方法 / ref methods（生成）----------
+; 所有方法委托 core.mu-call* / core.mu-get-*；调用后真实改变渲染槽位。
+
+chip.invoke = (name str) {
+    core.mu-call(.h, name)
+}
+
+chip.invoke-i = (name str, v i64) {
+    core.mu-call-i(.h, name, v)
+}
+
+chip.invoke-s = (name str, s str) {
+    core.mu-call-s(.h, name, s)
+}
+
+chip.invoke-b = (name str, on bool) {
+    core.mu-call-b(.h, name, on)
+}
+
+chip.do-show = () {
+    core.mu-call(.h, MN-SHOW)
+}
+
+chip.do-hide = () {
+    core.mu-call(.h, MN-HIDE)
+}
+
+chip.do-toggle-visible = () {
+    core.mu-call(.h, MN-TOGGLE-VISIBLE)
+}
+
+chip.do-enable = () {
+    core.mu-call(.h, MN-ENABLE)
+}
+
+chip.do-disable = () {
+    core.mu-call(.h, MN-DISABLE)
+}
+
+chip.do-reset = () {
+    core.mu-call(.h, MN-RESET)
+}
+
+chip.do-press = () {
+    core.mu-call(.h, MN-PRESS)
+}
+
+chip.do-release = () {
+    core.mu-call(.h, MN-RELEASE)
+}
+
+chip.do-click = () {
+    core.mu-call(.h, MN-CLICK)
+}
+
+chip.do-focus = () {
+    core.mu-call(.h, MN-FOCUS)
+}
+
+chip.do-blur = () {
+    core.mu-call(.h, MN-BLUR)
+}
+
+chip.do-select = () {
+    core.mu-call(.h, MN-SELECT)
+}
+
+chip.do-unselect = () {
+    core.mu-call(.h, MN-UNSELECT)
+}
+
+chip.do-select-all = () {
+    core.mu-call(.h, MN-SELECT-ALL)
+}
+
+chip.do-check = () {
+    core.mu-call(.h, MN-CHECK)
+}
+
+chip.do-uncheck = () {
+    core.mu-call(.h, MN-UNCHECK)
+}
+
+chip.do-toggle-check = () {
+    core.mu-call(.h, MN-TOGGLE-CHECK)
+}
+
+chip.do-open = () {
+    core.mu-call(.h, MN-OPEN)
+}
+
+chip.do-close = () {
+    core.mu-call(.h, MN-CLOSE)
+}
+
+chip.do-toggle-open = () {
+    core.mu-call(.h, MN-TOGGLE-OPEN)
+}
+
+chip.do-expand = () {
+    core.mu-call(.h, MN-EXPAND)
+}
+
+chip.do-collapse = () {
+    core.mu-call(.h, MN-COLLAPSE)
+}
+
+chip.do-next = () {
+    core.mu-call(.h, MN-NEXT)
+}
+
+chip.do-previous = () {
+    core.mu-call(.h, MN-PREVIOUS)
+}
+
+chip.do-go-to = (v i64) {
+    core.mu-call-i(.h, MN-GO-TO, v)
+}
+
+chip.do-set-value = (v i64) {
+    core.mu-call-i(.h, MN-SET-VALUE, v)
+}
+
+chip.do-increase = () {
+    core.mu-call(.h, MN-INCREASE)
+}
+
+chip.do-decrease = () {
+    core.mu-call(.h, MN-DECREASE)
+}
+
+chip.do-set-text = (s str) {
+    core.mu-call-s(.h, MN-SET-TEXT, s)
+}
+
+chip.do-clear = () {
+    core.mu-call(.h, MN-CLEAR)
+}
+
+chip.do-scroll-to = (v i64) {
+    core.mu-call-i(.h, MN-SCROLL-TO, v)
+}
+
+chip.do-sort-by = (v i64) {
+    core.mu-call-i(.h, MN-SORT-BY, v)
+}
+
+chip.do-submit = () {
+    core.mu-call(.h, MN-SUBMIT)
+}
+
+chip.do-validate = () {
+    core.mu-call(.h, MN-VALIDATE)
+}
+
+chip.do-enter = () {
+    core.mu-call(.h, MN-ENTER)
+}
+
+chip.do-exit = () {
+    core.mu-call(.h, MN-EXIT)
+}
+
+chip.do-start = () {
+    core.mu-call(.h, MN-START)
+}
+
+chip.do-stop = () {
+    core.mu-call(.h, MN-STOP)
+}
+
+chip.do-pause = () {
+    core.mu-call(.h, MN-PAUSE)
+}
+
+chip.do-resume = () {
+    core.mu-call(.h, MN-RESUME)
+}
+
+chip.method-count = () (n i64) {
+    n = core.mu-method-count-h(.h)
+}
+
+chip.get-value = () (v i64) {
+    v = core.mu-get-i(.h, 'value')
+}
+
+chip.get-phase = () (v i64) {
+    v = core.mu-get-i(.h, 'phase')
+}
+
+chip.get-variant = () (v i64) {
+    v = core.mu-get-i(.h, 'variant')
+}
+
+chip.get-color = () (v i64) {
+    v = core.mu-get-i(.h, 'color')
+}
+
+chip.get-size = () (v i64) {
+    v = core.mu-get-i(.h, 'size')
+}
+
+chip.get-elevation = () (v i64) {
+    v = core.mu-get-i(.h, 'elevation')
+}
+
+chip.get-kind = () (v i64) {
+    v = core.mu-get-i(.h, 'kind')
+}
+
+chip.get-x = () (v i64) {
+    v = core.mu-get-i(.h, 'x')
+}
+
+chip.get-y = () (v i64) {
+    v = core.mu-get-i(.h, 'y')
+}
+
+chip.get-width = () (v i64) {
+    v = core.mu-get-i(.h, 'width')
+}
+
+chip.get-height = () (v i64) {
+    v = core.mu-get-i(.h, 'height')
+}
+
+chip.get-text = () (s str) {
+    s = core.mu-get-s(.h, 'text')
+}
+
+chip.get-text2 = () (s str) {
+    s = core.mu-get-s(.h, 'text2')
+}
+
+chip.is-disabled = () (on bool) {
+    on = core.mu-get-b(.h, 'disabled')
+}
+
+chip.is-hovered = () (on bool) {
+    on = core.mu-get-b(.h, 'hovered')
+}
+
+chip.is-focused = () (on bool) {
+    on = core.mu-get-b(.h, 'focused')
+}
+
+chip.is-active = () (on bool) {
+    on = core.mu-get-b(.h, 'active')
+}
+
+chip.is-selected = () (on bool) {
+    on = core.mu-get-b(.h, 'selected')
+}
+
+chip.is-checked = () (on bool) {
+    on = core.mu-get-b(.h, 'checked')
+}
+
+chip.is-open = () (on bool) {
+    on = core.mu-get-b(.h, 'open')
+}
+
+chip.is-error = () (on bool) {
+    on = core.mu-get-b(.h, 'error')
+}
+
+chip.is-visible = () (on bool) {
+    on = core.mu-get-b(.h, 'visible')
+}
+
+chip.is-hidden = () (on bool) {
+    on = core.mu-get-b(.h, 'hidden')
+}
+
+chip.is-loading = () (on bool) {
+    on = core.mu-get-b(.h, 'loading')
+}
+
+chip.is-started = () (on bool) {
+    on = core.mu-get-b(.h, 'started')
+}
+
+chip.is-paused = () (on bool) {
+    on = core.mu-get-b(.h, 'paused')
+}
+
+chip.is-full-width = () (on bool) {
+    on = core.mu-get-b(.h, 'fullWidth')
+}
+
+chip.get-prop-s = (key str) (s str) {
+    s = core.mu-prop-s(.h, key, '')
+}
+
+chip.get-prop-i = (key str) (v i64) {
+    v = core.mu-prop-i(.h, key, 0)
+}
+
+chip.get-prop-b = (key str) (on bool) {
+    on = core.mu-prop-b(.h, key, false)
+}

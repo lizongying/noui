@@ -1,0 +1,837 @@
+; ============================================================================
+; gen-ui.no —— 用 Nolang 把 ui.noml 编译成声明式视图代码（src/ui-gen.no）
+;
+; 输入方言 = 项目 .noml 方言：{} [] '单引号字符串' 裸词/整数 ';' 行注释。
+; token 流用 []str 栈 + pop() 驱动：pop 返回裸 str，避免 ?str 负载在嵌套
+; 循环里被反复析构（当前编译器下会触发 double free）。
+; 符号常量全部来自 dv.no / components/core.no，不臆造 API。
+;
+; 用法（在 noui/ 目录）：
+;   no run scripts/gen-ui.no                       ; ui.noml -> src/ui-gen.no
+;   no run scripts/gen-ui.no in.noml out.no        ; 显式路径
+; ============================================================================
+
+; ---------- 全局状态 ----------
+TOK []str = with-len(0)
+TK []str = with-len(0)
+OUT []str = with-len(0)
+OK []str = with-len(0)
+OV []str = with-len(0)
+CUR = ''
+NC = 0
+HAS-ERR = false
+
+; 当前节点字段（扁平全局）
+NK = ''
+NKY = ''
+NTX = ''
+NT2 = ''
+NCO = ''
+NV1 = ''
+NV2 = ''
+NFL = ''
+NLB = ''
+NLG = ''
+NLP = ''
+NSW = ''
+NSH = ''
+NAL = ''
+NVA = ''
+NAC = ''
+NAP = ''
+NBS = ''
+NBM = ''
+NHS = ''
+
+bump = (a i64) (r i64) {
+    x = a + 1: {
+        ok -> it
+
+        -> a
+    }
+    r = x
+}
+
+slen = (s str) (n i64) {
+    n = s.len()
+}
+
+vlen = (v []str) (n i64) {
+    n = v.len()
+}
+
+num = (v i64) (s str) {
+    s = v.to-str()
+}
+
+char-at = (s str, i i64) (c str) {
+    c = s.slice(i, i + 1)
+}
+
+quote = (s str) (q str) {
+    q = '\'' - s - '\''
+}
+
+fail = (msg str) {
+    HAS-ERR = true
+    eprint('gen-ui: ' - msg)
+}
+
+; ---------- 分词 ----------
+tokenize = (src str) {
+    TOK.clear()
+    cur = ''
+    i = 0
+    n = slen(src)
+    !! {
+        (i >= n) -> {
+            break
+        }
+        c = char-at(src, i)
+        (c == ' ' || c == '\n' || c == '\r' || c == '\t' || c == ',') -> {
+            (cur != '') -> {
+                TOK.push(cur)
+                cur = ''
+            }
+            i = bump(i)
+        }
+        (c == ';') -> {
+            (cur != '') -> {
+                TOK.push(cur)
+                cur = ''
+            }
+            !! {
+                (i >= n) -> {
+                    break
+                }
+                cc = char-at(src, i)
+                (cc == '\n') -> {
+                    i = bump(i)
+                    break
+                }
+                i = bump(i)
+            }
+        }
+        (c == '\'') -> {
+            (cur != '') -> {
+                TOK.push(cur)
+                cur = ''
+            }
+            i = bump(i)
+            sv str = ''
+            !! {
+                (i >= n) -> {
+                    break
+                }
+                sc = char-at(src, i)
+                (sc == '\'') -> {
+                    i = bump(i)
+                    break
+                }
+                (sc == '\\') -> {
+                    i = bump(i)
+                    (i < n) -> {
+                        sv.push-str(char-at(src, i))
+                        i = bump(i)
+                    }
+                }
+                (sc != '\'' && sc != '\\') -> {
+                    sv.push-str(sc)
+                    i = bump(i)
+                }
+            }
+            TOK.push('~' - sv)
+        }
+        (c == '{' || c == '}' || c == '[' || c == ']' || c == ':') -> {
+            (cur != '') -> {
+                TOK.push(cur)
+                cur = ''
+            }
+            TOK.push(c)
+            i = bump(i)
+        }
+        (c != ' ' && c != '\n' && c != '\r' && c != '\t' && c != ',' && c != ';' && c != '\'' && c != '{' && c != '}' && c != '[' &&
+c != ']' && c != ':') -> {
+            cur.push-str(c)
+            i = bump(i)
+        }
+    }
+    (cur != '') -> {
+        TOK.push(cur)
+    }
+}
+
+advance = () {
+    (vlen(TK) > 0) -> {
+        e = TK.pop(): {
+            ok -> it
+
+            -> ''
+        }
+        CUR = e
+    }
+    (vlen(TK) == 0) -> {
+        CUR = ''
+    }
+}
+
+pop-str = (v []str) (s str) {
+    s = v.pop(): {
+        ok -> it
+
+        -> ''
+    }
+}
+
+is-str-tok = (t str) (y bool) {
+    y = false
+    (t.starts-with('~')) -> {
+        y = true
+    }
+}
+
+str-val = (t str) (s str) {
+    s = t.slice(1, slen(t))
+}
+
+; ---------- 符号表 ----------
+kind-const = (k str) (c str) {
+    c = ''
+    (k == 'label') -> {
+        c = 'C-LABEL'
+    }
+    (k == 'button') -> {
+        c = 'C-BUTTON'
+    }
+    (k == 'badge') -> {
+        c = 'C-BADGE'
+    }
+    (k == 'tag') -> {
+        c = 'C-TAG'
+    }
+    (k == 'link') -> {
+        c = 'C-LINK'
+    }
+    (k == 'separator') -> {
+        c = 'C-SEPARATOR'
+    }
+    (k == 'empty') -> {
+        c = 'C-EMPTY'
+    }
+    (k == 'spinner') -> {
+        c = 'C-SPINNER'
+    }
+    (k == 'marker') -> {
+        c = 'C-MARKER'
+    }
+    (k == 'icon') -> {
+        c = 'C-ICON'
+    }
+    (k == 'kbd') -> {
+        c = 'C-KBD'
+    }
+    (k == 'avatar') -> {
+        c = 'C-AVATAR'
+    }
+    (k == 'checkbox') -> {
+        c = 'C-CHECKBOX'
+    }
+    (k == 'radio') -> {
+        c = 'C-RADIO'
+    }
+    (k == 'switch') -> {
+        c = 'C-SWITCH'
+    }
+    (k == 'input') -> {
+        c = 'C-INPUT'
+    }
+    (k == 'textarea') -> {
+        c = 'C-TEXTAREA'
+    }
+    (k == 'select') -> {
+        c = 'C-SELECT'
+    }
+    (k == 'slider') -> {
+        c = 'C-SLIDER'
+    }
+    (k == 'progress') -> {
+        c = 'C-PROGRESS'
+    }
+    (k == 'number-input') -> {
+        c = 'C-NUMBER-INPUT'
+    }
+    (k == 'otp-input') -> {
+        c = 'C-OTP-INPUT'
+    }
+    (k == 'search') -> {
+        c = 'C-SEARCH'
+    }
+    (k == 'combobox') -> {
+        c = 'C-COMBOBOX'
+    }
+    (k == 'stepper') -> {
+        c = 'C-STEPPER'
+    }
+    (k == 'color-picker') -> {
+        c = 'C-COLOR-PICKER'
+    }
+    (k == 'date-picker') -> {
+        c = 'C-DATE-PICKER'
+    }
+    (k == 'questionnaire') -> {
+        c = 'C-QUESTIONNAIRE'
+    }
+    (k == 'root') -> {
+        c = 'C-ROOT'
+    }
+    (k == 'form') -> {
+        c = 'C-FORM'
+    }
+    (k == 'row') -> {
+        c = 'C-GRID'
+    }
+    (k == 'list') -> {
+        c = 'C-LIST'
+    }
+    (k == 'grid') -> {
+        c = 'C-GRID'
+    }
+    (k == 'group-box') -> {
+        c = 'C-GROUP-BOX'
+    }
+    (k == 'toolbar') -> {
+        c = 'C-TOOLBAR'
+    }
+    (k == 'status-bar') -> {
+        c = 'C-STATUS-BAR'
+    }
+    (k == 'title-bar') -> {
+        c = 'C-TITLE-BAR'
+    }
+    (k == 'dialog') -> {
+        c = 'C-DIALOG'
+    }
+    (k == 'tab') -> {
+        c = 'C-TAB'
+    }
+    (k == 'index-path') -> {
+        c = 'C-INDEX-PATH'
+    }
+    (k == 'scroll') -> {
+        c = 'C-SCROLL'
+    }
+    (c == '') -> {
+        fail('unknown kind: ' - k)
+        c = 'C-FORM'
+    }
+}
+
+flag-expr = (f str) (v str) {
+    v = 'dv.dv-on()'
+    (f == 'sel') -> {
+        v = 'dv.dv-on-sel()'
+    }
+    (f == 'act') -> {
+        v = 'dv.dv-on-act()'
+    }
+    (f == 'open') -> {
+        v = 'dv.dv-on-open()'
+    }
+    (f == 'chk') -> {
+        v = 'dv.dv-on-chk()'
+    }
+    (f == 'disabled') -> {
+        v = 'dv.dv-disabled()'
+    }
+    (f == 'off') -> {
+        v = '0'
+    }
+    (f == 'overlay') -> {
+        v = 'dv.dv-on-overlay()'
+    }
+    (f == 'tip') -> {
+        v = 'dv.dv-on-tip()'
+    }
+}
+
+lay-bits-expr = (b str) (v str) {
+    v = b
+    (b == '') -> {
+        v = '0'
+    }
+    (b == 'h') -> {
+        v = 'dv.dv-lay-h()'
+    }
+    (b == 'grow') -> {
+        v = 'dv.dv-lay-grow()'
+    }
+    (b == 'end') -> {
+        v = 'dv.dv-lay-end()'
+    }
+    (b == 'center') -> {
+        v = 'dv.dv-lay-center()'
+    }
+    (b == 'h-grow') -> {
+        v = 'dv.dv-lay-h-grow()'
+    }
+    (b == 'h-end') -> {
+        v = 'dv.dv-lay-h-end()'
+    }
+    (b == 'grow-end') -> {
+        v = 'dv.dv-lay-grow-end()'
+    }
+}
+
+align-expr = (a str) (v str) {
+    v = ''
+    (a == 'left') -> {
+        v = 'dv.dv-align-left()'
+    }
+    (a == 'center') -> {
+        v = 'dv.dv-align-center()'
+    }
+    (a == 'right') -> {
+        v = 'dv.dv-align-right()'
+    }
+}
+
+variant-expr = (a str) (v str) {
+    v = ''
+    (a == 'primary') -> {
+        v = 'dv.dv-var-primary()'
+    }
+    (a == 'secondary') -> {
+        v = 'dv.dv-var-secondary()'
+    }
+    (a == 'ghost') -> {
+        v = 'dv.dv-var-ghost()'
+    }
+    (a == 'danger') -> {
+        v = 'dv.dv-var-danger()'
+    }
+}
+
+act-expr = (a str) (v str) {
+    v = a
+    (a == 'click') -> {
+        v = 'DV-A-CLICK'
+    }
+    (a == 'change') -> {
+        v = 'DV-A-CHANGE'
+    }
+    (a == 'submit') -> {
+        v = 'DV-A-SUBMIT'
+    }
+    (a == 'open') -> {
+        v = 'DV-A-OPEN'
+    }
+    (a == 'close') -> {
+        v = 'DV-A-CLOSE'
+    }
+    (a == 'set') -> {
+        v = 'DV-A-SET'
+    }
+    (a == 'toggle') -> {
+        v = 'DV-A-TOGGLE'
+    }
+    (a == 'delta') -> {
+        v = 'DV-A-DELTA'
+    }
+    (a == 'item') -> {
+        v = 'DV-A-ITEM'
+    }
+    (a == 'choose') -> {
+        v = 'DV-A-CHOOSE'
+    }
+    (a == 'fill') -> {
+        v = 'DV-A-FILL'
+    }
+    (a == 'run') -> {
+        v = 'DV-A-RUN'
+    }
+    (a == 'drop') -> {
+        v = 'DV-A-DROP'
+    }
+}
+
+zero = (s str) (v str) {
+    v = s
+    (s == '') -> {
+        v = '0'
+    }
+}
+
+; 读复合对象 { k: v ... }：填全局 OK / OV
+read-obj = () {
+    OK.clear()
+    OV.clear()
+    (CUR == '{') -> {
+        advance()
+    }
+    !! {
+        (CUR == '') -> {
+            break
+        }
+        (CUR == '}') -> {
+            advance()
+            break
+        }
+        (CUR == ',' || CUR == ':') -> {
+            advance()
+        }
+        (CUR != '}' && CUR != ',' && CUR != ':') -> {
+            rk = CUR
+            advance()
+            (CUR == ':') -> {
+                advance()
+            }
+            rv = CUR
+            advance()
+            OK.push(rk)
+            OV.push(rv)
+        }
+    }
+}
+
+emit-node = (parent str, myvar str) {
+    kc = kind-const(NK)
+    fe = flag-expr(NFL)
+    t1 = quote(NTX)
+    t2 = quote(NT2)
+    OUT.push('    ' - myvar - ' = dv.dv-node(' - kc - ', ' - NKY - ', ' - t1 - ', ' - t2 - ', ' - zero(NCO) - ', ' -
+zero(NV1) - ', ' - zero(NV2) - ', ' - fe - ', ' -
+parent - ')')
+
+    (NLB != '' || NLG != '' || NLP != '') -> {
+        lb = lay-bits-expr(NLB)
+        OUT.push('    dv.dv-lay(' - myvar - ', ' - lb - ', ' - zero(NLG) - ', ' - zero(NLP) - ')')
+    }
+    (NSW != '' || NSH != '') -> {
+        OUT.push('    dv.dv-size(' - myvar - ', ' - zero(NSW) - ', ' - zero(NSH) - ')')
+    }
+    (NAL != '') -> {
+        ae = align-expr(NAL)
+        (ae != '') -> {
+            OUT.push('    dv.dv-align(' - myvar - ', ' - ae - ')')
+        }
+    }
+    (NVA != '') -> {
+        ve = variant-expr(NVA)
+        (ve != '') -> {
+            OUT.push('    dv.dv-variant(' - myvar - ', ' - ve - ')')
+        }
+    }
+    (NAC != '') -> {
+        aa = act-expr(NAC)
+        OUT.push('    dv.dv-act(' - myvar - ', ' - aa - ', ' - zero(NAP) - ')')
+    }
+    (NBS != '') -> {
+        OUT.push('    dv.dv-bind(' - myvar - ', ' - NBS - ', ' - zero(NBM) - ')')
+    }
+    (NHS != '') -> {
+        OUT.push('    dv.dv-hover(' - myvar - ', ' - NHS - ')')
+    }
+}
+
+; 解析一个节点；parent 是父节点的 Nolang 变量名（根为 '-1'）
+parse-node = (parent str) {
+    emitted = false
+    NK = ''
+    NKY = ''
+    NTX = ''
+    NT2 = ''
+    NCO = ''
+    NV1 = ''
+    NV2 = ''
+    NFL = ''
+    NLB = ''
+    NLG = ''
+    NLP = ''
+    NSW = ''
+    NSH = ''
+    NAL = ''
+    NVA = ''
+    NAC = ''
+    NAP = ''
+    NBS = ''
+    NBM = ''
+    NHS = ''
+
+    (CUR == '{') -> {
+        advance()
+    }
+    NC = bump(NC)
+    myvar = 'n' - num(NC)
+
+    !! {
+        ft = CUR
+        (ft == '' || ft == '}') -> {
+            (ft == '}') -> {
+                advance()
+            }
+            break
+        }
+        (ft == ',' || ft == ':') -> {
+            advance()
+        }
+        (ft != '' && ft != '}' && ft != ',' && ft != ':') -> {
+            fk = ft
+            advance()
+            (CUR == ':') -> {
+                advance()
+            }
+            fvt = CUR
+            fv str = ''
+            fs = is-str-tok(fvt)
+            (fs) -> {
+                fv = str-val(fvt)
+                advance()
+            }
+            (! fs && fvt != '{' && fvt != '[') -> {
+                fv = fvt
+                advance()
+            }
+
+            (fk == 'kind') -> {
+                NK = fv
+            }
+            (fk == 'key') -> {
+                NKY = fv
+            }
+            (fk == 'text') -> {
+                NTX = fv
+            }
+            (fk == 'text2') -> {
+                NT2 = fv
+            }
+            (fk == 'color') -> {
+                NCO = fv
+            }
+            (fk == 'value') -> {
+                NV1 = fv
+            }
+            (fk == 'value2') -> {
+                NV2 = fv
+            }
+            (fk == 'flags') -> {
+                NFL = fv
+            }
+            (fk == 'align') -> {
+                NAL = fv
+            }
+            (fk == 'variant') -> {
+                NVA = fv
+            }
+
+            (fk == 'lay') -> {
+                read-obj()
+                li i64 = 0
+                lc = vlen(OK)
+                !! {
+                    (li >= lc) -> {
+                        break
+                    }
+                    lk = pop-str(OK)
+                    lv = pop-str(OV)
+                    (lk == 'bits') -> {
+                        NLB = lv
+                    }
+                    (lk == 'gap') -> {
+                        NLG = lv
+                    }
+                    (lk == 'pad') -> {
+                        NLP = lv
+                    }
+                    li = bump(li)
+                }
+            }
+            (fk == 'size') -> {
+                read-obj()
+                zi i64 = 0
+                zc = vlen(OK)
+                !! {
+                    (zi >= zc) -> {
+                        break
+                    }
+                    zk = pop-str(OK)
+                    zv = pop-str(OV)
+                    (zk == 'w') -> {
+                        NSW = zv
+                    }
+                    (zk == 'h') -> {
+                        NSH = zv
+                    }
+                    zi = bump(zi)
+                }
+            }
+            (fk == 'act') -> {
+                read-obj()
+                ai i64 = 0
+                ac = vlen(OK)
+                !! {
+                    (ai >= ac) -> {
+                        break
+                    }
+                    ak = pop-str(OK)
+                    av = pop-str(OV)
+                    avs = is-str-tok(av)
+                    (avs) -> {
+                        av = str-val(av)
+                    }
+                    (ak == 'id') -> {
+                        NAC = av
+                    }
+                    (ak == 'payload') -> {
+                        NAP = av
+                    }
+                    ai = bump(ai)
+                }
+            }
+            (fk == 'bind') -> {
+                read-obj()
+                bi i64 = 0
+                bc = vlen(OK)
+                !! {
+                    (bi >= bc) -> {
+                        break
+                    }
+                    bk = pop-str(OK)
+                    bv = pop-str(OV)
+                    (bk == 'slot') -> {
+                        NBS = bv
+                    }
+                    (bk == 'max') -> {
+                        NBM = bv
+                    }
+                    bi = bump(bi)
+                }
+            }
+            (fk == 'hover') -> {
+                (fvt == '{') -> {
+                    read-obj()
+                    hi i64 = 0
+                    hc = vlen(OK)
+                    !! {
+                        (hi >= hc) -> {
+                            break
+                        }
+                        hk = pop-str(OK)
+                        hv = pop-str(OV)
+                        (hk == 'slot') -> {
+                            NHS = hv
+                        }
+                        hi = bump(hi)
+                    }
+                }
+                (fvt != '{') -> {
+                    NHS = fv
+                }
+            }
+            (fk == 'children') -> {
+                emit-node(parent, myvar)
+                emitted = true
+                (CUR == '[') -> {
+                    advance()
+                }
+                !! {
+                    ct = CUR
+                    (ct == '') -> {
+                        break
+                    }
+                    (ct == ']') -> {
+                        advance()
+                        break
+                    }
+                    (ct == ',') -> {
+                        advance()
+                    }
+                    (ct != '' && ct != ']' && ct != ',') -> {
+                        parse-node(myvar)
+                    }
+                }
+            }
+        }
+    }
+
+    (! emitted) -> {
+        emit-node(parent, myvar)
+    }
+}
+
+; ---------- 主流程 ----------
+gen-main = () {
+    in-path = 'ui.noml'
+    out-path = 'src/ui-gen.no'
+    p1 = os.arg(1): {
+        ok -> it
+
+        -> ''
+    }
+    (p1 != '') -> {
+        in-path = p1
+    }
+    p2 = os.arg(2): {
+        ok -> it
+
+        -> ''
+    }
+    (p2 != '') -> {
+        out-path = p2
+    }
+
+    content = fs.read-str(in-path): {
+        ok -> it
+
+        -> ''
+    }
+    (content.empty()) -> {
+        fail('cannot read ' - in-path)
+    }
+    (! HAS-ERR) -> {
+        tokenize(content)
+        TK.clear()
+        ti i64 = 0
+        tc = vlen(TOK)
+        !! {
+            (ti >= tc) -> {
+                break
+            }
+            TK.push(pop-str(TOK))
+            ti = bump(ti)
+        }
+        advance()
+
+        ; 跳过顶层包裹 { root: <node> }
+        (CUR == '{') -> {
+            advance()
+        }
+        (CUR == 'root') -> {
+            advance()
+        }
+        (CUR == ':') -> {
+            advance()
+        }
+        OUT.push('; 自动生成，勿手改 —— 源：ui.noml ; 生成器：scripts/gen-ui.no')
+        OUT.push('; 每帧调用 ui-build()（内部 dv-clear），再把返回值交给 dv-render。')
+        OUT.push('# noui/src/dv')
+        OUT.push('# noui/src/components/core')
+        OUT.push('# noui/src/no-scene')
+        OUT.push('')
+        OUT.push('ui-build = () (view_root i64) {')
+        OUT.push('    dv.dv-clear()')
+        OUT.push('    no-scene.cs-set-radius(600)   ; 6px，对应 HTML border-radius:6px')
+        parse-node('-1')
+        OUT.push('    view_root = n1')
+        OUT.push('}')
+        fs.write-str(out-path, OUT.join('\n') - '\n')
+        yes = fs.exists(out-path)
+        (yes) -> {
+            print('gen-ui: ' - in-path - ' -> ' - out-path - ' (' - vlen(OUT).to-str() - ' lines)')
+        }
+        (! yes) -> {
+            fail('write failed: ' - out-path)
+        }
+    }
+}
+
+gen-main()

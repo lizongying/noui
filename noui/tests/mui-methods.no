@@ -1,0 +1,187 @@
+; ============================================================================
+; mui-methods.no —— 命令方法 / ref methods 验证
+;   1) 方法日志与 drain
+;   2) do-* 命令 -> native 状态 -> scene 联动
+;   3) get-*/is-* 状态读取与通用属性读取
+;   4) invoke* 通用调用与事件投递
+; ============================================================================
+
+# noui/src/mui/core
+# noui/src/mui/widgets
+# noui/src/mui/button
+# noui/src/mui/checkbox
+# noui/src/mui/menu
+# noui/src/mui/slider
+# noui/src/no-scene
+
+FAILS = 0
+
+check = (ok bool, msg str) {
+    (ok) -> {
+        print('PASS ' - msg)
+    }
+    (! ok) -> {
+        print('FAIL ' - msg)
+        FAILS = FAILS + 1: {
+            ok -> it
+
+            -> FAILS
+        }
+    }
+}
+
+; ---------- 1. 方法日志 / drain ----------
+core.mu-clear()
+b = button.new-button('Methods')
+b.bounds(1000, 1000, 2000, 600)
+check(core.mu-method-count() == 0, 'method log initially empty')
+b.do-focus()
+check(core.mu-method-count() == 1, 'do-focus appends one method call')
+check(core.mu-method-h(0) == b.h, 'method log stores handle')
+check(core.mu-method-name(0) == 'focus', 'method log stores name')
+check(b.method-count() == 1, 'per-handle method count')
+d0 = core.mu-method-drain()
+check(d0 == 0, 'drain returns current index')
+d1 = core.mu-method-drain()
+check(d1 == -1, 'drain exhausted returns -1')
+
+b.do-set-value(7)
+check(core.mu-method-name(1) == 'setValue', 'second call name correct')
+check(core.mu-method-i(1) == 7, 'integer payload recorded')
+b.do-set-text('abc')
+check(core.mu-method-s(2) == 'abc', 'string payload recorded')
+b.invoke-b('selectAll', true)
+check(core.mu-method-b(3), 'bool payload recorded')
+
+core.mu-method-clear()
+check(core.mu-method-count() == 0, 'method log clear')
+
+; ---------- 2. 命令 -> 状态 -> 渲染 ----------
+core.mu-clear()
+v = button.new-button('Visual')
+v.bounds(1000, 1000, 2000, 600)
+core.mu-render()
+base = no-scene.cs-scene-count()
+
+v.do-focus()
+core.mu-render()
+focused = no-scene.cs-scene-count()
+check(v.is-focused(), 'do-focus sets focused state')
+check(focused > base, 'focus ring adds scene ops')
+v.do-blur()
+check(! v.is-focused(), 'do-blur clears focused state')
+
+v.do-press()
+core.mu-render()
+pressed = no-scene.cs-scene-count()
+check(pressed > base, 'do-press adds active overlay')
+v.do-release()
+core.mu-render()
+released = no-scene.cs-scene-count()
+check(released == base, 'do-release removes active overlay')
+
+v.do-hide()
+check(v.is-hidden(), 'do-hide sets hidden')
+check(! v.is-visible(), 'is-visible mirrors hidden')
+core.mu-render()
+hidden = no-scene.cs-scene-count()
+check(hidden < base, 'hidden component skipped on render')
+check(core.mu-hit(1500, 1200) != v.h, 'hidden component skipped on hit test')
+v.do-show()
+core.mu-render()
+shown = no-scene.cs-scene-count()
+check(shown == base, 'do-show restores rendering')
+
+v.do-disable()
+check(v.is-disabled(), 'do-disable sets disabled')
+v.do-enable()
+check(! v.is-disabled(), 'do-enable clears disabled')
+
+; ---------- 3. 状态读取 ----------
+core.mu-clear()
+cb = checkbox.new-checkbox('Agree')
+cb.bounds(1000, 1000, 3000, 600)
+check(! cb.is-checked(), 'checkbox initially unchecked')
+cb.do-check()
+check(cb.is-checked(), 'do-check checks checkbox')
+cb.do-toggle-check()
+check(! cb.is-checked(), 'do-toggle-check flips checked')
+cb.do-select-all()
+check(cb.is-selected(), 'do-select-all sets selected')
+check(cb.get-prop-b('selectAll'), 'selectAll prop readable')
+cb.prop-s('data-x', 'yes')
+check(cb.get-prop-s('data-x') == 'yes', 'get-prop-s reads generic prop')
+cb.prop-i('data-n', 9)
+check(cb.get-prop-i('data-n') == 9, 'get-prop-i reads generic prop')
+check(cb.get-kind() == MK-CHECKBOX, 'get-kind returns component kind')
+check(cb.get-text() == 'Agree', 'get-text returns main text')
+
+mn = menu.new-menu('Open')
+mn.do-open()
+check(mn.is-open(), 'do-open sets open')
+mn.do-close()
+check(! mn.is-open(), 'do-close clears open')
+
+sl = slider.new-slider('S')
+sl.do-set-value(4)
+check(sl.get-value() == 4, 'get-value reads value slot')
+sl.do-next()
+check(sl.get-value() == 5, 'do-next increments value')
+sl.do-previous()
+check(sl.get-value() == 4, 'do-previous decrements value')
+sl.do-go-to(2)
+check(sl.get-value() == 2, 'do-go-to sets value')
+sl.invoke-i('setValue', 11)
+check(sl.get-value() == 11, 'invoke-i dispatches by name')
+sl.do-set-text('label')
+check(sl.get-text() == 'label', 'do-set-text writes text')
+sl.do-clear()
+check(sl.get-text().len() == 0, 'do-clear clears text')
+check(sl.get-value() == 0, 'do-clear resets value')
+
+sl.do-validate()
+check(sl.is-error(), 'do-validate flags empty text')
+sl.do-set-text('ok')
+sl.do-validate()
+check(! sl.is-error(), 'do-validate clears error when text present')
+
+sl.do-start()
+check(sl.is-started(), 'do-start sets started')
+sl.do-pause()
+check(sl.is-paused(), 'do-pause sets paused')
+sl.do-resume()
+check(! sl.is-paused(), 'do-resume clears paused')
+sl.do-stop()
+check(! sl.is-started(), 'do-stop clears started')
+
+sl.do-enter()
+check(sl.is-visible(), 'do-enter shows component')
+sl.do-exit()
+check(sl.is-hidden(), 'do-exit hides component')
+sl.do-reset()
+check(sl.is-visible(), 'do-reset restores visibility')
+check(! sl.is-error(), 'do-reset clears error')
+
+; ---------- 4. 事件投递 ----------
+core.mu-clear()
+e = button.new-button('Events')
+e.bounds(1000, 1000, 2000, 600)
+e.on-click('save')
+core.mu-event-clear()
+e.do-click()
+check(core.mu-event-count() == 1, 'do-click delivers onClick when registered')
+check(core.mu-event-name(0) == ME-CLICK, 'do-click event name correct')
+check(core.mu-event-tag(0) == 'save', 'do-click handler tag delivered')
+e.on-index-change('idx')
+core.mu-event-clear()
+e.do-next()
+check(core.mu-event-count() == 1, 'do-next delivers onIndexChange')
+check(core.mu-event-name(0) == ME-INDEX-CHANGE, 'index change event name correct')
+
+core.mu-method-clear()
+check(core.mu-method-count() == 0, 'final method log clear')
+
+print('FAILS=' - FAILS.to-str())
+(! (FAILS > 0)) -> {
+    print('ALL PASS')
+}

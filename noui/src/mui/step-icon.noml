@@ -1,0 +1,15 @@
+; mui / Step Icon —— 单组件 noml 声明（方言见 mui.noml）
+; 语义：<Step Icon>
+{
+  mui: [
+    {
+      kind: 'step-icon'
+      text: 'Step Icon'
+      text2: ''
+      x: 24
+      y: 24
+      w: 240
+      ht: 64
+    }
+  ]
+}

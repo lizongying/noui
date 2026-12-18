@@ -1,0 +1,15 @@
+; mui / Number Field —— 单组件 noml 声明（方言见 mui.noml）
+; 语义：<Number Field>
+{
+  mui: [
+    {
+      kind: 'number-field'
+      text: 'Number Field'
+      text2: ''
+      x: 24
+      y: 24
+      w: 240
+      ht: 64
+    }
+  ]
+}

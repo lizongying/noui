@@ -1,0 +1,300 @@
+; ============================================================================
+; calendar / state —— 全局状态（照 calendar.html 顶部的 let 变量）
+;
+; viewYear/viewMonth/selected/today/pickedColor，外加 hover/press 视觉态与
+; 文本输入缓冲。全部大写全局，供 paint / hit / main 读写。
+; 输入缓冲用 []str token 栈：每次 app-text() 的整串作为一个 token push，
+; 退格 pop；显示时用 `-` 顺序拼接（此 Nolang 版本 str.slice 不可用）。
+; 时间输入为数值累积（TIME-H/M/POS），严格 HHMM 四位。
+; ============================================================================
+
+# noui/src/no-scene
+
+VY = 2026; viewYear
+VM = 12; viewMonth 1..12
+SY = 2026; selected year
+SM = 12; selected month
+SD = 18; selected day
+TY = 2026; today year
+TM = 12; today month
+TD = 18; today day
+PICKED = 0; pickedColor 索引 0..4
+DARK = 0; 0 浅色 / 1 深色主题
+
+; 命中区域码：0 无 / 1 prev / 2 next / 3 today / 4..45 日历格 /
+; 50..54 颜色 / 60 标题输入 / 61 时间输入 / 62 添加按钮 / 70.. 事件删除
+HOVER = 0
+PRESS = 0
+
+; 输入缓冲（添加日程表单）
+IN-TITLE []str = with-len(0)
+TIME-H = 0; 时 0..23
+TIME-M = 0; 分 0..59
+TIME-POS = 0; 已输入数字位数 0..4（严格 HHMM）
+INPUT-FOCUS = 60; 60 标题 / 61 时间（默认聚焦标题，和 HTML 一致）
+
+; 时间输入内部 setter：实测在长函数里直接写 TIME-POS 不生效（st-set-focus 那类单语句函数才稳），
+; 故统一走只做单条赋值的 setter，确保写入模块全局。
+st-set-time = (h i64, m i64, pos i64) {
+    TIME-H = h
+    TIME-M = m
+    TIME-POS = pos
+}
+
+st-set-view = (y i64, m i64) {
+    mm = m
+    yy = y
+    (mm < 1) -> {
+        mm = 12
+        yy = yy - 1: {
+            ok -> it
+
+            -> yy
+        }
+    }
+    (mm > 12) -> {
+        mm = 1
+        yy = yy + 1: {
+            ok -> it
+
+            -> yy
+        }
+    }
+    VY = yy
+    VM = mm
+}
+
+st-shift-view = (delta i64) {
+    m = VM + delta: {
+        ok -> it
+
+        -> VM
+    }
+    st-set-view(VY, m)
+}
+
+st-select = (y i64, m i64, d i64) {
+    mm = m
+    yy = y
+    dd = d
+    (mm < 1) -> {
+        mm = 12
+        yy = yy - 1: {
+            ok -> it
+
+            -> yy
+        }
+    }
+    (mm > 12) -> {
+        mm = 1
+        yy = yy + 1: {
+            ok -> it
+
+            -> yy
+        }
+    }
+    dm = 31
+    (mm == 2) -> {
+        dm = 28
+        (((yy % 4) == 0) && (((yy % 100) != 0) || ((yy % 400) == 0))) -> {
+            dm = 29
+        }
+    }
+    ((mm == 4) || (mm == 6) || (mm == 9) || (mm == 11)) -> {
+        dm = 30
+    }
+    (dd < 1) -> {
+        dd = 1
+    }
+    (dd > dm) -> {
+        dd = dm
+    }
+    SY = yy
+    SM = mm
+    SD = dd
+    VY = yy
+    VM = mm
+}
+
+st-go-today = () {
+    SY = TY
+    SM = TM
+    SD = TD
+    VY = TY
+    VM = TM
+}
+
+; 清空输入（重建用新全局数组，避免 with-len 类型推断丢失）
+IN-TITLE-CLR []str = with-len(0)
+
+st-clear-input = () {
+    IN-TITLE = IN-TITLE-CLR
+    st-set-time(0, 0, 0)
+}
+
+st-input-title = () (s str) {
+    out = ''
+    i = 0
+    (i < IN-TITLE.len()) {
+        t = IN-TITLE[i]: {
+            ok -> it
+
+            -> ''
+        }
+        out = out - t
+        i = i + 1: {
+            ok -> it
+
+            -> i
+        }
+    }
+    s = out
+}
+
+; 严格 HH:MM：未输入返回空（paint 显示 09:00 占位），否则按数值补零格式化。
+st-input-time = () (s str) {
+    ((TIME-POS == 0)) -> {
+        s = ''
+        return
+    }
+    hhTxt = TIME-H.to-str()
+    ((TIME-H < 10)) -> {
+        hhTxt = '0' - hhTxt
+    }
+    mmTxt = TIME-M.to-str()
+    ((TIME-M < 10)) -> {
+        mmTxt = '0' - mmTxt
+    }
+    s = hhTxt - ':' - mmTxt
+}
+
+st-append-title = (s str) {
+    (s != '') -> {
+        IN-TITLE.push(s)
+    }
+}
+
+; 时间逐位录入：只接受单个数字字符，按 HHMM 四位填充并夹取范围。
+; 非法输入（非数字 / 多位 / 越界）一律忽略。
+st-append-time = (s str) {
+    ((s.len() == 1) && (TIME-POS < 4)) -> {
+        dig = s.to-i64(): {
+            ok -> it
+
+            -> -1
+        }
+        ((dig >= 0) && (dig <= 9)) -> {
+            hVar = TIME-H
+            mVar = TIME-M
+            posVar = TIME-POS
+
+            ; stage 固定为入口位数：后续 guard 用它判断，避免 posVar 被前一个
+            ; guard 改写后触发连锁（实测一次录入连跳 4 位）。
+            stage = TIME-POS
+            accept = false
+            (stage == 0) -> {
+                ((dig <= 2)) -> {
+                    hVar = dig
+                    posVar = 1
+                    accept = true
+                }
+            }
+            (stage == 1) -> {
+                cand = no-scene.cs-add(no-scene.cs-mul(hVar, 10), dig)
+                ((cand <= 23)) -> {
+                    hVar = cand
+                    posVar = 2
+                    accept = true
+                }
+            }
+            (stage == 2) -> {
+                ((dig <= 5)) -> {
+                    mVar = dig
+                    posVar = 3
+                    accept = true
+                }
+            }
+            (stage == 3) -> {
+                cand = no-scene.cs-add(no-scene.cs-mul(mVar, 10), dig)
+                ((cand <= 59)) -> {
+                    mVar = cand
+                    posVar = 4
+                    accept = true
+                }
+            }
+            (accept) -> {
+                st-set-time(hVar, mVar, posVar)
+            }
+        }
+    }
+}
+
+st-backspace = () {
+    (INPUT-FOCUS == 60) -> {
+        n = IN-TITLE.len()
+        (n > 0) -> {
+            IN-TITLE.pop()
+        }
+    }
+    (INPUT-FOCUS == 61) -> {
+        hVar = TIME-H
+        mVar = TIME-M
+        posVar = TIME-POS
+        stage = TIME-POS
+        (stage == 4) -> {
+            mVar = no-scene.cs-div(mVar, 10)
+            posVar = 3
+        }
+        (stage == 3) -> {
+            mVar = 0
+            posVar = 2
+        }
+        (stage == 2) -> {
+            hVar = no-scene.cs-div(hVar, 10)
+            posVar = 1
+        }
+        (stage == 1) -> {
+            hVar = 0
+            posVar = 0
+        }
+        st-set-time(hVar, mVar, posVar)
+    }
+}
+
+; ---------- 跨模块 setter ----------
+; Nolang 跨模块直接写 `state.X = v` 只改到调用方副本，不生效（实测）。
+; 必须由 state 模块自己的函数写全局，调用方一律走这些 setter。
+
+st-set-press = (r i64) {
+    PRESS = r
+}
+
+st-set-hover = (r i64) {
+    HOVER = r
+}
+
+st-set-picked = (i i64) {
+    PICKED = i
+}
+
+st-set-dark = (v i64) {
+    DARK = v
+}
+
+st-toggle-dark = () {
+    d = 1
+    (DARK == 1) -> {
+        d = 0
+    }
+    st-set-dark(d)
+}
+
+st-set-focus = (r i64) {
+    INPUT-FOCUS = r
+}
+
+st-set-today = (y i64, m i64, d i64) {
+    TY = y
+    TM = m
+    TD = d
+}

@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Timeline Content — Material UI</title>
+<style>
+:root{
+  --primary:#1976d2;--primary-dark:#1565c0;--primary-light:#42a5f5;--primary-con:#fff;
+  --secondary:#9c27b0;--secondary-dark:#7b1fa2;--error:#d32f2f;--warning:#ed6c02;
+  --info:#0288d1;--success:#2e7d32;
+  --bg:#fff;--paper:#fff;--text:#212121;--text-sec:#757575;--text-dis:#9e9e9e;
+  --divider:#e0e0e0;--outline:#c4c4c4;--hover:#f5f5f5;--selected:#e8e8e8;
+  --disabled:#bdbdbd;--radius:4px;--ease:cubic-bezier(.4,0,.2,1);
+}
+*{box-sizing:border-box}
+body{margin:0;padding:32px;background:var(--bg);color:var(--text);
+  font-family:Roboto,"Helvetica Neue",Arial,"PingFang SC",sans-serif;-webkit-font-smoothing:antialiased}
+h1{font-size:24px;font-weight:500;margin:0 0 4px}
+p.ref{font-size:13px;color:var(--text-sec);margin:0 0 28px}
+p.ref a{color:var(--primary);text-decoration:none}
+.demo{display:flex;gap:28px;align-items:flex-start;flex-wrap:wrap}
+.cap{font-size:12px;color:var(--text-sec);margin-bottom:8px}
+@keyframes mui-ripple{from{transform:scale(0);opacity:.35}to{transform:scale(4);opacity:0}}
+@keyframes mui-spin{to{transform:rotate(360deg)}}
+@keyframes mui-grow{from{transform:scale(0)}to{transform:scale(1)}}
+.tcont{padding:0 0 24px 0;font-size:14px}
+</style></head><body>
+<h1>Timeline Content</h1>
+<p class="ref">MUI 官方对照：<a href="https://mui.com/material-ui/react-timeline/" target="_blank">react-timeline</a> · 令牌与 native tokens.no 逐项对应</p>
+<div class="demo">
+<div><div class="cap">TimelineContent（内容区）</div><div class="tcont">Event description</div></div>
+</div>
+
+<!-- ===== 官方 props 配置面板（对应 core 通用属性表 / 各组件 setter）===== -->
+<section class="mui-props-panel" style="font:13px/1.6 Roboto,Arial,sans-serif;margin-top:36px;border-top:1px solid #e0e0e0;padding-top:16px">
+  <h2 style="font-size:16px;font-weight:500;margin:0 0 8px">Props 配置 · timeline-content</h2>
+  <p style="color:#757575;margin:0 0 12px">下列属性均可通过 native 命名 setter / <code>prop-s/i/b</code> 配置，并在 core paint 中逐项映射到渲染。切换控件可对照 CSS 效果；native 侧同名 prop 走 <code>mu-apply-props</code> / <code>mu-paint-props-overlay</code>。</p>
+  <table style="border-collapse:collapse;width:100%;max-width:720px">
+    <thead><tr style="text-align:left;background:#f5f5f5"><th style="padding:6px 10px">Prop</th><th style="padding:6px 10px">值</th><th style="padding:6px 10px">native 映射</th></tr></thead>
+    <tbody>
+      <tr><td><code>variant</code></td><td><select data-k="variant"><option value="filled">filled</option><option value="outlined">outlined</option><option value="standard">standard</option><option value="contained">contained</option><option value="text">text</option><option value="extended">extended</option></select></td><td>变体：影响底/边框/形状</td></tr>
+      <tr><td><code>color</code></td><td><select data-k="color"><option value="primary">primary</option><option value="secondary">secondary</option><option value="error">error</option><option value="warning">warning</option><option value="info">info</option><option value="success">success</option></select></td><td>语义色</td></tr>
+      <tr><td><code>size</code></td><td><select data-k="size"><option value="small">small</option><option value="medium">medium</option><option value="large">large</option></select></td><td>尺寸档</td></tr>
+      <tr><td><code>disabled</code></td><td><input type="checkbox" data-k="disabled"></td><td>禁用态</td></tr>
+      <tr><td><code>fullWidth</code></td><td><input type="checkbox" data-k="fullWidth"></td><td>占满父宽</td></tr>
+      <tr><td><code>disableRipple</code></td><td><input type="checkbox" data-k="disableRipple"></td><td>抑制 ripple（同 native）</td></tr>
+      <tr><td><code>loading</code></td><td><input type="checkbox" data-k="loading"></td><td>加载指示（同 native overlay）</td></tr>
+      <tr><td><code>startIcon</code></td><td><input type="text" data-k="startIcon" value="+"></td><td>前置图标字形（同 native overlay）</td></tr>
+      <tr><td><code>endIcon</code></td><td><input type="text" data-k="endIcon" value="&gt;"></td><td>后置图标字形（同 native overlay）</td></tr>
+      <tr><td><code>icon</code></td><td><input type="text" data-k="icon" value="★"></td><td>图标字形</td></tr>
+      <tr><td><code>severity</code></td><td><select data-k="severity"><option value="error">error</option><option value="warning">warning</option><option value="info">info</option><option value="success">success</option></select></td><td>背景色随 severity 变化（同 native mu-apply-props）</td></tr>
+      <tr><td><code>closable</code></td><td><input type="checkbox" data-k="closable"></td><td>可关闭 x（同 native）</td></tr>
+      <tr><td><code>position</code></td><td><select data-k="position"><option value="fixed">fixed</option><option value="absolute">absolute</option><option value="sticky">sticky</option><option value="static">static</option><option value="relative">relative</option></select></td><td>定位（同 native）</td></tr>
+      <tr><td><code>anchor</code></td><td><select data-k="anchor"><option value="left">left</option><option value="right">right</option><option value="top">top</option><option value="bottom">bottom</option></select></td><td>抽屉锚点（同 native）</td></tr>
+      <tr><td><code>max</code></td><td><input type="number" data-k="max" value="100"></td><td>滑块最大值/徽标上限</td></tr>
+      <tr><td><code>min</code></td><td><input type="number" data-k="min" value="0"></td><td>滑块最小值</td></tr>
+      <tr><td><code>value</code></td><td><input type="number" data-k="value" value="50"></td><td>当前值（同 native）</td></tr>
+      <tr><td><code>orientation</code></td><td><select data-k="orientation"><option value="horizontal">horizontal</option><option value="vertical">vertical</option></select></td><td>方向</td></tr>
+      <tr><td><code>marks</code></td><td><input type="checkbox" data-k="marks"></td><td>滑块刻度（同 native overlay）</td></tr>
+      <tr><td><code>indeterminate</code></td><td><input type="checkbox" data-k="indeterminate"></td><td>半选（同 native）</td></tr>
+      <tr><td><code>required</code></td><td><input type="checkbox" data-k="required"></td><td>必填星号（同 native overlay）</td></tr>
+      <tr><td><code>invisible</code></td><td><input type="checkbox" data-k="invisible"></td><td>隐藏徽标（同 native）</td></tr>
+      <tr><td><code>badgeContent</code></td><td><input type="text" data-k="badgeContent" value="5"></td><td>徽标内容（同 native）</td></tr>
+      <tr><td><code>align</code></td><td><select data-k="align"><option value="inherit">inherit</option><option value="left">left</option><option value="center">center</option><option value="right">right</option></select></td><td>文本对齐（同 native）</td></tr>
+      <tr><td><code>underline</code></td><td><select data-k="underline"><option value="always">always</option><option value="hover">hover</option><option value="none">none</option></select></td><td>下划线（同 native）</td></tr>
+      <tr><td><code>square</code></td><td><input type="checkbox" data-k="square"></td><td>方形头像（同 native）</td></tr>
+      <tr><td><code>centered</code></td><td><input type="checkbox" data-k="centered"></td><td>居中（同 native）</td></tr>
+      <tr><td><code>expanded</code></td><td><input type="checkbox" data-k="expanded"></td><td>展开态（同 native）</td></tr>
+      <tr><td><code>exclusive</code></td><td><input type="checkbox" data-k="exclusive"></td><td>互斥（同 native）</td></tr>
+      <tr><td><code>thickness</code></td><td><input type="number" data-k="thickness" value="4"></td><td>环厚（同 native）</td></tr>
+      <tr><td><code>determinate</code></td><td><input type="checkbox" data-k="determinate"></td><td>确定进度（同 native）</td></tr>
+      <tr><td><code>arrow</code></td><td><input type="checkbox" data-k="arrow"></td><td>气泡箭头（同 native）</td></tr>
+      <tr><td><code>separator</code></td><td><input type="text" data-k="separator" value="/"></td><td>分隔符（同 native）</td></tr>
+    </tbody>
+  </table>
+  <p style="color:#757575;margin:12px 0 0"><strong>全部 120 项官方 props：</strong><br><code style="word-break:break-word">variant, color, size, disabled, fullWidth, disableElevation, disableRipple, loading, loadingPosition, href, target, startIcon, endIcon, icon, iconPosition, severity, alertVariant, action, closable, position, anchor, open, max, min, step, value, orientation, marks, valueLabelDisplay, indeterminate, required, readOnly, error, helperText, label, placeholder, multiline, rows, type, autoFocus, select, native, checked, defaultChecked, invisible, showZero, badgeContent, overlap, badgeVariant, alt, src, avatarVariant, gutterBottom, noWrap, align, typographyVariant, underline, adornment, inputProps, inputPad, row, col, container, spacing, direction, justifyContent, alignItems, flexWrap, columns, sm, md, lg, elevation, square, deep, dense, disableGutters, tabVariant, indicatorColor, textColor, centered, activeStep, alternativeLabel, connector, disabledStep, last, expanded, toggle, divider, disablePadding, selected, denseList, sticky, subheader, headAlign, sortDirection, active, padded, buttonGroupVariant, exclusive, valueLow, valueHigh, sliderVariant, track, thickness, spin, determinate, transitionDuration, in, appear, timeout, mountOnEnter, unmountOnExit, keepMounted, disableShrink, anchorOrigin, transition, severityIcon, arrow, separator</code></p>
+  <div id="props-live" style="margin-top:12px;padding:12px 16px;border:1px solid #c4c4c4;border-radius:4px;display:inline-block;min-width:120px">PROPS</div>
+</section>
+<script>
+(function(){
+  var box=document.getElementById('props-live');
+  var state={};
+  document.querySelectorAll('.mui-props-panel [data-k]').forEach(function(el){
+    function apply(){
+      var k=el.getAttribute('data-k');
+      var v = el.type==='checkbox' ? el.checked : el.value;
+      state[k]=v;
+      box.setAttribute('data-'+k, String(v));
+      if(k==='severity'&&el.type!=='checkbox'){
+        var cm={error:'#d32f2f',warning:'#ed6c02',info:'#0288d1',success:'#2e7d32'};
+        box.style.background = cm[v]||'transparent'; box.style.color='#fff';
+      }
+      if(k==='disabled'&&v){box.style.opacity='.38';}
+      if(k==='fullWidth'&&v){box.style.display='block';}
+      if(k==='align'&&el.type!=='checkbox'){box.style.textAlign=v==='inherit'?'left':v;}
+      if(k==='loading'&&v){box.textContent='◌ loading';}
+    }
+    el.addEventListener('change',apply); el.addEventListener('input',apply);
+  });
+})();
+</script>
+
+
+<!-- ===== 官方事件面板（对应 core 事件注册表 / mu-dispatch / 状态联动）===== -->
+<section class="mui-events-panel" style="font:13px/1.6 Roboto,Arial,sans-serif;margin-top:36px;border-top:1px solid #e0e0e0;padding-top:16px">
+  <h2 style="font-size:16px;font-weight:500;margin:0 0 8px">Events 配置 · timeline-content</h2>
+  <p style="color:#757575;margin:0 0 12px">每个事件都可经 native <code>on-&lt;kebab&gt;(tag)</code> 注册（如 <code>on-click('save')</code>），或在 noml 中写 <code>onClick: 'save'</code>。<code>mu-dispatch</code> 把 app-poll 事件转成语义事件并投递；事件驱动 hover/focus/press/value 状态联动，paint 逐项读取。Nolang 无闭包，handler 用字符串 tag 表示，app 层可用 <code>mu-event-drain()</code> 取 tag 分派。</p>
+  <table style="border-collapse:collapse;width:100%;max-width:760px">
+    <thead><tr style="text-align:left;background:#f5f5f5"><th style="padding:6px 10px">事件</th><th style="padding:6px 10px">tag 示例</th><th style="padding:6px 10px">native 联动</th></tr></thead>
+    <tbody>
+      <tr><td><code>onClick</code></td><td>onClick</td><td>点击触发 ripple + active 按下态</td></tr>
+      <tr><td><code>onDoubleClick</code></td><td>onDoubleClick</td><td>双击</td></tr>
+      <tr><td><code>onMouseDown</code></td><td>onMouseDown</td><td>按下 -&gt; active 叠加层</td></tr>
+      <tr><td><code>onMouseUp</code></td><td>onMouseUp</td><td>抬起 -&gt; 清除 active</td></tr>
+      <tr><td><code>onMouseEnter</code></td><td>onMouseEnter</td><td>进入 -&gt; hover 高亮</td></tr>
+      <tr><td><code>onMouseLeave</code></td><td>onMouseLeave</td><td>离开 -&gt; 清除 hover</td></tr>
+      <tr><td><code>onContextMenu</code></td><td>onContextMenu</td><td>右键菜单</td></tr>
+      <tr><td><code>onKeyDown</code></td><td>onKeyDown</td><td>按键按下</td></tr>
+      <tr><td><code>onKeyUp</code></td><td>onKeyUp</td><td>按键抬起</td></tr>
+      <tr><td><code>onFocus</code></td><td>onFocus</td><td>聚焦 -&gt; focus 态</td></tr>
+      <tr><td><code>onBlur</code></td><td>onBlur</td><td>失焦 -&gt; 清除 focus</td></tr>
+      <tr><td><code>onChange</code></td><td>onChange</td><td>值变化 -&gt; native value</td></tr>
+      <tr><td><code>onInput</code></td><td>onInput</td><td>文本输入</td></tr>
+      <tr><td><code>onWheel</code></td><td>onWheel</td><td>滚轮</td></tr>
+    </tbody>
+  </table>
+  <p style="color:#757575;margin:12px 0 0"><strong>全部 73 项官方事件：</strong><br><code style="word-break:break-word">onClick, onDoubleClick, onMouseDown, onMouseUp, onMouseEnter, onMouseLeave, onMouseMove, onMouseOver, onMouseOut, onContextMenu, onPointerDown, onPointerUp, onPointerMove, onPointerEnter, onPointerLeave, onTouchStart, onTouchMove, onTouchEnd, onTouchCancel, onKeyDown, onKeyUp, onKeyPress, onFocus, onBlur, onChange, onInput, onInvalid, onSubmit, onReset, onSelect, onScroll, onWheel, onDragStart, onDragEnter, onDragOver, onDragLeave, onDragEnd, onDrop, onCopy, onCut, onPaste, onCompositionStart, onCompositionEnd, onAnimationStart, onAnimationEnd, onTransitionEnd, onLoad, onError, onClose, onOpen, onToggle, onExpandedChange, onToggleIndexChange, onActiveStepChange, onPageChange, onRowsPerPageChange, onSelectionChange, onSortChange, onTabChange, onIndexChange, onValueChange, onRatingChange, onInputChange, onHighlightChange, onAutocompleteChange, onDateChange, onAccept, onDismiss, onRowClick, onCellClick, onMouseCapture, onGotFocus, onLostFocus</code></p>
+  <div id="events-live" style="margin-top:12px;padding:16px 20px;border:1px solid #c4c4c4;border-radius:4px;display:inline-block;min-width:180px;user-select:none;cursor:pointer;transition:background .15s,box-shadow .15s">INTERACT ME</div>
+  <p id="events-log" style="color:#616161;font-family:monospace;font-size:12px;min-height:1.6em;margin-top:8px"></p>
+</section>
+<script>
+(function(){
+  var box=document.getElementById('events-live');
+  var log=document.getElementById('events-log');
+  function fire(name,detail){
+    log.textContent='event: '+name+(detail?' · '+detail:'');
+    if(name==='mouseenter'||name==='mouseover'){box.style.background='#f5f5f5';}
+    if(name==='mouseleave'||name==='mouseout'){box.style.background='transparent';}
+    if(name==='mousedown'){box.style.boxShadow='inset 0 0 0 2px rgba(0,0,0,.08)';}
+    if(name==='mouseup'||name==='click'){box.style.boxShadow='none';}
+  }
+  ['click','dblclick','mousedown','mouseup','mouseenter','mouseleave','focus','blur','contextmenu','wheel'].forEach(function(ev){
+    box.addEventListener(ev,function(e){fire(ev);});
+  });
+})();
+</script>
+
+
+<!-- ===== 命令方法面板（对应 core.mu-call* / mu-get-* / methods.noml）===== -->
+<section class="mui-methods-panel" style="font:13px/1.6 Roboto,Arial,sans-serif;margin-top:36px;border-top:1px solid #e0e0e0;padding-top:16px">
+  <h2 style="font-size:16px;font-weight:500;margin:0 0 8px">Methods 配置 · timeline-content</h2>
+  <p style="color:#757575;margin:0 0 12px">每个组件都提供 <code>do-*()</code> 命令方法、<code>invoke(name)</code> 通用调用与 <code>get-*/is-*</code> 状态读取；native 侧统一由 <code>core.mu-call*</code> 写入方法日志并联动渲染槽位。点击按钮在 HTML 侧复现等价视觉状态；声明式可用 <code>call: 'focus'</code> / <code>call-i: 'setValue=50'</code> / <code>call-s: 'setText=hi'</code> / <code>call-b: 'selectAll=true'</code>。</p>
+  <div style="margin-bottom:12px">
+    <button type="button" data-m="do-show" style="margin:0 6px 6px 0;padding:5px 10px;font:12px Roboto,Arial,sans-serif;border:1px solid #c4c4c4;border-radius:4px;background:#fff;cursor:pointer">show()</button>
+    <button type="button" data-m="do-hide" style="margin:0 6px 6px 0;padding:5px 10px;font:12px Roboto,Arial,sans-serif;border:1px solid #c4c4c4;border-radius:4px;background:#fff;cursor:pointer">hide()</button>
+    <button type="button" data-m="do-focus" style="margin:0 6px 6px 0;padding:5px 10px;font:12px Roboto,Arial,sans-serif;border:1px solid #c4c4c4;border-radius:4px;background:#fff;cursor:pointer">focus()</button>
+    <button type="button" data-m="do-blur" style="margin:0 6px 6px 0;padding:5px 10px;font:12px Roboto,Arial,sans-serif;border:1px solid #c4c4c4;border-radius:4px;background:#fff;cursor:pointer">blur()</button>
+    <button type="button" data-m="do-click" style="margin:0 6px 6px 0;padding:5px 10px;font:12px Roboto,Arial,sans-serif;border:1px solid #c4c4c4;border-radius:4px;background:#fff;cursor:pointer">click()</button>
+    <button type="button" data-m="do-open" style="margin:0 6px 6px 0;padding:5px 10px;font:12px Roboto,Arial,sans-serif;border:1px solid #c4c4c4;border-radius:4px;background:#fff;cursor:pointer">open()</button>
+    <button type="button" data-m="do-close" style="margin:0 6px 6px 0;padding:5px 10px;font:12px Roboto,Arial,sans-serif;border:1px solid #c4c4c4;border-radius:4px;background:#fff;cursor:pointer">close()</button>
+    <button type="button" data-m="do-check" style="margin:0 6px 6px 0;padding:5px 10px;font:12px Roboto,Arial,sans-serif;border:1px solid #c4c4c4;border-radius:4px;background:#fff;cursor:pointer">check()</button>
+    <button type="button" data-m="do-toggle-check" style="margin:0 6px 6px 0;padding:5px 10px;font:12px Roboto,Arial,sans-serif;border:1px solid #c4c4c4;border-radius:4px;background:#fff;cursor:pointer">toggle-check()</button>
+    <button type="button" data-m="do-next" style="margin:0 6px 6px 0;padding:5px 10px;font:12px Roboto,Arial,sans-serif;border:1px solid #c4c4c4;border-radius:4px;background:#fff;cursor:pointer">next()</button>
+    <button type="button" data-m="do-previous" style="margin:0 6px 6px 0;padding:5px 10px;font:12px Roboto,Arial,sans-serif;border:1px solid #c4c4c4;border-radius:4px;background:#fff;cursor:pointer">previous()</button>
+    <button type="button" data-m="do-set-value" style="margin:0 6px 6px 0;padding:5px 10px;font:12px Roboto,Arial,sans-serif;border:1px solid #c4c4c4;border-radius:4px;background:#fff;cursor:pointer">set-value()</button>
+    <button type="button" data-m="do-set-text" style="margin:0 6px 6px 0;padding:5px 10px;font:12px Roboto,Arial,sans-serif;border:1px solid #c4c4c4;border-radius:4px;background:#fff;cursor:pointer">set-text()</button>
+    <button type="button" data-m="do-clear" style="margin:0 6px 6px 0;padding:5px 10px;font:12px Roboto,Arial,sans-serif;border:1px solid #c4c4c4;border-radius:4px;background:#fff;cursor:pointer">clear()</button>
+    <button type="button" data-m="do-reset" style="margin:0 6px 6px 0;padding:5px 10px;font:12px Roboto,Arial,sans-serif;border:1px solid #c4c4c4;border-radius:4px;background:#fff;cursor:pointer">reset()</button>
+    <button type="button" data-m="do-validate" style="margin:0 6px 6px 0;padding:5px 10px;font:12px Roboto,Arial,sans-serif;border:1px solid #c4c4c4;border-radius:4px;background:#fff;cursor:pointer">validate()</button>
+    <button type="button" data-m="do-enter" style="margin:0 6px 6px 0;padding:5px 10px;font:12px Roboto,Arial,sans-serif;border:1px solid #c4c4c4;border-radius:4px;background:#fff;cursor:pointer">enter()</button>
+    <button type="button" data-m="do-exit" style="margin:0 6px 6px 0;padding:5px 10px;font:12px Roboto,Arial,sans-serif;border:1px solid #c4c4c4;border-radius:4px;background:#fff;cursor:pointer">exit()</button>
+    <button type="button" data-m="do-start" style="margin:0 6px 6px 0;padding:5px 10px;font:12px Roboto,Arial,sans-serif;border:1px solid #c4c4c4;border-radius:4px;background:#fff;cursor:pointer">start()</button>
+    <button type="button" data-m="do-stop" style="margin:0 6px 6px 0;padding:5px 10px;font:12px Roboto,Arial,sans-serif;border:1px solid #c4c4c4;border-radius:4px;background:#fff;cursor:pointer">stop()</button>
+  </div>
+  <div id="methods-live" style="padding:16px 20px;border:1px solid #c4c4c4;border-radius:4px;display:inline-block;min-width:180px;user-select:none;transition:background .18s,box-shadow .18s,opacity .18s,transform .18s">METHODS <span id="methods-value" style="color:#1976d2;font-weight:500">0</span></div>
+  <p id="methods-log" style="color:#616161;font-family:monospace;font-size:12px;min-height:1.6em;margin-top:8px"></p>
+  <p style="color:#757575;margin:12px 0 0"><strong>全部 40 项命令方法：</strong><br><code style="word-break:break-word">do-show, do-hide, do-toggle-visible, do-enable, do-disable, do-reset, do-press, do-release, do-click, do-focus, do-blur, do-select, do-unselect, do-select-all, do-check, do-uncheck, do-toggle-check, do-open, do-close, do-toggle-open, do-expand, do-collapse, do-next, do-previous, do-go-to, do-set-value, do-increase, do-decrease, do-set-text, do-clear, do-scroll-to, do-sort-by, do-submit, do-validate, do-enter, do-exit, do-start, do-stop, do-pause, do-resume</code></p>
+  <p style="color:#757575;margin:8px 0 0"><strong>全部 31 项状态读取：</strong><br><code style="word-break:break-word">get-value, get-phase, get-variant, get-color, get-size, get-elevation, get-kind, get-x, get-y, get-width, get-height, get-text, get-text2, is-disabled, is-hovered, is-focused, is-active, is-selected, is-checked, is-open, is-error, is-visible, is-hidden, is-loading, is-started, is-paused, is-full-width, get-prop-s, get-prop-i, get-prop-b, method-count</code></p>
+</section>
+<script>
+(function(){
+  var box=document.getElementById('methods-live');
+  var val=document.getElementById('methods-value');
+  var log=document.getElementById('methods-log');
+  var n=0;
+  var hidden=false, focused=false, opened=false, checked=false, started=false, paused=false;
+  function draw(){
+    box.style.display=hidden?'none':'inline-block';
+    box.style.opacity=(box.getAttribute('data-disabled')==='1')?'.38':'1';
+    box.style.boxShadow=(focused||checked)?'0 0 0 2px #1976d2':'';
+    box.style.background=opened?'#e3f2fd':(box.getAttribute('data-pressed')==='1'?'#eeeeee':'transparent');
+    box.style.transform=(box.getAttribute('data-pressed')==='1')?'scale(.98)':'none';
+    val.textContent=String(n);
+    box.setAttribute('data-started',started?'1':'0');
+    box.setAttribute('data-paused',paused?'1':'0');
+  }
+  function call(m){
+    log.textContent='method: '+m;
+    if(m==='do-show'){hidden=false;box.textContent='METHODS ';box.appendChild(val);}
+    if(m==='do-hide'){hidden=true;}
+    if(m==='do-toggle-visible'){hidden=!hidden;}
+    if(m==='do-enable'){box.setAttribute('data-disabled','0');}
+    if(m==='do-disable'){box.setAttribute('data-disabled','1');}
+    if(m==='do-focus'){focused=true;}
+    if(m==='do-blur'){focused=false;}
+    if(m==='do-press'){box.setAttribute('data-pressed','1');}
+    if(m==='do-release'){box.setAttribute('data-pressed','0');}
+    if(m==='do-click'){box.setAttribute('data-pressed','1');setTimeout(function(){box.setAttribute('data-pressed','0');draw();},150);}
+    if(m==='do-select'||m==='do-select-all'){checked=true;}
+    if(m==='do-unselect'||m==='do-uncheck'){checked=false;}
+    if(m==='do-check'){checked=true;}
+    if(m==='do-toggle-check'){checked=!checked;}
+    if(m==='do-open'||m==='do-expand'){opened=true;}
+    if(m==='do-close'||m==='do-collapse'||m==='do-exit'){opened=false;}
+    if(m==='do-toggle-open'){opened=!opened;}
+    if(m==='do-next'||m==='do-increase'){n=n+1;}
+    if(m==='do-previous'||m==='do-decrease'){n=Math.max(0,n-1);}
+    if(m==='do-set-value'){n=7;}
+    if(m==='do-go-to'||m==='do-scroll-to'||m==='do-sort-by'){n=3;}
+    if(m==='do-set-text'){box.firstChild.nodeValue='METHODS(setText) ';}
+    if(m==='do-clear'){n=0;checked=false;box.firstChild.nodeValue='METHODS ';}
+    if(m==='do-reset'){n=0;checked=false;opened=false;focused=false;hidden=false;started=false;paused=false;box.setAttribute('data-disabled','0');box.setAttribute('data-pressed','0');box.firstChild.nodeValue='METHODS ';}
+    if(m==='do-validate'){box.style.borderColor=box.textContent.trim()==='METHODS 0'?'#d32f2f':'#c4c4c4';}
+    if(m==='do-enter'){hidden=false;opened=true;}
+    if(m==='do-start'){started=true;paused=false;}
+    if(m==='do-stop'){started=false;paused=false;}
+    if(m==='do-pause'){paused=true;}
+    if(m==='do-resume'){paused=false;}
+    if(m==='do-submit'||m==='do-validate'){/* 语义事件：仅记录日志 */}
+    draw();
+  }
+  document.querySelectorAll('.mui-methods-panel [data-m]').forEach(function(el){
+    el.addEventListener('click',function(){call(el.getAttribute('data-m'));});
+  });
+  draw();
+})();
+</script>
+
+</body></html>

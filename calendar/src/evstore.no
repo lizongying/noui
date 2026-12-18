@@ -1,0 +1,128 @@
+; ============================================================================
+; calendar / evstore —— 日程数据（照 calendar.html 的 events 对象）
+;
+; HTML 里 events 是 { 'YYYY-MM-DD': [{title,time,color}] }。
+; Nolang 侧用 SoA 并行数组：每条日程一行，EV-DAY 存日期 key，
+; 查询时线性扫描（演示规模足够）。删除用 tombstone（EV-ALIVE=0）。
+; ============================================================================
+
+# calendar/src/dt
+# calendar/src/theme
+
+EV-DAY []str = with-len(0)
+EV-TITLE []str = with-len(0)
+EV-TIME []str = with-len(0)
+EV-COLOR []i64 = with-len(0)
+EV-ALIVE []i64 = with-len(0)
+EV-N = 0
+
+ev-push = (day str, title str, tm str, color i64) {
+    EV-DAY.push(day)
+    EV-TITLE.push(title)
+    EV-TIME.push(tm)
+    EV-COLOR.push(color)
+    EV-ALIVE.push(1)
+    EV-N = EV-N + 1: {
+        ok -> it
+
+        -> EV-N
+    }
+}
+
+; 初始化 HTML 里的示例事件（today 两条 + 20/25/31）
+ev-seed = (ty i64, tm0 i64, td i64) {
+    d = dt.dt-key(ty, tm0, td)
+    ev-push(d, '团队周会', '10:00', theme.CT-EV-C0)
+    ev-push(d, '代码评审', '15:30', theme.CT-EV-C2)
+    ev-push(dt.dt-key(ty, tm0, 20), '晨跑 5 公里', '08:00', theme.CT-EV-C1)
+    ev-push(dt.dt-key(ty, tm0, 25), '圣诞节', '', theme.CT-EV-C3)
+    ev-push(dt.dt-key(ty, tm0, 31), '跨年夜聚餐', '20:00', theme.CT-EV-C4)
+}
+
+; 某天事件数（alive）
+ev-count = (day str) (n i64) {
+    n = 0
+    i = 0
+    (i < EV-N) {
+        ((EV-ALIVE[i] == 1) && (EV-DAY[i] == day)) -> {
+            n = n + 1: {
+                ok -> it
+
+                -> n
+            }
+        }
+        i = i + 1: {
+            ok -> it
+
+            -> i
+        }
+    }
+}
+
+; 取某天第 k 条（alive 中的第 k 条）的全局下标；没有则 -1
+ev-index-of = (day str, k i64) (idx i64) {
+    idx = -1
+    i = 0
+    cnt = 0
+    (i < EV-N) {
+        ((EV-ALIVE[i] == 1) && (EV-DAY[i] == day)) -> {
+            (cnt == k) -> {
+                idx = i
+            }
+            cnt = cnt + 1: {
+                ok -> it
+
+                -> cnt
+            }
+        }
+        i = i + 1: {
+            ok -> it
+
+            -> i
+        }
+    }
+}
+
+ev-title-at = (i i64) (s str) {
+    s = EV-TITLE[i]: {
+        ok -> it
+
+        -> ''
+    }
+}
+
+ev-time-at = (i i64) (s str) {
+    s = EV-TIME[i]: {
+        ok -> it
+
+        -> ''
+    }
+}
+
+ev-color-at = (i i64) (c i64) {
+    c = EV-COLOR[i]: {
+        ok -> it
+
+        -> theme.CT-EV-C0
+    }
+}
+
+ev-delete = (i i64) {
+    (i >= 0) -> {
+        (i < EV-N) -> {
+            EV-ALIVE[i] = 0
+        }
+    }
+}
+
+; 显示文本：time 为空则「全天」（与 HTML e.time ? e.time : '全天'）
+ev-time-label = (i i64) (s str) {
+    s = EV-TIME[i]: {
+        ok -> it
+
+        -> ''
+    }
+    (s == '') -> {
+        s = '全天'
+    }
+}

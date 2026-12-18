@@ -1,0 +1,1046 @@
+; ============================================================================
+; mui / Typography —— Material UI Typography
+; API 对齐 https://mui.com/material-ui/react-typography/
+; ============================================================================
+
+# noui/src/mui/core
+
+typography_inst {
+    h i64
+}
+
+new-typography = (text str) (out typography_inst) {
+    h = core.mu-alloc(MK-TYPOGRAPHY, text, '', MR-PRIMARY)
+    out.h = h
+}
+
+typography_inst.color = (role i64) {
+    core.mu-set-role(.h, role)
+}
+
+typography_inst.text = (s str) {
+    core.mu-set-text(.h, s)
+}
+
+typography_inst.text2 = (s str) {
+    core.mu-set-text2(.h, s)
+}
+
+typography_inst.disabled = (on bool) {
+    core.mu-set-disabled(.h, on)
+}
+
+typography_inst.hover = (on bool) {
+    core.mu-set-hover(.h, on)
+}
+
+typography_inst.focus = (on bool) {
+    core.mu-set-focus(.h, on)
+}
+
+typography_inst.selected = (on bool) {
+    core.mu-set-selected(.h, on)
+}
+
+typography_inst.checked = (on bool) {
+    core.mu-set-checked(.h, on)
+}
+
+typography_inst.error = (on bool) {
+    core.mu-set-error(.h, on)
+}
+
+typography_inst.elevation = (d i64) {
+    core.mu-set-val(.h, d)
+}
+
+typography_inst.value = (v i64) {
+    core.mu-set-val(.h, v)
+}
+
+typography_inst.bounds = (x i64, y i64, w i64, ht i64) {
+    core.mu-set-bounds(.h, x, y, w, ht)
+}
+
+typography_inst.place = (x i64, y i64) {
+    core.mu-place(.h, x, y)
+}
+
+typography_inst.phase = (p i64) {
+    core.mu-set-phase(.h, p)
+}
+
+typography_inst.advance = () {
+    core.mu-advance(.h)
+}
+
+typography_inst.measure = () (w i64, ht i64) {
+    w, ht = core.mu-measure(.h)
+}
+
+typography_inst.handle = () (h i64) {
+    h = .h
+}
+
+typography_inst.prop-s = (key str, s str) {
+    core.mu-set-prop-s(.h, key, s)
+}
+
+typography_inst.prop-i = (key str, v i64) {
+    core.mu-set-prop-i(.h, key, v)
+}
+
+typography_inst.prop-b = (key str, on bool) {
+    core.mu-set-prop-b(.h, key, on)
+}
+
+typography_inst.variant = (s str) {
+    core.mu-set-prop-s(.h, MP-VARIANT, s)
+}
+
+typography_inst.size = (s str) {
+    core.mu-set-prop-s(.h, MP-SIZE, s)
+}
+
+typography_inst.full-width = (on bool) {
+    core.mu-set-prop-b(.h, MP-FULL-WIDTH, on)
+}
+
+typography_inst.disable-elevation = (on bool) {
+    core.mu-set-prop-b(.h, MP-DISABLE-ELEVATION, on)
+}
+
+typography_inst.disable-ripple = (on bool) {
+    core.mu-set-prop-b(.h, MP-DISABLE-RIPPLE, on)
+}
+
+typography_inst.loading = (on bool) {
+    core.mu-set-prop-b(.h, MP-LOADING, on)
+}
+
+typography_inst.loading-position = (s str) {
+    core.mu-set-prop-s(.h, MP-LOADING-POSITION, s)
+}
+
+typography_inst.href = (s str) {
+    core.mu-set-prop-s(.h, MP-HREF, s)
+}
+
+typography_inst.target = (s str) {
+    core.mu-set-prop-s(.h, MP-TARGET, s)
+}
+
+typography_inst.start-icon = (s str) {
+    core.mu-set-prop-s(.h, MP-START-ICON, s)
+}
+
+typography_inst.end-icon = (s str) {
+    core.mu-set-prop-s(.h, MP-END-ICON, s)
+}
+
+typography_inst.icon = (s str) {
+    core.mu-set-prop-s(.h, MP-ICON, s)
+}
+
+typography_inst.icon-position = (s str) {
+    core.mu-set-prop-s(.h, MP-ICON-POSITION, s)
+}
+
+typography_inst.required = (on bool) {
+    core.mu-set-prop-b(.h, MP-REQUIRED, on)
+}
+
+typography_inst.read-only = (on bool) {
+    core.mu-set-prop-b(.h, MP-READ-ONLY, on)
+}
+
+typography_inst.helper-text = (s str) {
+    core.mu-set-prop-s(.h, MP-HELPER-TEXT, s)
+}
+
+typography_inst.label = (s str) {
+    core.mu-set-prop-s(.h, MP-LABEL, s)
+}
+
+typography_inst.placeholder = (s str) {
+    core.mu-set-prop-s(.h, MP-PLACEHOLDER, s)
+}
+
+typography_inst.multiline = (on bool) {
+    core.mu-set-prop-b(.h, MP-MULTILINE, on)
+}
+
+typography_inst.rows = (v i64) {
+    core.mu-set-prop-i(.h, MP-ROWS, v)
+}
+
+typography_inst.type = (s str) {
+    core.mu-set-prop-s(.h, MP-TYPE, s)
+}
+
+typography_inst.auto-focus = (on bool) {
+    core.mu-set-prop-b(.h, MP-AUTO-FOCUS, on)
+}
+
+typography_inst.select = (on bool) {
+    core.mu-set-prop-b(.h, MP-SELECT, on)
+}
+
+typography_inst.is-native = (on bool) {
+    core.mu-set-prop-b(.h, MP-NATIVE, on)
+}
+
+typography_inst.min = (v i64) {
+    core.mu-set-prop-i(.h, MP-MIN, v)
+}
+
+typography_inst.max = (v i64) {
+    core.mu-set-prop-i(.h, MP-MAX, v)
+}
+
+typography_inst.step = (v i64) {
+    core.mu-set-prop-i(.h, MP-STEP, v)
+}
+
+typography_inst.open = (on bool) {
+    core.mu-set-prop-b(.h, MP-OPEN, on)
+}
+
+typography_inst.default-checked = (on bool) {
+    core.mu-set-prop-b(.h, MP-DEFAULT-CHECKED, on)
+}
+
+typography_inst.indeterminate = (on bool) {
+    core.mu-set-prop-b(.h, MP-INDETERMINATE, on)
+}
+
+typography_inst.severity = (s str) {
+    core.mu-set-prop-s(.h, MP-SEVERITY, s)
+}
+
+typography_inst.closable = (on bool) {
+    core.mu-set-prop-b(.h, MP-CLOSABLE, on)
+}
+
+typography_inst.action = (s str) {
+    core.mu-set-prop-s(.h, MP-ACTION, s)
+}
+
+typography_inst.position = (s str) {
+    core.mu-set-prop-s(.h, MP-POSITION, s)
+}
+
+typography_inst.anchor = (s str) {
+    core.mu-set-prop-s(.h, MP-ANCHOR, s)
+}
+
+typography_inst.anchor-origin = (s str) {
+    core.mu-set-prop-s(.h, MP-ANCHOR-ORIGIN, s)
+}
+
+typography_inst.orientation = (s str) {
+    core.mu-set-prop-s(.h, MP-ORIENTATION, s)
+}
+
+typography_inst.marks = (on bool) {
+    core.mu-set-prop-b(.h, MP-MARKS, on)
+}
+
+typography_inst.value-label = (s str) {
+    core.mu-set-prop-s(.h, MP-VALUE-LABEL, s)
+}
+
+typography_inst.align = (s str) {
+    core.mu-set-prop-s(.h, MP-ALIGN, s)
+}
+
+typography_inst.no-wrap = (on bool) {
+    core.mu-set-prop-b(.h, MP-NO-WRAP, on)
+}
+
+typography_inst.gutter-bottom = (on bool) {
+    core.mu-set-prop-b(.h, MP-GUTTER-BOTTOM, on)
+}
+
+typography_inst.underline = (s str) {
+    core.mu-set-prop-s(.h, MP-UNDERLINE, s)
+}
+
+typography_inst.dense = (on bool) {
+    core.mu-set-prop-b(.h, MP-DENSE, on)
+}
+
+typography_inst.square = (on bool) {
+    core.mu-set-prop-b(.h, MP-SQUARE, on)
+}
+
+typography_inst.invisible = (on bool) {
+    core.mu-set-prop-b(.h, MP-INVISIBLE, on)
+}
+
+typography_inst.show-zero = (on bool) {
+    core.mu-set-prop-b(.h, MP-SHOW-ZERO, on)
+}
+
+typography_inst.badge-content = (s str) {
+    core.mu-set-prop-s(.h, MP-BADGE-CONTENT, s)
+}
+
+typography_inst.overlap = (s str) {
+    core.mu-set-prop-s(.h, MP-OVERLAP, s)
+}
+
+typography_inst.alt = (s str) {
+    core.mu-set-prop-s(.h, MP-ALT, s)
+}
+
+typography_inst.src = (s str) {
+    core.mu-set-prop-s(.h, MP-SRC, s)
+}
+
+typography_inst.spacing = (v i64) {
+    core.mu-set-prop-i(.h, MP-SPACING, v)
+}
+
+typography_inst.direction = (s str) {
+    core.mu-set-prop-s(.h, MP-DIRECTION, s)
+}
+
+typography_inst.justify = (s str) {
+    core.mu-set-prop-s(.h, MP-JUSTIFY, s)
+}
+
+typography_inst.align-items = (s str) {
+    core.mu-set-prop-s(.h, MP-ALIGN-ITEMS, s)
+}
+
+typography_inst.wrap = (s str) {
+    core.mu-set-prop-s(.h, MP-WRAP, s)
+}
+
+typography_inst.columns = (v i64) {
+    core.mu-set-prop-i(.h, MP-COLUMNS, v)
+}
+
+typography_inst.active-step = (v i64) {
+    core.mu-set-prop-i(.h, MP-ACTIVE-STEP, v)
+}
+
+typography_inst.expanded = (on bool) {
+    core.mu-set-prop-b(.h, MP-EXPANDED, on)
+}
+
+typography_inst.toggle = (on bool) {
+    core.mu-set-prop-b(.h, MP-TOGGLE, on)
+}
+
+typography_inst.divider = (on bool) {
+    core.mu-set-prop-b(.h, MP-DIVIDER, on)
+}
+
+typography_inst.disable-padding = (on bool) {
+    core.mu-set-prop-b(.h, MP-DISABLE-PADDING, on)
+}
+
+typography_inst.sticky = (on bool) {
+    core.mu-set-prop-b(.h, MP-STICKY, on)
+}
+
+typography_inst.subheader = (s str) {
+    core.mu-set-prop-s(.h, MP-SUBHEADER, s)
+}
+
+typography_inst.head-align = (s str) {
+    core.mu-set-prop-s(.h, MP-HEAD-ALIGN, s)
+}
+
+typography_inst.sort-direction = (s str) {
+    core.mu-set-prop-s(.h, MP-SORT-DIRECTION, s)
+}
+
+typography_inst.is-active = (on bool) {
+    core.mu-set-prop-b(.h, MP-ACTIVE, on)
+}
+
+typography_inst.padded = (on bool) {
+    core.mu-set-prop-b(.h, MP-PADDED, on)
+}
+
+typography_inst.centered = (on bool) {
+    core.mu-set-prop-b(.h, MP-CENTERED, on)
+}
+
+typography_inst.tabs-variant = (s str) {
+    core.mu-set-prop-s(.h, MP-VARIANT-TAB, s)
+}
+
+typography_inst.indicator-color = (s str) {
+    core.mu-set-prop-s(.h, MP-INDICATOR-COLOR, s)
+}
+
+typography_inst.transition-in = (on bool) {
+    core.mu-set-prop-b(.h, MP-IN, on)
+}
+
+typography_inst.appear = (on bool) {
+    core.mu-set-prop-b(.h, MP-APPEAR, on)
+}
+
+typography_inst.timeout = (v i64) {
+    core.mu-set-prop-i(.h, MP-TIMEOUT, v)
+}
+
+typography_inst.mount-on-enter = (on bool) {
+    core.mu-set-prop-b(.h, MP-MOUNT-ON-ENTER, on)
+}
+
+typography_inst.unmount-on-exit = (on bool) {
+    core.mu-set-prop-b(.h, MP-UNMOUNT-ON-EXIT, on)
+}
+
+typography_inst.keep-mounted = (on bool) {
+    core.mu-set-prop-b(.h, MP-KEEP-MOUNTED, on)
+}
+
+typography_inst.transition-duration = (v i64) {
+    core.mu-set-prop-i(.h, MP-TRANSITION-DURATION, v)
+}
+
+typography_inst.spin = (on bool) {
+    core.mu-set-prop-b(.h, MP-SPIN, on)
+}
+
+typography_inst.determinate = (on bool) {
+    core.mu-set-prop-b(.h, MP-DETERMINATE, on)
+}
+
+typography_inst.thickness = (v i64) {
+    core.mu-set-prop-i(.h, MP-THICKNESS, v)
+}
+
+typography_inst.exclusive = (on bool) {
+    core.mu-set-prop-b(.h, MP-EXCLUSIVE, on)
+}
+
+typography_inst.row = (on bool) {
+    core.mu-set-prop-b(.h, MP-ROW, on)
+}
+
+typography_inst.is-last = (on bool) {
+    core.mu-set-prop-b(.h, MP-LAST, on)
+}
+
+typography_inst.value-low = (v i64) {
+    core.mu-set-prop-i(.h, MP-VALUE-LOW, v)
+}
+
+typography_inst.value-high = (v i64) {
+    core.mu-set-prop-i(.h, MP-VALUE-HIGH, v)
+}
+
+typography_inst.disable-shrink = (on bool) {
+    core.mu-set-prop-b(.h, MP-DISABLE-SHRINK, on)
+}
+
+typography_inst.transition = (s str) {
+    core.mu-set-prop-s(.h, MP-TRANSITION, s)
+}
+
+typography_inst.severity-icon = (s str) {
+    core.mu-set-prop-s(.h, MP-SEVERITY-ICON, s)
+}
+
+typography_inst.on-click = (tag str) {
+    core.mu-on(.h, ME-CLICK, tag)
+}
+
+typography_inst.on-double-click = (tag str) {
+    core.mu-on(.h, ME-DOUBLE-CLICK, tag)
+}
+
+typography_inst.on-mouse-down = (tag str) {
+    core.mu-on(.h, ME-MOUSE-DOWN, tag)
+}
+
+typography_inst.on-mouse-up = (tag str) {
+    core.mu-on(.h, ME-MOUSE-UP, tag)
+}
+
+typography_inst.on-mouse-enter = (tag str) {
+    core.mu-on(.h, ME-MOUSE-ENTER, tag)
+}
+
+typography_inst.on-mouse-leave = (tag str) {
+    core.mu-on(.h, ME-MOUSE-LEAVE, tag)
+}
+
+typography_inst.on-mouse-move = (tag str) {
+    core.mu-on(.h, ME-MOUSE-MOVE, tag)
+}
+
+typography_inst.on-mouse-over = (tag str) {
+    core.mu-on(.h, ME-MOUSE-OVER, tag)
+}
+
+typography_inst.on-mouse-out = (tag str) {
+    core.mu-on(.h, ME-MOUSE-OUT, tag)
+}
+
+typography_inst.on-context-menu = (tag str) {
+    core.mu-on(.h, ME-CONTEXT-MENU, tag)
+}
+
+typography_inst.on-pointer-down = (tag str) {
+    core.mu-on(.h, ME-POINTER-DOWN, tag)
+}
+
+typography_inst.on-pointer-up = (tag str) {
+    core.mu-on(.h, ME-POINTER-UP, tag)
+}
+
+typography_inst.on-pointer-move = (tag str) {
+    core.mu-on(.h, ME-POINTER-MOVE, tag)
+}
+
+typography_inst.on-pointer-enter = (tag str) {
+    core.mu-on(.h, ME-POINTER-ENTER, tag)
+}
+
+typography_inst.on-pointer-leave = (tag str) {
+    core.mu-on(.h, ME-POINTER-LEAVE, tag)
+}
+
+typography_inst.on-touch-start = (tag str) {
+    core.mu-on(.h, ME-TOUCH-START, tag)
+}
+
+typography_inst.on-touch-move = (tag str) {
+    core.mu-on(.h, ME-TOUCH-MOVE, tag)
+}
+
+typography_inst.on-touch-end = (tag str) {
+    core.mu-on(.h, ME-TOUCH-END, tag)
+}
+
+typography_inst.on-touch-cancel = (tag str) {
+    core.mu-on(.h, ME-TOUCH-CANCEL, tag)
+}
+
+typography_inst.on-key-down = (tag str) {
+    core.mu-on(.h, ME-KEY-DOWN, tag)
+}
+
+typography_inst.on-key-up = (tag str) {
+    core.mu-on(.h, ME-KEY-UP, tag)
+}
+
+typography_inst.on-key-press = (tag str) {
+    core.mu-on(.h, ME-KEY-PRESS, tag)
+}
+
+typography_inst.on-focus = (tag str) {
+    core.mu-on(.h, ME-FOCUS, tag)
+}
+
+typography_inst.on-blur = (tag str) {
+    core.mu-on(.h, ME-BLUR, tag)
+}
+
+typography_inst.on-change = (tag str) {
+    core.mu-on(.h, ME-CHANGE, tag)
+}
+
+typography_inst.on-input = (tag str) {
+    core.mu-on(.h, ME-INPUT, tag)
+}
+
+typography_inst.on-invalid = (tag str) {
+    core.mu-on(.h, ME-INVALID, tag)
+}
+
+typography_inst.on-submit = (tag str) {
+    core.mu-on(.h, ME-SUBMIT, tag)
+}
+
+typography_inst.on-reset = (tag str) {
+    core.mu-on(.h, ME-RESET, tag)
+}
+
+typography_inst.on-select = (tag str) {
+    core.mu-on(.h, ME-SELECT, tag)
+}
+
+typography_inst.on-scroll = (tag str) {
+    core.mu-on(.h, ME-SCROLL, tag)
+}
+
+typography_inst.on-wheel = (tag str) {
+    core.mu-on(.h, ME-WHEEL, tag)
+}
+
+typography_inst.on-drag-start = (tag str) {
+    core.mu-on(.h, ME-DRAG-START, tag)
+}
+
+typography_inst.on-drag-enter = (tag str) {
+    core.mu-on(.h, ME-DRAG-ENTER, tag)
+}
+
+typography_inst.on-drag-over = (tag str) {
+    core.mu-on(.h, ME-DRAG-OVER, tag)
+}
+
+typography_inst.on-drag-leave = (tag str) {
+    core.mu-on(.h, ME-DRAG-LEAVE, tag)
+}
+
+typography_inst.on-drag-end = (tag str) {
+    core.mu-on(.h, ME-DRAG-END, tag)
+}
+
+typography_inst.on-drop = (tag str) {
+    core.mu-on(.h, ME-DROP, tag)
+}
+
+typography_inst.on-copy = (tag str) {
+    core.mu-on(.h, ME-COPY, tag)
+}
+
+typography_inst.on-cut = (tag str) {
+    core.mu-on(.h, ME-CUT, tag)
+}
+
+typography_inst.on-paste = (tag str) {
+    core.mu-on(.h, ME-PASTE, tag)
+}
+
+typography_inst.on-composition-start = (tag str) {
+    core.mu-on(.h, ME-COMPOSITION-START, tag)
+}
+
+typography_inst.on-composition-end = (tag str) {
+    core.mu-on(.h, ME-COMPOSITION-END, tag)
+}
+
+typography_inst.on-animation-start = (tag str) {
+    core.mu-on(.h, ME-ANIMATION-START, tag)
+}
+
+typography_inst.on-animation-end = (tag str) {
+    core.mu-on(.h, ME-ANIMATION-END, tag)
+}
+
+typography_inst.on-transition-end = (tag str) {
+    core.mu-on(.h, ME-TRANSITION-END, tag)
+}
+
+typography_inst.on-load = (tag str) {
+    core.mu-on(.h, ME-LOAD, tag)
+}
+
+typography_inst.on-error = (tag str) {
+    core.mu-on(.h, ME-ERROR, tag)
+}
+
+typography_inst.on-close = (tag str) {
+    core.mu-on(.h, ME-CLOSE, tag)
+}
+
+typography_inst.on-open = (tag str) {
+    core.mu-on(.h, ME-OPEN, tag)
+}
+
+typography_inst.on-toggle = (tag str) {
+    core.mu-on(.h, ME-TOGGLE, tag)
+}
+
+typography_inst.on-expanded-change = (tag str) {
+    core.mu-on(.h, ME-EXPANDED-CHANGE, tag)
+}
+
+typography_inst.on-toggle-index-change = (tag str) {
+    core.mu-on(.h, ME-TOGGLE-INDEX-CHANGE, tag)
+}
+
+typography_inst.on-active-step-change = (tag str) {
+    core.mu-on(.h, ME-ACTIVE-STEP-CHANGE, tag)
+}
+
+typography_inst.on-page-change = (tag str) {
+    core.mu-on(.h, ME-PAGE-CHANGE, tag)
+}
+
+typography_inst.on-rows-per-page-change = (tag str) {
+    core.mu-on(.h, ME-ROWS-PER-PAGE-CHANGE, tag)
+}
+
+typography_inst.on-selection-change = (tag str) {
+    core.mu-on(.h, ME-SELECTION-CHANGE, tag)
+}
+
+typography_inst.on-sort-change = (tag str) {
+    core.mu-on(.h, ME-SORT-CHANGE, tag)
+}
+
+typography_inst.on-tab-change = (tag str) {
+    core.mu-on(.h, ME-TAB-CHANGE, tag)
+}
+
+typography_inst.on-index-change = (tag str) {
+    core.mu-on(.h, ME-INDEX-CHANGE, tag)
+}
+
+typography_inst.on-value-change = (tag str) {
+    core.mu-on(.h, ME-VALUE-CHANGE, tag)
+}
+
+typography_inst.on-rating-change = (tag str) {
+    core.mu-on(.h, ME-RATING-CHANGE, tag)
+}
+
+typography_inst.on-input-change = (tag str) {
+    core.mu-on(.h, ME-INPUT-CHANGE, tag)
+}
+
+typography_inst.on-highlight-change = (tag str) {
+    core.mu-on(.h, ME-HIGHLIGHT-CHANGE, tag)
+}
+
+typography_inst.on-autocomplete-change = (tag str) {
+    core.mu-on(.h, ME-AUTOCOMPLETE-CHANGE, tag)
+}
+
+typography_inst.on-date-change = (tag str) {
+    core.mu-on(.h, ME-DATE-CHANGE, tag)
+}
+
+typography_inst.on-accept = (tag str) {
+    core.mu-on(.h, ME-ACCEPT, tag)
+}
+
+typography_inst.on-dismiss = (tag str) {
+    core.mu-on(.h, ME-DISMISS, tag)
+}
+
+typography_inst.on-row-click = (tag str) {
+    core.mu-on(.h, ME-ROW-CLICK, tag)
+}
+
+typography_inst.on-cell-click = (tag str) {
+    core.mu-on(.h, ME-CELL-CLICK, tag)
+}
+
+typography_inst.on-mouse-capture = (tag str) {
+    core.mu-on(.h, ME-MOUSE-CAPTURE, tag)
+}
+
+typography_inst.on-got-focus = (tag str) {
+    core.mu-on(.h, ME-GOT-FOCUS, tag)
+}
+
+typography_inst.on-lost-focus = (tag str) {
+    core.mu-on(.h, ME-LOST-FOCUS, tag)
+}
+
+; ---------- 命令方法 / ref methods（生成）----------
+; 所有方法委托 core.mu-call* / core.mu-get-*；调用后真实改变渲染槽位。
+
+typography_inst.invoke = (name str) {
+    core.mu-call(.h, name)
+}
+
+typography_inst.invoke-i = (name str, v i64) {
+    core.mu-call-i(.h, name, v)
+}
+
+typography_inst.invoke-s = (name str, s str) {
+    core.mu-call-s(.h, name, s)
+}
+
+typography_inst.invoke-b = (name str, on bool) {
+    core.mu-call-b(.h, name, on)
+}
+
+typography_inst.do-show = () {
+    core.mu-call(.h, MN-SHOW)
+}
+
+typography_inst.do-hide = () {
+    core.mu-call(.h, MN-HIDE)
+}
+
+typography_inst.do-toggle-visible = () {
+    core.mu-call(.h, MN-TOGGLE-VISIBLE)
+}
+
+typography_inst.do-enable = () {
+    core.mu-call(.h, MN-ENABLE)
+}
+
+typography_inst.do-disable = () {
+    core.mu-call(.h, MN-DISABLE)
+}
+
+typography_inst.do-reset = () {
+    core.mu-call(.h, MN-RESET)
+}
+
+typography_inst.do-press = () {
+    core.mu-call(.h, MN-PRESS)
+}
+
+typography_inst.do-release = () {
+    core.mu-call(.h, MN-RELEASE)
+}
+
+typography_inst.do-click = () {
+    core.mu-call(.h, MN-CLICK)
+}
+
+typography_inst.do-focus = () {
+    core.mu-call(.h, MN-FOCUS)
+}
+
+typography_inst.do-blur = () {
+    core.mu-call(.h, MN-BLUR)
+}
+
+typography_inst.do-select = () {
+    core.mu-call(.h, MN-SELECT)
+}
+
+typography_inst.do-unselect = () {
+    core.mu-call(.h, MN-UNSELECT)
+}
+
+typography_inst.do-select-all = () {
+    core.mu-call(.h, MN-SELECT-ALL)
+}
+
+typography_inst.do-check = () {
+    core.mu-call(.h, MN-CHECK)
+}
+
+typography_inst.do-uncheck = () {
+    core.mu-call(.h, MN-UNCHECK)
+}
+
+typography_inst.do-toggle-check = () {
+    core.mu-call(.h, MN-TOGGLE-CHECK)
+}
+
+typography_inst.do-open = () {
+    core.mu-call(.h, MN-OPEN)
+}
+
+typography_inst.do-close = () {
+    core.mu-call(.h, MN-CLOSE)
+}
+
+typography_inst.do-toggle-open = () {
+    core.mu-call(.h, MN-TOGGLE-OPEN)
+}
+
+typography_inst.do-expand = () {
+    core.mu-call(.h, MN-EXPAND)
+}
+
+typography_inst.do-collapse = () {
+    core.mu-call(.h, MN-COLLAPSE)
+}
+
+typography_inst.do-next = () {
+    core.mu-call(.h, MN-NEXT)
+}
+
+typography_inst.do-previous = () {
+    core.mu-call(.h, MN-PREVIOUS)
+}
+
+typography_inst.do-go-to = (v i64) {
+    core.mu-call-i(.h, MN-GO-TO, v)
+}
+
+typography_inst.do-set-value = (v i64) {
+    core.mu-call-i(.h, MN-SET-VALUE, v)
+}
+
+typography_inst.do-increase = () {
+    core.mu-call(.h, MN-INCREASE)
+}
+
+typography_inst.do-decrease = () {
+    core.mu-call(.h, MN-DECREASE)
+}
+
+typography_inst.do-set-text = (s str) {
+    core.mu-call-s(.h, MN-SET-TEXT, s)
+}
+
+typography_inst.do-clear = () {
+    core.mu-call(.h, MN-CLEAR)
+}
+
+typography_inst.do-scroll-to = (v i64) {
+    core.mu-call-i(.h, MN-SCROLL-TO, v)
+}
+
+typography_inst.do-sort-by = (v i64) {
+    core.mu-call-i(.h, MN-SORT-BY, v)
+}
+
+typography_inst.do-submit = () {
+    core.mu-call(.h, MN-SUBMIT)
+}
+
+typography_inst.do-validate = () {
+    core.mu-call(.h, MN-VALIDATE)
+}
+
+typography_inst.do-enter = () {
+    core.mu-call(.h, MN-ENTER)
+}
+
+typography_inst.do-exit = () {
+    core.mu-call(.h, MN-EXIT)
+}
+
+typography_inst.do-start = () {
+    core.mu-call(.h, MN-START)
+}
+
+typography_inst.do-stop = () {
+    core.mu-call(.h, MN-STOP)
+}
+
+typography_inst.do-pause = () {
+    core.mu-call(.h, MN-PAUSE)
+}
+
+typography_inst.do-resume = () {
+    core.mu-call(.h, MN-RESUME)
+}
+
+typography_inst.method-count = () (n i64) {
+    n = core.mu-method-count-h(.h)
+}
+
+typography_inst.get-value = () (v i64) {
+    v = core.mu-get-i(.h, 'value')
+}
+
+typography_inst.get-phase = () (v i64) {
+    v = core.mu-get-i(.h, 'phase')
+}
+
+typography_inst.get-variant = () (v i64) {
+    v = core.mu-get-i(.h, 'variant')
+}
+
+typography_inst.get-color = () (v i64) {
+    v = core.mu-get-i(.h, 'color')
+}
+
+typography_inst.get-size = () (v i64) {
+    v = core.mu-get-i(.h, 'size')
+}
+
+typography_inst.get-elevation = () (v i64) {
+    v = core.mu-get-i(.h, 'elevation')
+}
+
+typography_inst.get-kind = () (v i64) {
+    v = core.mu-get-i(.h, 'kind')
+}
+
+typography_inst.get-x = () (v i64) {
+    v = core.mu-get-i(.h, 'x')
+}
+
+typography_inst.get-y = () (v i64) {
+    v = core.mu-get-i(.h, 'y')
+}
+
+typography_inst.get-width = () (v i64) {
+    v = core.mu-get-i(.h, 'width')
+}
+
+typography_inst.get-height = () (v i64) {
+    v = core.mu-get-i(.h, 'height')
+}
+
+typography_inst.get-text = () (s str) {
+    s = core.mu-get-s(.h, 'text')
+}
+
+typography_inst.get-text2 = () (s str) {
+    s = core.mu-get-s(.h, 'text2')
+}
+
+typography_inst.is-disabled = () (on bool) {
+    on = core.mu-get-b(.h, 'disabled')
+}
+
+typography_inst.is-hovered = () (on bool) {
+    on = core.mu-get-b(.h, 'hovered')
+}
+
+typography_inst.is-focused = () (on bool) {
+    on = core.mu-get-b(.h, 'focused')
+}
+
+typography_inst.is-active = () (on bool) {
+    on = core.mu-get-b(.h, 'active')
+}
+
+typography_inst.is-selected = () (on bool) {
+    on = core.mu-get-b(.h, 'selected')
+}
+
+typography_inst.is-checked = () (on bool) {
+    on = core.mu-get-b(.h, 'checked')
+}
+
+typography_inst.is-open = () (on bool) {
+    on = core.mu-get-b(.h, 'open')
+}
+
+typography_inst.is-error = () (on bool) {
+    on = core.mu-get-b(.h, 'error')
+}
+
+typography_inst.is-visible = () (on bool) {
+    on = core.mu-get-b(.h, 'visible')
+}
+
+typography_inst.is-hidden = () (on bool) {
+    on = core.mu-get-b(.h, 'hidden')
+}
+
+typography_inst.is-loading = () (on bool) {
+    on = core.mu-get-b(.h, 'loading')
+}
+
+typography_inst.is-started = () (on bool) {
+    on = core.mu-get-b(.h, 'started')
+}
+
+typography_inst.is-paused = () (on bool) {
+    on = core.mu-get-b(.h, 'paused')
+}
+
+typography_inst.is-full-width = () (on bool) {
+    on = core.mu-get-b(.h, 'fullWidth')
+}
+
+typography_inst.get-prop-s = (key str) (s str) {
+    s = core.mu-prop-s(.h, key, '')
+}
+
+typography_inst.get-prop-i = (key str) (v i64) {
+    v = core.mu-prop-i(.h, key, 0)
+}
+
+typography_inst.get-prop-b = (key str) (on bool) {
+    on = core.mu-prop-b(.h, key, false)
+}

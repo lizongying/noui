@@ -1,0 +1,206 @@
+; ============================================================================
+; calendar / theme —— 照根目录 calendar.html 的 :root CSS 变量 1:1 映射
+;
+; 颜色 0xRRGGBBAA。大部分 HTML 半透明色仍写入「在对应底色上合成后的不透明值」
+; 以保证 1:1 观感；真正需要渐变的投影（selected 日期）改用带 alpha 的令牌，
+; 由 shim 的 SDL_BLENDMODE_BLEND + 12 层叠加画出柔和边缘。
+; 几何：定点 i64 = px * 100（与 no-scene 一致）。
+; ============================================================================
+
+; ---- palette（与 calendar.html :root 对应）----
+CT-PRIMARY = 0x1976d2ff; --primary #1976d2
+CT-PRIMARY-DARK = 0x1565c0ff; --primary-dark #1565c0
+
+; primary @ .12 合成白底 = (25*.12+255*.88, 118*.12+255*.88, 210*.12+255*.88)
+CT-PRIMARY-012 = 0xe8f0faff
+
+; .day.selected box-shadow: 0 2px 8px rgba(25,118,210,.4) —— 真正走 alpha 混合
+CT-PRIMARY-SHADOW = 0x1976d259
+
+; primary @ .35 合成白底（add-btn shadow）
+CT-PRIMARY-35 = 0xbcd4eeff
+
+; primary @ .5 合成白底（today ring）
+CT-PRIMARY-50 = 0x8cbbe9ff
+CT-PRIMARY-LIGHT = 0xe3f2fdff; --primary-light（focus ring）
+CT-SECONDARY = 0xf57c00ff; --secondary #f57c00
+
+; secondary @ .4 合成白底（weekend.other-month rgba(245,124,0,.4)）
+CT-SECONDARY-40 = 0xf9c68cff
+CT-ERROR = 0xd32f2fff
+CT-TEXT-PRI = 0x212121ff; rgba(0,0,0,.87) on #fff
+CT-TEXT-SEC = 0x616161ff; rgba(0,0,0,.60) on #fff
+CT-TEXT-DIS = 0x9e9e9eff; rgba(0,0,0,.38) on #fff
+CT-DIVIDER = 0xe0e0e0ff; rgba(0,0,0,.12) on #fff
+CT-HOVER = 0xf5f5f5ff; rgba(0,0,0,.04) on #fff
+CT-PAPER = 0xffffffff
+CT-BACKGROUND = 0xfafaff
+CT-SIDE-BG = 0xfcfcffff; side-panel background #fcfcfc
+CT-SHADOW-1 = 0xd6d6d6ff; 0 4px 20px rgba(0,0,0,.12) 合成到 #fafafa 近似
+CT-SHADOW-2 = 0xebebebff; 0 1px 6px rgba(0,0,0,.08)
+CT-DEL-HOVER = 0xfdececff; rgba(211,47,47,.04) on #fff
+
+; 事件条色板（HTML COLORS）
+CT-EV-C0 = 0x1976d2ff
+CT-EV-C1 = 0x388e3cff
+CT-EV-C2 = 0xf57c00ff
+CT-EV-C3 = 0xd32f2fff
+CT-EV-C4 = 0x7b1fa2ff
+
+; ---- 深色主题调色板（Material 深色近似）----
+; 变量名与浅色 CT-* 相同，theme-apply 直接切换其值，paint 侧零改动。
+CTD-PRIMARY = 0x64b5f6ff
+CTD-PRIMARY-DARK = 0x90caf9ff
+CTD-PRIMARY-012 = 0x1a2b3cff
+CTD-PRIMARY-SHADOW = 0x90caf959
+CTD-PRIMARY-50 = 0x2d4a63ff
+CTD-PRIMARY-LIGHT = 0x1a2b3cff
+CTD-SECONDARY = 0xffb74dff
+CTD-SECONDARY-40 = 0x6b4a20ff
+CTD-ERROR = 0xef9a9aff
+CTD-TEXT-PRI = 0xe0e0e0ff
+CTD-TEXT-SEC = 0x9e9e9eff
+CTD-TEXT-DIS = 0x6e6e6eff
+CTD-DIVIDER = 0x3a3a3aff
+CTD-HOVER = 0x2c2c2cff
+CTD-PAPER = 0x1e1e1eff
+CTD-BACKGROUND = 0x121212ff
+CTD-SIDE-BG = 0x252525ff
+CTD-DEL-HOVER = 0x3a1c1cff
+
+; 浅色基准常量（theme-apply 恢复浅色时用；避免和已被切换的 CT-* 混淆）
+CTL-PRIMARY = 0x1976d2ff
+CTL-PRIMARY-DARK = 0x1565c0ff
+CTL-PRIMARY-012 = 0xe8f0faff
+CTL-PRIMARY-SHADOW = 0x1976d259
+CTL-PRIMARY-50 = 0x8cbbe9ff
+CTL-PRIMARY-LIGHT = 0xe3f2fdff
+CTL-SECONDARY = 0xf57c00ff
+CTL-SECONDARY-40 = 0xf9c68cff
+CTL-ERROR = 0xd32f2fff
+CTL-TEXT-PRI = 0x212121ff
+CTL-TEXT-SEC = 0x616161ff
+CTL-TEXT-DIS = 0x9e9e9eff
+CTL-DIVIDER = 0xe0e0e0ff
+CTL-HOVER = 0xf5f5f5ff
+CTL-PAPER = 0xffffffff
+CTL-BACKGROUND = 0xfafaff
+CTL-SIDE-BG = 0xfcfcffff
+CTL-DEL-HOVER = 0xfdececff
+
+; 切换主题：dark=1 深色，其它浅色。仅纯赋值、无 guard 读同一全局，安全。
+theme-apply = (dark i64) {
+    (dark == 1) -> {
+        CT-PRIMARY = CTD-PRIMARY
+        CT-PRIMARY-DARK = CTD-PRIMARY-DARK
+        CT-PRIMARY-012 = CTD-PRIMARY-012
+        CT-PRIMARY-SHADOW = CTD-PRIMARY-SHADOW
+        CT-PRIMARY-50 = CTD-PRIMARY-50
+        CT-PRIMARY-LIGHT = CTD-PRIMARY-LIGHT
+        CT-SECONDARY = CTD-SECONDARY
+        CT-SECONDARY-40 = CTD-SECONDARY-40
+        CT-ERROR = CTD-ERROR
+        CT-TEXT-PRI = CTD-TEXT-PRI
+        CT-TEXT-SEC = CTD-TEXT-SEC
+        CT-TEXT-DIS = CTD-TEXT-DIS
+        CT-DIVIDER = CTD-DIVIDER
+        CT-HOVER = CTD-HOVER
+        CT-PAPER = CTD-PAPER
+        CT-BACKGROUND = CTD-BACKGROUND
+        CT-SIDE-BG = CTD-SIDE-BG
+        CT-DEL-HOVER = CTD-DEL-HOVER
+    }
+    (dark != 1) -> {
+        CT-PRIMARY = CTL-PRIMARY
+        CT-PRIMARY-DARK = CTL-PRIMARY-DARK
+        CT-PRIMARY-012 = CTL-PRIMARY-012
+        CT-PRIMARY-SHADOW = CTL-PRIMARY-SHADOW
+        CT-PRIMARY-50 = CTL-PRIMARY-50
+        CT-PRIMARY-LIGHT = CTL-PRIMARY-LIGHT
+        CT-SECONDARY = CTL-SECONDARY
+        CT-SECONDARY-40 = CTL-SECONDARY-40
+        CT-ERROR = CTL-ERROR
+        CT-TEXT-PRI = CTL-TEXT-PRI
+        CT-TEXT-SEC = CTL-TEXT-SEC
+        CT-TEXT-DIS = CTL-TEXT-DIS
+        CT-DIVIDER = CTL-DIVIDER
+        CT-HOVER = CTL-HOVER
+        CT-PAPER = CTL-PAPER
+        CT-BACKGROUND = CTL-BACKGROUND
+        CT-SIDE-BG = CTL-SIDE-BG
+        CT-DEL-HOVER = CTL-DEL-HOVER
+    }
+}
+
+ev-color = (i i64) (c i64) {
+    c = CT-EV-C0
+    (i == 1) -> {
+        c = CT-EV-C1
+    }
+    (i == 2) -> {
+        c = CT-EV-C2
+    }
+    (i == 3) -> {
+        c = CT-EV-C3
+    }
+    (i == 4) -> {
+        c = CT-EV-C4
+    }
+}
+
+; ---- 窗口 / 卡片几何 ----
+; 不用大背景板：内容铺满整个窗口，无居中卡片 / 阴影 / 圆角。
+CT-WIN-W = 100000; 1000px
+CT-WIN-H = 64000; 640px
+CT-CARD-X = 2400; 保留常量（卡片已铺满窗口，mc-card-x/y 恒为 0）
+CT-CARD-Y = 2400
+CT-CARD-W = 100000; = WIN-W
+CT-CARD-H = 64000; = WIN-H
+CT-CARD-R = 0; 无圆角：整个窗口即内容
+
+; ---- 左栏 calendar-main ----
+CT-MAIN-PAD = 2400; padding 24px
+CT-MAIN-W = 70000; = WIN-W - SIDE-W（右栏固定 300px，主栏占满余下）
+
+; toolbar
+CT-TOOLBAR-H = 4000; icon-btn 40px
+CT-TOOLBAR-MB = 1600; margin-bottom 16px
+CT-TITLE-SZ = 2200; h1 22px
+CT-YEAR-SZ = 1500; .year 15px
+CT-NAV-SZ = 4000; icon-btn 40x40
+CT-TODAY-PADX = 1400; today-btn padding 7px 14px（14px≈1400）
+CT-TODAY-H = 3400
+
+; weekdays
+CT-WEEK-H = 3000
+CT-WEEK-MB = 600; margin-bottom 6px
+
+; days grid
+CT-CELL = 4400; .day 44x44
+CT-ROW-GAP = 200; row-gap 2px
+CT-RING-IN = 300; today::before inset 3px
+
+; ---- 右栏 side-panel ----
+CT-SIDE-X = 70000; border-left 位置（= WIN-W - SIDE-W）
+CT-SIDE-W = 30000; flex 0 0 300px
+CT-SIDE-PADX = 2000; padding 24px 20px
+CT-SIDE-PADY = 2400
+CT-SIDE-DAY-SZ = 4400; .side-date .d 44px
+CT-SIDE-MD-H = 2200
+CT-SUB-H = 3000; .side-subtitle margin 22px 0 10px
+CT-EVENT-GAP = 800; event-list gap 8px
+CT-EVENT-H = 6200; .event-item 高度
+CT-EVENT-BAR = 400; .bar 4px
+CT-EVENT-PAD = 1200; padding 10px 12px
+CT-DEL-SZ = 2800; .del 28px
+CT-DOT = 400; event-dots i 4px
+CT-DOT-BOTTOM = 500; .event-dots bottom:5px（圆点贴格底，不压日期数字）
+CT-ADD-GAP = 1000; add-form gap 10px
+CT-INPUT-H = 4400; input padding 10px 12px ≈ 42px
+CT-SWATCH = 2200; color-picker button 22px
+CT-ADD-BTN-H = 4400; add-btn padding 11px ≈ 42px
+
+; ---- 左栏底部天气状况（底边与右栏添加按钮底边齐平，无边框）----
+CT-WEATHER-H = 12000
+CT-WEATHER-PAD = 1600
+CT-WEATHER-R = 800

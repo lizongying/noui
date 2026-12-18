@@ -1,0 +1,5458 @@
+; ============================================================================
+; mui / core —— Material UI 组件引擎（Nolang 侧，自绘）
+;
+; 不做外壳包装：本模块持有自己的 SoA 组件池，直接调用 no-scene.cs-emit-*
+; 发出 Scene 指令（rect / round / shadow / text），因此：
+;   - 不改动正在被并发编辑的 app.no / no-scene.no / components/core.no；
+;   - 与 html/ 对照页共用 tokens.no 的同一套令牌；
+;   - 动画是纯相位函数：给定 phase(0..1000) 渲染结果确定，HTML 侧用
+;     同名 CSS keyframes + 同值 duration / easing 复刻。
+;
+; 约束（实测，见 components-catalog.md）：
+;   - 大写顶层数据；vec 的 push 只在**本文件**函数里做；
+;   - match 块不能内联在实参位 —— 算术一律走 mu-add/mu-sub 等包装函数；
+;   - 数组下标读是 ?i64，统一经 mu-* getter 解包；
+;   - 计数自增走 `n + 1: { ok -> it  -> n }`；
+;   - `;` 是行注释；guard 用 `(cond) -> { }`。
+; ============================================================================
+
+# noui/src/no-scene
+# noui/src/mui/tokens
+
+; ---------- 组件 kind ----------
+MK-BUTTON = 1
+MK-ICON-BUTTON = 2
+MK-TEXT-FIELD = 3
+MK-CHIP = 4
+MK-CARD = 5
+MK-APP-BAR = 6
+
+; ---------- 全量扩展组件 kind ----------
+MK-PAPER = 7
+MK-BOX = 8
+MK-CONTAINER = 9
+MK-DIVIDER = 10
+MK-TYPOGRAPHY = 11
+MK-LINK = 12
+MK-ALERT = 13
+MK-SNACKBAR = 14
+MK-SKELETON = 15
+MK-BACKDROP = 16
+MK-TOOLTIP = 17
+MK-DIALOG = 18
+MK-CHECKBOX = 19
+MK-RADIO = 20
+MK-SWITCH = 21
+MK-SLIDER = 22
+MK-RATING = 23
+MK-INPUT = 24
+MK-SELECT = 25
+MK-AUTOCOMPLETE = 26
+MK-BUTTON-GROUP = 27
+MK-TOGGLE-BUTTON = 28
+MK-FAB = 29
+MK-FORM-CONTROL = 30
+MK-TRANSFER-LIST = 31
+MK-AVATAR = 32
+MK-BADGE = 33
+MK-LIST = 34
+MK-TABLE = 35
+MK-MENU = 36
+MK-TABS = 37
+MK-STEPPER = 38
+MK-BREADCRUMBS = 39
+MK-BOTTOM-NAV = 40
+MK-DRAWER = 41
+MK-SPEED-DIAL = 42
+MK-PAGINATION = 43
+MK-IMAGE-LIST = 44
+MK-TIMELINE = 45
+MK-LINEAR-PROGRESS = 46
+MK-CIRCULAR-PROGRESS = 47
+MK-FADE = 48
+MK-GROW = 49
+MK-ZOOM = 50
+MK-COLLAPSE = 51
+MK-ACCORDION = 52
+MK-STACK = 53
+MK-GRID = 54
+MK-MODAL = 55
+MK-POPOVER = 56
+MK-POPPER = 57
+MK-MOBILE-STEP = 58
+MK-DATA-GRID = 59
+MK-DATE-PICKER = 60
+MK-TREE-VIEW = 61
+
+; ---------- 第二批补齐 kind ----------
+MK-ICON = 62
+MK-MASONRY = 63
+MK-BANNER = 64
+MK-NUMBER-FIELD = 65
+MK-SWIPEABLE-DRAWER = 66
+MK-GRID-V2 = 67
+MK-SLIDE = 68
+MK-ACCORDION-SUMMARY = 69
+MK-ACCORDION-DETAILS = 70
+MK-ALERT-TITLE = 71
+MK-AVATAR-GROUP = 72
+MK-CARD-CONTENT = 73
+MK-CARD-ACTIONS = 74
+MK-CARD-HEADER = 75
+MK-CARD-MEDIA = 76
+MK-CARD-ACTION-AREA = 77
+MK-DIALOG-TITLE = 78
+MK-DIALOG-CONTENT = 79
+MK-DIALOG-CONTENT-TEXT = 80
+MK-DIALOG-ACTIONS = 81
+MK-FORM-LABEL = 82
+MK-FORM-HELPER-TEXT = 83
+MK-FORM-GROUP = 84
+MK-FORM-CONTROL-LABEL = 85
+MK-RADIO-GROUP = 86
+MK-TOGGLE-BUTTON-GROUP = 87
+MK-INPUT-LABEL = 88
+MK-INPUT-ADORNMENT = 89
+MK-OUTLINED-INPUT = 90
+MK-FILLED-INPUT = 91
+MK-INPUT-BASE = 92
+MK-NATIVE-SELECT = 93
+MK-LIST-ITEM = 94
+MK-LIST-ITEM-TEXT = 95
+MK-LIST-ITEM-ICON = 96
+MK-LIST-ITEM-AVATAR = 97
+MK-LIST-ITEM-BUTTON = 98
+MK-LIST-ITEM-SECONDARY-ACTION = 99
+MK-LIST-SUBHEADER = 100
+MK-TABLE-HEAD = 101
+MK-TABLE-BODY = 102
+MK-TABLE-ROW = 103
+MK-TABLE-CELL = 104
+MK-TABLE-CONTAINER = 105
+MK-TABLE-FOOTER = 106
+MK-TABLE-SORT-LABEL = 107
+MK-TABLE-PAGINATION = 108
+MK-STEP = 109
+MK-STEP-LABEL = 110
+MK-STEP-ICON = 111
+MK-STEP-CONNECTOR = 112
+MK-STEP-CONTENT = 113
+MK-STEP-BUTTON = 114
+MK-TAB = 115
+MK-TOOLBAR = 116
+MK-BUTTON-BASE = 117
+MK-IMAGE-LIST-ITEM = 118
+MK-IMAGE-LIST-ITEM-BAR = 119
+MK-TIMELINE-ITEM = 120
+MK-TIMELINE-SEPARATOR = 121
+MK-TIMELINE-CONNECTOR = 122
+MK-TIMELINE-CONTENT = 123
+MK-TIMELINE-DOT = 124
+MK-TREE-ITEM = 125
+MK-BOTTOM-NAVIGATION-ACTION = 126
+MK-PAGINATION-ITEM = 127
+MK-SNACKBAR-CONTENT = 128
+MK-SPEED-DIAL-ACTION = 129
+MK-SPEED-DIAL-ICON = 130
+MK-CALENDAR = 131
+
+; ---------- variant（MUI variant 属性）----------
+MV-TEXT = 0
+MV-OUTLINED = 1
+MV-CONTAINED = 2
+MV-FILLED = 3
+MV-STANDARD = 4
+MV-ELEVATION = 5
+
+; ---------- size ----------
+MS-SMALL = 0
+MS-MEDIUM = 1
+MS-LARGE = 2
+
+; ---------- 状态位（MU-STATE）----------
+MSF-DISABLED = 1
+MSF-HOVER = 2
+MSF-FOCUS = 4
+MSF-ACTIVE = 8
+MSF-SELECTED = 16
+MSF-CHECKED = 32
+MSF-OPEN = 64
+MSF-ERROR = 128
+
+; ---------- 附加标志（MU-FLAG2）----------
+M2-FULL-WIDTH = 1
+M2-DISABLE-ELEVATE = 2
+M2-LOADING = 4
+M2-DELETABLE = 8
+M2-ADORNMENT = 16
+M2-HIDDEN = 32
+M2-STARTED = 64
+M2-PAUSED = 128
+
+; ---------- SoA 池（下标 = 句柄）----------
+MU-KIND []i64 = with-len(0)
+MU-TEXT []str = with-len(0); 主文案 / 标签 / 值
+MU-TEXT2 []str = with-len(0); 副文案 / 图标字形 / placeholder
+MU-ROLE []i64 = with-len(0); 颜色 role（tokens MR-*）
+MU-VAR []i64 = with-len(0)
+MU-SIZE []i64 = with-len(0)
+MU-STATE []i64 = with-len(0)
+MU-FLAG2 []i64 = with-len(0)
+MU-PHASE []i64 = with-len(0); 动画相位 0..1000
+MU-VAL []i64 = with-len(0); 通用数值（elevation / progress）
+MU-VAL2 []i64 = with-len(0)
+MU-COLOR []i64 = with-len(0); 显式覆盖色，0 = 用 role
+MU-X []i64 = with-len(0)
+MU-Y []i64 = with-len(0)
+MU-W []i64 = with-len(0)
+MU-H []i64 = with-len(0)
+MU-PARENT []i64 = with-len(0)
+
+; 全局时钟（单元素数组规避标量全局写回缺陷）
+MU-TICK = [0]
+
+; ---------- 通用属性表（承载 MUI 官方 props，按 handle + 属性名索引）----------
+; 每个组件实例可挂任意数量的命名属性：PP-H=归属句柄, PP-K=属性名,
+; PP-S=字符串值, PP-I=整数/布尔值。约定：bool 存 0/1；enum 存字符串值。
+; 这样新增官方 prop 不需改 SoA 列，也不需重新分配组件。
+PP-H []i64 = with-len(0)
+PP-K []str = with-len(0)
+PP-S []str = with-len(0)
+PP-I []i64 = with-len(0)
+
+; ---------- 事件系统（MUI 官方 on* 事件；Nolang 无闭包，handler 用字符串 tag 表示）----------
+; 注册表：按 (handle, 事件名) 挂一个 handler tag；app 层 fire 后按 tag 分派。
+EH []i64 = with-len(0)
+EN []str = with-len(0)
+ET []str = with-len(0)
+
+; 事件日志（append-only，配游标 drain）：dispatch / fire 的每一条都落这里。
+EQ-H []i64 = with-len(0)
+EQ-N []str = with-len(0)
+EQ-X []i64 = with-len(0)
+EQ-Y []i64 = with-len(0)
+EQ-K []i64 = with-len(0); 键码 / 修饰键 / 压力（事件相关 aux）
+EQ-V []i64 = with-len(0); 数值载荷（value / delta / index）
+EQ-S []str = with-len(0); 文本载荷（input / drop / dialog）
+EQ-T []str = with-len(0); 命中的 handler tag
+EQ-CUR = [0]
+MU-HOVER = [-1]; dispatch 用来做 enter/leave 转移的上一次命中句柄
+MU-FOCUS = [-1]; 当前焦点句柄（键盘事件投递目标）
+
+; ---------- 命令方法日志（imperative methods / ref methods）----------
+; 每次 mu-call* 都先记录 handle + 方法名 + 载荷，再联动状态；app/tests 可 drain。
+ML-H []i64 = with-len(0)
+ML-N []str = with-len(0)
+ML-S []str = with-len(0)
+ML-I []i64 = with-len(0)
+ML-B []i64 = with-len(0)
+ML-CUR = [0]
+
+; ---------- 定点算术包装（内部解包 ?i64，返回 i64）----------
+mu-add = (a i64, b i64) (r i64) {
+    r = a + b: {
+        ok -> it
+
+        -> a
+    }
+}
+
+mu-sub = (a i64, b i64) (r i64) {
+    r = a - b: {
+        ok -> it
+
+        -> a
+    }
+}
+
+mu-mul = (a i64, b i64) (r i64) {
+    r = a * b: {
+        ok -> it
+
+        -> a
+    }
+}
+
+mu-div = (a i64, b i64) (r i64) {
+    (b == 0) -> {
+        r = 0
+    }
+    (b != 0) -> {
+        r = a / b: {
+            ok -> it
+
+            -> 0
+        }
+    }
+}
+
+mu-half = (a i64) (r i64) {
+    r = mu-div(a, 2)
+}
+
+mu-dbl = (a i64) (r i64) {
+    r = mu-add(a, a)
+}
+
+; ---------- 解包 getter ----------
+mu-kind = (h i64) (v i64) {
+    v = MU-KIND[h]: {
+        ok -> it
+
+        -> 0
+    }
+}
+
+mu-text = (h i64) (s str) {
+    s = MU-TEXT[h]: {
+        ok -> it
+
+        -> ''
+    }
+}
+
+mu-text2 = (h i64) (s str) {
+    s = MU-TEXT2[h]: {
+        ok -> it
+
+        -> ''
+    }
+}
+
+mu-role = (h i64) (v i64) {
+    v = MU-ROLE[h]: {
+        ok -> it
+
+        -> MR-PRIMARY
+    }
+}
+
+mu-var = (h i64) (v i64) {
+    v = MU-VAR[h]: {
+        ok -> it
+
+        -> MV-CONTAINED
+    }
+}
+
+mu-size = (h i64) (v i64) {
+    v = MU-SIZE[h]: {
+        ok -> it
+
+        -> MS-MEDIUM
+    }
+}
+
+mu-state = (h i64) (v i64) {
+    v = MU-STATE[h]: {
+        ok -> it
+
+        -> 0
+    }
+}
+
+mu-flag2 = (h i64) (v i64) {
+    v = MU-FLAG2[h]: {
+        ok -> it
+
+        -> 0
+    }
+}
+
+mu-phase = (h i64) (v i64) {
+    v = MU-PHASE[h]: {
+        ok -> it
+
+        -> 0
+    }
+}
+
+mu-val = (h i64) (v i64) {
+    v = MU-VAL[h]: {
+        ok -> it
+
+        -> 0
+    }
+}
+
+mu-color = (h i64) (v i64) {
+    v = MU-COLOR[h]: {
+        ok -> it
+
+        -> 0
+    }
+}
+
+mu-x = (h i64) (v i64) {
+    v = MU-X[h]: {
+        ok -> it
+
+        -> 0
+    }
+}
+
+mu-y = (h i64) (v i64) {
+    v = MU-Y[h]: {
+        ok -> it
+
+        -> 0
+    }
+}
+
+mu-w = (h i64) (v i64) {
+    v = MU-W[h]: {
+        ok -> it
+
+        -> 0
+    }
+}
+
+mu-h = (h i64) (v i64) {
+    v = MU-H[h]: {
+        ok -> it
+
+        -> 0
+    }
+}
+
+mu-parent = (h i64) (v i64) {
+    v = MU-PARENT[h]: {
+        ok -> it
+
+        -> -1
+    }
+}
+
+; ---------- 分配 ----------
+mu-count = () (n i64) {
+    n = MU-KIND.len()
+}
+
+mu-alloc = (kind i64, text str, text2 str, role i64) (h i64) {
+    MU-KIND.push(kind)
+    MU-TEXT.push(text)
+    MU-TEXT2.push(text2)
+    MU-ROLE.push(role)
+    MU-VAR.push(MV-CONTAINED)
+    MU-SIZE.push(MS-MEDIUM)
+    MU-STATE.push(0)
+    MU-FLAG2.push(0)
+    MU-PHASE.push(0)
+    MU-VAL.push(0)
+    MU-VAL2.push(0)
+    MU-COLOR.push(0)
+    MU-X.push(0)
+    MU-Y.push(0)
+    MU-W.push(0)
+    MU-H.push(0)
+    MU-PARENT.push(-1)
+    h = mu-sub(MU-KIND.len(), 1)
+}
+
+; ---------- 通用 setter ----------
+mu-set-text = (h i64, s str) {
+    (h >= 0 && h < mu-count()) -> {
+        MU-TEXT[h] = s
+    }
+}
+
+mu-set-text2 = (h i64, s str) {
+    (h >= 0 && h < mu-count()) -> {
+        MU-TEXT2[h] = s
+    }
+}
+
+mu-set-role = (h i64, v i64) {
+    (h >= 0 && h < mu-count()) -> {
+        MU-ROLE[h] = v
+    }
+}
+
+mu-set-var = (h i64, v i64) {
+    (h >= 0 && h < mu-count()) -> {
+        MU-VAR[h] = v
+    }
+}
+
+mu-set-size = (h i64, v i64) {
+    (h >= 0 && h < mu-count()) -> {
+        MU-SIZE[h] = v
+    }
+}
+
+mu-set-val = (h i64, v i64) {
+    (h >= 0 && h < mu-count()) -> {
+        MU-VAL[h] = v
+    }
+}
+
+mu-set-color = (h i64, v i64) {
+    (h >= 0 && h < mu-count()) -> {
+        MU-COLOR[h] = v
+    }
+}
+
+mu-set-parent = (h i64, v i64) {
+    (h >= 0 && h < mu-count()) -> {
+        MU-PARENT[h] = v
+    }
+}
+
+mu-set-bounds = (h i64, x i64, y i64, w i64, ht i64) {
+    (h >= 0 && h < mu-count()) -> {
+        MU-X[h] = x
+        MU-Y[h] = y
+        MU-W[h] = w
+        MU-H[h] = ht
+    }
+}
+
+; 放到 (x,y) 并按 intrinsic 尺寸自动定宽高（对应 noml 里省略 w/ht 的组件）
+mu-place = (h i64, x i64, y i64) {
+    (h >= 0 && h < mu-count()) -> {
+        iw i64 = 0
+        ih i64 = 0
+        iw, ih = mu-measure(h)
+        MU-X[h] = x
+        MU-Y[h] = y
+        MU-W[h] = iw
+        MU-H[h] = ih
+    }
+}
+
+mu-clamp-phase = (p i64) (v i64) {
+    v = p
+    (v < 0) -> {
+        v = 0
+    }
+    (v > MUI-PHASE-MAX) -> {
+        v = MUI-PHASE-MAX
+    }
+}
+
+mu-set-phase = (h i64, p i64) {
+    (h >= 0 && h < mu-count()) -> {
+        MU-PHASE[h] = mu-clamp-phase(p)
+    }
+}
+
+mu-state-set = (h i64, bit i64) {
+    (h >= 0 && h < mu-count()) -> {
+        v = mu-state(h) | bit
+        MU-STATE[h] = v
+    }
+}
+
+mu-state-clear = (h i64, bit i64) {
+    (h >= 0 && h < mu-count()) -> {
+        v = mu-state(h) & (bit ^ -1)
+        MU-STATE[h] = v
+    }
+}
+
+mu-state-has = (h i64, bit i64) (yes bool) {
+    yes = (mu-state(h) & bit) != 0
+}
+
+mu-flag-set = (h i64, bit i64) {
+    (h >= 0 && h < mu-count()) -> {
+        v = mu-flag2(h) | bit
+        MU-FLAG2[h] = v
+    }
+}
+
+mu-flag-clear = (h i64, bit i64) {
+    (h >= 0 && h < mu-count()) -> {
+        v = mu-flag2(h) & (bit ^ -1)
+        MU-FLAG2[h] = v
+    }
+}
+
+mu-flag-has = (h i64, bit i64) (yes bool) {
+    yes = (mu-flag2(h) & bit) != 0
+}
+
+mu-set-disabled = (h i64, on bool) {
+    (on) -> {
+        mu-state-set(h, MSF-DISABLED)
+    }
+    (! on) -> {
+        mu-state-clear(h, MSF-DISABLED)
+    }
+}
+
+mu-set-hover = (h i64, on bool) {
+    (on) -> {
+        mu-state-set(h, MSF-HOVER)
+    }
+    (! on) -> {
+        mu-state-clear(h, MSF-HOVER)
+    }
+}
+
+mu-set-focus = (h i64, on bool) {
+    (on) -> {
+        mu-state-set(h, MSF-FOCUS)
+    }
+    (! on) -> {
+        mu-state-clear(h, MSF-FOCUS)
+    }
+}
+
+mu-set-selected = (h i64, on bool) {
+    (on) -> {
+        mu-state-set(h, MSF-SELECTED)
+    }
+    (! on) -> {
+        mu-state-clear(h, MSF-SELECTED)
+    }
+}
+
+mu-set-checked = (h i64, on bool) {
+    (on) -> {
+        mu-state-set(h, MSF-CHECKED)
+    }
+    (! on) -> {
+        mu-state-clear(h, MSF-CHECKED)
+    }
+}
+
+mu-set-error = (h i64, on bool) {
+    (on) -> {
+        mu-state-set(h, MSF-ERROR)
+    }
+    (! on) -> {
+        mu-state-clear(h, MSF-ERROR)
+    }
+}
+
+; ---------- 通用属性读写（MUI 官方 props）----------
+mu-prop-find = (h i64, key str) (idx i64) {
+    idx = -1
+    n = PP-K.len()
+    i = 0
+    !! {
+        (i >= n) -> {
+            break
+        }
+        oh = PP-H[i]: {
+            ok -> it
+
+            -> -1
+        }
+        k = PP-K[i]: {
+            ok -> it
+
+            -> ''
+        }
+        ((oh == h) && (k == key)) -> {
+            idx = i
+            break
+        }
+        i = mu-add(i, 1)
+    }
+}
+
+mu-prop-i = (h i64, key str, def i64) (v i64) {
+    v = def
+    idx = mu-prop-find(h, key)
+    (idx >= 0) -> {
+        x = PP-I[idx]: {
+            ok -> it
+
+            -> def
+        }
+        v = x
+    }
+}
+
+mu-prop-s = (h i64, key str, def str) (v str) {
+    v = def
+    idx = mu-prop-find(h, key)
+    (idx >= 0) -> {
+        x = PP-S[idx]: {
+            ok -> it
+
+            -> def
+        }
+        v = x
+    }
+}
+
+mu-prop-b = (h i64, key str, def bool) (on bool) {
+    on = def
+    idx = mu-prop-find(h, key)
+    (idx >= 0) -> {
+        x = PP-I[idx]: {
+            ok -> it
+
+            -> 0
+        }
+        on = (x != 0)
+    }
+}
+
+mu-has-prop = (h i64, key str) (yes bool) {
+    yes = (mu-prop-find(h, key) >= 0)
+}
+
+mu-set-prop-i = (h i64, key str, v i64) {
+    idx = mu-prop-find(h, key)
+    (idx >= 0) -> {
+        PP-I[idx] = v
+    }
+    (idx < 0) -> {
+        PP-H.push(h)
+        PP-K.push(key)
+        PP-S.push('')
+        PP-I.push(v)
+    }
+}
+
+mu-set-prop-s = (h i64, key str, v str) {
+    idx = mu-prop-find(h, key)
+    (idx >= 0) -> {
+        PP-S[idx] = v
+    }
+    (idx < 0) -> {
+        PP-H.push(h)
+        PP-K.push(key)
+        PP-S.push(v)
+        PP-I.push(0)
+    }
+}
+
+mu-set-prop-b = (h i64, key str, on bool) {
+    iv = 0
+    (on) -> {
+        iv = 1
+    }
+    mu-set-prop-i(h, key, iv)
+}
+
+; 属性名常量（MUI 官方 props 的字符串键，避免手写拼写漂移）
+MP-VARIANT = 'variant'
+MP-COLOR = 'color'
+MP-SIZE = 'size'
+MP-DISABLED = 'disabled'
+MP-FULL-WIDTH = 'fullWidth'
+MP-DISABLE-ELEVATION = 'disableElevation'
+MP-DISABLE-RIPPLE = 'disableRipple'
+MP-LOADING = 'loading'
+MP-LOADING-POSITION = 'loadingPosition'
+MP-HREF = 'href'
+MP-TARGET = 'target'
+MP-START-ICON = 'startIcon'
+MP-END-ICON = 'endIcon'
+MP-ICON = 'icon'
+MP-ICON-POSITION = 'iconPosition'
+MP-SEVERITY = 'severity'
+MP-VARIANT-ALERT = 'alertVariant'
+MP-ACTION = 'action'
+MP-CLOSABLE = 'closable'
+MP-POSITION = 'position'
+MP-ANCHOR = 'anchor'
+MP-OPEN = 'open'
+MP-MAX = 'max'
+MP-MIN = 'min'
+MP-STEP = 'step'
+MP-VALUE = 'value'
+MP-ORIENTATION = 'orientation'
+MP-MARKS = 'marks'
+MP-VALUE-LABEL = 'valueLabelDisplay'
+MP-INDETERMINATE = 'indeterminate'
+MP-REQUIRED = 'required'
+MP-READONLY = 'readOnly'
+MP-ERROR = 'error'
+MP-HELPER-TEXT = 'helperText'
+MP-LABEL = 'label'
+MP-PLACEHOLDER = 'placeholder'
+MP-MULTILINE = 'multiline'
+MP-ROWS = 'rows'
+MP-TYPE = 'type'
+MP-AUTO-FOCUS = 'autoFocus'
+MP-SELECT = 'select'
+MP-NATIVE = 'native'
+MP-CHECKED = 'checked'
+MP-DEFAULT-CHECKED = 'defaultChecked'
+MP-INVISIBLE = 'invisible'
+MP-SHOW-ZERO = 'showZero'
+MP-BADGE-CONTENT = 'badgeContent'
+MP-OVERLAP = 'overlap'
+MP-VARIANT-BADGE = 'badgeVariant'
+MP-ALT = 'alt'
+MP-SRC = 'src'
+MP-VARIANT-AVATAR = 'avatarVariant'
+MP-GUTTER-BOTTOM = 'gutterBottom'
+MP-NO-WRAP = 'noWrap'
+MP-ALIGN = 'align'
+MP-TYPO-VARIANT = 'typographyVariant'
+MP-UNDERLINE = 'underline'
+MP-ADORNMENT = 'adornment'
+MP-INPUT-PROPS = 'inputProps'
+MP-INPUT-PAD = 'inputPad'
+MP-ROW = 'row'
+MP-COL = 'col'
+MP-CONTAINER = 'container'
+MP-SPACING = 'spacing'
+MP-DIRECTION = 'direction'
+MP-JUSTIFY = 'justifyContent'
+MP-ALIGN-ITEMS = 'alignItems'
+MP-WRAP = 'flexWrap'
+MP-COLUMNS = 'columns'
+MP-SM = 'sm'
+MP-MD = 'md'
+MP-LG = 'lg'
+MP-ELEVATION = 'elevation'
+MP-SQUARE = 'square'
+MP-DEEP = 'deep'
+MP-DENSE = 'dense'
+MP-DISABLE-GUTTER = 'disableGutters'
+MP-VARIANT-TAB = 'tabVariant'
+MP-INDICATOR-COLOR = 'indicatorColor'
+MP-TEXT-COLOR = 'textColor'
+MP-CENTERED = 'centered'
+MP-ACTIVE-STEP = 'activeStep'
+MP-ALTERNATIVE-LABEL = 'alternativeLabel'
+MP-CONNECTOR = 'connector'
+MP-DISABLED-STEP = 'disabledStep'
+MP-LAST = 'last'
+MP-EXPANDED = 'expanded'
+MP-TOGGLE = 'toggle'
+MP-DIVIDER = 'divider'
+MP-DISABLE-PADDING = 'disablePadding'
+MP-SELECTED = 'selected'
+MP-DENSE-LIST = 'denseList'
+MP-STICKY = 'sticky'
+MP-SUBHEADER = 'subheader'
+MP-HEAD-ALIGN = 'headAlign'
+MP-SORT-DIRECTION = 'sortDirection'
+MP-ACTIVE = 'active'
+MP-PADDED = 'padded'
+MP-VARIANT-BTN-GROUP = 'buttonGroupVariant'
+MP-EXCLUSIVE = 'exclusive'
+MP-VALUE-LOW = 'valueLow'
+MP-VALUE-HIGH = 'valueHigh'
+MP-SLIDER-VARIANT = 'sliderVariant'
+MP-TRACK = 'track'
+MP-THICKNESS = 'thickness'
+MP-SPIN = 'spin'
+MP-DETERMINATE = 'determinate'
+MP-TRANSITION-DURATION = 'transitionDuration'
+MP-IN = 'in'
+MP-APPEAR = 'appear'
+MP-TIMEOUT = 'timeout'
+MP-MOUNT-ON-ENTER = 'mountOnEnter'
+MP-UNMOUNT-ON-EXIT = 'unmountOnExit'
+MP-KEEP-MOUNTED = 'keepMounted'
+MP-DISABLE-SHRINK = 'disableShrink'
+MP-ANCHOR-ORIGIN = 'anchorOrigin'
+MP-TRANSITION = 'transition'
+MP-SEVERITY-ICON = 'severityIcon'
+MP-ARROW = 'arrow'
+MP-SEPARATOR = 'separator'
+
+; ---------- 属性字符串 -> 令牌常量 ----------
+mu-var-from-str = (v str) (r i64) {
+    r = MV-CONTAINED
+    (v == 'text') -> {
+        r = MV-TEXT
+    }
+    (v == 'outlined') -> {
+        r = MV-OUTLINED
+    }
+    (v == 'contained') -> {
+        r = MV-CONTAINED
+    }
+    (v == 'filled') -> {
+        r = MV-FILLED
+    }
+    (v == 'standard') -> {
+        r = MV-STANDARD
+    }
+    (v == 'elevation') -> {
+        r = MV-ELEVATION
+    }
+}
+
+mu-role-from-str = (v str) (r i64) {
+    r = MR-PRIMARY
+    (v == 'primary') -> {
+        r = MR-PRIMARY
+    }
+    (v == 'secondary') -> {
+        r = MR-SECONDARY
+    }
+    (v == 'error') -> {
+        r = MR-ERROR
+    }
+    (v == 'warning') -> {
+        r = MR-WARNING
+    }
+    (v == 'info') -> {
+        r = MR-INFO
+    }
+    (v == 'success') -> {
+        r = MR-SUCCESS
+    }
+    (v == 'inherit') -> {
+        r = MR-INHERIT
+    }
+}
+
+mu-size-from-str = (v str) (r i64) {
+    r = MS-MEDIUM
+    (v == 'small') -> {
+        r = MS-SMALL
+    }
+    (v == 'medium') -> {
+        r = MS-MEDIUM
+    }
+    (v == 'large') -> {
+        r = MS-LARGE
+    }
+}
+
+; ---------- 把通用属性投影到渲染槽位 ----------
+; 命名 setter 仍写槽位（向后兼容）；noml / prop() 走通用表，本函数统一投影。
+mu-apply-props = (h i64) {
+    (mu-has-prop(h, MP-VARIANT)) -> {
+        v = mu-prop-s(h, MP-VARIANT, '')
+        mu-set-var(h, mu-var-from-str(v))
+    }
+    (mu-has-prop(h, MP-COLOR)) -> {
+        v = mu-prop-s(h, MP-COLOR, '')
+        mu-set-role(h, mu-role-from-str(v))
+    }
+    (mu-has-prop(h, MP-SIZE)) -> {
+        v = mu-prop-s(h, MP-SIZE, '')
+        mu-set-size(h, mu-size-from-str(v))
+    }
+    (mu-has-prop(h, MP-DISABLED)) -> {
+        on = mu-prop-b(h, MP-DISABLED, false)
+        mu-set-disabled(h, on)
+    }
+    (mu-has-prop(h, MP-CHECKED)) -> {
+        on = mu-prop-b(h, MP-CHECKED, false)
+        mu-set-checked(h, on)
+    }
+    (mu-has-prop(h, MP-SELECTED)) -> {
+        on = mu-prop-b(h, MP-SELECTED, false)
+        mu-set-selected(h, on)
+    }
+    (mu-has-prop(h, MP-ERROR)) -> {
+        on = mu-prop-b(h, MP-ERROR, false)
+        mu-set-error(h, on)
+    }
+    (mu-has-prop(h, MP-OPEN)) -> {
+        on = mu-prop-b(h, MP-OPEN, false)
+        (on) -> {
+            mu-state-set(h, MSF-OPEN)
+        }
+        (! on) -> {
+            mu-state-clear(h, MSF-OPEN)
+        }
+    }
+    (mu-has-prop(h, MP-LOADING)) -> {
+        on = mu-prop-b(h, MP-LOADING, false)
+        (on) -> {
+            mu-flag-set(h, M2-LOADING)
+        }
+        (! on) -> {
+            mu-flag-clear(h, M2-LOADING)
+        }
+    }
+    (mu-has-prop(h, MP-FULL-WIDTH)) -> {
+        on = mu-prop-b(h, MP-FULL-WIDTH, false)
+        (on) -> {
+            mu-flag-set(h, M2-FULL-WIDTH)
+        }
+        (! on) -> {
+            mu-flag-clear(h, M2-FULL-WIDTH)
+        }
+    }
+    (mu-has-prop(h, MP-DISABLE-ELEVATION)) -> {
+        on = mu-prop-b(h, MP-DISABLE-ELEVATION, false)
+        (on) -> {
+            mu-flag-set(h, M2-DISABLE-ELEVATE)
+        }
+        (! on) -> {
+            mu-flag-clear(h, M2-DISABLE-ELEVATE)
+        }
+    }
+    k = mu-kind(h)
+    (mu-has-prop(h, MP-ELEVATION)) -> {
+        ((k == MK-BUTTON) || (k == MK-CARD) || (k == MK-PAPER) || (k == MK-APP-BAR) ||
+(k == MK-DIALOG) || (k == MK-FAB) || (k == MK-MENU) || (k == MK-POPOVER)) -> {
+            d = mu-prop-i(h, MP-ELEVATION, 0)
+            mu-set-val(h, d)
+        }
+    }
+    (mu-has-prop(h, MP-VALUE)) -> {
+        ((k == MK-SLIDER) || (k == MK-RATING) || (k == MK-LINEAR-PROGRESS) ||
+(k == MK-CIRCULAR-PROGRESS) || (k == MK-PAGINATION) || (k == MK-MOBILE-STEP) ||
+(k == MK-NUMBER-FIELD) || (k == MK-DATE-PICKER)) -> {
+            iv = mu-prop-i(h, MP-VALUE, 0)
+            mu-set-val(h, iv)
+        }
+    }
+    (mu-has-prop(h, MP-ACTIVE-STEP)) -> {
+        (k == MK-STEPPER) -> {
+            iv = mu-prop-i(h, MP-ACTIVE-STEP, 0)
+            mu-set-val(h, iv)
+        }
+    }
+    (mu-has-prop(h, MP-LABEL)) -> {
+        ((k == MK-TEXT-FIELD) || (k == MK-INPUT) || (k == MK-FORM-CONTROL) ||
+(k == MK-AUTOCOMPLETE) || (k == MK-CHIP) || (k == MK-BUTTON)) -> {
+            v = mu-prop-s(h, MP-LABEL, '')
+            mu-set-text(h, v)
+        }
+    }
+    (mu-has-prop(h, MP-HELPER-TEXT)) -> {
+        ((k == MK-TEXT-FIELD) || (k == MK-INPUT) || (k == MK-FORM-CONTROL)) -> {
+            v = mu-prop-s(h, MP-HELPER-TEXT, '')
+            mu-set-text2(h, v)
+        }
+    }
+    (mu-has-prop(h, MP-TEXT-COLOR)) -> {
+        (k == MK-TABS) -> {
+            v = mu-prop-s(h, MP-TEXT-COLOR, '')
+            (v == 'primary') -> {
+                mu-flag-set(h, M2-ADORNMENT)
+            }
+        }
+    }
+    (mu-has-prop(h, MP-SEVERITY)) -> {
+        (k == MK-ALERT) -> {
+            sev = mu-prop-s(h, MP-SEVERITY, '')
+            mu-set-role(h, mu-role-from-str(sev))
+        }
+    }
+}
+
+; ---------- 通用属性 -> 附加 Scene（在组件自身 paint 之后叠加）----------
+; 这些 props 在 MUI 里是"额外视觉元素"：图标、帮助文本、徽标、加载指示、
+; 占位符、必填星号、箭头。统一在此叠加，任一组件配置后都会改变 emit。
+mu-paint-props-overlay = (h i64) {
+    x = mu-x(h)
+    y = mu-y(h)
+    w = mu-w(h)
+    ht = mu-h(h)
+    fg = MUI-TEXT-SEC
+
+    ; 事件联动：按下态（MSF-ACTIVE，来自 onMouseDown）叠一层半透明 selected，
+    ; 让任何组件的 press 都真实改变 scene 输出（MUI action.selected 语义）。
+    press = mu-state-has(h, MSF-ACTIVE)
+    ((press) && (w > 0) && (ht > 0)) -> {
+        no-scene.cs-emit-round(x, y, w, ht, MUI-RADIUS, 0x00000014)
+    }
+
+    ; 命令方法 focus() 的视觉联动：focus ring（4 条 1px 边，MUI action.focus）
+    (mu-state-has(h, MSF-FOCUS) && w > 0 && ht > 0) -> {
+        no-scene.cs-emit-rect(x, y, w, 100, MUI-PRIMARY)
+        no-scene.cs-emit-rect(x, mu-add(y, mu-sub(ht, 100)), w, 100, MUI-PRIMARY)
+        no-scene.cs-emit-rect(x, y, 100, ht, MUI-PRIMARY)
+        no-scene.cs-emit-rect(mu-add(x, mu-sub(w, 100)), y, 100, ht, MUI-PRIMARY)
+    }
+    (mu-has-prop(h, MP-START-ICON)) -> {
+        gi = mu-prop-s(h, MP-START-ICON, '')
+        (gi.len() > 0) -> {
+            no-scene.cs-emit-text(mu-add(x, MUI-SP-2), mu-add(y, mu-half(ht)), MUI-TEXT-SEC, gi)
+        }
+    }
+    (mu-has-prop(h, MP-END-ICON)) -> {
+        gi = mu-prop-s(h, MP-END-ICON, '')
+        (gi.len() > 0) -> {
+            tw = mu-text-w(gi)
+            no-scene.cs-emit-text(mu-sub(mu-sub(mu-add(x, w), tw), MUI-SP-2), mu-add(y, mu-half(ht)), MUI-TEXT-SEC, gi)
+        }
+    }
+    (mu-has-prop(h, MP-ICON)) -> {
+        gi = mu-prop-s(h, MP-ICON, '')
+        (gi.len() > 0) -> {
+            no-scene.cs-emit-text(mu-add(x, MUI-SP-2), mu-add(y, mu-half(ht)), MUI-TEXT-SEC, gi)
+        }
+    }
+    (mu-has-prop(h, MP-HELPER-TEXT)) -> {
+        ht2 = mu-prop-s(h, MP-HELPER-TEXT, '')
+        (ht2.len() > 0) -> {
+            no-scene.cs-emit-text(x, mu-add(y, mu-add(ht, MUI-SP-1)), fg, ht2)
+        }
+    }
+    (mu-has-prop(h, MP-PLACEHOLDER)) -> {
+        phs = mu-prop-s(h, MP-PLACEHOLDER, '')
+        ((phs.len() > 0) && (mu-text(h).len() == 0)) -> {
+            no-scene.cs-emit-text(mu-add(x, MUI-SP-2), mu-add(y, mu-half(ht)), MUI-TEXT-DIS, phs)
+        }
+    }
+    (mu-has-prop(h, MP-REQUIRED)) -> {
+        req = mu-prop-b(h, MP-REQUIRED, false)
+        (req) -> {
+            tw = mu-text-w(mu-text(h))
+            no-scene.cs-emit-text(mu-add(mu-add(x, tw), MUI-SP-1), mu-add(y, mu-half(ht)), MUI-ERROR, '*')
+        }
+    }
+    (mu-has-prop(h, MP-BADGE-CONTENT)) -> {
+        bc = mu-prop-s(h, MP-BADGE-CONTENT, '')
+        (bc.len() > 0) -> {
+            bx = mu-sub(mu-add(x, w), MUI-SP-2)
+            by = mu-sub(y, MUI-SP-1)
+            bs = MUI-BADGE-DOT
+            no-scene.cs-emit-round(bx, by, bs, bs, mu-half(bs), MUI-ERROR)
+            no-scene.cs-emit-text-center(bx, by, bs, bs, bc, 0xffffffff)
+        }
+    }
+    (mu-has-prop(h, MP-INVISIBLE)) -> {
+        inv = mu-prop-b(h, MP-INVISIBLE, false)
+        (! inv) -> {
+            (mu-has-prop(h, MP-SHOW-ZERO)) -> {
+                sz = mu-prop-b(h, MP-SHOW-ZERO, false)
+                (sz) -> {
+                    no-scene.cs-emit-text(mu-add(x, w), y, MUI-ERROR, '0')
+                }
+            }
+        }
+    }
+    (mu-flag-has(h, M2-LOADING)) -> {
+        rr = MUI-SP-2
+        cx = mu-add(x, mu-half(w))
+        cy = mu-add(y, mu-half(ht))
+        phv = mu-phase(h)
+        seg = mu-div(MUI-PHASE-MAX, 4)
+        idx = mu-div(phv, seg)
+        (idx == 0) -> {
+            no-scene.cs-emit-round(mu-sub(cx, rr), mu-sub(cy, rr), rr, MUI-SP-1, mu-half(MUI-SP-1), MUI-PRIMARY)
+        }
+        (idx == 1) -> {
+            no-scene.cs-emit-round(mu-sub(cx, MUI-SP-1), mu-sub(cy, rr), MUI-SP-1, rr, mu-half(MUI-SP-1), MUI-PRIMARY)
+        }
+        (idx == 2) -> {
+            no-scene.cs-emit-round(mu-sub(cx, rr), mu-add(cy, MUI-SP-2), rr, MUI-SP-1, mu-half(MUI-SP-1), MUI-PRIMARY)
+        }
+        (idx == 3) -> {
+            no-scene.cs-emit-round(mu-add(cx, MUI-SP-2), mu-sub(cy, rr), MUI-SP-1, rr, mu-half(MUI-SP-1), MUI-PRIMARY)
+        }
+    }
+    (mu-has-prop(h, MP-MARKS)) -> {
+        on = mu-prop-b(h, MP-MARKS, false)
+        (on) -> {
+            i = 0
+            !! {
+                (i > 4) -> {
+                    break
+                }
+                mx = mu-add(x, mu-div(mu-mul(w, i), 4))
+                no-scene.cs-emit-round(mu-sub(mx, 100), mu-add(y, ht), 200, 200, 100, MUI-TEXT-SEC)
+                i = mu-add(i, 1)
+            }
+        }
+    }
+}
+
+; ---------- 渲染前统一投影（每个组件绘制前调用）----------
+; 放在 mu-paint-one 首行，确保 paint 函数读到的槽位已含通用属性。
+
+; ---------- 事件名常量（MUI/React 官方 on* 事件）----------
+ME-CLICK = 'onClick'
+ME-DOUBLE-CLICK = 'onDoubleClick'
+ME-MOUSE-DOWN = 'onMouseDown'
+ME-MOUSE-UP = 'onMouseUp'
+ME-MOUSE-ENTER = 'onMouseEnter'
+ME-MOUSE-LEAVE = 'onMouseLeave'
+ME-MOUSE-MOVE = 'onMouseMove'
+ME-MOUSE-OVER = 'onMouseOver'
+ME-MOUSE-OUT = 'onMouseOut'
+ME-CONTEXT-MENU = 'onContextMenu'
+ME-POINTER-DOWN = 'onPointerDown'
+ME-POINTER-UP = 'onPointerUp'
+ME-POINTER-MOVE = 'onPointerMove'
+ME-POINTER-ENTER = 'onPointerEnter'
+ME-POINTER-LEAVE = 'onPointerLeave'
+ME-TOUCH-START = 'onTouchStart'
+ME-TOUCH-MOVE = 'onTouchMove'
+ME-TOUCH-END = 'onTouchEnd'
+ME-TOUCH-CANCEL = 'onTouchCancel'
+ME-KEY-DOWN = 'onKeyDown'
+ME-KEY-UP = 'onKeyUp'
+ME-KEY-PRESS = 'onKeyPress'
+ME-FOCUS = 'onFocus'
+ME-BLUR = 'onBlur'
+ME-CHANGE = 'onChange'
+ME-INPUT = 'onInput'
+ME-INVALID = 'onInvalid'
+ME-SUBMIT = 'onSubmit'
+ME-RESET = 'onReset'
+ME-SELECT = 'onSelect'
+ME-SCROLL = 'onScroll'
+ME-WHEEL = 'onWheel'
+ME-DRAG-START = 'onDragStart'
+ME-DRAG-ENTER = 'onDragEnter'
+ME-DRAG-OVER = 'onDragOver'
+ME-DRAG-LEAVE = 'onDragLeave'
+ME-DRAG-END = 'onDragEnd'
+ME-DROP = 'onDrop'
+ME-COPY = 'onCopy'
+ME-CUT = 'onCut'
+ME-PASTE = 'onPaste'
+ME-COMPOSITION-START = 'onCompositionStart'
+ME-COMPOSITION-END = 'onCompositionEnd'
+ME-ANIMATION-START = 'onAnimationStart'
+ME-ANIMATION-END = 'onAnimationEnd'
+ME-TRANSITION-END = 'onTransitionEnd'
+ME-LOAD = 'onLoad'
+ME-ERROR = 'onError'
+ME-CLOSE = 'onClose'
+ME-OPEN = 'onOpen'
+ME-TOGGLE = 'onToggle'
+ME-EXPANDED-CHANGE = 'onExpandedChange'
+ME-TOGGLE-INDEX-CHANGE = 'onToggleIndexChange'
+ME-ACTIVE-STEP-CHANGE = 'onActiveStepChange'
+ME-PAGE-CHANGE = 'onPageChange'
+ME-ROWS-PER-PAGE-CHANGE = 'onRowsPerPageChange'
+ME-SELECTION-CHANGE = 'onSelectionChange'
+ME-SORT-CHANGE = 'onSortChange'
+ME-TAB-CHANGE = 'onTabChange'
+ME-INDEX-CHANGE = 'onIndexChange'
+ME-VALUE-CHANGE = 'onValueChange'
+ME-RATING-CHANGE = 'onRatingChange'
+ME-INPUT-CHANGE = 'onInputChange'
+ME-HIGHLIGHT-CHANGE = 'onHighlightChange'
+ME-AUTOCOMPLETE-CHANGE = 'onAutocompleteChange'
+ME-DATE-CHANGE = 'onDateChange'
+ME-ACCEPT = 'onAccept'
+ME-DISMISS = 'onDismiss'
+ME-ROW-CLICK = 'onRowClick'
+ME-CELL-CLICK = 'onCellClick'
+ME-MOUSE-CAPTURE = 'onMouseCapture'
+ME-GOT-FOCUS = 'onGotFocus'
+ME-LOST-FOCUS = 'onLostFocus'
+
+; ---------- 监听器注册（按 handle + 事件名，tag 供 app 分派）----------
+mu-listener-find = (h i64, name str) (idx i64) {
+    idx = -1
+    n = EH.len()
+    i = 0
+    !! {
+        (i >= n) -> {
+            break
+        }
+        oh = EH[i]: {
+            ok -> it
+
+            -> -1
+        }
+        en = EN[i]: {
+            ok -> it
+
+            -> ''
+        }
+        ((oh == h) && (en == name)) -> {
+            idx = i
+            break
+        }
+        i = mu-add(i, 1)
+    }
+}
+
+; 注册监听器：on(name, tag)。重复注册覆盖 tag。
+mu-on = (h i64, name str, tag str) {
+    idx = mu-listener-find(h, name)
+    (idx >= 0) -> {
+        ET[idx] = tag
+    }
+    (idx < 0) -> {
+        EH.push(h)
+        EN.push(name)
+        ET.push(tag)
+    }
+}
+
+mu-off = (h i64, name str) {
+    idx = mu-listener-find(h, name)
+    (idx >= 0) -> {
+
+        ; 数组无删除 API，用 -1 handle 标记为已注销（保持 append-only）
+        EH[idx] = -1
+    }
+}
+
+mu-listening = (h i64, name str) (yes bool) {
+    idx = mu-listener-find(h, name)
+    yes = false
+    (idx >= 0) -> {
+        oh = EH[idx]: {
+            ok -> it
+
+            -> -1
+        }
+        yes = (oh == h)
+    }
+}
+
+mu-handler-tag = (h i64, name str) (tag str) {
+    tag = ''
+    idx = mu-listener-find(h, name)
+    (idx >= 0) -> {
+        v = ET[idx]: {
+            ok -> it
+
+            -> ''
+        }
+        tag = v
+    }
+}
+
+; ---------- 事件日志：.fire -> append；drain 按游标取 ----------
+mu-fire-raw = (h i64, name str, x i64, y i64, k i64, v i64, txt str) {
+    EQ-H.push(h)
+    EQ-N.push(name)
+    EQ-X.push(x)
+    EQ-Y.push(y)
+    EQ-K.push(k)
+    EQ-V.push(v)
+    EQ-S.push(txt)
+    etag = mu-handler-tag(h, name)
+    EQ-T.push(etag)
+}
+
+; fire 语义：仅当该 handle 注册了该事件，才投递并触发状态联动。
+; 未注册的事件不进日志、不改状态（与 React 一致：没有 handler 就没有响应）。
+mu-fire = (h i64, name str, x i64, y i64, k i64, v i64, txt str) {
+    (mu-listening(h, name)) -> {
+        mu-fire-raw(h, name, x, y, k, v, txt)
+        mu-event-effect(h, name, k, v, txt)
+    }
+}
+
+; 强制版本：忽略是否注册（用于框架内部合成事件，如 hover 转移）
+mu-fire-force = (h i64, name str, x i64, y i64, k i64, v i64, txt str) {
+    mu-fire-raw(h, name, x, y, k, v, txt)
+    mu-event-effect(h, name, k, v, txt)
+}
+
+; 事件 -> native 状态联动：让 paint 读到的 hover/focus/checked/phase 真实变化
+mu-event-effect = (h i64, name str, k i64, v i64, txt str) {
+    (h >= 0 && h < mu-count()) -> {
+        (name == ME-MOUSE-ENTER || name == ME-MOUSE-OVER || name == ME-POINTER-ENTER) -> {
+            mu-set-hover(h, true)
+        }
+        (name == ME-MOUSE-LEAVE || name == ME-MOUSE-OUT || name == ME-POINTER-LEAVE) -> {
+            mu-set-hover(h, false)
+        }
+        (name == ME-FOCUS) -> {
+            mu-set-focus(h, true)
+        }
+        (name == ME-BLUR) -> {
+            mu-set-focus(h, false)
+        }
+        (name == ME-MOUSE-DOWN || name == ME-POINTER-DOWN || name == ME-TOUCH-START) -> {
+            mu-state-set(h, MSF-ACTIVE)
+            mu-set-phase(h, 0)
+        }
+        (name == ME-MOUSE-UP || name == ME-POINTER-UP || name == ME-TOUCH-END) -> {
+            mu-state-clear(h, MSF-ACTIVE)
+        }
+        (name == ME-CHANGE || name == ME-INPUT || name == ME-VALUE-CHANGE ||
+name == ME-RATING-CHANGE || name == ME-INPUT-CHANGE) -> {
+            mu-set-val(h, v)
+        }
+        (name == ME-TOGGLE || name == ME-TOGGLE-INDEX-CHANGE) -> {
+            kd = mu-kind(h)
+            ((kd == MK-CHECKBOX) || (kd == MK-RADIO)) -> {
+                on = mu-state-has(h, MSF-CHECKED)
+                (! on) -> {
+                    mu-set-checked(h, true)
+                }
+                (on) -> {
+                    mu-set-checked(h, false)
+                }
+            }
+        }
+        (name == ME-OPEN) -> {
+            mu-state-set(h, MSF-OPEN)
+        }
+        (name == ME-CLOSE) -> {
+            mu-state-clear(h, MSF-OPEN)
+        }
+    }
+}
+
+mu-event-count = () (n i64) {
+    n = EQ-N.len()
+}
+
+mu-event-clear = () {
+    EQ-H.clear()
+    EQ-N.clear()
+    EQ-X.clear()
+    EQ-Y.clear()
+    EQ-K.clear()
+    EQ-V.clear()
+    EQ-S.clear()
+    EQ-T.clear()
+    EQ-CUR[0] = 0
+}
+
+; 取第 i 条事件的字段（只读）
+mu-event-h = (i i64) (h i64) {
+    h = -1
+    x = EQ-H[i]: {
+        ok -> it
+
+        -> -1
+    }
+    h = x
+}
+
+mu-event-name = (i i64) (name str) {
+    name = ''
+    x = EQ-N[i]: {
+        ok -> it
+
+        -> ''
+    }
+    name = x
+}
+
+mu-event-tag = (i i64) (tag str) {
+    tag = ''
+    x = EQ-T[i]: {
+        ok -> it
+
+        -> ''
+    }
+    tag = x
+}
+
+mu-event-k = (i i64) (k i64) {
+    k = 0
+    x = EQ-K[i]: {
+        ok -> it
+
+        -> 0
+    }
+    k = x
+}
+
+mu-event-v = (i i64) (v i64) {
+    v = 0
+    x = EQ-V[i]: {
+        ok -> it
+
+        -> 0
+    }
+    v = x
+}
+
+mu-event-text = (i i64) (txt str) {
+    txt = ''
+    x = EQ-S[i]: {
+        ok -> it
+
+        -> ''
+    }
+    txt = x
+}
+
+; 取并推进游标；返回 -1 表示已取完
+mu-event-drain = () (i i64) {
+    i = -1
+    cur = EQ-CUR[0]: {
+        ok -> it
+
+        -> 0
+    }
+    (cur < mu-event-count()) -> {
+        i = cur
+        EQ-CUR[0] = mu-add(cur, 1)
+    }
+}
+
+; ---------- 命中测试（按 bounds，逆序 = 顶层优先）----------
+mu-hit = (px i64, py i64) (h i64) {
+    h = -1
+    n = mu-count()
+    i = mu-sub(n, 1)
+    !! {
+        (i < 0) -> {
+            break
+        }
+        x = mu-x(i)
+        y = mu-y(i)
+        w = mu-w(i)
+        ht = mu-h(i)
+        (! mu-flag-has(i, M2-HIDDEN)) -> {
+            ((px >= x) && (px <= mu-add(x, w)) && (py >= y) && (py <= mu-add(y, ht))) -> {
+                h = i
+                break
+            }
+        }
+        i = mu-sub(i, 1)
+    }
+}
+
+; ---------- 把 app-poll 事件派发成 MUI 语义事件 ----------
+; t: 0 无 / 2 左按下 / 3 移动 / 4 键下 / 5 滚轮 / 6 左抬起 / 7 文本 / 8 右按下 / 9 右抬起
+;    10 中按下 / 11 中抬起 / 12 键上 / 13-15 触摸 / 26 双击 / 25 关窗
+; px/py 已是定点坐标（像素*100）。
+mu-dispatch = (t i64, px i64, py i64, aux i64, txt str) {
+    h = mu-hit(px, py)
+    ((h >= 0) && (mu-kind(h) == MK-CALENDAR)) -> {
+        mu-cal-dispatch(h, t, px, py)
+    }
+
+    ; 移动：hover enter/leave 转移（框架语义，强制投递以驱动 hover 视觉）
+    (t == 3) -> {
+        prev = MU-HOVER[0]: {
+            ok -> it
+
+            -> -1
+        }
+        ((prev >= 0) && (prev != h)) -> {
+            mu-fire-force(prev, ME-MOUSE-LEAVE, px, py, aux, 0, '')
+        }
+        ((h >= 0) && (h != prev)) -> {
+            mu-fire-force(h, ME-MOUSE-ENTER, px, py, aux, 0, '')
+        }
+        MU-HOVER[0] = h
+        (h >= 0) -> {
+            mu-fire(h, ME-MOUSE-MOVE, px, py, aux, 0, '')
+        }
+    }
+    ((t == 2) || (t == 8) || (t == 10) || (t == 13)) -> {
+        (h >= 0) -> {
+            mu-fire(h, ME-MOUSE-DOWN, px, py, aux, 0, '')
+            mu-fire(h, ME-POINTER-DOWN, px, py, aux, 0, '')
+            (t == 13) -> {
+                mu-fire(h, ME-TOUCH-START, px, py, aux, 0, '')
+            }
+            (t == 8) -> {
+                mu-fire(h, ME-CONTEXT-MENU, px, py, aux, 0, '')
+            }
+            MU-FOCUS[0] = h
+            mu-fire-force(h, ME-FOCUS, px, py, aux, 0, '')
+        }
+    }
+    ((t == 6) || (t == 9) || (t == 11) || (t == 14)) -> {
+        (h >= 0) -> {
+            mu-fire(h, ME-MOUSE-UP, px, py, aux, 0, '')
+            mu-fire(h, ME-POINTER-UP, px, py, aux, 0, '')
+            (t == 14) -> {
+                mu-fire(h, ME-TOUCH-END, px, py, aux, 0, '')
+            }
+            mu-fire(h, ME-CLICK, px, py, aux, 0, '')
+        }
+    }
+    (t == 26) -> {
+        (h >= 0) -> {
+            mu-fire(h, ME-DOUBLE-CLICK, px, py, aux, 0, '')
+        }
+    }
+    ((t == 4) || (t == 12)) -> {
+        ft = MU-FOCUS[0]: {
+            ok -> it
+
+            -> -1
+        }
+        target = ft
+        ((target < 0) && (h >= 0)) -> {
+            target = h
+        }
+        (target >= 0) -> {
+            (t == 4) -> {
+                mu-fire(target, ME-KEY-DOWN, px, py, aux, 0, '')
+            }
+            (t == 12) -> {
+                mu-fire(target, ME-KEY-UP, px, py, aux, 0, '')
+            }
+        }
+    }
+    (t == 7) -> {
+        ft = MU-FOCUS[0]: {
+            ok -> it
+
+            -> -1
+        }
+        (ft >= 0) -> {
+            mu-fire(ft, ME-INPUT, px, py, aux, 0, txt)
+            mu-fire(ft, ME-CHANGE, px, py, aux, 0, txt)
+        }
+    }
+    (t == 5) -> {
+        (h >= 0) -> {
+            mu-fire(h, ME-WHEEL, px, py, aux, 0, '')
+        }
+    }
+}
+
+; ---------- 全局时钟 ----------
+mu-tick = () {
+    t = MU-TICK[0]: {
+        ok -> it
+
+        -> 0
+    }
+    MU-TICK[0] = mu-add(t, 1)
+}
+
+mu-tick-value = () (t i64) {
+    t = MU-TICK[0]: {
+        ok -> it
+
+        -> 0
+    }
+}
+
+mu-reset-clock = () {
+    MU-TICK[0] = 0
+}
+
+; 组件相位 +100（推进一帧）
+mu-advance = (h i64) {
+    p = mu-add(mu-phase(h), 100)
+    mu-set-phase(h, p)
+}
+
+; ---------- 尺寸测算 ----------
+mu-text-w = (s str) (w i64) {
+    w = no-scene.cs-text-w(s)
+}
+
+mu-height = (h i64) (ht i64) {
+    kind = mu-kind(h)
+    sz = mu-size(h)
+    ht = MUI-BTN-H-MED
+    (kind == MK-ICON-BUTTON) -> {
+        ht = MUI-ICON-BTN-SZ
+    }
+    (kind == MK-CHIP) -> {
+        ht = MUI-CHIP-H
+    }
+    (kind == MK-TEXT-FIELD) -> {
+        ht = MUI-TEXTFIELD-H
+    }
+    (kind == MK-APP-BAR) -> {
+        ht = MUI-APPBAR-H
+    }
+    (kind == MK-BUTTON) -> {
+        (sz == MS-SMALL) -> {
+            ht = MUI-BTN-H-SMALL
+        }
+        (sz == MS-LARGE) -> {
+            ht = MUI-BTN-H-LARGE
+        }
+    }
+}
+
+mu-measure = (h i64) (w i64, ht i64) {
+    kind = mu-kind(h)
+    sz = mu-size(h)
+    ht = mu-height(h)
+    tw = mu-text-w(mu-text(h))
+    pad = MUI-BTN-PAD-X
+    (kind == MK-BUTTON) -> {
+        (sz == MS-SMALL) -> {
+            pad = MUI-SP-2
+        }
+        (sz == MS-LARGE) -> {
+            pad = MUI-SP-4
+        }
+    }
+    w = mu-add(tw, mu-dbl(pad))
+    (kind == MK-ICON-BUTTON) -> {
+        w = MUI-ICON-BTN-SZ
+    }
+    (kind == MK-APP-BAR) -> {
+        w = 120000; 1200px，布局时覆盖
+    }
+    (kind == MK-CHIP) -> {
+        w = mu-add(tw, MUI-SP-3)
+    }
+    (kind == MK-TEXT-FIELD) -> {
+        w = 16000; 160px 默认
+    }
+    (mu-flag-has(h, M2-DELETABLE)) -> {
+        w = mu-add(w, MUI-SP-3)
+    }
+}
+
+; ---------- 动画辅助 ----------
+mu-eased = (h i64) (p i64) {
+    p = tokens.mui-ease(mu-phase(h))
+}
+
+mu-ripple-radius = (h i64) (r i64) {
+    e = mu-eased(h)
+    base = mu-w(h)
+    bh = mu-h(h)
+    (bh < base) -> {
+        base = bh
+    }
+    half = mu-half(base)
+    r = mu-div(mu-mul(half, e), MUI-PHASE-MAX)
+}
+
+; ---------- 颜色解析 ----------
+mu-main-color = (h i64) (c i64) {
+    ov = mu-color(h)
+    (ov != 0) -> {
+        c = ov
+    }
+    (ov == 0) -> {
+        c = tokens.mui-role-color(mu-role(h), MUI-PRIMARY)
+    }
+}
+
+mu-hover-color = (h i64) (c i64) {
+    c = tokens.mui-role-hover(mu-role(h), MUI-PRIMARY)
+}
+
+mu-text-color = (h i64) (c i64) {
+    c = MUI-TEXT-PRI
+    (mu-state-has(h, MSF-DISABLED)) -> {
+        c = MUI-TEXT-DIS
+    }
+}
+
+; elevation：VAL 指定（定点 px*100*100 语义沿用 MUI box-shadow 的 y 偏移近似）；
+; 0 时按 kind 给默认档：button=2 card=1 appbar=4。
+mu-elev = (h i64) (d i64) {
+    d = mu-val(h)
+    k = mu-kind(h)
+    (d == 0) -> {
+        (k == MK-BUTTON) -> {
+            d = 200
+        }
+        (k == MK-CARD) -> {
+            d = 100
+        }
+        (k == MK-APP-BAR) -> {
+            d = 400
+        }
+    }
+    (mu-flag-has(h, M2-DISABLE-ELEVATE)) -> {
+        d = 0
+    }
+}
+
+; ============================================================================
+; 绘制：每个 kind 一个函数，全部只 emit、不改池。
+; ============================================================================
+
+mu-paint-button = (h i64) {
+    x = mu-x(h)
+    y = mu-y(h)
+    w = mu-w(h)
+    ht = mu-h(h)
+    v = mu-var(h)
+    dis = mu-state-has(h, MSF-DISABLED)
+    hov = mu-state-has(h, MSF-HOVER)
+    main = mu-main-color(h)
+    txt = mu-text-color(h)
+
+    ; contained / filled 底
+    ((v == MV-CONTAINED) || (v == MV-FILLED)) -> {
+        bc = main
+        (hov && ! dis) -> {
+            bc = mu-hover-color(h)
+        }
+        (dis) -> {
+            bc = MUI-ACT-DISABLED
+        }
+        d = mu-elev(h)
+        ((d > 0) && ! dis) -> {
+            no-scene.cs-emit-shadow(x, y, w, ht, MUI-RADIUS, d, 0x00000040)
+        }
+        no-scene.cs-emit-round(x, y, w, ht, MUI-RADIUS, bc)
+    }
+
+    ; outlined：外框 round + 内底 paper round（1px 环）
+    (v == MV-OUTLINED) -> {
+        oc = main
+        (dis) -> {
+            oc = MUI-ACT-DISABLED
+        }
+        no-scene.cs-emit-round(x, y, w, ht, MUI-RADIUS, oc)
+        ix = mu-add(x, 100)
+        iy = mu-add(y, 100)
+        iw = mu-sub(w, 200)
+        iht = mu-sub(ht, 200)
+        no-scene.cs-emit-round(ix, iy, iw, iht, MUI-RADIUS, MUI-BG-PAPER)
+        (hov && ! dis) -> {
+            no-scene.cs-emit-round(x, y, w, ht, MUI-RADIUS, MUI-ACT-HOVER)
+        }
+    }
+
+    ; text：hover 铺 action.hover
+    ((v == MV-TEXT) && hov && ! dis) -> {
+        no-scene.cs-emit-round(x, y, w, ht, MUI-RADIUS, MUI-ACT-HOVER)
+    }
+
+    ; ripple（相位进行中）
+    ph = mu-phase(h)
+    nrip = mu-prop-b(h, MP-DISABLE-RIPPLE, false)
+    ((ph > 0) && (ph < MUI-PHASE-MAX) && ! dis && ! nrip) -> {
+        rr = mu-ripple-radius(h)
+        (rr > 0) -> {
+            cx = mu-add(x, mu-half(w))
+            cy = mu-add(y, mu-half(ht))
+            no-scene.cs-emit-round(mu-sub(cx, rr), mu-sub(cy, rr), mu-dbl(rr), mu-dbl(rr), rr, 0x42a5f540)
+        }
+    }
+    load = mu-prop-b(h, MP-LOADING, false)
+    (load) -> {
+        no-scene.cs-emit-round(x, y, w, ht, MUI-RADIUS, MUI-ACT-HOVER)
+    }
+    no-scene.cs-emit-text-center(x, y, w, ht, mu-text(h), txt)
+}
+
+mu-paint-icon-button = (h i64) {
+    x = mu-x(h)
+    y = mu-y(h)
+    sz = MUI-ICON-BTN-SZ
+    dis = mu-state-has(h, MSF-DISABLED)
+    hov = mu-state-has(h, MSF-HOVER)
+    fg = MUI-TEXT-SEC
+    (dis) -> {
+        fg = MUI-TEXT-DIS
+    }
+    (hov && ! dis) -> {
+        no-scene.cs-emit-round(x, y, sz, sz, mu-half(sz), MUI-ACT-HOVER)
+    }
+    ph = mu-phase(h)
+    nrip = mu-prop-b(h, MP-DISABLE-RIPPLE, false)
+    ((ph > 0) && (ph < MUI-PHASE-MAX) && ! dis && ! nrip) -> {
+        rr = mu-ripple-radius(h)
+        (rr > 0) -> {
+            c = mu-add(x, mu-half(sz))
+            no-scene.cs-emit-round(mu-sub(c, rr), mu-sub(c, rr), mu-dbl(rr), mu-dbl(rr), rr, 0x9e9e9e40)
+        }
+    }
+    no-scene.cs-emit-text-center(x, y, sz, sz, mu-text2(h), fg)
+}
+
+mu-paint-text-field = (h i64) {
+    x = mu-x(h)
+    y = mu-y(h)
+    w = mu-w(h)
+    ht = mu-h(h)
+    v = mu-var(h)
+    foc = mu-state-has(h, MSF-FOCUS)
+    dis = mu-state-has(h, MSF-DISABLED)
+    err = mu-state-has(h, MSF-ERROR)
+    bc = MUI-OUTLINE
+    (foc) -> {
+        bc = MUI-PRIMARY
+    }
+    (err) -> {
+        bc = MUI-ERROR
+    }
+    (dis) -> {
+        bc = MUI-ACT-DISABLED
+    }
+    (v == MV-FILLED) -> {
+        no-scene.cs-emit-round(x, y, w, ht, MUI-RADIUS, MUI-ACT-HOVER)
+        no-scene.cs-emit-rect(x, mu-add(y, mu-sub(ht, 100)), w, 100, bc)
+    }
+    (v == MV-OUTLINED) -> {
+        no-scene.cs-emit-round(x, y, w, ht, MUI-RADIUS, bc)
+        ix = mu-add(x, 100)
+        iy = mu-add(y, 100)
+        iw = mu-sub(w, 200)
+        iht = mu-sub(ht, 200)
+        no-scene.cs-emit-round(ix, iy, iw, iht, MUI-RADIUS, MUI-BG-PAPER)
+        (foc) -> {
+            ox = mu-sub(x, 100)
+            oy = mu-sub(y, 100)
+            ow = mu-add(w, 200)
+            oht = mu-add(ht, 200)
+            no-scene.cs-emit-round(ox, oy, ow, oht, MUI-RADIUS, MUI-PRIMARY-LIGHT)
+        }
+    }
+    val = mu-text(h)
+    lab = mu-text2(h)
+    fg = MUI-TEXT-PRI
+    (dis) -> {
+        fg = MUI-TEXT-DIS
+    }
+    ty = mu-sub(mu-add(y, mu-half(ht)), 1200)
+    ((val.len() > 0) || foc) -> {
+        (lab.len() > 0) -> {
+            no-scene.cs-emit-text(mu-add(x, MUI-SP-2), mu-add(y, MUI-SP-1), MUI-TEXT-SEC, lab)
+        }
+        ty = mu-add(mu-add(y, mu-half(ht)), 400)
+    }
+    ((val.len() == 0) && ! foc) -> {
+        fg = MUI-TEXT-SEC
+        val = lab
+    }
+    no-scene.cs-emit-text(mu-add(x, MUI-SP-2), ty, fg, val)
+}
+
+mu-paint-chip = (h i64) {
+    x = mu-x(h)
+    y = mu-y(h)
+    w = mu-w(h)
+    ht = mu-h(h)
+    v = mu-var(h)
+    dis = mu-state-has(h, MSF-DISABLED)
+    sel = mu-state-has(h, MSF-SELECTED)
+    hov = mu-state-has(h, MSF-HOVER)
+    bg = MUI-ACT-HOVER
+    fg = MUI-TEXT-PRI
+    (sel) -> {
+        bg = MUI-ACT-SELECT
+    }
+    (v == MV-OUTLINED) -> {
+        no-scene.cs-emit-round(x, y, w, ht, MUI-RADIUS-PILL, MUI-OUTLINE)
+        ix = mu-add(x, 100)
+        iy = mu-add(y, 100)
+        iw = mu-sub(w, 200)
+        iht = mu-sub(ht, 200)
+        no-scene.cs-emit-round(ix, iy, iw, iht, MUI-RADIUS-PILL, MUI-BG-PAPER)
+    }
+    (v != MV-OUTLINED) -> {
+        no-scene.cs-emit-round(x, y, w, ht, MUI-RADIUS-PILL, bg)
+    }
+    (hov && ! dis) -> {
+        no-scene.cs-emit-round(x, y, w, ht, MUI-RADIUS-PILL, MUI-ACT-SELECT)
+    }
+    (dis) -> {
+        fg = MUI-TEXT-DIS
+    }
+    tx = mu-add(x, MUI-SP-2)
+    cicon = mu-prop-s(h, MP-ICON, '')
+    ((cicon.len() > 0) && (mu-flag-has(h, M2-DELETABLE))) -> {
+        no-scene.cs-emit-text(mu-add(x, MUI-SP-1), mu-sub(mu-add(y, mu-half(ht)), 1200), MUI-TEXT-SEC, cicon)
+        tx = mu-add(tx, MUI-SP-3)
+    }
+    tw = mu-text-w(mu-text(h))
+    (mu-flag-has(h, M2-DELETABLE)) -> {
+        dx = mu-add(x, mu-sub(w, MUI-SP-3))
+        no-scene.cs-emit-text-center(dx, y, MUI-SP-3, ht, 'x', fg)
+        tx = mu-add(x, mu-half(mu-sub(mu-sub(w, MUI-SP-3), tw)))
+    }
+    no-scene.cs-emit-text(tx, mu-sub(mu-add(y, mu-half(ht)), 1200), fg, mu-text(h))
+}
+
+mu-paint-card = (h i64) {
+    x = mu-x(h)
+    y = mu-y(h)
+    w = mu-w(h)
+    ht = mu-h(h)
+    d = mu-elev(h)
+    (d > 0) -> {
+        no-scene.cs-emit-shadow(x, y, w, ht, MUI-RADIUS, d, 0x00000033)
+    }
+    ov = mu-color(h)
+    bg = MUI-BG-PAPER
+    (ov != 0) -> {
+        bg = ov
+    }
+    no-scene.cs-emit-round(x, y, w, ht, MUI-RADIUS, bg)
+    t = mu-text(h)
+    (t.len() > 0) -> {
+        no-scene.cs-emit-text(mu-add(x, MUI-CARD-PAD), mu-add(y, MUI-SP-2), MUI-TEXT-PRI, t)
+    }
+    t2 = mu-text2(h)
+    (t2.len() > 0) -> {
+        no-scene.cs-emit-text(mu-add(x, MUI-CARD-PAD), mu-add(mu-add(y, MUI-SP-2), MUI-SP-4), MUI-TEXT-SEC, t2)
+    }
+}
+
+mu-paint-app-bar = (h i64) {
+    x = mu-x(h)
+    y = mu-y(h)
+    w = mu-w(h)
+    ht = MUI-APPBAR-H
+    pos = mu-prop-s(h, MP-POSITION, 'fixed')
+    d = mu-elev(h)
+    ((d > 0) && (pos != 'static') && (pos != 'relative')) -> {
+        no-scene.cs-emit-shadow(x, y, w, ht, 0, d, 0x00000040)
+    }
+    main = mu-main-color(h)
+    no-scene.cs-emit-rect(x, y, w, ht, main)
+    no-scene.cs-emit-text(mu-add(x, MUI-SP-3), mu-add(y, MUI-SP-3), MUI-PRIMARY-CON, mu-text(h))
+    t2 = mu-text2(h)
+    (t2.len() > 0) -> {
+        tw = mu-text-w(t2)
+        no-scene.cs-emit-text(mu-sub(mu-sub(mu-add(x, w), tw), MUI-SP-3), mu-add(y, MUI-SP-3), MUI-PRIMARY-CON, t2)
+    }
+}
+
+mu-paint-paper = (h i64) {
+    x = mu-x(h)
+    y = mu-y(h)
+    w = mu-w(h)
+    ht = mu-h(h)
+    d = mu-elev(h)
+    (d > 0) -> {
+        no-scene.cs-emit-shadow(x, y, w, ht, MUI-RADIUS, d, 0x0000001f)
+    }
+    no-scene.cs-emit-round(x, y, w, ht, MUI-RADIUS, MUI-BG-PAPER)
+    t = mu-text(h)
+    (t.len() > 0) -> {
+        no-scene.cs-emit-text(mu-add(x, MUI-CARD-PAD), mu-add(y, MUI-SP-2), MUI-TEXT-PRI, t)
+    }
+    t2 = mu-text2(h)
+    (t2.len() > 0) -> {
+        no-scene.cs-emit-text(mu-add(x, MUI-CARD-PAD), mu-add(mu-add(y, MUI-SP-2), MUI-SP-4), MUI-TEXT-SEC, t2)
+    }
+}
+
+mu-paint-box = (h i64) {
+    x = mu-x(h)
+    y = mu-y(h)
+    w = mu-w(h)
+    ht = mu-h(h)
+    no-scene.cs-emit-rect(x, y, w, ht, MUI-BG-PAPER)
+    t = mu-text(h)
+    (t.len() > 0) -> {
+        no-scene.cs-emit-text(mu-add(x, MUI-SP-2), mu-add(y, MUI-SP-2), MUI-TEXT-PRI, t)
+    }
+}
+
+mu-paint-container = (h i64) {
+    x = mu-x(h)
+    y = mu-y(h)
+    w = mu-w(h)
+    ht = mu-h(h)
+    no-scene.cs-emit-rect(x, y, w, ht, MUI-BG-PAPER)
+    t = mu-text(h)
+    (t.len() > 0) -> {
+        tx = mu-add(x, mu-half(w))
+        tw = mu-text-w(t)
+        no-scene.cs-emit-text(mu-sub(tx, mu-half(tw)), mu-add(y, MUI-SP-3), MUI-TEXT-PRI, t)
+    }
+}
+
+mu-paint-divider = (h i64) {
+    x = mu-x(h)
+    y = mu-y(h)
+    w = mu-w(h)
+    no-scene.cs-emit-rect(x, y, w, 100, MUI-DIVIDER)
+}
+
+mu-paint-typography = (h i64) {
+    x = mu-x(h)
+    y = mu-y(h)
+    w = mu-w(h)
+    t = mu-text(h)
+    al = mu-prop-s(h, MP-ALIGN, 'inherit')
+    tx = x
+    (al == 'center') -> {
+        tx = mu-add(x, mu-half(mu-sub(w, mu-text-w(t))))
+    }
+    (al == 'right') -> {
+        tx = mu-add(x, mu-sub(w, mu-text-w(t)))
+    }
+    (t.len() > 0) -> {
+        no-scene.cs-emit-text(tx, y, MUI-TEXT-PRI, t)
+    }
+    gut = mu-prop-b(h, MP-GUTTER-BOTTOM, false)
+    (gut) -> {
+        no-scene.cs-emit-rect(x, mu-add(y, MUI-SP-4), w, 100, MUI-DIVIDER)
+    }
+    t2 = mu-text2(h)
+    nw = mu-prop-b(h, MP-NO-WRAP, false)
+    (! nw) -> {
+        (t2.len() > 0) -> {
+            no-scene.cs-emit-text(x, mu-add(y, MUI-SP-4), MUI-TEXT-SEC, t2)
+        }
+    }
+}
+
+mu-paint-link = (h i64) {
+    x = mu-x(h)
+    y = mu-y(h)
+    w = mu-w(h)
+    t = mu-text(h)
+    no-scene.cs-emit-text(x, y, MUI-PRIMARY, t)
+    tw = mu-text-w(t)
+    uy = mu-add(y, MUI-SP-3)
+    und = mu-prop-s(h, MP-UNDERLINE, 'always')
+    (und != 'none') -> {
+        no-scene.cs-emit-rect(x, uy, tw, 100, MUI-PRIMARY)
+    }
+}
+
+mu-paint-alert = (h i64) {
+    x = mu-x(h)
+    y = mu-y(h)
+    w = mu-w(h)
+    ht = mu-h(h)
+    main = mu-main-color(h)
+    av = mu-prop-s(h, MP-VARIANT-ALERT, 'filled')
+    ((av == 'filled') || (av.len() == 0)) -> {
+        no-scene.cs-emit-round(x, y, w, ht, MUI-RADIUS, main)
+    }
+    (av == 'outlined') -> {
+        no-scene.cs-emit-round(x, y, w, ht, MUI-RADIUS, main)
+        ix = mu-add(x, 100)
+        iy = mu-add(y, 100)
+        no-scene.cs-emit-round(ix, iy, mu-sub(w, 200), mu-sub(ht, 200), MUI-RADIUS, MUI-BG-PAPER)
+    }
+    (av == 'standard') -> {
+        no-scene.cs-emit-rect(x, y, w, ht, MUI-ACT-HOVER)
+    }
+    aic = mu-prop-s(h, MP-ICON, '')
+    ((aic.len() > 0) && (av != 'outlined')) -> {
+        no-scene.cs-emit-text(mu-add(x, MUI-SP-2), mu-add(y, MUI-SP-2), MUI-PRIMARY-CON, aic)
+    }
+    acol = mu-prop-b(h, MP-CLOSABLE, false)
+    (acol) -> {
+        no-scene.cs-emit-text(mu-sub(mu-add(x, w), MUI-SP-4), mu-add(y, MUI-SP-2), MUI-PRIMARY-CON, 'x')
+    }
+    no-scene.cs-emit-text(mu-add(x, MUI-SP-2), mu-add(y, MUI-SP-2), MUI-PRIMARY-CON, mu-text(h))
+    t2 = mu-text2(h)
+    (t2.len() > 0) -> {
+        no-scene.cs-emit-text(mu-add(x, MUI-SP-2), mu-add(mu-add(y, MUI-SP-2), MUI-SP-3), MUI-PRIMARY-CON, t2)
+    }
+}
+
+mu-paint-snackbar = (h i64) {
+    x = mu-x(h)
+    y = mu-y(h)
+    w = mu-w(h)
+    ht = mu-h(h)
+    no-scene.cs-emit-round(x, y, w, ht, MUI-RADIUS, 0x323232ff)
+    no-scene.cs-emit-text(mu-add(x, MUI-SP-2), mu-add(y, mu-half(ht)), 0xffffffff, mu-text(h))
+    t2 = mu-text2(h)
+    (t2.len() > 0) -> {
+        tw = mu-text-w(t2)
+        no-scene.cs-emit-text(mu-sub(mu-sub(mu-add(x, w), tw), MUI-SP-2), mu-add(y, mu-half(ht)), 0x42a5f5ff, t2)
+    }
+}
+
+mu-paint-skeleton = (h i64) {
+    x = mu-x(h)
+    y = mu-y(h)
+    w = mu-w(h)
+    ht = mu-h(h)
+    sv = mu-prop-s(h, MP-VARIANT, 'rectangular')
+    (sv == 'circular') -> {
+        rr = mu-half(ht)
+        no-scene.cs-emit-round(x, y, ht, ht, rr, MUI-ACT-HOVER)
+    }
+    (sv != 'circular') -> {
+        no-scene.cs-emit-round(x, y, w, ht, MUI-RADIUS, MUI-ACT-HOVER)
+    }
+}
+
+mu-paint-backdrop = (h i64) {
+    x = mu-x(h)
+    y = mu-y(h)
+    w = mu-w(h)
+    ht = mu-h(h)
+    no-scene.cs-emit-rect(x, y, w, ht, MUI-ACT-HOVER)
+    t = mu-text(h)
+    (t.len() > 0) -> {
+        no-scene.cs-emit-text-center(x, y, w, ht, t, MUI-TEXT-PRI)
+    }
+}
+
+mu-paint-tooltip = (h i64) {
+    x = mu-x(h)
+    y = mu-y(h)
+    w = mu-w(h)
+    ht = mu-h(h)
+    no-scene.cs-emit-round(x, y, w, ht, MUI-RADIUS, 0x323232ff)
+    arw = mu-prop-b(h, MP-ARROW, false)
+    (arw) -> {
+        ax = mu-add(x, mu-half(w))
+        no-scene.cs-emit-text(mu-sub(ax, 100), mu-add(y, ht), 0x323232ff, '^')
+    }
+    no-scene.cs-emit-text-center(x, y, w, ht, mu-text(h), 0xffffffff)
+}
+
+mu-paint-dialog = (h i64) {
+    x = mu-x(h)
+    y = mu-y(h)
+    w = mu-w(h)
+    ht = mu-h(h)
+    no-scene.cs-emit-rect(mu-sub(x, 2000), mu-sub(y, 2000), mu-add(w, 4000), mu-add(ht, 4000), 0x00000040)
+    d = mu-elev(h)
+    no-scene.cs-emit-shadow(x, y, w, ht, MUI-RADIUS, d, 0x00000033)
+    no-scene.cs-emit-round(x, y, w, ht, MUI-RADIUS, MUI-BG-PAPER)
+    no-scene.cs-emit-text(mu-add(x, MUI-SP-3), mu-add(y, MUI-SP-3), MUI-TEXT-PRI, mu-text(h))
+    t2 = mu-text2(h)
+    (t2.len() > 0) -> {
+        no-scene.cs-emit-text(mu-add(x, MUI-SP-3), mu-add(mu-add(y, MUI-SP-3), MUI-SP-4), MUI-TEXT-SEC, t2)
+    }
+}
+
+mu-paint-checkbox = (h i64) {
+    x = mu-x(h)
+    y = mu-y(h)
+    sz = MUI-CHECKBOX-SZ
+    bx = mu-add(x, MUI-SP-1)
+    by = mu-add(y, mu-half(mu-h(h)))
+    on = mu-state-has(h, MSF-CHECKED)
+    dis = mu-state-has(h, MSF-DISABLED)
+    oc = MUI-OUTLINE
+    (on) -> {
+        oc = MUI-PRIMARY
+    }
+    (dis) -> {
+        oc = MUI-ACT-DISABLED
+    }
+    no-scene.cs-emit-round(bx, mu-sub(by, mu-half(sz)), sz, sz, MUI-RADIUS, oc)
+    ind = mu-prop-b(h, MP-INDETERMINATE, false)
+    ((on) && ! ind) -> {
+        no-scene.cs-emit-text-center(bx, mu-sub(by, mu-half(sz)), sz, sz, 'v', MUI-PRIMARY-CON)
+    }
+    (ind) -> {
+        no-scene.cs-emit-text-center(bx, mu-sub(by, mu-half(sz)), sz, sz, '-', MUI-PRIMARY-CON)
+    }
+    t = mu-text(h)
+    tx = mu-add(x, MUI-SP-5)
+    no-scene.cs-emit-text(tx, by, MUI-TEXT-PRI, t)
+    req = mu-prop-b(h, MP-REQUIRED, false)
+    (req) -> {
+        tw = mu-text-w(t)
+        no-scene.cs-emit-text(mu-add(tx, mu-add(tw, MUI-SP-1)), by, MUI-ERROR, '*')
+    }
+}
+
+mu-paint-radio = (h i64) {
+    x = mu-x(h)
+    y = mu-y(h)
+    sz = MUI-RADIO-SZ
+    bx = mu-add(x, MUI-SP-1)
+    by = mu-add(y, mu-half(mu-h(h)))
+    on = mu-state-has(h, MSF-CHECKED)
+    dis = mu-state-has(h, MSF-DISABLED)
+    oc = MUI-OUTLINE
+    (on) -> {
+        oc = MUI-PRIMARY
+    }
+    (dis) -> {
+        oc = MUI-ACT-DISABLED
+    }
+    no-scene.cs-emit-round(bx, mu-sub(by, mu-half(sz)), sz, sz, mu-half(sz), oc)
+    (on) -> {
+        d = MUI-RADIO-DOT
+        no-scene.cs-emit-round(mu-add(bx, mu-sub(mu-half(sz), mu-half(d))), mu-sub(by, mu-half(d)), d, d, mu-half(d), MUI-PRIMARY)
+    }
+    tx = mu-add(x, MUI-SP-5)
+    no-scene.cs-emit-text(tx, by, MUI-TEXT-PRI, mu-text(h))
+}
+
+mu-paint-mui-switch = (h i64) {
+    x = mu-x(h)
+    y = mu-y(h)
+    tw = MUI-SWITCH-W
+    th = MUI-SWITCH-H
+    ty = mu-add(y, mu-half(mu-h(h)))
+    on = mu-state-has(h, MSF-CHECKED)
+    dis = mu-state-has(h, MSF-DISABLED)
+    tc = MUI-ACT-DISABLED
+    (on) -> {
+        tc = MUI-PRIMARY-LIGHT
+    }
+    (dis) -> {
+        tc = MUI-ACT-DISABLED
+    }
+    no-scene.cs-emit-round(x, mu-sub(ty, mu-half(th)), tw, th, mu-half(th), tc)
+    kn = MUI-SWITCH-KNOB
+    knx = x
+    (on) -> {
+        knx = mu-add(x, mu-sub(tw, kn))
+    }
+    kcol = MUI-BG-PAPER
+    (on) -> {
+        kcol = MUI-PRIMARY
+    }
+    (dis) -> {
+        kcol = MUI-ACT-DISABLED
+    }
+    no-scene.cs-emit-round(mu-add(knx, 200), mu-sub(ty, mu-half(kn)), kn, kn, mu-half(kn), kcol)
+    tx = mu-add(mu-add(x, MUI-SWITCH-W), MUI-SP-2)
+    no-scene.cs-emit-text(tx, ty, MUI-TEXT-PRI, mu-text(h))
+}
+
+mu-paint-slider = (h i64) {
+    x = mu-x(h)
+    y = mu-y(h)
+    w = mu-w(h)
+    hh = mu-h(h)
+    th = MUI-SLIDER-H
+    vmin = mu-prop-i(h, MP-MIN, 0)
+    vmax = mu-prop-i(h, MP-MAX, 100)
+    span = mu-sub(vmax, vmin)
+    (span <= 0) -> {
+        span = 100
+    }
+    rel = mu-sub(mu-val(h), vmin)
+    pct = mu-div(mu-mul(rel, 1000), span)
+    (pct < 0) -> {
+        pct = 0
+    }
+    (pct > 1000) -> {
+        pct = 1000
+    }
+    vert = (mu-prop-s(h, MP-ORIENTATION, 'horizontal') == 'vertical')
+    trackc = mu-main-color(h)
+    invtr = (mu-prop-s(h, MP-TRACK, 'normal') == 'inverted')
+    cy = mu-add(y, mu-half(hh))
+    (invtr) -> {
+        no-scene.cs-emit-round(x, mu-sub(cy, mu-half(th)), w, th, mu-half(th), trackc)
+    }
+    (! invtr) -> {
+        no-scene.cs-emit-round(x, mu-sub(cy, mu-half(th)), w, th, mu-half(th), MUI-PRIMARY-LIGHT)
+    }
+    fw = mu-div(mu-mul(w, pct), 1000)
+    (fw > 0) -> {
+        (invtr) -> {
+            fx = mu-add(x, fw)
+            no-scene.cs-emit-round(fx, mu-sub(cy, mu-half(th)), mu-sub(w, fw), th, mu-half(th), trackc)
+        }
+        (! invtr) -> {
+            no-scene.cs-emit-round(x, mu-sub(cy, mu-half(th)), fw, th, mu-half(th), trackc)
+        }
+    }
+    kn = MUI-SLIDER-KNOB
+    kx = mu-sub(mu-add(x, fw), mu-half(kn))
+    (vert) -> {
+        ky = mu-sub(mu-add(y, hh), mu-div(mu-mul(fw, hh), 1000))
+        no-scene.cs-emit-round(mu-add(x, mu-half(mu-sub(w, kn))), ky, kn, kn, mu-half(kn), trackc)
+    }
+    (! vert) -> {
+        no-scene.cs-emit-round(kx, mu-sub(cy, mu-half(kn)), kn, kn, mu-half(kn), trackc)
+    }
+    vlab = mu-prop-s(h, MP-VALUE-LABEL, 'off')
+    ((vlab == 'on') || (vlab == 'auto')) -> {
+        no-scene.cs-emit-text(mu-add(x, fw), mu-add(y, MUI-SP-3), trackc, mu-val(h).to-str())
+    }
+}
+
+mu-paint-rating = (h i64) {
+    x = mu-x(h)
+    y = mu-y(h)
+    n = MUI-RATING-N
+    mx = mu-prop-i(h, MP-MAX, 0)
+    ((mx > 0) && (mx < 20)) -> {
+        n = mx
+    }
+    val = mu-val(h)
+    gv = MUI-RATING-GAP
+    i = 0
+    !! {
+        (i >= n) -> {
+            break
+        }
+        cx = mu-add(x, mu-mul(i, gv))
+        (i < val) -> {
+            no-scene.cs-emit-text(cx, y, MUI-WARNING, '*')
+        }
+        (i >= val) -> {
+            no-scene.cs-emit-text(cx, y, MUI-OUTLINE, '*')
+        }
+        i = mu-add(i, 1)
+    }
+    t = mu-text(h)
+    (t.len() > 0) -> {
+        no-scene.cs-emit-text(mu-add(x, mu-mul(n, gv)), y, MUI-TEXT-SEC, t)
+    }
+}
+
+mu-paint-input = (h i64) {
+    x = mu-x(h)
+    y = mu-y(h)
+    w = mu-w(h)
+    ht = mu-h(h)
+    v = mu-var(h)
+    foc = mu-state-has(h, MSF-FOCUS)
+    dis = mu-state-has(h, MSF-DISABLED)
+    err = mu-state-has(h, MSF-ERROR)
+    bc = MUI-OUTLINE
+    (foc) -> {
+        bc = MUI-PRIMARY
+    }
+    (err) -> {
+        bc = MUI-ERROR
+    }
+    (dis) -> {
+        bc = MUI-ACT-DISABLED
+    }
+    (v == MV-FILLED) -> {
+        no-scene.cs-emit-round(x, y, w, ht, MUI-RADIUS, MUI-ACT-HOVER)
+        no-scene.cs-emit-rect(x, mu-add(y, mu-sub(ht, 100)), w, 100, bc)
+    }
+    (v == MV-OUTLINED) -> {
+        no-scene.cs-emit-round(x, y, w, ht, MUI-RADIUS, bc)
+        ix = mu-add(x, 100)
+        iy = mu-add(y, 100)
+        iw = mu-sub(w, 200)
+        iht = mu-sub(ht, 200)
+        no-scene.cs-emit-round(ix, iy, iw, iht, MUI-RADIUS, MUI-BG-PAPER)
+    }
+    (v == MV-STANDARD) -> {
+        no-scene.cs-emit-rect(x, mu-add(y, mu-sub(ht, 100)), w, 100, bc)
+    }
+    val = mu-text(h)
+    lab = mu-text2(h)
+    fg = MUI-TEXT-PRI
+    (dis) -> {
+        fg = MUI-TEXT-DIS
+    }
+    ty = mu-add(y, mu-half(ht))
+    ((val.len() > 0) || foc) -> {
+        (lab.len() > 0) -> {
+            no-scene.cs-emit-text(mu-add(x, MUI-SP-2), mu-add(y, MUI-SP-1), MUI-TEXT-SEC, lab)
+        }
+    }
+    ((val.len() == 0) && ! foc) -> {
+        fg = MUI-TEXT-SEC
+        val = lab
+    }
+    no-scene.cs-emit-text(mu-add(x, MUI-SP-2), ty, fg, val)
+}
+
+mu-paint-select = (h i64) {
+    x = mu-x(h)
+    y = mu-y(h)
+    w = mu-w(h)
+    ht = mu-h(h)
+    foc = mu-state-has(h, MSF-FOCUS)
+    dis = mu-state-has(h, MSF-DISABLED)
+    bc = MUI-OUTLINE
+    (foc) -> {
+        bc = MUI-PRIMARY
+    }
+    (dis) -> {
+        bc = MUI-ACT-DISABLED
+    }
+    no-scene.cs-emit-round(x, y, w, ht, MUI-RADIUS, bc)
+    ix = mu-add(x, 100)
+    iy = mu-add(y, 100)
+    iw = mu-sub(w, 200)
+    iht = mu-sub(ht, 200)
+    no-scene.cs-emit-round(ix, iy, iw, iht, MUI-RADIUS, MUI-BG-PAPER)
+    no-scene.cs-emit-text(mu-add(x, MUI-SP-2), mu-add(y, mu-half(ht)), MUI-TEXT-PRI, mu-text(h))
+    nat = mu-prop-b(h, MP-IS-NATIVE, false)
+    (! nat) -> {
+        arx = mu-sub(mu-add(x, w), MUI-SP-3)
+        no-scene.cs-emit-text-center(arx, y, MUI-SP-3, ht, 'v', MUI-TEXT-SEC)
+    }
+    multi = mu-prop-b(h, MP-SELECT, false)
+    (multi) -> {
+        no-scene.cs-emit-round(mu-add(x, MUI-SP-2), mu-add(y, MUI-SP-1), MUI-SP-3, MUI-SP-2, MUI-RADIUS, MUI-ACT-SELECT)
+    }
+    opn = mu-state-has(h, MSF-OPEN)
+    (opn) -> {
+        my = mu-add(y, ht)
+        no-scene.cs-emit-round(x, my, w, MUI-SELECT-MENU-H, MUI-RADIUS, MUI-BG-PAPER)
+        no-scene.cs-emit-text(mu-add(x, MUI-SP-2), mu-add(my, MUI-SP-2), MUI-TEXT-PRI, mu-text2(h))
+    }
+}
+
+mu-paint-autocomplete = (h i64) {
+    x = mu-x(h)
+    y = mu-y(h)
+    w = mu-w(h)
+    ht = mu-h(h)
+    foc = mu-state-has(h, MSF-FOCUS)
+    bc = MUI-OUTLINE
+    (foc) -> {
+        bc = MUI-PRIMARY
+    }
+    no-scene.cs-emit-round(x, y, w, ht, MUI-RADIUS, bc)
+    ix = mu-add(x, 100)
+    iy = mu-add(y, 100)
+    iw = mu-sub(w, 200)
+    iht = mu-sub(ht, 200)
+    no-scene.cs-emit-round(ix, iy, iw, iht, MUI-RADIUS, MUI-BG-PAPER)
+    no-scene.cs-emit-text(mu-add(x, MUI-SP-2), mu-add(y, mu-half(ht)), MUI-TEXT-PRI, mu-text(h))
+    opn = mu-state-has(h, MSF-OPEN)
+    (opn) -> {
+        my = mu-add(y, ht)
+        no-scene.cs-emit-round(x, my, w, MUI-AC-OPT-H, MUI-RADIUS, MUI-BG-PAPER)
+        no-scene.cs-emit-text(mu-add(x, MUI-SP-2), mu-add(my, MUI-SP-1), MUI-TEXT-PRI, mu-text2(h))
+        no-scene.cs-emit-text(mu-add(x, MUI-SP-2), mu-add(my, MUI-SP-4), MUI-TEXT-PRI, 'Option two')
+    }
+}
+
+mu-paint-button-group = (h i64) {
+    x = mu-x(h)
+    y = mu-y(h)
+    w = mu-w(h)
+    ht = mu-h(h)
+    n = 3
+    seg = mu-div(w, n)
+    i = 0
+    !! {
+        (i >= n) -> {
+            break
+        }
+        sx = mu-add(x, mu-mul(i, seg))
+        (i > 0) -> {
+            no-scene.cs-emit-rect(sx, y, 100, ht, MUI-PRIMARY-DARK)
+        }
+        no-scene.cs-emit-rect(mu-add(sx, 100), y, mu-sub(seg, 100), ht, MUI-PRIMARY)
+        i = mu-add(i, 1)
+    }
+}
+
+mu-paint-toggle-button = (h i64) {
+    x = mu-x(h)
+    y = mu-y(h)
+    w = mu-w(h)
+    ht = mu-h(h)
+    on = mu-state-has(h, MSF-CHECKED)
+    dis = mu-state-has(h, MSF-DISABLED)
+    bg = MUI-BG-PAPER
+    fg = MUI-TEXT-SEC
+    (on) -> {
+        bg = MUI-ACT-SELECT
+        fg = MUI-PRIMARY
+    }
+    (dis) -> {
+        bg = MUI-ACT-HOVER
+        fg = MUI-TEXT-DIS
+    }
+    no-scene.cs-emit-round(x, y, w, ht, MUI-RADIUS, bg)
+    ix = mu-add(x, 100)
+    iy = mu-add(y, 100)
+    iw = mu-sub(w, 200)
+    iht = mu-sub(ht, 200)
+    no-scene.cs-emit-round(ix, iy, iw, iht, MUI-RADIUS, MUI-BG-PAPER)
+    no-scene.cs-emit-text-center(x, y, w, ht, mu-text(h), fg)
+}
+
+mu-paint-fab = (h i64) {
+    x = mu-x(h)
+    y = mu-y(h)
+    sz = MUI-FAB-SZ
+    d = mu-elev(h)
+    (d > 0) -> {
+        no-scene.cs-emit-shadow(x, y, sz, sz, mu-half(sz), d, 0x00000040)
+    }
+    main = mu-main-color(h)
+    hov = mu-state-has(h, MSF-HOVER)
+    (hov) -> {
+        main = mu-hover-color(h)
+    }
+    ext = (mu-prop-s(h, MP-VARIANT, 'circular') == 'extended')
+    fw = sz
+    (ext) -> {
+        fw = mu-add(sz, MUI-SP-6)
+    }
+    no-scene.cs-emit-round(x, y, fw, sz, mu-half(sz), main)
+    no-scene.cs-emit-text-center(x, y, fw, sz, mu-text(h), MUI-PRIMARY-CON)
+}
+
+mu-paint-form-control = (h i64) {
+    x = mu-x(h)
+    y = mu-y(h)
+    w = mu-w(h)
+    ht = mu-h(h)
+    no-scene.cs-emit-text(x, y, MUI-TEXT-SEC, mu-text(h))
+    fy = mu-add(y, MUI-SP-4)
+    no-scene.cs-emit-round(x, fy, w, MUI-FC-FIELD-H, MUI-RADIUS, MUI-OUTLINE)
+    ix = mu-add(x, 100)
+    iy = mu-add(fy, 100)
+    iw = mu-sub(w, 200)
+    iht = mu-sub(MUI-FC-FIELD-H, 200)
+    no-scene.cs-emit-round(ix, iy, iw, iht, MUI-RADIUS, MUI-BG-PAPER)
+    no-scene.cs-emit-text(mu-add(x, MUI-SP-2), mu-add(fy, mu-half(MUI-FC-FIELD-H)), MUI-TEXT-PRI, mu-text2(h))
+    err = mu-state-has(h, MSF-ERROR)
+    (err) -> {
+        ey = mu-add(fy, MUI-FC-FIELD-H)
+        no-scene.cs-emit-text(x, mu-add(ey, MUI-SP-1), MUI-ERROR, 'helper text')
+    }
+}
+
+mu-paint-transfer-list = (h i64) {
+    x = mu-x(h)
+    y = mu-y(h)
+    w = mu-w(h)
+    ht = mu-h(h)
+    hw = mu-div(w, 2)
+    no-scene.cs-emit-round(x, y, hw, ht, MUI-RADIUS, MUI-BG-PAPER)
+    no-scene.cs-emit-round(mu-add(x, mu-add(hw, MUI-SP-3)), y, hw, ht, MUI-RADIUS, MUI-BG-PAPER)
+    no-scene.cs-emit-text(mu-add(x, MUI-SP-2), mu-add(y, MUI-SP-2), MUI-TEXT-PRI, mu-text(h))
+    no-scene.cs-emit-text(mu-add(x, mu-add(hw, MUI-SP-3)), mu-add(y, MUI-SP-2), MUI-TEXT-PRI, mu-text2(h))
+    cx = mu-add(x, mu-half(w))
+    cy = mu-add(y, mu-half(ht))
+    no-scene.cs-emit-text-center(mu-sub(cx, MUI-SP-2), cy, MUI-SP-4, MUI-SP-4, '>', MUI-TEXT-SEC)
+}
+
+mu-paint-avatar = (h i64) {
+    x = mu-x(h)
+    y = mu-y(h)
+    sz = MUI-AVATAR-SZ
+    main = mu-main-color(h)
+    sq = mu-prop-b(h, MP-SQUARE, false)
+    av = mu-prop-s(h, MP-VARIANT-AVATAR, '')
+    rad = mu-half(sz)
+    ((sq) || (av == 'square')) -> {
+        rad = MUI-RADIUS
+    }
+    (av == 'rounded') -> {
+        rad = MUI-SP-2
+    }
+    no-scene.cs-emit-round(x, y, sz, sz, rad, main)
+    no-scene.cs-emit-text-center(x, y, sz, sz, mu-text(h), MUI-PRIMARY-CON)
+}
+
+mu-paint-badge = (h i64) {
+    x = mu-x(h)
+    y = mu-y(h)
+    sz = MUI-BADGE-BODY
+    no-scene.cs-emit-round(x, y, sz, sz, MUI-RADIUS, MUI-ACT-HOVER)
+    invis = mu-prop-b(h, MP-INVISIBLE, false)
+    show0 = mu-prop-b(h, MP-SHOW-ZERO, false)
+    bcont = mu-val(h)
+    (mu-has-prop(h, MP-VALUE)) -> {
+        bcont = mu-prop-i(h, MP-VALUE, 0)
+    }
+    bstr = mu-prop-s(h, MP-BADGE-CONTENT, '')
+    dot = (mu-prop-s(h, MP-VARIANT-BADGE, '') == 'dot')
+    ((! invis) && (! dot) && ((bcont > 0) || show0 || (bstr.len() > 0))) -> {
+        bx = mu-add(x, sz)
+        by = mu-sub(y, MUI-SP-1)
+        bs = MUI-BADGE-DOT
+        no-scene.cs-emit-round(bx, by, bs, bs, mu-half(bs), MUI-ERROR)
+        (bstr.len() > 0) -> {
+            no-scene.cs-emit-text-center(bx, by, bs, bs, bstr, 0xffffffff)
+        }
+        (bstr.len() == 0) -> {
+            no-scene.cs-emit-text-center(bx, by, bs, bs, bcont.to-str(), 0xffffffff)
+        }
+    }
+    ((! invis) && dot) -> {
+        dx = mu-add(x, mu-sub(sz, MUI-SP-1))
+        dy = mu-add(y, MUI-SP-1)
+        ds = MUI-SP-1
+        no-scene.cs-emit-round(dx, dy, ds, ds, mu-half(ds), MUI-ERROR)
+    }
+}
+
+mu-paint-list = (h i64) {
+    x = mu-x(h)
+    y = mu-y(h)
+    w = mu-w(h)
+    rows = MUI-LIST-ROWS
+    rh = MUI-LIST-ROW-H
+    i = 0
+    !! {
+        (i >= rows) -> {
+            break
+        }
+        ry = mu-add(y, mu-mul(i, rh))
+        (i > 0) -> {
+            no-scene.cs-emit-rect(mu-add(x, MUI-SP-2), ry, mu-sub(w, MUI-SP-4), 100, MUI-DIVIDER)
+        }
+        ax = mu-add(x, MUI-SP-2)
+        ay = mu-add(ry, MUI-SP-2)
+        no-scene.cs-emit-round(ax, ay, MUI-LIST-AVATAR, MUI-LIST-AVATAR, mu-half(MUI-LIST-AVATAR), MUI-PRIMARY-LIGHT)
+        no-scene.cs-emit-text(mu-add(ax, MUI-SP-6), mu-add(ry, MUI-SP-2), MUI-TEXT-PRI, mu-text(h))
+        i = mu-add(i, 1)
+    }
+}
+
+mu-paint-table = (h i64) {
+    x = mu-x(h)
+    y = mu-y(h)
+    w = mu-w(h)
+    rh = MUI-TABLE-ROW-H
+    no-scene.cs-emit-rect(x, y, w, rh, MUI-ACT-HOVER)
+    no-scene.cs-emit-text(mu-add(x, MUI-SP-2), mu-add(y, MUI-SP-2), MUI-TEXT-SEC, mu-text(h))
+    rows = MUI-TABLE-ROWS
+    i = 0
+    !! {
+        (i >= rows) -> {
+            break
+        }
+        ry = mu-add(y, mu-mul(mu-add(i, 1), rh))
+        no-scene.cs-emit-rect(x, mu-add(ry, mu-sub(rh, 100)), w, 100, MUI-DIVIDER)
+        no-scene.cs-emit-text(mu-add(x, MUI-SP-2), mu-add(ry, MUI-SP-2), MUI-TEXT-PRI, mu-text2(h))
+        i = mu-add(i, 1)
+    }
+}
+
+mu-paint-menu = (h i64) {
+    x = mu-x(h)
+    y = mu-y(h)
+    w = mu-w(h)
+    hgt = mu-h(h)
+    no-scene.cs-emit-shadow(x, y, w, hgt, MUI-RADIUS, 800, 0x0000002e)
+    no-scene.cs-emit-round(x, y, w, hgt, MUI-RADIUS, MUI-BG-PAPER)
+    rows = MUI-MENU-ROWS
+    rh = MUI-MENU-ROW-H
+    i = 0
+    !! {
+        (i >= rows) -> {
+            break
+        }
+        ry = mu-add(y, mu-add(MUI-SP-1, mu-mul(i, rh)))
+        (i == 0) -> {
+            no-scene.cs-emit-round(mu-add(x, MUI-SP-1), mu-sub(ry, MUI-SP-1), mu-sub(w, MUI-SP-2), rh, MUI-RADIUS, MUI-ACT-HOVER)
+        }
+        no-scene.cs-emit-text(mu-add(x, MUI-SP-3), ry, MUI-TEXT-PRI, mu-text(h))
+        i = mu-add(i, 1)
+    }
+}
+
+mu-paint-tabs = (h i64) {
+    x = mu-x(h)
+    y = mu-y(h)
+    w = mu-w(h)
+    th = MUI-TAB-H
+    no-scene.cs-emit-rect(x, mu-add(y, mu-sub(th, 100)), w, 100, MUI-DIVIDER)
+    n = MUI-TAB-N
+    (mu-has-prop(h, MP-COLUMNS)) -> {
+        cn = mu-prop-i(h, MP-COLUMNS, 3)
+        (cn > 0) -> {
+            n = cn
+        }
+    }
+    seg = mu-div(w, n)
+    act = mu-prop-i(h, MP-VALUE, 0)
+    cen = mu-prop-b(h, MP-CENTERED, false)
+    i = 0
+    !! {
+        (i >= n) -> {
+            break
+        }
+        sx = mu-add(x, mu-mul(i, seg))
+        (cen) -> {
+            sx = mu-add(x, mu-div(mu-sub(w, mu-mul(n, seg)), 2))
+        }
+        (i == act) -> {
+            no-scene.cs-emit-rect(sx, mu-sub(y, 200), seg, 300, MUI-PRIMARY)
+        }
+        col = MUI-TEXT-SEC
+        (i == act) -> {
+            col = MUI-PRIMARY
+        }
+        no-scene.cs-emit-text-center(sx, y, seg, th, mu-text(h), col)
+        i = mu-add(i, 1)
+    }
+}
+
+mu-paint-stepper = (h i64) {
+    x = mu-x(h)
+    y = mu-y(h)
+    gap = MUI-STEP-GAP
+    r = MUI-STEP-R
+    cy = mu-add(y, r)
+    n = MUI-STEP-N
+    i = 0
+    !! {
+        (i >= n) -> {
+            break
+        }
+        cx = mu-add(x, mu-add(r, mu-mul(i, gap)))
+        (i > 0) -> {
+            px = mu-sub(cx, gap)
+            no-scene.cs-emit-rect(mu-add(px, r), mu-sub(cy, 100), mu-sub(gap, mu-dbl(r)), 200, MUI-DIVIDER)
+        }
+        bg = MUI-OUTLINE
+        fg = MUI-TEXT-SEC
+        active = mu-prop-i(h, MP-ACTIVE-STEP, 0)
+        (mu-has-prop(h, MP-VALUE)) -> {
+            active = mu-prop-i(h, MP-VALUE, 0)
+        }
+        (i <= active) -> {
+            bg = MUI-PRIMARY
+            fg = MUI-PRIMARY-CON
+        }
+        no-scene.cs-emit-round(mu-sub(cx, r), mu-sub(cy, r), mu-dbl(r), mu-dbl(r), r, bg)
+        no-scene.cs-emit-text-center(mu-sub(cx, r), mu-sub(cy, r), mu-dbl(r), mu-dbl(r), i.to-str(), fg)
+        lx = mu-sub(cx, mu-half(gap))
+        no-scene.cs-emit-text-center(lx, mu-add(cy, r), gap, MUI-SP-4, mu-text(h), MUI-TEXT-SEC)
+        i = mu-add(i, 1)
+    }
+}
+
+mu-paint-breadcrumbs = (h i64) {
+    x = mu-x(h)
+    y = mu-y(h)
+    part = mu-text(h)
+    sep = mu-prop-s(h, MP-SEPARATOR, '/')
+    no-scene.cs-emit-text(x, y, MUI-TEXT-SEC, part)
+    w1 = mu-text-w(part)
+    sx = mu-add(x, mu-add(w1, MUI-SP-2))
+    no-scene.cs-emit-text(sx, y, MUI-TEXT-DIS, sep)
+    w2 = mu-text-w(sep)
+    tx = mu-add(sx, mu-add(w2, MUI-SP-2))
+    no-scene.cs-emit-text(tx, y, MUI-TEXT-PRI, mu-text2(h))
+}
+
+mu-paint-bottom-navigation = (h i64) {
+    x = mu-x(h)
+    y = mu-y(h)
+    w = mu-w(h)
+    hgt = MUI-BOTTOMNAV-H
+    no-scene.cs-emit-rect(x, y, w, hgt, MUI-BG-PAPER)
+    no-scene.cs-emit-rect(x, y, w, 100, MUI-DIVIDER)
+    n = MUI-BOTTOMNAV-N
+    seg = mu-div(w, n)
+    i = 0
+    !! {
+        (i >= n) -> {
+            break
+        }
+        sx = mu-add(x, mu-mul(i, seg))
+        col = MUI-TEXT-SEC
+        (i == 0) -> {
+            col = MUI-PRIMARY
+        }
+        no-scene.cs-emit-text-center(sx, y, seg, hgt, mu-text(h), col)
+        i = mu-add(i, 1)
+    }
+}
+
+mu-paint-drawer = (h i64) {
+    x = mu-x(h)
+    y = mu-y(h)
+    w = MUI-DRAWER-W
+    hgt = mu-h(h)
+    anch = mu-prop-s(h, MP-ANCHOR, 'left')
+    dx = x
+    (anch == 'right') -> {
+        dx = mu-sub(x, w)
+    }
+    no-scene.cs-emit-rect(dx, y, w, hgt, MUI-BG-PAPER)
+    ex = mu-add(dx, mu-sub(w, 100))
+    (anch == 'right') -> {
+        ex = dx
+    }
+    no-scene.cs-emit-rect(ex, y, 100, hgt, MUI-DIVIDER)
+    no-scene.cs-emit-text(mu-add(x, MUI-SP-3), mu-add(y, MUI-SP-3), MUI-TEXT-PRI, mu-text(h))
+    rows = MUI-DRAWER-ROWS
+    i = 0
+    !! {
+        (i >= rows) -> {
+            break
+        }
+        ry = mu-add(y, mu-add(MUI-SP-9, mu-mul(i, MUI-SP-7)))
+        no-scene.cs-emit-round(mu-add(x, MUI-SP-2), mu-sub(ry, MUI-SP-1), mu-sub(w, MUI-SP-4), MUI-SP-6, MUI-RADIUS, MUI-ACT-HOVER)
+        i = mu-add(i, 1)
+    }
+}
+
+mu-paint-speed-dial = (h i64) {
+    x = mu-x(h)
+    y = mu-y(h)
+    sz = MUI-SPEEDDIAL-SZ
+    d = mu-elev(h)
+    (d > 0) -> {
+        no-scene.cs-emit-shadow(x, y, sz, sz, mu-half(sz), d, 0x00000040)
+    }
+    no-scene.cs-emit-round(x, y, sz, sz, mu-half(sz), MUI-PRIMARY)
+    no-scene.cs-emit-text-center(x, y, sz, sz, mu-text(h), MUI-PRIMARY-CON)
+    opn = mu-state-has(h, MSF-OPEN)
+    (opn) -> {
+        ay = mu-sub(y, MUI-SP-9)
+        i = 0
+        !! {
+            (i >= 3) -> {
+                break
+            }
+            acy = mu-sub(ay, mu-mul(i, MUI-SP-8))
+            no-scene.cs-emit-round(x, acy, MUI-SP-6, MUI-SP-6, mu-half(MUI-SP-6), MUI-PRIMARY)
+            i = mu-add(i, 1)
+        }
+    }
+}
+
+mu-paint-pagination = (h i64) {
+    x = mu-x(h)
+    y = mu-y(h)
+    it = MUI-PAGINATION-ITEM
+    cur = mu-val(h)
+    n = MUI-PAGINATION-N
+    cnt = mu-prop-i(h, MP-MAX, 0)
+    ((cnt > 0) && (cnt < 50)) -> {
+        n = cnt
+    }
+    i = 0
+    !! {
+        (i >= n) -> {
+            break
+        }
+        ix = mu-add(x, mu-mul(i, mu-add(it, MUI-SP-1)))
+        (i == cur) -> {
+            no-scene.cs-emit-round(ix, y, it, it, MUI-RADIUS, MUI-PRIMARY)
+            no-scene.cs-emit-text-center(ix, y, it, it, i.to-str(), MUI-PRIMARY-CON)
+        }
+        (i != cur) -> {
+            no-scene.cs-emit-round(ix, y, it, it, MUI-RADIUS, MUI-BG-PAPER)
+            no-scene.cs-emit-text-center(ix, y, it, it, i.to-str(), MUI-TEXT-PRI)
+        }
+        i = mu-add(i, 1)
+    }
+}
+
+mu-paint-image-list = (h i64) {
+    x = mu-x(h)
+    y = mu-y(h)
+    tile = MUI-IMG-TILE
+    no-scene.cs-emit-round(x, y, tile, tile, MUI-RADIUS, MUI-ACT-HOVER)
+    no-scene.cs-emit-round(mu-add(x, mu-add(tile, MUI-SP-1)), y, tile, tile, MUI-RADIUS, MUI-ACT-SELECT)
+    no-scene.cs-emit-round(x, mu-add(y, mu-add(tile, MUI-SP-1)), tile, tile, MUI-RADIUS, MUI-ACT-SELECT)
+    no-scene.cs-emit-round(mu-add(x, mu-add(tile, MUI-SP-1)), mu-add(y, mu-add(tile, MUI-SP-1)), tile, tile, MUI-RADIUS, MUI-ACT-HOVER)
+}
+
+mu-paint-timeline = (h i64) {
+    x = mu-x(h)
+    y = mu-y(h)
+    r = MUI-CHRONO-R
+    cy = mu-add(y, MUI-SP-3)
+    no-scene.cs-emit-rect(mu-sub(cy, 100), y, 200, MUI-SP-9, MUI-DIVIDER)
+    i = 0
+    !! {
+        (i >= 3) -> {
+            break
+        }
+        ny = mu-add(y, mu-mul(i, MUI-SP-5))
+        no-scene.cs-emit-round(mu-sub(cy, r), ny, mu-dbl(r), mu-dbl(r), r, MUI-PRIMARY)
+        no-scene.cs-emit-text(mu-add(cy, MUI-SP-2), ny, MUI-TEXT-PRI, mu-text(h))
+        i = mu-add(i, 1)
+    }
+}
+
+mu-paint-linear-progress = (h i64) {
+    x = mu-x(h)
+    y = mu-y(h)
+    w = mu-w(h)
+    th = MUI-PROGRESS-H
+    tval = mu-prop-i(h, MP-THICKNESS, 0)
+    (tval > 0) -> {
+        th = tval
+    }
+    cy = mu-add(y, mu-half(mu-h(h)))
+    det = mu-prop-b(h, MP-DETERMINATE, false)
+    bc = MUI-PRIMARY-LIGHT
+    (det) -> {
+        bc = MUI-ACT-HOVER
+    }
+    no-scene.cs-emit-round(x, mu-sub(cy, mu-half(th)), w, th, mu-half(th), bc)
+    pct = mu-val(h)
+    (! det) -> {
+        pct = mu-div(mu-mul(mu-phase(h), 2), MUI-PHASE-MAX)
+        pct = mu-mul(pct, 1000)
+    }
+    (pct < 0) -> {
+        pct = 0
+    }
+    (pct > 1000) -> {
+        pct = 1000
+    }
+    fw = mu-div(mu-mul(w, pct), 1000)
+    (fw > 0) -> {
+        no-scene.cs-emit-round(x, mu-sub(cy, mu-half(th)), fw, th, mu-half(th), MUI-PRIMARY)
+    }
+}
+
+mu-paint-circular-progress = (h i64) {
+    x = mu-x(h)
+    y = mu-y(h)
+    sz = MUI-CIRCULAR-SZ
+    cx = mu-add(x, mu-half(sz))
+    cy = mu-add(y, mu-half(sz))
+    r = mu-half(sz)
+    th = MUI-CIRCULAR-TH
+    tval = mu-prop-i(h, MP-THICKNESS, 0)
+    (tval > 0) -> {
+        th = tval
+    }
+    det = mu-prop-b(h, MP-DETERMINATE, false)
+    bc = MUI-PRIMARY-LIGHT
+    (det) -> {
+        bc = MUI-ACT-HOVER
+    }
+    no-scene.cs-emit-round(x, y, sz, sz, r, bc)
+    ir = mu-sub(r, th)
+    no-scene.cs-emit-round(mu-sub(cx, ir), mu-sub(cy, ir), mu-dbl(ir), mu-dbl(ir), ir, MUI-BG-PAPER)
+    ph = mu-phase(h)
+    (det) -> {
+        ph = mu-div(mu-mul(mu-val(h), MUI-PHASE-MAX), 1000)
+    }
+    seg = mu-div(MUI-PHASE-MAX, 8)
+    idx = mu-div(ph, seg)
+    (idx < 2) -> {
+        no-scene.cs-emit-round(mu-sub(cx, r), mu-sub(cy, mu-div(th, 2)), th, th, mu-half(th), MUI-PRIMARY)
+    }
+    (idx == 2) -> {
+        no-scene.cs-emit-round(mu-sub(cx, mu-half(th)), mu-sub(cy, r), th, th, mu-half(th), MUI-PRIMARY)
+    }
+}
+
+mu-paint-fade = (h i64) {
+    x = mu-x(h)
+    y = mu-y(h)
+    w = mu-w(h)
+    ht = mu-h(h)
+    p = mu-eased(h)
+    tin = mu-prop-b(h, MP-IN, false)
+    (tin) -> {
+        p = MUI-PHASE-MAX
+    }
+    (p > 500) -> {
+        no-scene.cs-emit-round(x, y, w, ht, MUI-RADIUS, MUI-PRIMARY-LIGHT)
+    }
+    no-scene.cs-emit-text-center(x, y, w, ht, mu-text(h), MUI-TEXT-PRI)
+}
+
+mu-paint-grow = (h i64) {
+    x = mu-x(h)
+    y = mu-y(h)
+    w = mu-w(h)
+    ht = mu-h(h)
+    p = mu-eased(h)
+    gw = mu-div(mu-mul(w, p), 1000)
+    gh = mu-div(mu-mul(ht, p), 1000)
+    ox = mu-add(x, mu-half(mu-sub(w, gw)))
+    oy = mu-add(y, mu-half(mu-sub(ht, gh)))
+    no-scene.cs-emit-round(ox, oy, gw, gh, MUI-RADIUS, MUI-PRIMARY)
+}
+
+mu-paint-zoom = (h i64) {
+    x = mu-x(h)
+    y = mu-y(h)
+    w = mu-w(h)
+    ht = mu-h(h)
+    p = mu-eased(h)
+    zw = mu-div(mu-mul(w, p), 1000)
+    zh = mu-div(mu-mul(ht, p), 1000)
+    ox = mu-add(x, mu-half(mu-sub(w, zw)))
+    oy = mu-add(y, mu-half(mu-sub(ht, zh)))
+    no-scene.cs-emit-round(ox, oy, zw, zh, MUI-RADIUS, MUI-SECONDARY)
+}
+
+mu-paint-collapse = (h i64) {
+    x = mu-x(h)
+    y = mu-y(h)
+    w = mu-w(h)
+    ht = mu-h(h)
+    p = mu-eased(h)
+    ch = mu-div(mu-mul(ht, p), 1000)
+    no-scene.cs-emit-round(x, y, w, ch, MUI-RADIUS, MUI-BG-PAPER)
+    (ch > MUI-SP-3) -> {
+        no-scene.cs-emit-text(mu-add(x, MUI-SP-2), mu-add(y, MUI-SP-2), MUI-TEXT-PRI, mu-text(h))
+    }
+}
+
+mu-paint-accordion = (h i64) {
+    x = mu-x(h)
+    y = mu-y(h)
+    w = mu-w(h)
+    ht = mu-h(h)
+    no-scene.cs-emit-round(x, y, w, ht, MUI-RADIUS, MUI-BG-PAPER)
+    hh = MUI-ACCORDION-HEADER
+    no-scene.cs-emit-text(mu-add(x, MUI-SP-2), mu-add(y, mu-half(hh)), MUI-TEXT-PRI, mu-text(h))
+    arx = mu-sub(mu-add(x, w), MUI-SP-4)
+    no-scene.cs-emit-text-center(arx, y, MUI-SP-3, hh, 'v', MUI-TEXT-SEC)
+    opn = mu-state-has(h, MSF-OPEN)
+    (mu-has-prop(h, MP-EXPANDED)) -> {
+        ex = mu-prop-b(h, MP-EXPANDED, false)
+        (ex) -> {
+            mu-state-set(h, MSF-OPEN)
+        }
+        (! ex) -> {
+            mu-state-clear(h, MSF-OPEN)
+        }
+        opn = ex
+    }
+    (opn) -> {
+        no-scene.cs-emit-rect(mu-add(x, MUI-SP-2), mu-add(y, hh), mu-sub(w, MUI-SP-4), 100, MUI-DIVIDER)
+        no-scene.cs-emit-text(mu-add(x, MUI-SP-2), mu-add(y, mu-add(hh, MUI-SP-2)), MUI-TEXT-SEC, mu-text2(h))
+    }
+}
+
+mu-paint-stack = (h i64) {
+    x = mu-x(h)
+    y = mu-y(h)
+    w = mu-w(h)
+    gap = MUI-STACK-GAP
+    (mu-has-prop(h, MP-SPACING)) -> {
+        gap = mu-mul(mu-prop-i(h, MP-SPACING, 1), MUI-SP-1)
+    }
+    n = MUI-STACK-N
+    ih = MUI-STACK-ITEM-H
+    horiz = (mu-prop-s(h, MP-DIRECTION, 'column') == 'row')
+    iw = w
+    (horiz) -> {
+        iw = mu-div(w, n)
+    }
+    dv = mu-prop-b(h, MP-DIVIDER, false)
+    i = 0
+    !! {
+        (i >= n) -> {
+            break
+        }
+        ix = x
+        iy = mu-add(y, mu-mul(i, mu-add(ih, gap)))
+        (horiz) -> {
+            ix = mu-add(x, mu-mul(i, mu-add(iw, gap)))
+            iy = y
+        }
+        no-scene.cs-emit-round(ix, iy, iw, ih, MUI-RADIUS, MUI-ACT-HOVER)
+        no-scene.cs-emit-text-center(ix, iy, iw, ih, mu-text(h), MUI-TEXT-PRI)
+        (dv && (i > 0)) -> {
+            no-scene.cs-emit-rect(ix, iy, 100, ih, MUI-DIVIDER)
+        }
+        i = mu-add(i, 1)
+    }
+}
+
+mu-paint-grid = (h i64) {
+    x = mu-x(h)
+    y = mu-y(h)
+    w = mu-w(h)
+    gw = MUI-GRID-CELL
+    gap = MUI-GRID-GAP
+    (mu-has-prop(h, MP-SPACING)) -> {
+        gap = mu-mul(mu-prop-i(h, MP-SPACING, 2), MUI-SP-1)
+    }
+    gh = MUI-GRID-H
+    cols = 3
+    (mu-has-prop(h, MP-COLUMNS)) -> {
+        cn = mu-prop-i(h, MP-COLUMNS, 3)
+        (cn > 0) -> {
+            cols = cn
+        }
+    }
+    i = 0
+    !! {
+        (i < cols) -> {
+            cx = mu-add(x, mu-mul(i, mu-add(gw, gap)))
+            no-scene.cs-emit-round(cx, y, gw, gh, MUI-RADIUS, MUI-ACT-HOVER)
+            i = mu-add(i, 1)
+        }
+        (i >= cols) -> {
+            break
+        }
+    }
+}
+
+mu-paint-modal = (h i64) {
+    x = mu-x(h)
+    y = mu-y(h)
+    w = mu-w(h)
+    ht = mu-h(h)
+    no-scene.cs-emit-rect(mu-sub(x, 2000), mu-sub(y, 2000), mu-add(w, 4000), mu-add(ht, 4000), 0x00000050)
+    no-scene.cs-emit-shadow(x, y, w, ht, MUI-RADIUS, 1200, 0x00000033)
+    no-scene.cs-emit-round(x, y, w, ht, MUI-RADIUS, MUI-BG-PAPER)
+    no-scene.cs-emit-text-center(x, y, w, ht, mu-text(h), MUI-TEXT-PRI)
+}
+
+mu-paint-popover = (h i64) {
+    x = mu-x(h)
+    y = mu-y(h)
+    w = mu-w(h)
+    ht = mu-h(h)
+    no-scene.cs-emit-shadow(x, y, w, ht, MUI-RADIUS, 800, 0x0000002e)
+    no-scene.cs-emit-round(x, y, w, ht, MUI-RADIUS, MUI-BG-PAPER)
+    no-scene.cs-emit-text(mu-add(x, MUI-SP-2), mu-add(y, MUI-SP-2), MUI-TEXT-PRI, mu-text(h))
+}
+
+mu-paint-popper = (h i64) {
+    x = mu-x(h)
+    y = mu-y(h)
+    w = mu-w(h)
+    ht = mu-h(h)
+    no-scene.cs-emit-round(x, y, w, ht, MUI-RADIUS, 0x323232ff)
+    no-scene.cs-emit-text-center(x, y, w, ht, mu-text(h), 0xffffffff)
+}
+
+mu-paint-mobile-stepper = (h i64) {
+    x = mu-x(h)
+    y = mu-y(h)
+    w = mu-w(h)
+    th = MUI-MSTEP-H
+    no-scene.cs-emit-rect(x, y, w, th, MUI-BG-PAPER)
+    cur = mu-val(h)
+    n = MUI-MSTEP-N
+    dw = MUI-MSTEP-DOT
+    gap = MUI-MSTEP-GAP
+    sx = mu-add(x, mu-half(mu-sub(w, mu-mul(n, mu-add(dw, gap)))))
+    i = 0
+    !! {
+        (i >= n) -> {
+            break
+        }
+        dx = mu-add(sx, mu-mul(i, mu-add(dw, gap)))
+        dc = MUI-OUTLINE
+        (i == cur) -> {
+            dc = MUI-PRIMARY
+        }
+        no-scene.cs-emit-round(dx, mu-add(y, mu-half(th)), dw, MUI-MSTEP-DOTH, mu-half(MUI-MSTEP-DOTH), dc)
+        i = mu-add(i, 1)
+    }
+}
+
+mu-paint-data-grid = (h i64) {
+    x = mu-x(h)
+    y = mu-y(h)
+    w = mu-w(h)
+    hh = MUI-DG-ROW-H
+    no-scene.cs-emit-rect(x, y, w, hh, MUI-ACT-HOVER)
+    no-scene.cs-emit-rect(x, mu-add(y, hh), w, 100, MUI-DIVIDER)
+    cols = MUI-DG-COLS
+    cw = mu-div(w, cols)
+    i = 0
+    !! {
+        (i >= cols) -> {
+            break
+        }
+        cx = mu-add(x, mu-mul(i, cw))
+        no-scene.cs-emit-rect(mu-add(cx, mu-sub(cw, 100)), y, 100, hh, MUI-DIVIDER)
+        no-scene.cs-emit-text(mu-add(cx, MUI-SP-2), mu-add(y, MUI-SP-2), MUI-TEXT-SEC, mu-text(h))
+        i = mu-add(i, 1)
+    }
+    rows = MUI-DG-ROWS
+    j = 0
+    !! {
+        (j >= rows) -> {
+            break
+        }
+        ry = mu-add(y, mu-mul(mu-add(j, 1), hh))
+        no-scene.cs-emit-rect(x, mu-add(ry, mu-sub(hh, 100)), w, 100, MUI-DIVIDER)
+        no-scene.cs-emit-text(mu-add(x, MUI-SP-2), mu-add(ry, MUI-SP-2), MUI-TEXT-PRI, mu-text2(h))
+        j = mu-add(j, 1)
+    }
+}
+
+mu-paint-date-picker = (h i64) {
+    x = mu-x(h)
+    y = mu-y(h)
+    cell = MUI-DATECELL
+    no-scene.cs-emit-round(x, y, MUI-DP-W, MUI-DP-H, MUI-RADIUS, MUI-BG-PAPER)
+    no-scene.cs-emit-text(mu-add(x, MUI-SP-2), mu-add(y, MUI-SP-2), MUI-TEXT-PRI, mu-text(h))
+    cur = mu-val(h)
+    d = 1
+    !! {
+        (d > MUI-DP-DAYS) -> {
+            break
+        }
+        idx = mu-sub(d, 1)
+        row = mu-div(idx, 7)
+        col = idx - mu-mul(row, 7)
+        cx = mu-add(x, mu-add(MUI-SP-2, mu-mul(col, cell)))
+        cy = mu-add(y, mu-add(MUI-SP-7, mu-mul(row, cell)))
+        dc = MUI-TEXT-PRI
+        (d == cur) -> {
+            dc = MUI-PRIMARY
+            no-scene.cs-emit-round(cx, cy, cell, cell, mu-half(cell), MUI-ACT-SELECT)
+        }
+        no-scene.cs-emit-text-center(cx, cy, cell, cell, d.to-str(), dc)
+        d = mu-add(d, 1)
+    }
+}
+
+mu-paint-tree-view = (h i64) {
+    x = mu-x(h)
+    y = mu-y(h)
+    w = mu-w(h)
+    ind = MUI-TREE-INDENT
+    rh = MUI-TREE-ROW-H
+    no-scene.cs-emit-round(x, mu-add(y, MUI-SP-1), rh, rh, MUI-RADIUS, MUI-ACT-SELECT)
+    no-scene.cs-emit-text-center(x, mu-add(y, MUI-SP-1), rh, rh, 'v', MUI-TEXT-SEC)
+    no-scene.cs-emit-text(mu-add(x, mu-add(rh, MUI-SP-1)), mu-add(y, MUI-SP-2), MUI-TEXT-PRI, mu-text(h))
+    no-scene.cs-emit-round(mu-add(x, ind), mu-add(y, mu-add(rh, MUI-SP-1)), rh, rh, MUI-RADIUS, MUI-ACT-HOVER)
+    no-scene.cs-emit-text(mu-add(x, mu-add(mu-add(ind, rh), MUI-SP-1)), mu-add(y, mu-add(rh, MUI-SP-2)), MUI-TEXT-PRI, mu-text2(h))
+}
+
+mu-paint-icon = (h i64) {
+    x = mu-x(h)
+    y = mu-y(h)
+    sz = MUI-ICON-SZ
+    no-scene.cs-emit-text(x, y, MUI-TEXT-PRI, mu-text(h))
+}
+
+mu-paint-masonry = (h i64) {
+    x = mu-x(h)
+    y = mu-y(h)
+    cw = MUI-MASONRY-CW
+    gap = MUI-SP-2
+    no-scene.cs-emit-round(x, y, cw, MUI-MASONRY-H1, MUI-RADIUS, MUI-ACT-HOVER)
+    no-scene.cs-emit-round(mu-add(x, mu-add(cw, gap)), y, cw, MUI-MASONRY-H2, MUI-RADIUS, MUI-ACT-SELECT)
+    no-scene.cs-emit-round(x, mu-add(y, mu-add(MUI-MASONRY-H1, gap)), cw, MUI-MASONRY-H2, MUI-RADIUS, MUI-ACT-SELECT)
+    no-scene.cs-emit-round(mu-add(x, mu-add(cw, gap)), mu-add(y, mu-add(MUI-MASONRY-H2, gap)), cw, MUI-MASONRY-H1, MUI-RADIUS, MUI-ACT-HOVER)
+}
+
+mu-paint-banner = (h i64) {
+    x = mu-x(h)
+    y = mu-y(h)
+    w = mu-w(h)
+    ht = mu-h(h)
+    no-scene.cs-emit-rect(x, y, w, ht, MUI-BG-PAPER)
+    no-scene.cs-emit-round(mu-add(x, MUI-SP-2), mu-add(y, mu-half(ht)), MUI-BADGE-BODY, MUI-BADGE-BODY, MUI-RADIUS, MUI-ACT-HOVER)
+    no-scene.cs-emit-text(mu-add(x, MUI-SP-9), mu-add(y, mu-half(ht)), MUI-TEXT-PRI, mu-text(h))
+    no-scene.cs-emit-text(mu-sub(mu-add(x, w), MUI-SP-9), mu-add(y, mu-half(ht)), MUI-PRIMARY, mu-text2(h))
+}
+
+mu-paint-number-field = (h i64) {
+    x = mu-x(h)
+    y = mu-y(h)
+    w = mu-w(h)
+    ht = mu-h(h)
+    no-scene.cs-emit-round(x, y, w, ht, MUI-RADIUS, MUI-BG-PAPER)
+    no-scene.cs-emit-round(mu-add(x, 100), mu-add(y, 100), mu-sub(ht, 200), mu-sub(ht, 200), MUI-RADIUS, MUI-ACT-HOVER)
+    no-scene.cs-emit-text-center(mu-add(x, 100), mu-add(y, 100), mu-sub(ht, 200), mu-sub(ht, 200), '-', MUI-TEXT-PRI)
+    no-scene.cs-emit-text(mu-add(x, mu-half(w)), mu-add(y, mu-half(ht)), MUI-TEXT-PRI, mu-val(h).to-str())
+    no-scene.cs-emit-round(mu-sub(mu-add(x, w), mu-sub(ht, 100)), mu-add(y, 100), mu-sub(ht, 200), mu-sub(ht, 200), MUI-RADIUS, MUI-ACT-HOVER)
+    no-scene.cs-emit-text-center(mu-sub(mu-add(x, w), mu-sub(ht, 100)), mu-add(y, 100), mu-sub(ht, 200), mu-sub(ht, 200), '+', MUI-TEXT-PRI)
+}
+
+mu-paint-swipeable-drawer = (h i64) {
+    x = mu-x(h)
+    y = mu-y(h)
+    w = MUI-DRAWER-W
+    ht = mu-h(h)
+    no-scene.cs-emit-rect(x, y, w, ht, MUI-BG-PAPER)
+    no-scene.cs-emit-rect(mu-add(x, mu-sub(w, 100)), y, 100, ht, MUI-DIVIDER)
+    no-scene.cs-emit-round(mu-add(x, mu-half(w)), mu-add(y, MUI-SP-2), MUI-SP-6, MUI-SP-1, mu-half(MUI-SP-1), MUI-OUTLINE)
+    no-scene.cs-emit-text(mu-add(x, MUI-SP-3), mu-add(y, MUI-SP-5), MUI-TEXT-PRI, mu-text(h))
+}
+
+mu-paint-grid-v2 = (h i64) {
+    x = mu-x(h)
+    y = mu-y(h)
+    cw = MUI-GRID2-CW
+    gap = MUI-GRID-GAP
+    no-scene.cs-emit-round(x, y, mu-mul(cw, 2), MUI-GRID-H, MUI-RADIUS, MUI-ACT-HOVER)
+    no-scene.cs-emit-round(mu-add(x, mu-add(mu-mul(cw, 2), gap)), y, cw, MUI-GRID-H, MUI-RADIUS, MUI-ACT-SELECT)
+    no-scene.cs-emit-round(x, mu-add(y, mu-add(MUI-GRID-H, gap)), cw, MUI-GRID-H, MUI-RADIUS, MUI-ACT-SELECT)
+}
+
+mu-paint-slide = (h i64) {
+    x = mu-x(h)
+    y = mu-y(h)
+    w = mu-w(h)
+    ht = mu-h(h)
+    p = mu-eased(h)
+    off = mu-div(mu-mul(ht, mu-sub(1000, p)), 1000)
+    no-scene.cs-emit-round(x, mu-add(y, off), w, ht, MUI-RADIUS, MUI-PRIMARY)
+    no-scene.cs-emit-text-center(x, mu-add(y, off), w, ht, mu-text(h), MUI-PRIMARY-CON)
+}
+
+mu-paint-accordion-summary = (h i64) {
+    x = mu-x(h)
+    y = mu-y(h)
+    w = mu-w(h)
+    ht = mu-h(h)
+    no-scene.cs-emit-text(mu-add(x, MUI-SP-2), mu-add(y, mu-half(ht)), MUI-TEXT-PRI, mu-text(h))
+    arx = mu-sub(mu-add(x, w), MUI-SP-4)
+    no-scene.cs-emit-text-center(arx, y, MUI-SP-3, ht, 'v', MUI-TEXT-SEC)
+}
+
+mu-paint-accordion-details = (h i64) {
+    x = mu-x(h)
+    y = mu-y(h)
+    w = mu-w(h)
+    no-scene.cs-emit-text(mu-add(x, MUI-SP-2), mu-add(y, MUI-SP-2), MUI-TEXT-SEC, mu-text(h))
+}
+
+mu-paint-alert-title = (h i64) {
+    x = mu-x(h)
+    y = mu-y(h)
+    no-scene.cs-emit-text(x, y, MUI-TEXT-PRI, mu-text(h))
+}
+
+mu-paint-avatar-group = (h i64) {
+    x = mu-x(h)
+    y = mu-y(h)
+    sz = MUI-AVATAR-SZ
+    no-scene.cs-emit-round(x, y, sz, sz, mu-half(sz), MUI-PRIMARY)
+    no-scene.cs-emit-text-center(x, y, sz, sz, 'A', MUI-PRIMARY-CON)
+    no-scene.cs-emit-round(mu-add(x, MUI-SP-3), y, sz, sz, mu-half(sz), MUI-SECONDARY)
+    no-scene.cs-emit-text-center(mu-add(x, MUI-SP-3), y, sz, sz, 'B', MUI-PRIMARY-CON)
+    no-scene.cs-emit-round(mu-add(x, mu-mul(MUI-SP-3, 2)), y, sz, sz, mu-half(sz), MUI-AVATAR-GROUP-OVF)
+    no-scene.cs-emit-text-center(mu-add(x, mu-mul(MUI-SP-3, 2)), y, sz, sz, '+2', MUI-TEXT-SEC)
+}
+
+mu-paint-card-content = (h i64) {
+    x = mu-x(h)
+    y = mu-y(h)
+    w = mu-w(h)
+    ht = mu-h(h)
+    no-scene.cs-emit-round(x, y, w, ht, MUI-RADIUS, MUI-BG-PAPER)
+    no-scene.cs-emit-text(mu-add(x, MUI-SP-2), mu-add(y, mu-half(ht)), MUI-TEXT-PRI, mu-text(h))
+}
+
+mu-paint-card-actions = (h i64) {
+    x = mu-x(h)
+    y = mu-y(h)
+    no-scene.cs-emit-text(mu-add(x, MUI-SP-2), y, MUI-PRIMARY, mu-text(h))
+    no-scene.cs-emit-text(mu-add(x, MUI-SP-9), y, MUI-PRIMARY, mu-text2(h))
+}
+
+mu-paint-card-header = (h i64) {
+    x = mu-x(h)
+    y = mu-y(h)
+    w = mu-w(h)
+    ht = mu-h(h)
+    no-scene.cs-emit-round(x, y, w, ht, MUI-RADIUS, MUI-BG-PAPER)
+    ty = mu-add(y, mu-half(ht))
+    no-scene.cs-emit-text(mu-add(x, MUI-SP-2), mu-sub(ty, MUI-SP-1), MUI-TEXT-PRI, mu-text(h))
+    no-scene.cs-emit-text(mu-add(x, MUI-SP-2), mu-add(ty, MUI-SP-1), MUI-TEXT-SEC, mu-text2(h))
+}
+
+mu-paint-card-media = (h i64) {
+    x = mu-x(h)
+    y = mu-y(h)
+    w = mu-w(h)
+    ht = mu-h(h)
+    no-scene.cs-emit-round(x, y, w, ht, MUI-RADIUS, MUI-ACT-HOVER)
+    no-scene.cs-emit-text(mu-add(x, MUI-SP-2), mu-add(y, mu-half(ht)), MUI-TEXT-PRI, mu-text(h))
+}
+
+mu-paint-card-action-area = (h i64) {
+    x = mu-x(h)
+    y = mu-y(h)
+    w = mu-w(h)
+    ht = mu-h(h)
+    no-scene.cs-emit-round(x, y, w, ht, MUI-RADIUS, MUI-BG-PAPER)
+    no-scene.cs-emit-text(mu-add(x, MUI-SP-2), mu-add(y, mu-half(ht)), MUI-TEXT-PRI, mu-text(h))
+}
+
+mu-paint-dialog-title = (h i64) {
+    x = mu-x(h)
+    y = mu-y(h)
+    no-scene.cs-emit-text(x, y, MUI-TEXT-PRI, mu-text(h))
+}
+
+mu-paint-dialog-content = (h i64) {
+    x = mu-x(h)
+    y = mu-y(h)
+    w = mu-w(h)
+    no-scene.cs-emit-text(mu-add(x, MUI-DIALOG-PAD), y, MUI-TEXT-SEC, mu-text(h))
+}
+
+mu-paint-dialog-content-text = (h i64) {
+    x = mu-x(h)
+    y = mu-y(h)
+    no-scene.cs-emit-text(x, y, MUI-TEXT-SEC, mu-text(h))
+}
+
+mu-paint-dialog-actions = (h i64) {
+    x = mu-x(h)
+    y = mu-y(h)
+    no-scene.cs-emit-text(mu-add(x, MUI-SP-2), y, MUI-TEXT-SEC, mu-text(h))
+    no-scene.cs-emit-text(mu-sub(mu-add(x, MUI-DIALOG-AW), MUI-SP-9), y, MUI-PRIMARY, mu-text2(h))
+}
+
+mu-paint-form-label = (h i64) {
+    x = mu-x(h)
+    y = mu-y(h)
+    no-scene.cs-emit-text(x, y, MUI-TEXT-SEC, mu-text(h))
+}
+
+mu-paint-form-helper-text = (h i64) {
+    x = mu-x(h)
+    y = mu-y(h)
+    no-scene.cs-emit-text(x, y, MUI-TEXT-SEC, mu-text(h))
+}
+
+mu-paint-form-group = (h i64) {
+    x = mu-x(h)
+    y = mu-y(h)
+    no-scene.cs-emit-round(x, y, MUI-CHECKBOX-SZ, MUI-CHECKBOX-SZ, MUI-RADIUS, MUI-PRIMARY)
+    no-scene.cs-emit-text-center(x, y, MUI-CHECKBOX-SZ, MUI-CHECKBOX-SZ, 'v', MUI-PRIMARY-CON)
+    no-scene.cs-emit-text(mu-add(x, MUI-SP-5), y, MUI-TEXT-PRI, mu-text(h))
+    no-scene.cs-emit-round(x, mu-add(y, MUI-SP-5), MUI-CHECKBOX-SZ, MUI-CHECKBOX-SZ, MUI-RADIUS, MUI-OUTLINE)
+    no-scene.cs-emit-text(mu-add(x, MUI-SP-5), mu-add(y, MUI-SP-5), MUI-TEXT-PRI, mu-text2(h))
+}
+
+mu-paint-form-control-label = (h i64) {
+    x = mu-x(h)
+    y = mu-y(h)
+    no-scene.cs-emit-round(x, y, MUI-CHECKBOX-SZ, MUI-CHECKBOX-SZ, MUI-RADIUS, MUI-PRIMARY)
+    no-scene.cs-emit-text-center(x, y, MUI-CHECKBOX-SZ, MUI-CHECKBOX-SZ, 'v', MUI-PRIMARY-CON)
+    no-scene.cs-emit-text(mu-add(x, MUI-SP-5), y, MUI-TEXT-PRI, mu-text(h))
+}
+
+mu-paint-radio-group = (h i64) {
+    x = mu-x(h)
+    y = mu-y(h)
+    no-scene.cs-emit-round(x, y, MUI-RADIO-SZ, MUI-RADIO-SZ, mu-half(MUI-RADIO-SZ), MUI-PRIMARY)
+    no-scene.cs-emit-round(mu-add(x, mu-half(MUI-RADIO-SZ)), mu-add(y, mu-half(MUI-RADIO-SZ)), MUI-RADIO-DOT, MUI-RADIO-DOT, mu-half(MUI-RADIO-DOT), MUI-PRIMARY)
+    no-scene.cs-emit-text(mu-add(x, MUI-SP-5), y, MUI-TEXT-PRI, mu-text(h))
+    no-scene.cs-emit-round(x, mu-add(y, MUI-SP-5), MUI-RADIO-SZ, MUI-RADIO-SZ, mu-half(MUI-RADIO-SZ), MUI-OUTLINE)
+    no-scene.cs-emit-text(mu-add(x, MUI-SP-5), mu-add(y, MUI-SP-5), MUI-TEXT-PRI, mu-text2(h))
+}
+
+mu-paint-toggle-button-group = (h i64) {
+    x = mu-x(h)
+    y = mu-y(h)
+    excl = mu-prop-b(h, MP-EXCLUSIVE, false)
+    bg1 = MUI-ACT-SELECT
+    (excl) -> {
+        bg1 = MUI-PRIMARY
+    }
+    no-scene.cs-emit-round(x, y, MUI-SP-9, MUI-SP-6, MUI-RADIUS, bg1)
+    no-scene.cs-emit-text-center(x, y, MUI-SP-9, MUI-SP-6, mu-text(h), MUI-PRIMARY)
+    no-scene.cs-emit-round(mu-add(x, MUI-SP-9), y, MUI-SP-9, MUI-SP-6, MUI-RADIUS, MUI-BG-PAPER)
+    no-scene.cs-emit-text-center(mu-add(x, MUI-SP-9), y, MUI-SP-9, MUI-SP-6, mu-text2(h), MUI-TEXT-SEC)
+}
+
+mu-paint-input-label = (h i64) {
+    x = mu-x(h)
+    y = mu-y(h)
+    no-scene.cs-emit-text(x, y, MUI-TEXT-SEC, mu-text(h))
+}
+
+mu-paint-input-adornment = (h i64) {
+    x = mu-x(h)
+    y = mu-y(h)
+    w = mu-w(h)
+    ht = mu-h(h)
+    no-scene.cs-emit-round(x, y, w, ht, MUI-RADIUS, MUI-BG-PAPER)
+    no-scene.cs-emit-text(mu-add(x, MUI-SP-2), mu-add(y, mu-half(ht)), MUI-TEXT-SEC, mu-text(h))
+    no-scene.cs-emit-text(mu-sub(mu-add(x, w), MUI-SP-5), mu-add(y, mu-half(ht)), MUI-TEXT-SEC, mu-text2(h))
+}
+
+mu-paint-outlined-input = (h i64) {
+    x = mu-x(h)
+    y = mu-y(h)
+    w = mu-w(h)
+    ht = mu-h(h)
+    foc = mu-state-has(h, MSF-FOCUS)
+    bc = MUI-OUTLINE
+    (foc) -> {
+        bc = MUI-PRIMARY
+    }
+    no-scene.cs-emit-round(x, y, w, ht, MUI-RADIUS, bc)
+    ix = mu-add(x, 100)
+    iy = mu-add(y, 100)
+    iw = mu-sub(w, 200)
+    iht = mu-sub(ht, 200)
+    no-scene.cs-emit-round(ix, iy, iw, iht, MUI-RADIUS, MUI-BG-PAPER)
+    no-scene.cs-emit-text(mu-add(x, MUI-SP-2), mu-add(y, mu-half(ht)), MUI-TEXT-PRI, mu-text(h))
+}
+
+mu-paint-filled-input = (h i64) {
+    x = mu-x(h)
+    y = mu-y(h)
+    w = mu-w(h)
+    ht = mu-h(h)
+    no-scene.cs-emit-round(x, y, w, ht, MUI-RADIUS, MUI-ACT-HOVER)
+    no-scene.cs-emit-rect(x, mu-add(y, mu-sub(ht, 100)), w, 100, MUI-PRIMARY)
+    no-scene.cs-emit-text(mu-add(x, MUI-SP-2), mu-add(y, mu-half(ht)), MUI-TEXT-PRI, mu-text(h))
+}
+
+mu-paint-input-base = (h i64) {
+    x = mu-x(h)
+    y = mu-y(h)
+    no-scene.cs-emit-text(x, y, MUI-TEXT-PRI, mu-text(h))
+}
+
+mu-paint-native-select = (h i64) {
+    x = mu-x(h)
+    y = mu-y(h)
+    w = mu-w(h)
+    ht = mu-h(h)
+    no-scene.cs-emit-round(x, y, w, ht, MUI-RADIUS, MUI-OUTLINE)
+    no-scene.cs-emit-text(mu-add(x, MUI-SP-2), mu-add(y, mu-half(ht)), MUI-TEXT-PRI, mu-text(h))
+    arx = mu-sub(mu-add(x, w), MUI-SP-3)
+    no-scene.cs-emit-text-center(arx, y, MUI-SP-3, ht, 'v', MUI-TEXT-SEC)
+}
+
+mu-paint-list-item = (h i64) {
+    x = mu-x(h)
+    y = mu-y(h)
+    w = mu-w(h)
+    ht = mu-h(h)
+    hov = mu-state-has(h, MSF-HOVER)
+    (hov) -> {
+        no-scene.cs-emit-rect(x, y, w, ht, MUI-ACT-HOVER)
+    }
+    no-scene.cs-emit-text(mu-add(x, MUI-SP-2), mu-add(y, mu-half(ht)), MUI-TEXT-PRI, mu-text(h))
+}
+
+mu-paint-list-item-text = (h i64) {
+    x = mu-x(h)
+    y = mu-y(h)
+    w = mu-w(h)
+    ht = mu-h(h)
+    no-scene.cs-emit-round(x, y, w, ht, MUI-RADIUS, MUI-BG-PAPER)
+    ty = mu-add(y, mu-half(ht))
+    no-scene.cs-emit-text(mu-add(x, MUI-SP-2), mu-sub(ty, MUI-SP-1), MUI-TEXT-PRI, mu-text(h))
+    no-scene.cs-emit-text(mu-add(x, MUI-SP-2), mu-add(ty, MUI-SP-1), MUI-TEXT-SEC, mu-text2(h))
+}
+
+mu-paint-list-item-icon = (h i64) {
+    x = mu-x(h)
+    y = mu-y(h)
+    no-scene.cs-emit-text(x, y, MUI-TEXT-SEC, mu-text(h))
+}
+
+mu-paint-list-item-avatar = (h i64) {
+    x = mu-x(h)
+    y = mu-y(h)
+    sz = MUI-LIST-AVATAR
+    no-scene.cs-emit-round(x, y, sz, sz, mu-half(sz), MUI-PRIMARY-LIGHT)
+    no-scene.cs-emit-text-center(x, y, sz, sz, mu-text(h), MUI-PRIMARY-CON)
+}
+
+mu-paint-list-item-button = (h i64) {
+    x = mu-x(h)
+    y = mu-y(h)
+    w = mu-w(h)
+    ht = mu-h(h)
+    no-scene.cs-emit-round(x, y, w, ht, MUI-RADIUS, MUI-BG-PAPER)
+    no-scene.cs-emit-text(mu-add(x, MUI-SP-2), mu-add(y, mu-half(ht)), MUI-TEXT-PRI, mu-text(h))
+}
+
+mu-paint-list-item-secondary-action = (h i64) {
+    x = mu-x(h)
+    y = mu-y(h)
+    no-scene.cs-emit-text(x, y, MUI-TEXT-SEC, mu-text(h))
+}
+
+mu-paint-list-subheader = (h i64) {
+    x = mu-x(h)
+    y = mu-y(h)
+    w = mu-w(h)
+    st = mu-prop-b(h, MP-STICKY, false)
+    (st) -> {
+        no-scene.cs-emit-rect(x, y, w, MUI-SP-4, MUI-BG-PAPER)
+    }
+    no-scene.cs-emit-text(x, y, MUI-TEXT-SEC, mu-text(h))
+}
+
+mu-paint-table-head = (h i64) {
+    x = mu-x(h)
+    y = mu-y(h)
+    w = mu-w(h)
+    ht = mu-h(h)
+    no-scene.cs-emit-rect(x, y, w, ht, MUI-ACT-HOVER)
+    no-scene.cs-emit-text(mu-add(x, MUI-SP-2), mu-add(y, MUI-SP-2), MUI-TEXT-SEC, mu-text(h))
+}
+
+mu-paint-table-body = (h i64) {
+    x = mu-x(h)
+    y = mu-y(h)
+    w = mu-w(h)
+    ht = mu-h(h)
+    no-scene.cs-emit-round(x, y, w, ht, MUI-RADIUS, MUI-BG-PAPER)
+    no-scene.cs-emit-text(mu-add(x, MUI-SP-2), mu-add(y, mu-half(ht)), MUI-TEXT-PRI, mu-text(h))
+}
+
+mu-paint-table-row = (h i64) {
+    x = mu-x(h)
+    y = mu-y(h)
+    w = mu-w(h)
+    ht = mu-h(h)
+    hov = mu-state-has(h, MSF-HOVER)
+    (hov) -> {
+        no-scene.cs-emit-rect(x, y, w, ht, MUI-ACT-HOVER)
+    }
+    no-scene.cs-emit-text(mu-add(x, MUI-SP-2), mu-add(y, mu-half(ht)), MUI-TEXT-PRI, mu-text(h))
+}
+
+mu-paint-table-cell = (h i64) {
+    x = mu-x(h)
+    y = mu-y(h)
+    w = mu-w(h)
+    ht = mu-h(h)
+    ha = mu-prop-s(h, MP-HEAD-ALIGN, 'inherit')
+    cx = mu-add(x, MUI-SP-2)
+    (ha == 'center') -> {
+        cx = mu-add(x, mu-half(mu-sub(w, mu-text-w(mu-text(h)))))
+    }
+    (ha == 'right') -> {
+        cx = mu-add(x, mu-sub(mu-sub(w, mu-text-w(mu-text(h))), MUI-SP-2))
+    }
+    no-scene.cs-emit-text(cx, mu-add(y, mu-half(ht)), MUI-TEXT-PRI, mu-text(h))
+    pad = mu-prop-b(h, MP-PADDED, true)
+    (pad) -> {
+        no-scene.cs-emit-rect(x, mu-add(y, mu-sub(ht, 100)), w, 100, MUI-DIVIDER)
+    }
+}
+
+mu-paint-table-container = (h i64) {
+    x = mu-x(h)
+    y = mu-y(h)
+    w = mu-w(h)
+    ht = mu-h(h)
+    no-scene.cs-emit-round(x, y, w, ht, MUI-RADIUS, MUI-BG-PAPER)
+}
+
+mu-paint-table-footer = (h i64) {
+    x = mu-x(h)
+    y = mu-y(h)
+    w = mu-w(h)
+    ht = mu-h(h)
+    no-scene.cs-emit-rect(x, y, w, ht, MUI-BG-PAPER)
+    no-scene.cs-emit-text(mu-add(x, MUI-SP-2), mu-add(y, MUI-SP-2), MUI-TEXT-SEC, mu-text(h))
+}
+
+mu-paint-table-sort-label = (h i64) {
+    x = mu-x(h)
+    y = mu-y(h)
+    no-scene.cs-emit-text(x, y, MUI-PRIMARY, mu-text(h))
+    sx = mu-add(x, mu-text-w(mu-text(h)))
+    sd = mu-prop-s(h, MP-SORT-DIRECTION, 'asc')
+    (sd == 'desc') -> {
+        no-scene.cs-emit-text(sx, y, MUI-PRIMARY, '↓')
+    }
+    (sd != 'desc') -> {
+        no-scene.cs-emit-text(sx, y, MUI-PRIMARY, '↑')
+    }
+}
+
+mu-paint-table-pagination = (h i64) {
+    x = mu-x(h)
+    y = mu-y(h)
+    it = MUI-PAGINATION-ITEM
+    no-scene.cs-emit-round(x, y, it, it, MUI-RADIUS, MUI-PRIMARY)
+    no-scene.cs-emit-text-center(x, y, it, it, '1', MUI-PRIMARY-CON)
+    no-scene.cs-emit-round(mu-add(x, mu-add(it, MUI-SP-1)), y, it, it, MUI-RADIUS, MUI-BG-PAPER)
+    no-scene.cs-emit-text-center(mu-add(x, mu-add(it, MUI-SP-1)), y, it, it, '2', MUI-TEXT-PRI)
+}
+
+mu-paint-step = (h i64) {
+    x = mu-x(h)
+    y = mu-y(h)
+    r = MUI-STEP-R
+    no-scene.cs-emit-round(x, y, mu-dbl(r), mu-dbl(r), r, MUI-PRIMARY)
+    no-scene.cs-emit-text-center(x, y, mu-dbl(r), mu-dbl(r), '1', MUI-PRIMARY-CON)
+}
+
+mu-paint-step-label = (h i64) {
+    x = mu-x(h)
+    y = mu-y(h)
+    no-scene.cs-emit-text(x, y, MUI-TEXT-SEC, mu-text(h))
+}
+
+mu-paint-step-icon = (h i64) {
+    x = mu-x(h)
+    y = mu-y(h)
+    sz = MUI-CHECKBOX-SZ
+    no-scene.cs-emit-round(x, y, sz, sz, mu-half(sz), MUI-PRIMARY)
+    no-scene.cs-emit-text-center(x, y, sz, sz, '✓', MUI-PRIMARY-CON)
+}
+
+mu-paint-step-connector = (h i64) {
+    x = mu-x(h)
+    y = mu-y(h)
+    w = mu-w(h)
+    no-scene.cs-emit-rect(x, y, w, 100, MUI-DIVIDER)
+}
+
+mu-paint-step-content = (h i64) {
+    x = mu-x(h)
+    y = mu-y(h)
+    no-scene.cs-emit-rect(x, y, 100, MUI-SP-9, MUI-DIVIDER)
+    no-scene.cs-emit-text(mu-add(x, MUI-SP-3), mu-add(y, MUI-SP-2), MUI-TEXT-SEC, mu-text(h))
+}
+
+mu-paint-step-button = (h i64) {
+    x = mu-x(h)
+    y = mu-y(h)
+    w = mu-w(h)
+    ht = mu-h(h)
+    no-scene.cs-emit-round(x, y, w, ht, MUI-RADIUS, MUI-BG-PAPER)
+    no-scene.cs-emit-text(mu-add(x, MUI-SP-2), mu-add(y, mu-half(ht)), MUI-PRIMARY, mu-text(h))
+}
+
+mu-paint-tab = (h i64) {
+    x = mu-x(h)
+    y = mu-y(h)
+    w = mu-w(h)
+    ht = mu-h(h)
+    sel = mu-state-has(h, MSF-SELECTED)
+    col = MUI-TEXT-SEC
+    (sel) -> {
+        col = MUI-PRIMARY
+        no-scene.cs-emit-rect(x, mu-sub(y, 200), w, 300, MUI-PRIMARY)
+    }
+    no-scene.cs-emit-text-center(x, y, w, ht, mu-text(h), col)
+}
+
+mu-paint-toolbar = (h i64) {
+    x = mu-x(h)
+    y = mu-y(h)
+    w = mu-w(h)
+    ht = mu-h(h)
+    no-scene.cs-emit-text(mu-add(x, MUI-SP-2), mu-add(y, mu-half(ht)), MUI-TEXT-PRI, mu-text(h))
+}
+
+mu-paint-button-base = (h i64) {
+    x = mu-x(h)
+    y = mu-y(h)
+    w = mu-w(h)
+    ht = mu-h(h)
+    no-scene.cs-emit-round(x, y, w, ht, MUI-RADIUS, MUI-BG-PAPER)
+    no-scene.cs-emit-text(mu-add(x, MUI-SP-2), mu-add(y, mu-half(ht)), MUI-TEXT-PRI, mu-text(h))
+}
+
+mu-paint-image-list-item = (h i64) {
+    x = mu-x(h)
+    y = mu-y(h)
+    w = mu-w(h)
+    ht = mu-h(h)
+    no-scene.cs-emit-round(x, y, w, ht, MUI-RADIUS, MUI-ACT-HOVER)
+    no-scene.cs-emit-text(mu-add(x, MUI-SP-2), mu-add(y, mu-half(ht)), MUI-TEXT-PRI, mu-text(h))
+}
+
+mu-paint-image-list-item-bar = (h i64) {
+    x = mu-x(h)
+    y = mu-y(h)
+    w = mu-w(h)
+    ht = mu-h(h)
+    no-scene.cs-emit-rect(x, mu-add(y, mu-sub(ht, MUI-SP-5)), w, MUI-SP-5, 0x00000060)
+    no-scene.cs-emit-text(mu-add(x, MUI-SP-2), mu-add(y, mu-sub(ht, MUI-SP-3)), 0xffffffff, mu-text(h))
+}
+
+mu-paint-timeline-item = (h i64) {
+    x = mu-x(h)
+    y = mu-y(h)
+    no-scene.cs-emit-round(x, y, MUI-CHRONO-ITEM, MUI-CHRONO-ITEM, mu-half(MUI-CHRONO-ITEM), MUI-PRIMARY)
+    no-scene.cs-emit-text(mu-add(x, MUI-SP-5), mu-add(y, MUI-SP-1), MUI-TEXT-PRI, mu-text(h))
+}
+
+mu-paint-timeline-separator = (h i64) {
+    x = mu-x(h)
+    y = mu-y(h)
+    no-scene.cs-emit-rect(mu-add(x, mu-half(MUI-CHRONO-ITEM)), y, 200, MUI-SP-9, MUI-DIVIDER)
+}
+
+mu-paint-timeline-connector = (h i64) {
+    x = mu-x(h)
+    y = mu-y(h)
+    no-scene.cs-emit-rect(x, y, 200, MUI-SP-9, MUI-DIVIDER)
+}
+
+mu-paint-timeline-content = (h i64) {
+    x = mu-x(h)
+    y = mu-y(h)
+    no-scene.cs-emit-text(x, y, MUI-TEXT-PRI, mu-text(h))
+}
+
+mu-paint-timeline-dot = (h i64) {
+    x = mu-x(h)
+    y = mu-y(h)
+    sz = MUI-CHRONO-ITEM
+    no-scene.cs-emit-round(x, y, sz, sz, mu-half(sz), MUI-PRIMARY)
+}
+
+mu-paint-tree-item = (h i64) {
+    x = mu-x(h)
+    y = mu-y(h)
+    rh = MUI-TREE-ROW-H
+    no-scene.cs-emit-round(x, mu-add(y, MUI-SP-1), rh, rh, MUI-RADIUS, MUI-ACT-SELECT)
+    no-scene.cs-emit-text-center(x, mu-add(y, MUI-SP-1), rh, rh, 'v', MUI-TEXT-SEC)
+    no-scene.cs-emit-text(mu-add(x, mu-add(rh, MUI-SP-1)), mu-add(y, MUI-SP-2), MUI-TEXT-PRI, mu-text(h))
+}
+
+mu-paint-bottom-navigation-action = (h i64) {
+    x = mu-x(h)
+    y = mu-y(h)
+    col = MUI-TEXT-SEC
+    sel = mu-state-has(h, MSF-SELECTED)
+    (sel) -> {
+        col = MUI-PRIMARY
+    }
+    no-scene.cs-emit-text-center(x, y, MUI-SP-9, MUI-SP-9, mu-text(h), col)
+}
+
+mu-paint-pagination-item = (h i64) {
+    x = mu-x(h)
+    y = mu-y(h)
+    it = MUI-PAGINATION-ITEM
+    sel = mu-state-has(h, MSF-SELECTED)
+    bg = MUI-BG-PAPER
+    fg = MUI-TEXT-PRI
+    (sel) -> {
+        bg = MUI-PRIMARY
+        fg = MUI-PRIMARY-CON
+    }
+    no-scene.cs-emit-round(x, y, it, it, MUI-RADIUS, bg)
+    no-scene.cs-emit-text-center(x, y, it, it, mu-text(h), fg)
+}
+
+mu-paint-snackbar-content = (h i64) {
+    x = mu-x(h)
+    y = mu-y(h)
+    w = mu-w(h)
+    ht = mu-h(h)
+    no-scene.cs-emit-round(x, y, w, ht, MUI-RADIUS, 0x323232ff)
+    no-scene.cs-emit-text(mu-add(x, MUI-SP-2), mu-add(y, mu-half(ht)), 0xffffffff, mu-text(h))
+}
+
+mu-paint-speed-dial-action = (h i64) {
+    x = mu-x(h)
+    y = mu-y(h)
+    sz = MUI-CHECKBOX-SZ
+    no-scene.cs-emit-round(x, y, sz, sz, MUI-RADIUS, MUI-BG-PAPER)
+    no-scene.cs-emit-text-center(x, y, sz, sz, mu-text(h), MUI-TEXT-PRI)
+}
+
+mu-paint-speed-dial-icon = (h i64) {
+    x = mu-x(h)
+    y = mu-y(h)
+    sz = MUI-FAB-SZ
+    no-scene.cs-emit-text-center(x, y, sz, sz, mu-text(h), MUI-PRIMARY-CON)
+}
+
+; ============================================================================
+; 命令方法 / ref methods
+; Nolang 无闭包，方法名用字符串（MN-* 常量）；mu-call* 统一记录 + 联动。
+; 语义：show/hide/focus/blur/open/close/select/next/... 对应 MUI 组件 ref API。
+; ============================================================================
+MN-SHOW = 'show'
+MN-HIDE = 'hide'
+MN-TOGGLE-VISIBLE = 'toggleVisible'
+MN-ENABLE = 'enable'
+MN-DISABLE = 'disable'
+MN-RESET = 'reset'
+MN-PRESS = 'press'
+MN-RELEASE = 'release'
+MN-CLICK = 'click'
+MN-FOCUS = 'focus'
+MN-BLUR = 'blur'
+MN-SELECT = 'select'
+MN-UNSELECT = 'unselect'
+MN-SELECT-ALL = 'selectAll'
+MN-CHECK = 'check'
+MN-UNCHECK = 'uncheck'
+MN-TOGGLE-CHECK = 'toggleCheck'
+MN-OPEN = 'open'
+MN-CLOSE = 'close'
+MN-TOGGLE-OPEN = 'toggleOpen'
+MN-EXPAND = 'expand'
+MN-COLLAPSE = 'collapse'
+MN-NEXT = 'next'
+MN-PREVIOUS = 'previous'
+MN-GO-TO = 'goTo'
+MN-SET-VALUE = 'setValue'
+MN-INCREASE = 'increase'
+MN-DECREASE = 'decrease'
+MN-SET-TEXT = 'setText'
+MN-CLEAR = 'clear'
+MN-SCROLL-TO = 'scrollTo'
+MN-SORT-BY = 'sortBy'
+MN-SUBMIT = 'submit'
+MN-VALIDATE = 'validate'
+MN-ENTER = 'enter'
+MN-EXIT = 'exit'
+MN-START = 'start'
+MN-STOP = 'stop'
+MN-PAUSE = 'pause'
+MN-RESUME = 'resume'
+
+mu-method-record = (h i64, name str, iv i64, sv str, on bool) {
+    bv = 0
+    (on) -> {
+        bv = 1
+    }
+    ML-H.push(h)
+    ML-N.push(name)
+    ML-I.push(iv)
+    ML-S.push(sv)
+    ML-B.push(bv)
+}
+
+mu-method-count = () (n i64) {
+    n = ML-N.len()
+}
+
+mu-method-count-h = (h i64) (n i64) {
+    n = 0
+    i = 0
+    !! {
+        (i >= ML-N.len()) -> {
+            break
+        }
+        mh = ML-H[i]: {
+            ok -> it
+
+            -> -1
+        }
+        (mh == h) -> {
+            n = mu-add(n, 1)
+        }
+        i = mu-add(i, 1)
+    }
+}
+
+mu-method-clear = () {
+    ML-H.clear()
+    ML-N.clear()
+    ML-I.clear()
+    ML-S.clear()
+    ML-B.clear()
+    ML-CUR[0] = 0
+}
+
+mu-method-drain = () (i i64) {
+    i = ML-CUR[0]: {
+        ok -> it
+
+        -> -1
+    }
+    (i >= ML-N.len()) -> {
+        i = -1
+    }
+    (i >= 0) -> {
+        ML-CUR[0] = mu-add(i, 1)
+    }
+}
+
+mu-method-h = (i i64) (h i64) {
+    h = ML-H[i]: {
+        ok -> it
+
+        -> -1
+    }
+}
+
+mu-method-name = (i i64) (name str) {
+    name = ML-N[i]: {
+        ok -> it
+
+        -> ''
+    }
+}
+
+mu-method-i = (i i64) (v i64) {
+    v = ML-I[i]: {
+        ok -> it
+
+        -> 0
+    }
+}
+
+mu-method-s = (i i64) (s str) {
+    s = ML-S[i]: {
+        ok -> it
+
+        -> ''
+    }
+}
+
+mu-method-b = (i i64) (on bool) {
+    x = ML-B[i]: {
+        ok -> it
+
+        -> 0
+    }
+    on = (x != 0)
+}
+
+; 命令方法 -> native 状态联动（真实改变 paint 读到的槽位）
+mu-method-reset-state = (h i64) {
+    mu-set-checked(h, false)
+    mu-set-selected(h, false)
+    mu-set-error(h, false)
+    mu-set-hover(h, false)
+    mu-set-focus(h, false)
+    mu-state-clear(h, MSF-ACTIVE)
+    mu-state-clear(h, MSF-OPEN)
+    mu-flag-clear(h, M2-LOADING)
+    mu-flag-clear(h, M2-HIDDEN)
+    mu-flag-clear(h, M2-STARTED)
+    mu-flag-clear(h, M2-PAUSED)
+    mu-set-val(h, 0)
+    mu-set-phase(h, 0)
+}
+
+cal-method-name = (name str) (yes bool) {
+    yes = false
+    ((name == MN-CAL-PREVIOUS) || (name == MN-CAL-NEXT) || (name == MN-CAL-GO-TO) || (name == MN-CAL-SET-VALUE) || (name == MN-CAL-FOCUS) || (name == MN-CAL-BLUR) || (name == MN-CAL-RESET) || (name == MN-CAL-OPEN) || (name == MN-CAL-CLOSE)) -> {
+        yes = true
+    }
+}
+
+mu-method-effect = (h i64, name str, iv i64, sv str, on bool) {
+    (h >= 0 && h < mu-count()) -> {
+        (mu-kind(h) == MK-CALENDAR) -> {
+            mu-cal-method-effect(h, name, iv)
+        }
+        ((mu-kind(h) != MK-CALENDAR) || (! cal-method-name(name))) -> {
+            (name == MN-SHOW) -> {
+                mu-flag-clear(h, M2-HIDDEN)
+            }
+            (name == MN-HIDE) -> {
+                mu-flag-set(h, M2-HIDDEN)
+            }
+            (name == MN-TOGGLE-VISIBLE) -> {
+                hidden = mu-flag-has(h, M2-HIDDEN)
+                (hidden) -> {
+                    mu-flag-clear(h, M2-HIDDEN)
+                }
+                (! hidden) -> {
+                    mu-flag-set(h, M2-HIDDEN)
+                }
+            }
+            (name == MN-ENABLE) -> {
+                mu-set-disabled(h, false)
+            }
+            (name == MN-DISABLE) -> {
+                mu-set-disabled(h, true)
+            }
+            (name == MN-RESET) -> {
+                mu-method-reset-state(h)
+            }
+            (name == MN-PRESS) -> {
+                mu-state-set(h, MSF-ACTIVE)
+                mu-set-phase(h, 0)
+            }
+            (name == MN-RELEASE) -> {
+                mu-state-clear(h, MSF-ACTIVE)
+            }
+            (name == MN-CLICK) -> {
+                mu-set-phase(h, 0)
+                mu-fire(h, ME-CLICK, mu-x(h), mu-y(h), 0, iv, sv)
+            }
+            (name == MN-FOCUS) -> {
+                mu-set-focus(h, true)
+                MU-FOCUS[0] = h
+            }
+            (name == MN-BLUR) -> {
+                mu-set-focus(h, false)
+                ft = MU-FOCUS[0]: {
+                    ok -> it
+
+                    -> -1
+                }
+                (ft == h) -> {
+                    MU-FOCUS[0] = -1
+                }
+            }
+            (name == MN-SELECT) -> {
+                mu-set-selected(h, true)
+                mu-fire(h, ME-SELECT, 0, 0, 0, iv, sv)
+            }
+            (name == MN-UNSELECT) -> {
+                mu-set-selected(h, false)
+            }
+            (name == MN-SELECT-ALL) -> {
+                mu-set-selected(h, true)
+                mu-set-prop-b(h, 'selectAll', true)
+                mu-fire(h, ME-SELECTION-CHANGE, 0, 0, 0, iv, sv)
+            }
+            (name == MN-CHECK) -> {
+                mu-set-checked(h, true)
+            }
+            (name == MN-UNCHECK) -> {
+                mu-set-checked(h, false)
+            }
+            (name == MN-TOGGLE-CHECK) -> {
+                checked = mu-state-has(h, MSF-CHECKED)
+                (! checked) -> {
+                    mu-set-checked(h, true)
+                }
+                (checked) -> {
+                    mu-set-checked(h, false)
+                }
+                mu-fire(h, ME-TOGGLE, 0, 0, 0, 0, '')
+            }
+            (name == MN-OPEN) -> {
+                mu-state-set(h, MSF-OPEN)
+                mu-fire(h, ME-OPEN, 0, 0, 0, iv, sv)
+            }
+            (name == MN-CLOSE) -> {
+                mu-state-clear(h, MSF-OPEN)
+                mu-fire(h, ME-CLOSE, 0, 0, 0, iv, sv)
+            }
+            (name == MN-TOGGLE-OPEN) -> {
+                opened = mu-state-has(h, MSF-OPEN)
+                (! opened) -> {
+                    mu-state-set(h, MSF-OPEN)
+                }
+                (opened) -> {
+                    mu-state-clear(h, MSF-OPEN)
+                }
+            }
+            (name == MN-EXPAND) -> {
+                mu-state-set(h, MSF-OPEN)
+                mu-fire(h, ME-EXPANDED-CHANGE, 0, 0, 0, 1, '')
+            }
+            (name == MN-COLLAPSE) -> {
+                mu-state-clear(h, MSF-OPEN)
+                mu-fire(h, ME-EXPANDED-CHANGE, 0, 0, 0, 0, '')
+            }
+            (name == MN-NEXT || name == MN-PREVIOUS || name == MN-GO-TO) -> {
+                (name == MN-NEXT) -> {
+                    mu-set-val(h, mu-add(mu-val(h), 1))
+                }
+                (name == MN-PREVIOUS) -> {
+                    vv = mu-val(h)
+                    (vv > 0) -> {
+                        mu-set-val(h, mu-sub(vv, 1))
+                    }
+                }
+                (name == MN-GO-TO) -> {
+                    mu-set-val(h, iv)
+                }
+                mu-fire(h, ME-INDEX-CHANGE, 0, 0, 0, mu-val(h), '')
+            }
+            (name == MN-SET-VALUE || name == MN-INCREASE || name == MN-DECREASE) -> {
+                (name == MN-SET-VALUE) -> {
+                    mu-set-val(h, iv)
+                }
+                (name == MN-INCREASE) -> {
+                    mu-set-val(h, mu-add(mu-val(h), 1))
+                }
+                (name == MN-DECREASE) -> {
+                    mu-set-val(h, mu-sub(mu-val(h), 1))
+                }
+                mu-fire(h, ME-VALUE-CHANGE, 0, 0, 0, mu-val(h), '')
+            }
+            (name == MN-SET-TEXT) -> {
+                mu-set-text(h, sv)
+                mu-fire(h, ME-INPUT, 0, 0, 0, 0, sv)
+            }
+            (name == MN-CLEAR) -> {
+                mu-set-text(h, '')
+                mu-set-val(h, 0)
+                mu-set-checked(h, false)
+                mu-set-error(h, false)
+                mu-set-prop-s(h, 'value', '')
+            }
+            (name == MN-SCROLL-TO) -> {
+                mu-set-val(h, iv)
+                mu-fire(h, ME-SCROLL, 0, 0, 0, iv, '')
+            }
+            (name == MN-SORT-BY) -> {
+                mu-set-val(h, iv)
+                mu-fire(h, ME-SORT-CHANGE, 0, 0, 0, iv, '')
+            }
+            (name == MN-SUBMIT) -> {
+                mu-fire(h, ME-SUBMIT, 0, 0, 0, iv, sv)
+            }
+            (name == MN-VALIDATE) -> {
+                (mu-text(h).len() == 0) -> {
+                    mu-set-error(h, true)
+                }
+                (mu-text(h).len() > 0) -> {
+                    mu-set-error(h, false)
+                }
+            }
+            (name == MN-ENTER) -> {
+                mu-flag-clear(h, M2-HIDDEN)
+                mu-set-phase(h, 1000)
+            }
+            (name == MN-EXIT) -> {
+                mu-set-phase(h, 0)
+                mu-flag-set(h, M2-HIDDEN)
+            }
+            (name == MN-START) -> {
+                mu-flag-set(h, M2-STARTED)
+                mu-flag-clear(h, M2-PAUSED)
+                mu-set-phase(h, 0)
+                mu-fire(h, ME-ANIMATION-START, 0, 0, 0, iv, '')
+            }
+            (name == MN-STOP) -> {
+                mu-flag-clear(h, M2-STARTED)
+                mu-flag-clear(h, M2-PAUSED)
+                mu-set-phase(h, 0)
+                mu-fire(h, ME-ANIMATION-END, 0, 0, 0, iv, '')
+            }
+            (name == MN-PAUSE) -> {
+                mu-flag-set(h, M2-PAUSED)
+            }
+            (name == MN-RESUME) -> {
+                mu-flag-clear(h, M2-PAUSED)
+            }
+        }
+    }
+}
+
+mu-call = (h i64, name str) {
+    mu-method-record(h, name, 0, '', false)
+    mu-method-effect(h, name, 0, '', false)
+}
+
+mu-call-i = (h i64, name str, v i64) {
+    mu-method-record(h, name, v, '', false)
+    mu-method-effect(h, name, v, '', false)
+}
+
+mu-call-s = (h i64, name str, s str) {
+    mu-method-record(h, name, 0, s, false)
+    mu-method-effect(h, name, 0, s, false)
+}
+
+mu-call-b = (h i64, name str, on bool) {
+    mu-method-record(h, name, 0, '', on)
+    mu-method-effect(h, name, 0, '', on)
+}
+
+; 状态读取（getter，供组件 get-*/is-* 方法委托）
+mu-get-b = (h i64, key str) (on bool) {
+    on = false
+    (key == 'disabled') -> {
+        on = mu-state-has(h, MSF-DISABLED)
+    }
+    (key == 'hovered') -> {
+        on = mu-state-has(h, MSF-HOVER)
+    }
+    (key == 'focused') -> {
+        on = mu-state-has(h, MSF-FOCUS)
+    }
+    (key == 'active') -> {
+        on = mu-state-has(h, MSF-ACTIVE)
+    }
+    (key == 'selected') -> {
+        on = mu-state-has(h, MSF-SELECTED)
+    }
+    (key == 'checked') -> {
+        on = mu-state-has(h, MSF-CHECKED)
+    }
+    (key == 'open') -> {
+        on = mu-state-has(h, MSF-OPEN)
+    }
+    (key == 'error') -> {
+        on = mu-state-has(h, MSF-ERROR)
+    }
+    (key == 'visible') -> {
+        on = (! mu-flag-has(h, M2-HIDDEN))
+    }
+    (key == 'hidden') -> {
+        on = mu-flag-has(h, M2-HIDDEN)
+    }
+    (key == 'loading') -> {
+        on = mu-flag-has(h, M2-LOADING)
+    }
+    (key == 'started') -> {
+        on = mu-flag-has(h, M2-STARTED)
+    }
+    (key == 'paused') -> {
+        on = mu-flag-has(h, M2-PAUSED)
+    }
+    (key == 'fullWidth') -> {
+        on = mu-flag-has(h, M2-FULL-WIDTH)
+    }
+}
+
+mu-get-i = (h i64, key str) (v i64) {
+    v = 0
+    (key == 'value') -> {
+        v = mu-val(h)
+    }
+    (key == 'phase') -> {
+        v = mu-phase(h)
+    }
+    (key == 'variant') -> {
+        v = mu-var(h)
+    }
+    (key == 'color') -> {
+        v = mu-role(h)
+    }
+    (key == 'size') -> {
+        v = mu-size(h)
+    }
+    (key == 'elevation') -> {
+        v = mu-val(h)
+    }
+    (key == 'kind') -> {
+        v = mu-kind(h)
+    }
+    (key == 'x') -> {
+        v = mu-x(h)
+    }
+    (key == 'y') -> {
+        v = mu-y(h)
+    }
+    (key == 'width') -> {
+        v = mu-w(h)
+    }
+    (key == 'height') -> {
+        v = mu-h(h)
+    }
+}
+
+mu-get-s = (h i64, key str) (s str) {
+    s = ''
+    (key == 'text') -> {
+        s = mu-text(h)
+    }
+    (key == 'text2') -> {
+        s = mu-text2(h)
+    }
+}
+
+; ---------- 绘制分发 ----------
+
+; ============================================================================
+; Calendar —— 照 src/mui/calendar.html 的 native 实现
+; 状态放在 props（按 handle 索引），日期数学纯整数，绘制走 cs-emit-*。
+; ============================================================================
+
+; Calendar 专用方法名（native 语义，wrapper 的 do-* 调用它们）
+MN-CAL-PREVIOUS = 'previous'
+MN-CAL-NEXT = 'next'
+MN-CAL-GO-TO = 'goTo'
+MN-CAL-SET-VALUE = 'setValue'
+MN-CAL-FOCUS = 'focus'
+MN-CAL-BLUR = 'blur'
+MN-CAL-RESET = 'reset'
+MN-CAL-OPEN = 'open'
+MN-CAL-CLOSE = 'close'
+
+CAL-WDAY = [
+    0, 3, 2, 5, 0, 3, 5, 1,
+    4, 6, 2, 4,
+]
+cal-week-label = (i i64) (s str) {
+    s = ''
+    (i == 0) -> {
+        s = '一'
+    }
+    (i == 1) -> {
+        s = '二'
+    }
+    (i == 2) -> {
+        s = '三'
+    }
+    (i == 3) -> {
+        s = '四'
+    }
+    (i == 4) -> {
+        s = '五'
+    }
+    (i == 5) -> {
+        s = '六'
+    }
+    (i == 6) -> {
+        s = '日'
+    }
+}
+
+cal-method-label = (i i64) (s str) {
+    s = ''
+    (i == 0) -> {
+        s = 'do-previous()'
+    }
+    (i == 1) -> {
+        s = 'do-next()'
+    }
+    (i == 2) -> {
+        s = 'do-go-to(15)'
+    }
+    (i == 3) -> {
+        s = 'do-set-value(21)'
+    }
+    (i == 4) -> {
+        s = 'do-focus()'
+    }
+    (i == 5) -> {
+        s = 'do-reset()'
+    }
+}
+
+cal-leap = (yr i64) (yes bool) {
+    yes = false
+    (((yr % 4) == 0) && (((yr % 100) != 0) || ((yr % 400) == 0))) -> {
+        yes = true
+    }
+}
+
+cal-dim = (yr i64, mo i64) (d i64) {
+    d = 31
+    (mo == 2) -> {
+        d = 28
+        (cal-leap(yr)) -> {
+            d = 29
+        }
+    }
+    ((mo == 4) || (mo == 6) || (mo == 9) || (mo == 11)) -> {
+        d = 30
+    }
+}
+
+; 周一=0 ... 周日=6（Sakamoto，Sunday=0 先算再旋到周一）
+cal-wd = (yr i64, mo i64, dd i64) (wd i64) {
+    yy = yr
+    (mo < 3) -> {
+        yy = mu-sub(yr, 1)
+    }
+    ti = CAL-WDAY[mo - 1]: {
+        ok -> it
+
+        -> 0
+    }
+    s = mu-add(yy, mu-add(mu-div(yy, 4), mu-add(mu-sub(mu-div(yy, 400), mu-div(yy, 100)), mu-add(ti, dd))))
+    w = s % 7
+    (w < 0) -> {
+        w = mu-add(w, 7)
+    }
+    wd = (w + 6) % 7
+}
+
+cal-pad2 = (v i64) (s str) {
+    s = v.to-str()
+    (v < 10) -> {
+        s = '0' - v.to-str()
+    }
+}
+
+; ---------- 状态读写（props）----------
+cal-vy = (h i64) (v i64) {
+    v = mu-prop-i(h, 'cal.viewY', 2026)
+}
+
+cal-vm = (h i64) (v i64) {
+    v = mu-prop-i(h, 'cal.viewM', 12)
+}
+
+cal-sy = (h i64) (v i64) {
+    v = mu-prop-i(h, 'cal.selY', 2026)
+}
+
+cal-sm = (h i64) (v i64) {
+    v = mu-prop-i(h, 'cal.selM', 12)
+}
+
+cal-sd = (h i64) (v i64) {
+    v = mu-prop-i(h, 'cal.selD', 18)
+}
+
+cal-ty = (h i64) (v i64) {
+    v = mu-prop-i(h, 'cal.todayY', 2026)
+}
+
+cal-tm = (h i64) (v i64) {
+    v = mu-prop-i(h, 'cal.todayM', 12)
+}
+
+cal-td = (h i64) (v i64) {
+    v = mu-prop-i(h, 'cal.todayD', 18)
+}
+
+cal-set-view = (h i64, yy i64, mm i64) {
+    mo = mm
+    yr = yy
+    (mo < 1) -> {
+        mo = 12
+        yr = mu-sub(yr, 1)
+    }
+    (mo > 12) -> {
+        mo = 1
+        yr = mu-add(yr, 1)
+    }
+    mu-set-prop-i(h, 'cal.viewY', yr)
+    mu-set-prop-i(h, 'cal.viewM', mo)
+}
+
+cal-select = (h i64, yy i64, mm i64, dd i64) {
+    mo = mm
+    yr = yy
+    dy = dd
+    (mo < 1) -> {
+        mo = 12
+        yr = mu-sub(yr, 1)
+    }
+    (mo > 12) -> {
+        mo = 1
+        yr = mu-add(yr, 1)
+    }
+    (dy < 1) -> {
+        dy = 1
+    }
+    (dy > cal-dim(yr, mo)) -> {
+        dy = cal-dim(yr, mo)
+    }
+    mu-set-prop-i(h, 'cal.selY', yr)
+    mu-set-prop-i(h, 'cal.selM', mo)
+    mu-set-prop-i(h, 'cal.selD', dy)
+    cal-set-view(h, yr, mo)
+}
+
+; ---------- 布局（绘制与命中共用）----------
+; 返回：colw, daysY, daysBottom, pickerY, footerY
+cal-layout = (h i64) (colw i64, daysY i64, daysBottom i64, pickerY i64, footerY i64) {
+    pad = MUI-CAL-PAD
+    x = mu-x(h)
+    yy = mu-y(h)
+    w = mu-w(h)
+    (w <= 0) -> {
+        w = MUI-CAL-W
+    }
+    colw = mu-div(mu-sub(w, mu-dbl(pad)), 7)
+    weekY = mu-add(mu-add(yy, pad), mu-add(MUI-CAL-HEADER-H, MUI-CAL-HEADER-MB))
+    daysY = mu-add(weekY, MUI-CAL-WEEK-H)
+    daysBottom = mu-add(daysY, mu-add(mu-mul(6, MUI-CAL-CELL), mu-mul(5, MUI-CAL-ROW-GAP)))
+    pickerY = mu-add(daysBottom, MUI-CAL-PICKER-GAP)
+    opn = mu-state-has(h, MSF-OPEN)
+    footerY = pickerY
+    (! opn) -> {
+        footerY = daysBottom
+    }
+    footerY = mu-add(footerY, MUI-CAL-FOOTER-MT)
+}
+
+cal-region = (h i64, px i64, py i64) (r i64) {
+    r = 0
+    x = mu-x(h)
+    yy = mu-y(h)
+    w = mu-w(h)
+    (w <= 0) -> {
+        w = MUI-CAL-W
+    }
+    pad = MUI-CAL-PAD
+    colw, daysY, daysBottom, pickerY, footerY = cal-layout(h)
+    navY = mu-add(yy, pad)
+    navX = mu-sub(mu-sub(mu-add(x, w), pad), mu-add(mu-dbl(MUI-CAL-NAV-SZ), MUI-CAL-NAV-GAP))
+    titleX = mu-add(x, pad)
+    ((py >= navY) && (py <= mu-add(navY, MUI-CAL-HEADER-H)) && (px >= titleX) && (px <= navX)) -> {
+        r = 1
+    }
+    ((py >= navY) && (py <= mu-add(navY, MUI-CAL-NAV-SZ)) && (px >= navX) && (px <= mu-add(navX, MUI-CAL-NAV-SZ))) -> {
+        r = 2
+    }
+    nx = mu-add(navX, mu-add(MUI-CAL-NAV-SZ, MUI-CAL-NAV-GAP))
+    ((py >= navY) && (py <= mu-add(navY, MUI-CAL-NAV-SZ)) && (px >= nx) && (px <= mu-add(nx, MUI-CAL-NAV-SZ))) -> {
+        r = 3
+    }
+    ((py >= daysY) && (py <= daysBottom)) -> {
+        row = mu-div(mu-sub(py, daysY), mu-add(MUI-CAL-CELL, MUI-CAL-ROW-GAP))
+        col = mu-div(mu-sub(px, mu-add(x, pad)), colw)
+        ((row >= 0) && (row < 6) && (col >= 0) && (col < 7)) -> {
+            r = mu-add(100, mu-add(mu-mul(row, 7), col))
+        }
+    }
+    (mu-state-has(h, MSF-OPEN) && (py >= pickerY) && (py <= mu-add(pickerY, mu-add(mu-mul(3, MUI-CAL-PICKER-BTN-H), mu-mul(2, MUI-CAL-PICKER-GAP))))) -> {
+        pw = mu-div(mu-sub(mu-sub(w, mu-dbl(pad)), mu-mul(3, MUI-CAL-PICKER-GAP)), 4)
+        crow = mu-div(mu-sub(py, pickerY), mu-add(MUI-CAL-PICKER-BTN-H, MUI-CAL-PICKER-GAP))
+        ccol = mu-div(mu-sub(px, mu-add(x, pad)), mu-add(pw, MUI-CAL-PICKER-GAP))
+        ((crow >= 0) && (crow < 3) && (ccol >= 0) && (ccol < 4)) -> {
+            idx = mu-add(mu-mul(crow, 4), ccol)
+            (idx < 12) -> {
+                r = mu-add(200, idx)
+            }
+        }
+    }
+}
+
+; ---------- 指针交互 ----------
+mu-cal-dispatch = (h i64, t i64, px i64, py i64) {
+    r = cal-region(h, px, py)
+    (t == 3) -> {
+        mu-set-prop-i(h, 'cal.hover.region', r)
+    }
+    (t == 2) -> {
+        (r == 1) -> {
+            mu-call(h, MN-TOGGLE-OPEN)
+        }
+        (r == 2) -> {
+            mu-call(h, MN-CAL-PREVIOUS)
+        }
+        (r == 3) -> {
+            mu-call(h, MN-CAL-NEXT)
+        }
+        ((r >= 100) && (r < 142)) -> {
+            cell = mu-sub(r, 100)
+            mu-set-prop-i(h, 'cal.press.cell', cell)
+            mu-set-phase(h, 0)
+        }
+        ((r >= 200) && (r < 212)) -> {
+            mo = mu-add(mu-sub(r, 200), 1)
+            cal-set-view(h, cal-vy(h), mo)
+            mu-state-clear(h, MSF-OPEN)
+            mu-set-phase(h, 0)
+        }
+    }
+    (t == 6) -> {
+        rr = r
+        ((rr >= 100) && (rr < 142)) -> {
+            cell = mu-sub(rr, 100)
+            vy = cal-vy(h)
+            vm = cal-vm(h)
+            dn = mu-add(mu-sub(cell, cal-wd(vy, vm, 1)), 1)
+            yy = vy
+            mo = vm
+            dd = dn
+            cur = cal-dim(vy, vm)
+            (dn < 1) -> {
+                mo = mu-sub(vm, 1)
+                (mo < 1) -> {
+                    mo = 12
+                    yy = mu-sub(vy, 1)
+                }
+                dd = mu-add(cal-dim(yy, mo), dn)
+            }
+            (dn > cur) -> {
+                mo = mu-add(vm, 1)
+                (mo > 12) -> {
+                    mo = 1
+                    yy = mu-add(vy, 1)
+                }
+                dd = mu-sub(dn, cur)
+            }
+            cal-select(h, yy, mo, dd)
+            mu-set-prop-i(h, 'cal.press.cell', -1)
+            mu-set-phase(h, 0)
+            mu-fire(h, ME-DATE-CHANGE, 0, 0, 0, dd, '')
+        }
+    }
+    ((t == 4) || (t == 12)) -> {
+        aux = 0
+        (t == 4) -> {
+            aux = 1
+        }
+        (aux != 0) -> {
+            mu-call(h, MN-CAL-PREVIOUS)
+        }
+        (aux == 0) -> {
+            mu-call(h, MN-CAL-NEXT)
+        }
+    }
+}
+
+; ---------- 方法联动（Calendar 专用）----------
+mu-cal-method-effect = (h i64, name str, iv i64) {
+    (name == MN-CAL-PREVIOUS) -> {
+        cal-set-view(h, cal-vy(h), mu-sub(cal-vm(h), 1))
+        mu-set-phase(h, 0)
+        mu-fire(h, ME-DATE-CHANGE, 0, 0, 0, 0, '')
+    }
+    (name == MN-CAL-NEXT) -> {
+        cal-set-view(h, cal-vy(h), mu-add(cal-vm(h), 1))
+        mu-set-phase(h, 0)
+        mu-fire(h, ME-DATE-CHANGE, 0, 0, 0, 0, '')
+    }
+    ((name == MN-CAL-GO-TO) || (name == MN-CAL-SET-VALUE)) -> {
+        cal-select(h, cal-vy(h), cal-vm(h), iv)
+        mu-set-phase(h, 0)
+        mu-fire(h, ME-DATE-CHANGE, 0, 0, 0, iv, '')
+    }
+    (name == MN-CAL-FOCUS) -> {
+        foc = mu-state-has(h, MSF-FOCUS)
+        (! foc) -> {
+            mu-set-focus(h, true)
+        }
+        (foc) -> {
+            mu-set-focus(h, false)
+        }
+    }
+    (name == MN-CAL-BLUR) -> {
+        mu-set-focus(h, false)
+    }
+    (name == MN-CAL-RESET) -> {
+        ty = cal-ty(h)
+        tm = cal-tm(h)
+        td = cal-td(h)
+        cal-select(h, ty, tm, td)
+        mu-set-focus(h, false)
+        mu-state-clear(h, MSF-OPEN)
+        mu-set-prop-i(h, 'cal.hover.region', 0)
+        mu-set-phase(h, 0)
+        mu-fire(h, ME-RESET, 0, 0, 0, 0, '')
+    }
+    (name == MN-CAL-OPEN) -> {
+        mu-state-set(h, MSF-OPEN)
+        mu-fire(h, ME-OPEN, 0, 0, 0, 0, '')
+    }
+    (name == MN-CAL-CLOSE) -> {
+        mu-state-clear(h, MSF-OPEN)
+        mu-fire(h, ME-CLOSE, 0, 0, 0, 0, '')
+    }
+}
+
+; ---------- 绘制 ----------
+
+; 方法按钮 flex-wrap：返回第 i 个按钮的 x 与 y 偏移，rows 为总行数
+; 全部按钮宽度 = text-w + 2200，gap 600
+cal-method-x = (h i64, i i64, mthY i64) (bx i64, by i64) {
+    x = mu-x(h)
+    pad = MUI-CAL-PAD
+    w = mu-w(h)
+    (w <= 0) -> {
+        w = MUI-CAL-W
+    }
+    left = mu-add(x, pad)
+    right = mu-sub(mu-add(x, w), pad)
+    bx = left
+    by = mthY
+    j = 0
+    (j < i) {
+        lab = cal-method-label(j)
+        cw = mu-add(no-scene.cs-text-w(lab), 2200)
+        nx = mu-add(bx, mu-add(cw, 600))
+        ((mu-add(nx, mu-add(no-scene.cs-text-w(cal-method-label(i)), 2200))) > right) -> {
+            nx = mu-add(left, mu-add(no-scene.cs-text-w(cal-method-label(i)), 2200))
+            by = mu-add(by, 3200)
+        }
+        bx = nx
+        j = mu-add(j, 1)
+    }
+}
+
+mu-paint-calendar = (h i64) {
+    x = mu-x(h)
+    yy = mu-y(h)
+    w = mu-w(h)
+    (w <= 0) -> {
+        w = MUI-CAL-W
+    }
+    pad = MUI-CAL-PAD
+    colw, daysY, daysBottom, pickerY, footerY = cal-layout(h)
+    vy = cal-vy(h)
+    vm = cal-vm(h)
+    sy = cal-sy(h)
+    sm = cal-sm(h)
+    sd = cal-sd(h)
+    ty = cal-ty(h)
+    tm = cal-tm(h)
+    td = cal-td(h)
+    hov = mu-prop-i(h, 'cal.hover.region', 0)
+    opn = mu-state-has(h, MSF-OPEN)
+    foc = mu-state-has(h, MSF-FOCUS)
+    ph = mu-phase(h)
+    press = mu-prop-i(h, 'cal.press.cell', -1)
+
+    ; 预计算方法按钮行数（flex-wrap），供卡片高度 / log 定位共用
+    titleX = mu-add(x, pad)
+    contentW = mu-sub(w, mu-dbl(pad))
+    right = mu-add(titleX, contentW)
+    bx0 = titleX
+    rowN = 1
+    pi = 0
+    (pi < 6) {
+        plab = cal-method-label(pi)
+        pcw = mu-add(no-scene.cs-text-w(plab), 2200)
+        pnext = mu-add(bx0, pcw)
+        ((pnext > right) && (bx0 > titleX)) -> {
+            bx0 = titleX
+            rowN = mu-add(rowN, 1)
+        }
+        bx0 = mu-add(bx0, mu-add(pcw, 600))
+        pi = mu-add(pi, 1)
+    }
+
+    ; 卡片高度：footerY + 分隔线 + 内边距 + 选中行 + 方法行 + log + 底部 padding
+    mthBase = mu-add(footerY, 4000)
+    logY = mu-add(mu-add(mthBase, mu-mul(rowN, 3200)), 2600)
+    cardH = mu-add(logY, mu-add(MUI-CAL-LOG-H, pad))
+
+    ; 阴影（双层，近似 0 4px 20px .12 / 0 1px 6px .08）
+    no-scene.cs-emit-shadow(x, yy, w, cardH, MUI-CAL-RADIUS, 100, 0x00000014)
+    no-scene.cs-emit-shadow(x, yy, w, cardH, MUI-CAL-RADIUS, 400, 0x0000001f)
+    (foc) -> {
+        no-scene.cs-emit-round(mu-sub(x, 200), mu-sub(yy, 200), mu-add(w, 400), mu-add(cardH, 400), mu-add(MUI-CAL-RADIUS, 200), MUI-PRIMARY)
+    }
+    no-scene.cs-emit-round(x, yy, w, cardH, MUI-CAL-RADIUS, MUI-BG-PAPER)
+
+    ; 头部标题（hover 底色）
+    navX = mu-sub(mu-sub(mu-add(x, w), pad), mu-add(mu-dbl(MUI-CAL-NAV-SZ), MUI-CAL-NAV-GAP))
+    (hov == 1) -> {
+        no-scene.cs-emit-round(titleX, mu-add(yy, pad), mu-sub(mu-sub(navX, titleX), MUI-SP-1), MUI-CAL-HEADER-H, 800, MUI-ACT-HOVER)
+    }
+    (foc && (hov == 1)) -> {
+        no-scene.cs-emit-round(mu-sub(titleX, 200), mu-add(yy, mu-sub(pad, 200)), mu-add(mu-sub(mu-sub(navX, titleX), MUI-SP-1), 400), mu-add(MUI-CAL-HEADER-H, 400), 1000, MUI-PRIMARY)
+    }
+    ttl = vy.to-str() - '年 ' - vm.to-str() - '月'
+    no-scene.cs-emit-text(titleX, mu-add(yy, mu-add(pad, 1200)), MUI-TEXT-PRI, ttl)
+
+    ; 上/下月圆钮
+    no-scene.cs-emit-round(navX, mu-add(yy, pad), MUI-CAL-NAV-SZ, MUI-CAL-NAV-SZ, MUI-CAL-NAV-R, MUI-ACT-HOVER)
+    nx = mu-add(navX, mu-add(MUI-CAL-NAV-SZ, MUI-CAL-NAV-GAP))
+    no-scene.cs-emit-round(nx, mu-add(yy, pad), MUI-CAL-NAV-SZ, MUI-CAL-NAV-SZ, MUI-CAL-NAV-R, MUI-ACT-HOVER)
+    no-scene.cs-emit-text-center(navX, mu-add(yy, pad), MUI-CAL-NAV-SZ, MUI-CAL-NAV-SZ, '<', MUI-TEXT-SEC)
+    no-scene.cs-emit-text-center(nx, mu-add(yy, pad), MUI-CAL-NAV-SZ, MUI-CAL-NAV-SZ, '>', MUI-TEXT-SEC)
+
+    ; 星期行：一 二 三 四 五 六 日（周末主色）
+    wk = 0
+    (wk < 7) {
+        wlab = cal-week-label(wk)
+        wy = mu-sub(daysY, MUI-CAL-WEEK-H)
+        wx = mu-add(titleX, mu-mul(wk, colw))
+        no-scene.cs-emit-text-center(wx, wy, colw, MUI-CAL-WEEK-H, wlab, MUI-TEXT-SEC)
+        ((wk == 5) || (wk == 6)) -> {
+            no-scene.cs-emit-text-center(wx, wy, colw, MUI-CAL-WEEK-H, wlab, MUI-PRIMARY)
+        }
+        wk = mu-add(wk, 1)
+    }
+
+    ; 6x7 日期
+    first = cal-wd(vy, vm, 1)
+    curDim = cal-dim(vy, vm)
+    d = 0
+    (d < 42) {
+        col = d % 7
+        row = mu-div(d, 7)
+        cx = mu-add(mu-add(titleX, mu-mul(col, colw)), mu-half(mu-sub(colw, MUI-CAL-CELL)))
+        cy = mu-add(daysY, mu-mul(row, mu-add(MUI-CAL-CELL, MUI-CAL-ROW-GAP)))
+        dn = mu-add(mu-sub(d, first), 1)
+        cyy = vy
+        cmo = vm
+        cdd = dn
+        other = false
+        (dn < 1) -> {
+            cmo = mu-sub(vm, 1)
+            (cmo < 1) -> {
+                cmo = 12
+                cyy = mu-sub(vy, 1)
+            }
+            cdd = mu-add(cal-dim(cyy, cmo), dn)
+            other = true
+        }
+        (dn > curDim) -> {
+            cmo = mu-add(vm, 1)
+            (cmo > 12) -> {
+                cmo = 1
+                cyy = mu-add(vy, 1)
+            }
+            cdd = mu-sub(dn, curDim)
+            other = true
+        }
+        sel = ((cyy == sy) && (cmo == sm) && (cdd == sd))
+        today = ((cyy == ty) && (cmo == tm) && (cdd == td))
+        weekend = ((col == 5) || (col == 6))
+        hcell = mu-add(100, d)
+
+        (hov == hcell) -> {
+            no-scene.cs-emit-round(cx, cy, MUI-CAL-CELL, MUI-CAL-CELL, MUI-CAL-CELL-R, MUI-ACT-HOVER)
+            (sel) -> {
+                no-scene.cs-emit-round(cx, cy, MUI-CAL-CELL, MUI-CAL-CELL, MUI-CAL-CELL-R, MUI-PRIMARY-DARK)
+            }
+        }
+        (sel) -> {
+            no-scene.cs-emit-shadow(cx, cy, MUI-CAL-CELL, MUI-CAL-CELL, MUI-CAL-CELL-R, 200, 0x1976d259)
+            no-scene.cs-emit-round(cx, cy, MUI-CAL-CELL, MUI-CAL-CELL, MUI-CAL-CELL-R, MUI-PRIMARY)
+        }
+        ((today) && (! sel)) -> {
+            ir = mu-sub(MUI-CAL-CELL-R, MUI-CAL-RING-IN)
+            no-scene.cs-emit-round(mu-add(cx, MUI-CAL-RING-IN), mu-add(cy, MUI-CAL-RING-IN), mu-dbl(ir), mu-dbl(ir), ir, MUI-CAL-TODAY-RING)
+            ir2 = mu-sub(ir, 100)
+            no-scene.cs-emit-round(mu-add(cx, mu-add(MUI-CAL-RING-IN, 100)), mu-add(cy, mu-add(MUI-CAL-RING-IN, 100)), mu-dbl(ir2), mu-dbl(ir2), ir2, MUI-BG-PAPER)
+        }
+        ((press == d) && (ph > 0)) -> {
+            rr = mu-div(mu-mul(MUI-CAL-CELL, mu-add(2000, mu-div(mu-mul(ph, 8000), 1000))), 10000)
+            (rr > MUI-CAL-CELL) -> {
+                rr = MUI-CAL-CELL
+            }
+            ox = mu-sub(mu-half(MUI-CAL-CELL), mu-half(rr))
+            no-scene.cs-emit-round(mu-add(cx, ox), mu-add(cy, ox), rr, rr, mu-half(rr), MUI-CAL-RIPPLE)
+        }
+
+        dc = MUI-TEXT-PRI
+        (other) -> {
+            dc = MUI-ACT-DISABLED
+        }
+        ((! other) && weekend && (! sel)) -> {
+            dc = MUI-PRIMARY
+        }
+        (today && (! sel)) -> {
+            dc = MUI-PRIMARY
+        }
+        (sel) -> {
+            dc = MUI-PRIMARY-CON
+        }
+        no-scene.cs-emit-text-center(cx, cy, MUI-CAL-CELL, MUI-CAL-CELL, cdd.to-str(), dc)
+        d = mu-add(d, 1)
+    }
+
+    ; 12 月选择面板
+    (opn) -> {
+        pw = mu-div(mu-sub(mu-sub(w, mu-dbl(pad)), mu-mul(3, MUI-CAL-PICKER-GAP)), 4)
+        mm = 0
+        (mm < 12) {
+            crow = mu-div(mm, 4)
+            ccol = mm % 4
+            bx = mu-add(titleX, mu-mul(ccol, mu-add(pw, MUI-CAL-PICKER-GAP)))
+            by = mu-add(pickerY, mu-mul(crow, mu-add(MUI-CAL-PICKER-BTN-H, MUI-CAL-PICKER-GAP)))
+            active = ((mu-add(mm, 1)) == vm)
+            (active) -> {
+                no-scene.cs-emit-round(bx, by, pw, MUI-CAL-PICKER-BTN-H, MUI-CAL-PICKER-R, MUI-PRIMARY)
+            }
+            mt = (mu-add(mm, 1)).to-str() - '月'
+            mc = MUI-TEXT-PRI
+            (active) -> {
+                mc = MUI-PRIMARY-CON
+            }
+            no-scene.cs-emit-text-center(bx, by, pw, MUI-CAL-PICKER-BTN-H, mt, mc)
+            mm = mu-add(mm, 1)
+        }
+    }
+
+    ; 页脚：分隔线 + 选中文本 + 方法按钮 + log
+    no-scene.cs-emit-rect(titleX, footerY, mu-sub(w, mu-dbl(pad)), 100, MUI-DIVIDER)
+    selLineY = mu-add(footerY, 1400)
+    no-scene.cs-emit-text(titleX, selLineY, MUI-TEXT-SEC, '选中日期：')
+    dstr = sy.to-str() - '-' - cal-pad2(sm) - '-' - cal-pad2(sd)
+    no-scene.cs-emit-text(mu-add(titleX, 4200), selLineY, MUI-PRIMARY, dstr)
+    mthY = mu-add(selLineY, 2600)
+    right = mu-sub(mu-add(x, w), pad)
+    bx = titleX
+    by = mthY
+    rows = 1
+    mi = 0
+    (mi < 6) {
+        lab = cal-method-label(mi)
+        cw = mu-add(no-scene.cs-text-w(lab), 2200)
+        probeX = mu-add(bx, cw)
+        ((probeX > right) && (bx > titleX)) -> {
+            bx = titleX
+            by = mu-add(by, 3200)
+            rows = mu-add(rows, 1)
+        }
+        no-scene.cs-emit-round(bx, by, cw, 2800, 1600, MUI-ACT-HOVER)
+        no-scene.cs-emit-round(mu-add(bx, 100), mu-add(by, 100), mu-sub(cw, 200), 2600, 1500, MUI-BG-PAPER)
+        no-scene.cs-emit-text-center(bx, by, cw, 2800, lab, MUI-TEXT-SEC)
+        bx = mu-add(bx, mu-add(cw, 600))
+        mi = mu-add(mi, 1)
+    }
+    no-scene.cs-emit-text(titleX, logY, MUI-TEXT-SEC, mu-prop-s(h, 'cal.log', '点击日期或方法按钮，查看等价的 native 方法调用。'))
+}
+
+mu-paint-one = (h i64) {
+    mu-apply-props(h)
+    k = mu-kind(h)
+    (k == MK-BUTTON) -> {
+        mu-paint-button(h)
+    }
+    (k == MK-ICON-BUTTON) -> {
+        mu-paint-icon-button(h)
+    }
+    (k == MK-TEXT-FIELD) -> {
+        mu-paint-text-field(h)
+    }
+    (k == MK-CHIP) -> {
+        mu-paint-chip(h)
+    }
+    (k == MK-CARD) -> {
+        mu-paint-card(h)
+    }
+    (k == MK-APP-BAR) -> {
+        mu-paint-app-bar(h)
+    }
+    (k == MK-PAPER) -> {
+        mu-paint-paper(h)
+    }
+    (k == MK-BOX) -> {
+        mu-paint-box(h)
+    }
+    (k == MK-CONTAINER) -> {
+        mu-paint-container(h)
+    }
+    (k == MK-DIVIDER) -> {
+        mu-paint-divider(h)
+    }
+    (k == MK-TYPOGRAPHY) -> {
+        mu-paint-typography(h)
+    }
+    (k == MK-LINK) -> {
+        mu-paint-link(h)
+    }
+    (k == MK-ALERT) -> {
+        mu-paint-alert(h)
+    }
+    (k == MK-SNACKBAR) -> {
+        mu-paint-snackbar(h)
+    }
+    (k == MK-SKELETON) -> {
+        mu-paint-skeleton(h)
+    }
+    (k == MK-BACKDROP) -> {
+        mu-paint-backdrop(h)
+    }
+    (k == MK-TOOLTIP) -> {
+        mu-paint-tooltip(h)
+    }
+    (k == MK-DIALOG) -> {
+        mu-paint-dialog(h)
+    }
+    (k == MK-CHECKBOX) -> {
+        mu-paint-checkbox(h)
+    }
+    (k == MK-RADIO) -> {
+        mu-paint-radio(h)
+    }
+    (k == MK-SWITCH) -> {
+        mu-paint-mui-switch(h)
+    }
+    (k == MK-SLIDER) -> {
+        mu-paint-slider(h)
+    }
+    (k == MK-RATING) -> {
+        mu-paint-rating(h)
+    }
+    (k == MK-INPUT) -> {
+        mu-paint-input(h)
+    }
+    (k == MK-SELECT) -> {
+        mu-paint-select(h)
+    }
+    (k == MK-AUTOCOMPLETE) -> {
+        mu-paint-autocomplete(h)
+    }
+    (k == MK-BUTTON-GROUP) -> {
+        mu-paint-button-group(h)
+    }
+    (k == MK-TOGGLE-BUTTON) -> {
+        mu-paint-toggle-button(h)
+    }
+    (k == MK-FAB) -> {
+        mu-paint-fab(h)
+    }
+    (k == MK-FORM-CONTROL) -> {
+        mu-paint-form-control(h)
+    }
+    (k == MK-TRANSFER-LIST) -> {
+        mu-paint-transfer-list(h)
+    }
+    (k == MK-AVATAR) -> {
+        mu-paint-avatar(h)
+    }
+    (k == MK-BADGE) -> {
+        mu-paint-badge(h)
+    }
+    (k == MK-LIST) -> {
+        mu-paint-list(h)
+    }
+    (k == MK-TABLE) -> {
+        mu-paint-table(h)
+    }
+    (k == MK-MENU) -> {
+        mu-paint-menu(h)
+    }
+    (k == MK-TABS) -> {
+        mu-paint-tabs(h)
+    }
+    (k == MK-STEPPER) -> {
+        mu-paint-stepper(h)
+    }
+    (k == MK-BREADCRUMBS) -> {
+        mu-paint-breadcrumbs(h)
+    }
+    (k == MK-BOTTOM-NAV) -> {
+        mu-paint-bottom-navigation(h)
+    }
+    (k == MK-DRAWER) -> {
+        mu-paint-drawer(h)
+    }
+    (k == MK-SPEED-DIAL) -> {
+        mu-paint-speed-dial(h)
+    }
+    (k == MK-PAGINATION) -> {
+        mu-paint-pagination(h)
+    }
+    (k == MK-IMAGE-LIST) -> {
+        mu-paint-image-list(h)
+    }
+    (k == MK-TIMELINE) -> {
+        mu-paint-timeline(h)
+    }
+    (k == MK-LINEAR-PROGRESS) -> {
+        mu-paint-linear-progress(h)
+    }
+    (k == MK-CIRCULAR-PROGRESS) -> {
+        mu-paint-circular-progress(h)
+    }
+    (k == MK-FADE) -> {
+        mu-paint-fade(h)
+    }
+    (k == MK-GROW) -> {
+        mu-paint-grow(h)
+    }
+    (k == MK-ZOOM) -> {
+        mu-paint-zoom(h)
+    }
+    (k == MK-COLLAPSE) -> {
+        mu-paint-collapse(h)
+    }
+    (k == MK-ACCORDION) -> {
+        mu-paint-accordion(h)
+    }
+    (k == MK-STACK) -> {
+        mu-paint-stack(h)
+    }
+    (k == MK-GRID) -> {
+        mu-paint-grid(h)
+    }
+    (k == MK-MODAL) -> {
+        mu-paint-modal(h)
+    }
+    (k == MK-POPOVER) -> {
+        mu-paint-popover(h)
+    }
+    (k == MK-POPPER) -> {
+        mu-paint-popper(h)
+    }
+    (k == MK-MOBILE-STEP) -> {
+        mu-paint-mobile-stepper(h)
+    }
+    (k == MK-DATA-GRID) -> {
+        mu-paint-data-grid(h)
+    }
+    (k == MK-DATE-PICKER) -> {
+        mu-paint-date-picker(h)
+    }
+    (k == MK-TREE-VIEW) -> {
+        mu-paint-tree-view(h)
+    }
+    (k == MK-ICON) -> {
+        mu-paint-icon(h)
+    }
+    (k == MK-MASONRY) -> {
+        mu-paint-masonry(h)
+    }
+    (k == MK-BANNER) -> {
+        mu-paint-banner(h)
+    }
+    (k == MK-NUMBER-FIELD) -> {
+        mu-paint-number-field(h)
+    }
+    (k == MK-SWIPEABLE-DRAWER) -> {
+        mu-paint-swipeable-drawer(h)
+    }
+    (k == MK-GRID-V2) -> {
+        mu-paint-grid-v2(h)
+    }
+    (k == MK-SLIDE) -> {
+        mu-paint-slide(h)
+    }
+    (k == MK-ACCORDION-SUMMARY) -> {
+        mu-paint-accordion-summary(h)
+    }
+    (k == MK-ACCORDION-DETAILS) -> {
+        mu-paint-accordion-details(h)
+    }
+    (k == MK-ALERT-TITLE) -> {
+        mu-paint-alert-title(h)
+    }
+    (k == MK-AVATAR-GROUP) -> {
+        mu-paint-avatar-group(h)
+    }
+    (k == MK-CARD-CONTENT) -> {
+        mu-paint-card-content(h)
+    }
+    (k == MK-CARD-ACTIONS) -> {
+        mu-paint-card-actions(h)
+    }
+    (k == MK-CARD-HEADER) -> {
+        mu-paint-card-header(h)
+    }
+    (k == MK-CARD-MEDIA) -> {
+        mu-paint-card-media(h)
+    }
+    (k == MK-CARD-ACTION-AREA) -> {
+        mu-paint-card-action-area(h)
+    }
+    (k == MK-DIALOG-TITLE) -> {
+        mu-paint-dialog-title(h)
+    }
+    (k == MK-DIALOG-CONTENT) -> {
+        mu-paint-dialog-content(h)
+    }
+    (k == MK-DIALOG-CONTENT-TEXT) -> {
+        mu-paint-dialog-content-text(h)
+    }
+    (k == MK-DIALOG-ACTIONS) -> {
+        mu-paint-dialog-actions(h)
+    }
+    (k == MK-FORM-LABEL) -> {
+        mu-paint-form-label(h)
+    }
+    (k == MK-FORM-HELPER-TEXT) -> {
+        mu-paint-form-helper-text(h)
+    }
+    (k == MK-FORM-GROUP) -> {
+        mu-paint-form-group(h)
+    }
+    (k == MK-FORM-CONTROL-LABEL) -> {
+        mu-paint-form-control-label(h)
+    }
+    (k == MK-RADIO-GROUP) -> {
+        mu-paint-radio-group(h)
+    }
+    (k == MK-TOGGLE-BUTTON-GROUP) -> {
+        mu-paint-toggle-button-group(h)
+    }
+    (k == MK-INPUT-LABEL) -> {
+        mu-paint-input-label(h)
+    }
+    (k == MK-INPUT-ADORNMENT) -> {
+        mu-paint-input-adornment(h)
+    }
+    (k == MK-OUTLINED-INPUT) -> {
+        mu-paint-outlined-input(h)
+    }
+    (k == MK-FILLED-INPUT) -> {
+        mu-paint-filled-input(h)
+    }
+    (k == MK-INPUT-BASE) -> {
+        mu-paint-input-base(h)
+    }
+    (k == MK-NATIVE-SELECT) -> {
+        mu-paint-native-select(h)
+    }
+    (k == MK-LIST-ITEM) -> {
+        mu-paint-list-item(h)
+    }
+    (k == MK-LIST-ITEM-TEXT) -> {
+        mu-paint-list-item-text(h)
+    }
+    (k == MK-LIST-ITEM-ICON) -> {
+        mu-paint-list-item-icon(h)
+    }
+    (k == MK-LIST-ITEM-AVATAR) -> {
+        mu-paint-list-item-avatar(h)
+    }
+    (k == MK-LIST-ITEM-BUTTON) -> {
+        mu-paint-list-item-button(h)
+    }
+    (k == MK-LIST-ITEM-SECONDARY-ACTION) -> {
+        mu-paint-list-item-secondary-action(h)
+    }
+    (k == MK-LIST-SUBHEADER) -> {
+        mu-paint-list-subheader(h)
+    }
+    (k == MK-TABLE-HEAD) -> {
+        mu-paint-table-head(h)
+    }
+    (k == MK-TABLE-BODY) -> {
+        mu-paint-table-body(h)
+    }
+    (k == MK-TABLE-ROW) -> {
+        mu-paint-table-row(h)
+    }
+    (k == MK-TABLE-CELL) -> {
+        mu-paint-table-cell(h)
+    }
+    (k == MK-TABLE-CONTAINER) -> {
+        mu-paint-table-container(h)
+    }
+    (k == MK-TABLE-FOOTER) -> {
+        mu-paint-table-footer(h)
+    }
+    (k == MK-TABLE-SORT-LABEL) -> {
+        mu-paint-table-sort-label(h)
+    }
+    (k == MK-TABLE-PAGINATION) -> {
+        mu-paint-table-pagination(h)
+    }
+    (k == MK-STEP) -> {
+        mu-paint-step(h)
+    }
+    (k == MK-STEP-LABEL) -> {
+        mu-paint-step-label(h)
+    }
+    (k == MK-STEP-ICON) -> {
+        mu-paint-step-icon(h)
+    }
+    (k == MK-STEP-CONNECTOR) -> {
+        mu-paint-step-connector(h)
+    }
+    (k == MK-STEP-CONTENT) -> {
+        mu-paint-step-content(h)
+    }
+    (k == MK-STEP-BUTTON) -> {
+        mu-paint-step-button(h)
+    }
+    (k == MK-TAB) -> {
+        mu-paint-tab(h)
+    }
+    (k == MK-TOOLBAR) -> {
+        mu-paint-toolbar(h)
+    }
+    (k == MK-BUTTON-BASE) -> {
+        mu-paint-button-base(h)
+    }
+    (k == MK-IMAGE-LIST-ITEM) -> {
+        mu-paint-image-list-item(h)
+    }
+    (k == MK-IMAGE-LIST-ITEM-BAR) -> {
+        mu-paint-image-list-item-bar(h)
+    }
+    (k == MK-TIMELINE-ITEM) -> {
+        mu-paint-timeline-item(h)
+    }
+    (k == MK-TIMELINE-SEPARATOR) -> {
+        mu-paint-timeline-separator(h)
+    }
+    (k == MK-TIMELINE-CONNECTOR) -> {
+        mu-paint-timeline-connector(h)
+    }
+    (k == MK-TIMELINE-CONTENT) -> {
+        mu-paint-timeline-content(h)
+    }
+    (k == MK-TIMELINE-DOT) -> {
+        mu-paint-timeline-dot(h)
+    }
+    (k == MK-TREE-ITEM) -> {
+        mu-paint-tree-item(h)
+    }
+    (k == MK-BOTTOM-NAVIGATION-ACTION) -> {
+        mu-paint-bottom-navigation-action(h)
+    }
+    (k == MK-PAGINATION-ITEM) -> {
+        mu-paint-pagination-item(h)
+    }
+    (k == MK-SNACKBAR-CONTENT) -> {
+        mu-paint-snackbar-content(h)
+    }
+    (k == MK-SPEED-DIAL-ACTION) -> {
+        mu-paint-speed-dial-action(h)
+    }
+    (k == MK-SPEED-DIAL-ICON) -> {
+        mu-paint-speed-dial-icon(h)
+    }
+    (k == MK-CALENDAR) -> {
+        mu-paint-calendar(h)
+    }
+    mu-paint-props-overlay(h)
+}
+
+; 一帧：清屏 + 全量 emit。
+mu-render = () {
+    no-scene.cs-clear()
+    n = mu-count()
+    i = 0
+    !! {
+        (i >= n) -> {
+            break
+        }
+        (! mu-flag-has(i, M2-HIDDEN)) -> {
+            mu-paint-one(i)
+        }
+        i = mu-add(i, 1)
+    }
+}
+
+mu-clear = () {
+    MU-KIND.clear()
+    MU-TEXT.clear()
+    MU-TEXT2.clear()
+    MU-ROLE.clear()
+    MU-VAR.clear()
+    MU-SIZE.clear()
+    MU-STATE.clear()
+    MU-FLAG2.clear()
+    MU-PHASE.clear()
+    MU-VAL.clear()
+    MU-VAL2.clear()
+    MU-COLOR.clear()
+    MU-X.clear()
+    MU-Y.clear()
+    MU-W.clear()
+    MU-H.clear()
+    MU-PARENT.clear()
+    PP-H.clear()
+    PP-K.clear()
+    PP-S.clear()
+    PP-I.clear()
+    EH.clear()
+    EN.clear()
+    ET.clear()
+    EQ-H.clear()
+    EQ-N.clear()
+    EQ-X.clear()
+    EQ-Y.clear()
+    EQ-K.clear()
+    EQ-V.clear()
+    EQ-S.clear()
+    EQ-T.clear()
+    EQ-CUR[0] = 0
+    MU-HOVER[0] = -1
+    MU-FOCUS[0] = -1
+    ML-H.clear()
+    ML-N.clear()
+    ML-I.clear()
+    ML-S.clear()
+    ML-B.clear()
+    ML-CUR[0] = 0
+}

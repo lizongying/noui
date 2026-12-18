@@ -1,0 +1,16 @@
+; mui / TextField —— <TextField label="Label" variant="outlined" focused />
+{
+  mui: [
+    {
+      kind: 'text-field'
+      text: ''
+      text2: 'Label'
+      variant: 'outlined'
+      x: 96
+      y: 168
+      w: 220
+      ht: 56
+      focus: 1
+    }
+  ]
+}

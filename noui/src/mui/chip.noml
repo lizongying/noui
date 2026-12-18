@@ -1,0 +1,13 @@
+; mui / Chip —— <Chip label="Deletable" variant="outlined" onDelete />
+{
+  mui: [
+    {
+      kind: 'chip'
+      text: 'Deletable'
+      variant: 'outlined'
+      x: 128
+      y: 248
+      deletable: 1
+    }
+  ]
+}

@@ -1,0 +1,346 @@
+; ============================================================================
+; mui / tokens —— Material UI 设计令牌（Nolang 侧）
+;
+; 来源：https://mui.com/material-ui/ 默认 light 主题（MUI v6, Material Design 2）。
+; 每个令牌都和 html/ 下对照页的 :root CSS 变量一一对应；改这里必须同步改 HTML。
+;
+; 颜色：0xRRGGBBAA。MUI 文档里很多颜色带 alpha（如 text.primary =
+; rgba(0,0,0,.87)），native 渲染器没有真正的 alpha 混合，因此这里写入的是
+; 「在白底 #FFFFFF 上合成后的不透明值」。合成公式：
+;   通道值 = round(255 * (1 - alpha))  （黑色 alpha 叠白底）
+; 例：text.primary .87 -> 255*(1-.87)=33 -> 0x21 -> #212121。
+;
+; 几何：定点 i64，值 = 像素 * 100（与 no-scene 一致）。
+; 动效：相位 0..1000 = 0%..100%；时长单位 ms。
+; ============================================================================
+
+; ---------- 调色板 palette ----------
+MUI-PRIMARY = 0x1976d2ff; primary.main   #1976d2
+MUI-PRIMARY-DARK = 0x1565c0ff; primary.dark   #1565c0（hover）
+MUI-PRIMARY-LIGHT = 0x42a5f5ff; primary.light  #42a5f5（focus ring）
+MUI-PRIMARY-CON = 0xffffffff; primary.contrastText
+MUI-SECONDARY = 0x9c27b0ff; secondary.main #9c27b0
+MUI-SECONDARY-DARK = 0x7b1fa2ff; secondary.dark #7b1fa2
+MUI-SECONDARY-LIGHT = 0xba68c8ff; secondary.light
+MUI-ERROR = 0xd32f2fff; error.main     #d32f2f
+MUI-WARNING = 0xed6c02ff; warning.main   #ed6c02
+MUI-INFO = 0x0288d1ff; info.main      #0288d1
+MUI-SUCCESS = 0x2e7d32ff; success.main   #2e7d32
+
+MUI-BG-DEFAULT = 0xffffffff; background.default
+MUI-BG-PAPER = 0xffffffff; background.paper
+MUI-TEXT-PRI = 0x212121ff; text.primary   rgba(0,0,0,.87) on #fff
+MUI-TEXT-SEC = 0x757575ff; text.secondary rgba(0,0,0,.60) on #fff
+MUI-TEXT-DIS = 0x9e9e9eff; text.disabled  rgba(0,0,0,.38) on #fff
+MUI-DIVIDER = 0xe0e0e0ff; divider         rgba(0,0,0,.12) on #fff
+MUI-OUTLINE = 0xc4c4c4ff; outlined border rgba(0,0,0,.23) on #fff
+MUI-ACT-HOVER = 0xf5f5f5ff; action.hover    rgba(0,0,0,.04) on #fff
+MUI-ACT-SELECT = 0xe8e8e8ff; action.selected rgba(0,0,0,.08) on #fff
+MUI-ACT-DISABLED = 0xbdbdbdff; action.disabled rgba(0,0,0,.26) on #fff
+MUI-ACT-FOCUS = 0xe0e0e0ff; action.focus    rgba(0,0,0,.12) on #fff
+
+; ---------- 几何 geometry（×100）----------
+MUI-SP-1 = 800; spacing(1) = 8px
+MUI-SP-2 = 1600
+MUI-SP-3 = 2400
+MUI-SP-4 = 3200
+MUI-RADIUS = 400; shape.borderRadius = 4px
+MUI-RADIUS-PILL = 2000; chip / 圆角胶囊 = 20px
+MUI-BTN-H-SMALL = 3000; 30px
+MUI-BTN-H-MED = 3650; 36.5px（MUI 默认 medium）
+MUI-BTN-H-LARGE = 3800; 38px
+MUI-BTN-PAD-X = 1600; 16px 左右内边距
+MUI-ICON-BTN-SZ = 4800; 48px 图标按钮
+MUI-ICON-SZ = 2400; 24px 图标字
+MUI-CHIP-H = 3200; 32px
+MUI-TEXTFIELD-H = 5600; 56px outlined 高度
+MUI-APPBAR-H = 6400; 64px 默认 app bar
+MUI-CARD-PAD = 1600; 16px 卡片内边距
+
+; 全量扩展组件几何
+MUI-SP-5 = 4000; 40px
+MUI-CHECKBOX-SZ = 1800; 18px
+MUI-RADIO-SZ = 1800; 18px
+MUI-RADIO-DOT = 1000; 10px
+MUI-SWITCH-W = 3400; 34px 轨道宽
+MUI-SWITCH-H = 1400; 14px 轨道高
+MUI-SWITCH-KNOB = 2000; 20px 滑块
+MUI-SLIDER-H = 400; 4px 轨道高
+MUI-SLIDER-KNOB = 1400; 14px 滑块
+MUI-RATING-N = 5; 星数
+MUI-RATING-GAP = 2800; 28px 星间距
+MUI-SELECT-MENU-H = 12000; 下拉菜单高
+MUI-AC-OPT-H = 1600; 单选项高
+MUI-FAB-SZ = 5600; 56px FAB
+MUI-FC-FIELD-H = 4000; form-control 输入高
+MUI-TAB-H = 4800; 48px tab 高
+MUI-LIST-ROW-H = 4800; 48px 列表行高
+MUI-TABLE-ROW-H = 5300; 53px 表格行高
+MUI-TOOLBAR-H = 5600; 56px toolbar 高
+MUI-DRAWER-W = 24000; 240px 抽屉宽
+MUI-BOTTOMNAV-H = 5600; 56px 底部导航高
+MUI-APPBAR-BOTTOM-H = 5600; bottom app bar 高
+MUI-IMG-TILE = 12000; image-list 瓦片
+MUI-STEP-R = 1200; stepper 圆半径
+MUI-SPEEDDIAL-SZ = 5600; speed dial FAB
+MUI-PAGINATION-ITEM = 3200; 分页项
+MUI-CHRONO-R = 600; timeline 圆点
+MUI-TREE-INDENT = 2400; tree-view 缩进
+MUI-ACCORDION-H = 4800; accordion summary 高
+MUI-SNACKBAR-H = 4800; snackbar 高
+MUI-TOOLTIP-H = 3200; tooltip 高
+MUI-MOBILE-STEP-H = 4000; mobile stepper 高
+MUI-DATECELL = 4000; date-picker 单元格
+MUI-DATAGRID-ROW = 5200; data-grid 行高
+MUI-DATAGRID-HEAD = 5600; data-grid 表头高
+
+; 批次3 展示/导航几何
+MUI-SP-6 = 4800; 48px
+MUI-SP-7 = 5600; 56px
+MUI-SP-9 = 7200; 72px
+MUI-AVATAR-SZ = 4000; 40px
+MUI-BADGE-BODY = 3600; 36px
+MUI-BADGE-DOT = 1800; 18px
+MUI-LIST-ROWS = 3
+MUI-LIST-ROW-H = 4800; 48px
+MUI-LIST-AVATAR = 3200; 32px
+MUI-TABLE-ROWS = 3
+MUI-TABLE-ROW-H = 5300; 53px
+MUI-MENU-ROWS = 3
+MUI-MENU-ROW-H = 4000; 40px
+MUI-TAB-N = 3
+MUI-STEP-GAP = 12000; 120px
+MUI-STEP-N = 3
+MUI-BOTTOMNAV-N = 3
+MUI-DRAWER-ROWS = 3
+MUI-PAGINATION-N = 4
+
+; 批次4A 进度/过渡/布局几何
+MUI-PROGRESS-H = 400; 4px 线进度
+MUI-CIRCULAR-SZ = 4000; 40px 圆进度
+MUI-CIRCULAR-TH = 400; 4px 环厚
+MUI-ACCORDION-HEADER = 4800; 48px
+MUI-STACK-GAP = 800; 8px
+MUI-STACK-N = 3
+MUI-STACK-ITEM-H = 4400; 44px
+MUI-GRID-CELL = 10000; 100px
+MUI-GRID-GAP = 1600; 16px
+MUI-GRID-H = 6000; 60px
+MUI-MSTEP-H = 5600; 56px
+MUI-MSTEP-N = 4
+MUI-MSTEP-DOT = 2400; 24px
+MUI-MSTEP-DOTH = 300; 3px
+MUI-MSTEP-GAP = 800; 8px
+
+; 批次4B MUI X 几何
+MUI-DG-ROW-H = 4800; 48px
+MUI-DG-COLS = 3
+MUI-DG-ROWS = 2
+MUI-DP-W = 30000; 300px
+MUI-DP-H = 30000; 300px
+MUI-DP-DAYS = 7
+MUI-TREE-ROW-H = 3200; 32px
+
+; ---------- 排版 typography（×100；仅 HTML 使用完整比例）----------
+; native 渲染器只有单一 TTF 字号，故 native 侧统一走 cs-emit-text，
+; 字号差异记录在 .noml 的 typography 字段，由 HTML 侧还原。
+MUI-T-H1 = 9600
+MUI-T-H2 = 6000
+MUI-T-H3 = 4800
+MUI-T-H4 = 3400
+MUI-T-H5 = 2400
+MUI-T-H6 = 2000
+MUI-T-SUB1 = 1600
+MUI-T-SUB2 = 1400
+MUI-T-BODY1 = 1600
+MUI-T-BODY2 = 1400
+MUI-T-BUTTON = 1400
+MUI-T-CAPTION = 1200
+MUI-T-OVERLINE = 1000
+
+; ---------- 动效 motion ----------
+MUI-DUR-SHORTEST = 150
+MUI-DUR-SHORTER = 200
+MUI-DUR-STANDARD = 250
+MUI-DUR-LONGER = 300
+MUI-DUR-LONGEST = 375
+MUI-PHASE-MAX = 1000; 归一化相位上限（0..1000 = 0%..100%）
+
+; cubic-bezier(0.4, 0, 0.2, 1) 采样表：x 横坐标（相位 x1000），11 点。
+MUI-EASE-X = [
+    0, 104, 181, 241, 294, 350, 418, 507,
+    627, 788, 1000,
+]
+
+; 对应 y 纵坐标（输出 x1000）。
+MUI-EASE-Y = [
+    0, 28, 104, 216, 352, 500, 648, 784,
+    896, 972, 1000,
+]
+MUI-EASE-N = 11
+
+; ---------- 语义色 role -> 颜色 ----------
+; 0 primary / 1 secondary / 2 error / 3 warning / 4 info / 5 success / 6 inherit
+MR-PRIMARY = 0
+MR-SECONDARY = 1
+MR-ERROR = 2
+MR-WARNING = 3
+MR-INFO = 4
+MR-SUCCESS = 5
+MR-INHERIT = 6
+
+mui-role-color = (role i64, fallback i64) (c i64) {
+    c = fallback
+    (role == MR-PRIMARY) -> {
+        c = MUI-PRIMARY
+    }
+    (role == MR-SECONDARY) -> {
+        c = MUI-SECONDARY
+    }
+    (role == MR-ERROR) -> {
+        c = MUI-ERROR
+    }
+    (role == MR-WARNING) -> {
+        c = MUI-WARNING
+    }
+    (role == MR-INFO) -> {
+        c = MUI-INFO
+    }
+    (role == MR-SUCCESS) -> {
+        c = MUI-SUCCESS
+    }
+}
+
+; 悬浮态：main 加深（primary.dark / secondary.dark），其余回落底色自身。
+mui-role-hover = (role i64, fallback i64) (c i64) {
+    c = fallback
+    (role == MR-PRIMARY) -> {
+        c = MUI-PRIMARY-DARK
+    }
+    (role == MR-SECONDARY) -> {
+        c = MUI-SECONDARY-DARK
+    }
+    (role == MR-ERROR) -> {
+        c = MUI-ERROR
+    }
+    (role == MR-WARNING) -> {
+        c = MUI-WARNING
+    }
+    (role == MR-INFO) -> {
+        c = MUI-INFO
+    }
+    (role == MR-SUCCESS) -> {
+        c = MUI-SUCCESS
+    }
+}
+
+; ---------- 缓动：把线性相位 t(0..1000) 映射到 MUI standard 曲线 ----------
+; 线性扫描采样表，落在两点之间做线性插值。整数实现、无浮点、可复现。
+mui-ease = (t i64) (y i64) {
+    y = t
+    (t <= 0) -> {
+        y = 0
+    }
+    (t >= MUI-PHASE-MAX) -> {
+        y = MUI-PHASE-MAX
+    }
+    ((t > 0) && (t < MUI-PHASE-MAX)) -> {
+        i = 0
+        y = MUI-EASE-Y[MUI-EASE-N - 1]: {
+            ok -> it
+
+            -> MUI-PHASE-MAX
+        }
+        !! {
+            (i >= MUI-EASE-N - 1) -> {
+                break
+            }
+            x1 = MUI-EASE-X[i + 1]: {
+                ok -> it
+
+                -> MUI-PHASE-MAX
+            }
+            (t <= x1) -> {
+                x0 = MUI-EASE-X[i]: {
+                    ok -> it
+
+                    -> 0
+                }
+                y0 = MUI-EASE-Y[i]: {
+                    ok -> it
+
+                    -> 0
+                }
+                y1 = MUI-EASE-Y[i + 1]: {
+                    ok -> it
+
+                    -> MUI-PHASE-MAX
+                }
+                span = x1 - x0: {
+                    ok -> it
+
+                    -> 1
+                }
+                frac = t - x0: {
+                    ok -> it
+
+                    -> 0
+                }
+                dy = y1 - y0: {
+                    ok -> it
+
+                    -> 0
+                }
+                yy = (frac * dy) / span: {
+                    ok -> it
+
+                    -> y0
+                }
+                y = y0 + yy: {
+                    ok -> it
+
+                    -> y0
+                }
+                break
+            }
+            i = i + 1: {
+                ok -> it
+
+                -> i
+            }
+        }
+    }
+}
+
+; ---------- 第二批补齐组件几何 ----------
+MUI-AVATAR-GROUP-OVF = 0xe0e0e0ff; overflow 头像底色
+MUI-CHRONO-ITEM = 1200; timeline 圆点 12px
+MUI-DIALOG-AW = 32000; dialog actions 宽 320px
+MUI-DIALOG-PAD = 2400; dialog 内边距 24px
+MUI-GRID2-CW = 12000; grid2 单元格 120px
+MUI-MASONRY-CW = 13200; masonry 列宽 132px
+MUI-MASONRY-H1 = 8000; masonry 卡片高 A
+MUI-MASONRY-H2 = 11000; masonry 卡片高 B
+
+; ---------- Calendar（照 src/mui/calendar.html 逐项对齐）----------
+; 参照稿：calendar.html 的 :root + 各元素 px 值；定点 = px * 100。
+MUI-CAL-PAD = 2000; card padding 20px
+MUI-CAL-RADIUS = 1600; card border-radius 16px
+MUI-CAL-W = 37200; card width 372px
+MUI-CAL-HEADER-H = 4000; header 40px
+MUI-CAL-HEADER-MB = 1200; header margin-bottom 12px
+MUI-CAL-NAV-SZ = 4000; icon button 40px
+MUI-CAL-NAV-R = 2000; icon button 圆
+MUI-CAL-NAV-GAP = 400; nav gap 4px
+MUI-CAL-WEEK-H = 3000; weekday row ~30px
+MUI-CAL-CELL = 4200; day cell 42px
+MUI-CAL-CELL-R = 2100; day cell 圆半径
+MUI-CAL-ROW-GAP = 200; days row-gap 2px
+MUI-CAL-RING-IN = 400; today ring inset 4px
+MUI-CAL-PICKER-GAP = 400; picker gap 4px
+MUI-CAL-PICKER-BTN-H = 3800; picker button ~38px
+MUI-CAL-PICKER-R = 800; picker button radius 8px
+MUI-CAL-FOOTER-MT = 1400; footer margin-top 14px
+MUI-CAL-LOG-H = 3400; log min-height 34px
+MUI-CAL-TODAY-RING = 0x1976d28c; primary @ .55 合成到白底
+MUI-CAL-RIPPLE = 0x90caf9ff; ripple currentColor @ .18 近似

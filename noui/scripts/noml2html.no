@@ -1,0 +1,709 @@
+; ============================================================================
+; noml2html.no —— 把 noml UI tree 转成带内联 CSS 的 HTML（模拟 noui 原生视觉）
+;
+; 输入方言 = 项目 .noml 方言；token 流用 []str 栈 + pop() 驱动（见 gen-ui.no）。
+; 每个 noml 节点输出一个 <div data-kind ...>，data-* 精确保存字段供 html2noml
+; 无损还原；视觉子元素用 span/button/input/hr 等非 div 标签，且与该 div 同行，
+; 因此 html2noml 只认「带 data-kind 的 div + 缩进」即可还原树结构。
+;
+; 配色/尺寸来自 no-scene.no 的 cs-theme-init 与 CS-* 常量，不臆造：
+;   BG #1E1E28  FG #FFFFFF  ACCENT #5AA0F2  TRACK #3A3A4A  MUTED #9AA0B4
+;   OK  #50C878  DANGER #E05560  PAD 12  GAP 8  LINE-H 24  BTN-H 40
+;
+; 约定：children 必须是节点最后一个字段（字段在递归前已收集完）。
+;
+; 用法（在 noui/ 目录）：
+;   no run scripts/noml2html.no                       ; ui.noml -> ui.html
+;   no run scripts/noml2html.no in.noml out.html      ; 显式路径
+; ============================================================================
+
+TOK []str = with-len(0)
+TK []str = with-len(0)
+OUT []str = with-len(0)
+OK []str = with-len(0)
+OV []str = with-len(0)
+CUR = ''
+NC = 0
+HAS-ERR = false
+
+; 当前节点字段（扁平全局，递归前收集）
+NK = ''
+NKY = ''
+NTX = ''
+NT2 = ''
+NCO = ''
+NV1 = ''
+NV2 = ''
+NFL = ''
+NLB = ''
+NLG = ''
+NLP = ''
+NSW = ''
+NSH = ''
+NAL = ''
+NVA = ''
+NAC = ''
+NAP = ''
+NBS = ''
+NBM = ''
+NHS = ''
+
+bump = (a i64) (r i64) {
+    x = a + 1: {
+        ok -> it
+
+        -> a
+    }
+    r = x
+}
+
+slen = (s str) (n i64) {
+    n = s.len()
+}
+
+vlen = (v []str) (n i64) {
+    n = v.len()
+}
+
+num = (v i64) (s str) {
+    s = v.to-str()
+}
+
+char-at = (s str, i i64) (c str) {
+    c = s.slice(i, i + 1)
+}
+
+fail = (msg str) {
+    HAS-ERR = true
+    eprint('noml2html: ' - msg)
+}
+
+; ---------- HTML 转义 ----------
+html-esc = (s str) (o str) {
+    o = s.replace-str('&', '&amp;')
+    o = o.replace-str('<', '&lt;')
+    o = o.replace-str('>', '&gt;')
+    o = o.replace-str('"', '&quot;')
+}
+
+attr = (k str, v str) (s str) {
+    e = html-esc(v)
+    s = ' ' - k - '="' - e - '"'
+}
+
+; ---------- 分词（与 gen-ui.no 一致） ----------
+tokenize = (src str) {
+    TOK.clear()
+    cur = ''
+    i = 0
+    n = slen(src)
+    !! {
+        (i >= n) -> {
+            break
+        }
+        c = char-at(src, i)
+        (c == ' ' || c == '\n' || c == '\r' || c == '\t' || c == ',') -> {
+            (cur != '') -> {
+                TOK.push(cur)
+                cur = ''
+            }
+            i = bump(i)
+        }
+        (c == ';') -> {
+            (cur != '') -> {
+                TOK.push(cur)
+                cur = ''
+            }
+            !! {
+                (i >= n) -> {
+                    break
+                }
+                cc = char-at(src, i)
+                (cc == '\n') -> {
+                    i = bump(i)
+                    break
+                }
+                i = bump(i)
+            }
+        }
+        (c == '\'') -> {
+            (cur != '') -> {
+                TOK.push(cur)
+                cur = ''
+            }
+            i = bump(i)
+            sv str = ''
+            !! {
+                (i >= n) -> {
+                    break
+                }
+                sc = char-at(src, i)
+                (sc == '\'') -> {
+                    i = bump(i)
+                    break
+                }
+                (sc == '\\') -> {
+                    i = bump(i)
+                    (i < n) -> {
+                        sv.push-str(char-at(src, i))
+                        i = bump(i)
+                    }
+                }
+                (sc != '\'' && sc != '\\') -> {
+                    sv.push-str(sc)
+                    i = bump(i)
+                }
+            }
+            TOK.push('~' - sv)
+        }
+        (c == '{' || c == '}' || c == '[' || c == ']' || c == ':') -> {
+            (cur != '') -> {
+                TOK.push(cur)
+                cur = ''
+            }
+            TOK.push(c)
+            i = bump(i)
+        }
+        (c != ' ' && c != '\n' && c != '\r' && c != '\t' && c != ',' && c != ';' && c != '\'' && c != '{' && c != '}' && c != '[' &&
+c != ']' && c != ':') -> {
+            cur.push-str(c)
+            i = bump(i)
+        }
+    }
+    (cur != '') -> {
+        TOK.push(cur)
+    }
+}
+
+advance = () {
+    (vlen(TK) > 0) -> {
+        e = TK.pop(): {
+            ok -> it
+
+            -> ''
+        }
+        CUR = e
+    }
+    (vlen(TK) == 0) -> {
+        CUR = ''
+    }
+}
+
+pop-str = (v []str) (s str) {
+    s = v.pop(): {
+        ok -> it
+
+        -> ''
+    }
+}
+
+is-str-tok = (t str) (y bool) {
+    y = t.starts-with('~')
+}
+
+str-val = (t str) (s str) {
+    s = t.slice(1, slen(t))
+}
+
+read-obj = () {
+    OK.clear()
+    OV.clear()
+    (CUR == '{') -> {
+        advance()
+    }
+    !! {
+        (CUR == '') -> {
+            break
+        }
+        (CUR == '}') -> {
+            advance()
+            break
+        }
+        (CUR == ',' || CUR == ':') -> {
+            advance()
+        }
+        (CUR != '}' && CUR != ',' && CUR != ':') -> {
+            rk = CUR
+            advance()
+            (CUR == ':') -> {
+                advance()
+            }
+            rv = CUR
+            advance()
+            OK.push(rk)
+            OV.push(rv)
+        }
+    }
+}
+
+; ---------- CSS（noui 真实主题） ----------
+build-css = () {
+    OUT.push('<style>')
+    OUT.push('  :root{--bg:#1E1E28;--fg:#FFFFFF;--accent:#5AA0F2;--track:#3A3A4A;--muted:#9AA0B4;--ok:#50C878;--danger:#E05560;--tip:#2A2A38}')
+    OUT.push('  *{box-sizing:border-box}')
+    OUT.push('  body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;padding:24px}')
+    OUT.push('  div[data-kind]{position:relative}')
+    OUT.push('  div[data-kind=form],div[data-kind=row],div[data-kind=grid],div[data-kind=list],div[data-kind=group-box]{display:flex;flex-direction:column}')
+    OUT.push('  div[data-kind=row],div[data-kind=grid]{flex-direction:row}')
+    OUT.push('  div[data-bits="h"],div[data-bits="h-grow"],div[data-bits="h-end"]{flex-direction:row}')
+    OUT.push('  div[data-bits="grow"],div[data-bits="h-grow"],div[data-bits="grow-end"]{flex:1}')
+    OUT.push('  div[data-bits="end"],div[data-bits="h-end"],div[data-bits="grow-end"]{justify-content:flex-end}')
+    OUT.push('  div[data-bits="center"]{justify-content:center;align-items:center}')
+    OUT.push('  div[data-align=center]{text-align:center;justify-content:center}')
+    OUT.push('  div[data-align=right]{text-align:right;justify-content:flex-end}')
+    OUT.push('  div[data-kind=label]{min-height:24px;display:flex;align-items:center;color:var(--fg)}')
+    OUT.push('  div[data-kind=label] span{white-space:nowrap}')
+    OUT.push('  div[data-kind=separator]{min-height:9px;display:flex;align-items:center}')
+    OUT.push('  div[data-kind=separator] hr{border:0;border-top:1px solid var(--track);width:100%;margin:0}')
+    OUT.push('  div[data-kind=button] button{height:40px;padding:0 16px;border:0;border-radius:6px;background:var(--track);color:var(--fg);font:inherit;cursor:pointer;min-width:64px}')
+    OUT.push('  div[data-kind=button][data-variant=primary] button{background:var(--accent);color:#FFFFFF}')
+    OUT.push('  div[data-kind=button][data-variant=secondary] button{background:var(--track);color:var(--fg)}')
+    OUT.push('  div[data-kind=button][data-variant=ghost] button{background:transparent;border:1px solid var(--track);color:var(--accent)}')
+    OUT.push('  div[data-kind=button][data-variant=danger] button{background:var(--danger);color:#FFFFFF}')
+    OUT.push('  div[data-flags=disabled] button,div[data-flags=disabled] input{opacity:.45;cursor:default}')
+    OUT.push('  div[data-kind=input] input,div[data-kind=search] input{height:40px;width:100%;padding:0 12px;border:1px solid var(--track);border-radius:6px;background:var(--bg);color:var(--fg);font:inherit}')
+    OUT.push('  div[data-kind=input] input::placeholder,div[data-kind=search] input::placeholder{color:var(--muted)}')
+    OUT.push('  div[data-kind=checkbox],div[data-kind=radio],div[data-kind=switch]{display:flex;align-items:center;min-height:24px}')
+    OUT.push('  div[data-kind=checkbox] input,div[data-kind=radio] input{accent-color:var(--accent);width:16px;height:16px;margin-right:8px}')
+    OUT.push('  div[data-kind=badge] span,div[data-kind=tag] span,div[data-kind=kbd] span{display:inline-block;padding:2px 8px;border-radius:4px;background:var(--track);color:var(--fg);font-size:12px}')
+    OUT.push('  div[data-kind=badge][data-variant=danger] span,div[data-kind=tag][data-variant=danger] span{background:var(--danger);color:#FFFFFF}')
+    OUT.push('</style>')
+}
+
+; ---------- 视觉内容（非 div 子元素，与该 div 同行） ----------
+visual = (v str) (s str) {
+    s = ''
+    kc = NK
+    tx = html-esc(NTX)
+    t2 = html-esc(NT2)
+    ck = ''
+    (NFL == 'chk') -> {
+        ck = ' checked'
+    }
+    (kc == 'button') -> {
+        s = '<button' - ck - '>' - tx - '</button>'
+    }
+    (kc == 'label') -> {
+        s = '<span>' - tx - '</span>'
+    }
+    (kc == 'separator') -> {
+        s = '<hr>'
+    }
+    (kc == 'input' || kc == 'search') -> {
+        s = '<input placeholder="' - t2 - '"' - ck - '>'
+    }
+    (kc == 'checkbox' || kc == 'radio') -> {
+        s = '<label><input type="' - kc - '"' - ck - '><span>' - tx - '</span></label>'
+    }
+    (kc == 'badge' || kc == 'tag' || kc == 'kbd') -> {
+        s = '<span>' - tx - '</span>'
+    }
+}
+
+; 组装一个节点的开标签行（含 data-* 与 inline style）
+open-tag = (parent str, myvar str, depth i64) (s str) {
+    ind = ''
+    di = 0
+    !! {
+        (di >= depth) -> {
+            break
+        }
+        ind.push-str('  ')
+        di = bump(di)
+    }
+    s = ind - '<div data-kind="' - NK - '"'
+    (NKY != '') -> {
+        s.push-str(attr('data-key', NKY))
+    }
+    (NTX != '') -> {
+        s.push-str(attr('data-text', NTX))
+    }
+    (NT2 != '') -> {
+        s.push-str(attr('data-text2', NT2))
+    }
+    (NCO != '') -> {
+        s.push-str(attr('data-color', NCO))
+    }
+    (NV1 != '') -> {
+        s.push-str(attr('data-value', NV1))
+    }
+    (NV2 != '') -> {
+        s.push-str(attr('data-value2', NV2))
+    }
+    (NFL != '') -> {
+        s.push-str(attr('data-flags', NFL))
+    }
+    (NLB != '') -> {
+        s.push-str(attr('data-bits', NLB))
+    }
+    (NLG != '') -> {
+        s.push-str(attr('data-gap', NLG))
+    }
+    (NLP != '') -> {
+        s.push-str(attr('data-pad', NLP))
+    }
+    (NSW != '') -> {
+        s.push-str(attr('data-w', NSW))
+    }
+    (NSH != '') -> {
+        s.push-str(attr('data-h', NSH))
+    }
+    (NAL != '') -> {
+        s.push-str(attr('data-align', NAL))
+    }
+    (NVA != '') -> {
+        s.push-str(attr('data-variant', NVA))
+    }
+    (NAC != '') -> {
+        s.push-str(attr('data-act', NAC))
+    }
+    (NAP != '') -> {
+        s.push-str(attr('data-payload', NAP))
+    }
+    (NBS != '') -> {
+        s.push-str(attr('data-bind', NBS))
+    }
+    (NBM != '') -> {
+        s.push-str(attr('data-bind-max', NBM))
+    }
+    (NHS != '') -> {
+        s.push-str(attr('data-hover', NHS))
+    }
+
+    sty = ''
+    (NLG != '') -> {
+        sty.push-str('gap:' - NLG - 'px;')
+    }
+    (NLP != '') -> {
+        sty.push-str('padding:' - NLP - 'px;')
+    }
+    (NSW != '') -> {
+        sty.push-str('width:' - NSW - 'px;')
+    }
+    (NSH != '') -> {
+        sty.push-str('height:' - NSH - 'px;')
+    }
+    (sty != '') -> {
+        s.push-str(attr('style', sty))
+    }
+    s.push-str('>')
+    vv = visual(NK)
+    (vv != '') -> {
+        s.push-str(vv)
+    }
+}
+
+; 解析一个节点；depth 是缩进层级，parent/myvar 仅为占位（HTML 用缩进还原）
+parse-node = (parent str, depth i64) {
+    emitted = false
+    NK = ''
+    NKY = ''
+    NTX = ''
+    NT2 = ''
+    NCO = ''
+    NV1 = ''
+    NV2 = ''
+    NFL = ''
+    NLB = ''
+    NLG = ''
+    NLP = ''
+    NSW = ''
+    NSH = ''
+    NAL = ''
+    NVA = ''
+    NAC = ''
+    NAP = ''
+    NBS = ''
+    NBM = ''
+    NHS = ''
+
+    (CUR == '{') -> {
+        advance()
+    }
+    NC = bump(NC)
+    myvar = 'n' - num(NC)
+
+    !! {
+        ft = CUR
+        (ft == '' || ft == '}') -> {
+            (ft == '}') -> {
+                advance()
+            }
+            break
+        }
+        (ft == ',' || ft == ':') -> {
+            advance()
+        }
+        (ft != '' && ft != '}' && ft != ',' && ft != ':') -> {
+            fk = ft
+            advance()
+            (CUR == ':') -> {
+                advance()
+            }
+            fvt = CUR
+            fv str = ''
+            fs = is-str-tok(fvt)
+            (fs) -> {
+                fv = str-val(fvt)
+                advance()
+            }
+            (! fs && fvt != '{' && fvt != '[') -> {
+                fv = fvt
+                advance()
+            }
+
+            (fk == 'kind') -> {
+                NK = fv
+            }
+            (fk == 'key') -> {
+                NKY = fv
+            }
+            (fk == 'text') -> {
+                NTX = fv
+            }
+            (fk == 'text2') -> {
+                NT2 = fv
+            }
+            (fk == 'color') -> {
+                NCO = fv
+            }
+            (fk == 'value') -> {
+                NV1 = fv
+            }
+            (fk == 'value2') -> {
+                NV2 = fv
+            }
+            (fk == 'flags') -> {
+                NFL = fv
+            }
+            (fk == 'align') -> {
+                NAL = fv
+            }
+            (fk == 'variant') -> {
+                NVA = fv
+            }
+
+            (fk == 'lay') -> {
+                read-obj()
+                li i64 = 0
+                lc = vlen(OK)
+                !! {
+                    (li >= lc) -> {
+                        break
+                    }
+                    lk = pop-str(OK)
+                    lv = pop-str(OV)
+                    (lk == 'bits') -> {
+                        NLB = lv
+                    }
+                    (lk == 'gap') -> {
+                        NLG = lv
+                    }
+                    (lk == 'pad') -> {
+                        NLP = lv
+                    }
+                    li = bump(li)
+                }
+            }
+            (fk == 'size') -> {
+                read-obj()
+                zi i64 = 0
+                zc = vlen(OK)
+                !! {
+                    (zi >= zc) -> {
+                        break
+                    }
+                    zk = pop-str(OK)
+                    zv = pop-str(OV)
+                    (zk == 'w') -> {
+                        NSW = zv
+                    }
+                    (zk == 'h') -> {
+                        NSH = zv
+                    }
+                    zi = bump(zi)
+                }
+            }
+            (fk == 'act') -> {
+                read-obj()
+                ai i64 = 0
+                ac = vlen(OK)
+                !! {
+                    (ai >= ac) -> {
+                        break
+                    }
+                    ak = pop-str(OK)
+                    av = pop-str(OV)
+                    avs = is-str-tok(av)
+                    (avs) -> {
+                        av = str-val(av)
+                    }
+                    (ak == 'id') -> {
+                        NAC = av
+                    }
+                    (ak == 'payload') -> {
+                        NAP = av
+                    }
+                    ai = bump(ai)
+                }
+            }
+            (fk == 'bind') -> {
+                read-obj()
+                bi i64 = 0
+                bc = vlen(OK)
+                !! {
+                    (bi >= bc) -> {
+                        break
+                    }
+                    bk = pop-str(OK)
+                    bv = pop-str(OV)
+                    (bk == 'slot') -> {
+                        NBS = bv
+                    }
+                    (bk == 'max') -> {
+                        NBM = bv
+                    }
+                    bi = bump(bi)
+                }
+            }
+            (fk == 'hover') -> {
+                (fvt == '{') -> {
+                    read-obj()
+                    hi i64 = 0
+                    hc = vlen(OK)
+                    !! {
+                        (hi >= hc) -> {
+                            break
+                        }
+                        hk = pop-str(OK)
+                        hv = pop-str(OV)
+                        (hk == 'slot') -> {
+                            NHS = hv
+                        }
+                        hi = bump(hi)
+                    }
+                }
+                (fvt != '{') -> {
+                    NHS = fv
+                }
+            }
+            (fk == 'children') -> {
+                tag = open-tag(parent, myvar, depth)
+                OUT.push(tag)
+                emitted = true
+                (CUR == '[') -> {
+                    advance()
+                }
+                nd = bump(depth)
+                !! {
+                    ct = CUR
+                    (ct == '') -> {
+                        break
+                    }
+                    (ct == ']') -> {
+                        advance()
+                        break
+                    }
+                    (ct == ',') -> {
+                        advance()
+                    }
+                    (ct != '' && ct != ']' && ct != ',') -> {
+                        parse-node(myvar, nd)
+                    }
+                }
+                ind = ''
+                di i64 = 0
+                !! {
+                    (di >= depth) -> {
+                        break
+                    }
+                    ind.push-str('  ')
+                    di = bump(di)
+                }
+                OUT.push(ind - '</div>')
+            }
+        }
+    }
+
+    (! emitted) -> {
+        tag = open-tag(parent, myvar, depth)
+        OUT.push(tag - '</div>')
+    }
+}
+
+; ---------- 主流程 ----------
+conv-main = () {
+    in-path = 'ui.noml'
+    out-path = 'ui.html'
+    p1 = os.arg(1): {
+        ok -> it
+
+        -> ''
+    }
+    (p1 != '') -> {
+        in-path = p1
+    }
+    p2 = os.arg(2): {
+        ok -> it
+
+        -> ''
+    }
+    (p2 != '') -> {
+        out-path = p2
+    }
+
+    content = fs.read-str(in-path): {
+        ok -> it
+
+        -> ''
+    }
+    (content.empty()) -> {
+        fail('cannot read ' - in-path)
+    }
+    (! HAS-ERR) -> {
+        tokenize(content)
+        TK.clear()
+        ti i64 = 0
+        tc = vlen(TOK)
+        !! {
+            (ti >= tc) -> {
+                break
+            }
+            TK.push(pop-str(TOK))
+            ti = bump(ti)
+        }
+        advance()
+
+        (CUR == '{') -> {
+            advance()
+        }
+        (CUR == 'root') -> {
+            advance()
+        }
+        (CUR == ':') -> {
+            advance()
+        }
+
+        OUT.push('<!doctype html>')
+        OUT.push('<html lang="zh">')
+        OUT.push('<head>')
+        OUT.push('<meta charset="utf-8">')
+        OUT.push('<title>noui UI</title>')
+        build-css()
+        OUT.push('</head>')
+        OUT.push('<body>')
+        parse-node('-1', 0)
+        OUT.push('</body>')
+        OUT.push('</html>')
+        fs.write-str(out-path, OUT.join('\n') - '\n')
+        yes = fs.exists(out-path)
+        (yes) -> {
+            print('noml2html: ' - in-path - ' -> ' - out-path - ' (' - vlen(OUT).to-str() - ' lines)')
+        }
+        (! yes) -> {
+            fail('write failed: ' - out-path)
+        }
+    }
+}
+
+conv-main()

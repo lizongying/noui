@@ -1,3 +1,4 @@
 {
   noui: '/noui'
+  calendar: '/calendar'
 }

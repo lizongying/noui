@@ -201,6 +201,9 @@ kind / 构造器 / 属性池），渲染分支在 `src/no-scene.no`。
   - `tests/main-dv.no`：**窗口端到端声明式 demo**——事件经 `dv-dispatch` 取视图自带动作只改状态，
     视图每帧重建（含 `dv-repeat-items` 列表、两栏布局与组件目录速写），900 帧仅 40 次结构操作
   - 与命令式层的边界：dv **不替代** `components.no` / `no-scene.no`，只加一层「视图描述 → 组件池」的映射
+  - `ui.noml` + `scripts/gen-ui.no`：**用 noml 描述 UI tree**——生成器完全用 Nolang 写成，把单根 `root` / `children` 树编译成 `src/ui-gen.no` 的 `ui-build()`，parent 自动推导；每帧 `v = ui-gen.ui-build()` 后交给 `dv.dv-render`
+  - `tests/ui-gen.no`：codegen 产物纯逻辑断言（节点数 / 层级 / kind / key / 文本 / 布局与绑定属性）
+  - `scripts/noml2html.no` + `scripts/html2noml.no`：**noml ↔ HTML 双向转换**——`noml2html` 把 UI tree 编成带内联 CSS 的 HTML（配色 / 尺寸取自 `no-scene.no` 的 `CS-TH` 主题槽与 `CS-*` 常量，模拟 noui 深色视觉），每个节点的 `data-*` 精确保存字段；`html2noml` 只读本工具生成的 HTML，按缩进还原层级与 `children`，字段独立成行还原 noml。`ui.noml → ui.html → ui-round.noml` 往返稳定，还原产物可再经 `gen-ui.no` 编译；HTML 约定 `children` 为节点最后一个字段。用法（两脚本是纯文本工具，但 `package.noml` 的 link-libs 会让普通 `no run` 也去链 shim）：在 `noui/` 下加 `-cc ./ccwrap.sh`，如 `no run -cc ./ccwrap.sh scripts/noml2html.no ui.noml ui.html`、`no run -cc ./ccwrap.sh scripts/html2noml.no ui.html ui-round.noml`；或在包目录外运行（省略 `-cc`）
 - **声明式应用装配层（阶段11）**：
   - `src/dv-app.no`：`dva-run(S, title, max-frames)` 一行接管整个主循环——轮询 / hover /
     命中 / 焦点交接 / 键盘喂输入框 / 按名调三个回调 / 重建视图 / `dv-render` 调和 /

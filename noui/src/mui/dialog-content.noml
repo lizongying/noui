@@ -1,0 +1,15 @@
+; mui / Dialog Content —— 单组件 noml 声明（方言见 mui.noml）
+; 语义：<Dialog Content>
+{
+  mui: [
+    {
+      kind: 'dialog-content'
+      text: 'Dialog Content'
+      text2: ''
+      x: 24
+      y: 24
+      w: 240
+      ht: 64
+    }
+  ]
+}

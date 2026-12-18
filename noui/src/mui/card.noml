@@ -1,0 +1,14 @@
+; mui / Card —— <Card><CardContent>Title / Body</CardContent></Card>
+{
+  mui: [
+    {
+      kind: 'card'
+      text: 'Title'
+      text2: 'Body — card content area.'
+      x: 24
+      y: 304
+      w: 280
+      ht: 96
+    }
+  ]
+}

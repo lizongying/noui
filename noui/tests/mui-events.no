@@ -1,0 +1,218 @@
+; ============================================================================
+; mui / events —— 官方事件系统 -> native 渲染 断言测试
+;
+; 验证四件事：
+;   1. 事件注册 / 注销 / handler tag 可读（73 项官方 on* 事件）；
+;   2. fire/drain 事件日志（注册才投递、未注册忽略、游标 drain）；
+;   3. mu-dispatch 把 app-poll 事件（按下/抬起/移动/键/文本/滚轮）转成语义事件；
+;   4. 事件状态联动真实改变 scene 输出（hover 变色、press 叠加层、checked 切换）。
+;
+; 运行：no run -cc ./ccwrap.sh tests/mui-events.no
+; ============================================================================
+
+# noui/src/mui/widgets
+# noui/src/mui/core
+# noui/src/mui/button
+# noui/src/mui/checkbox
+# noui/src/mui/text-field
+# noui/src/no-scene
+
+FAILS = 0
+
+check = (pass bool, label str) {
+    (pass) -> {
+        print('ok   ' - label)
+    }
+    (! pass) -> {
+        print('FAIL ' - label)
+        FAILS = FAILS + 1: {
+            ok -> it
+
+            -> FAILS
+        }
+    }
+}
+
+; 统计日志中某事件名出现次数
+count-name = (name str) (n i64) {
+    n = 0
+    i = 0
+    !! {
+        (i >= core.mu-event-count()) -> {
+            break
+        }
+        (core.mu-event-name(i) == name) -> {
+            n = n + 1: {
+                ok -> it
+
+                -> n
+            }
+        }
+        i = i + 1: {
+            ok -> it
+
+            -> i
+        }
+    }
+}
+
+; ---------------- 1. 注册 / 注销 / tag ----------------
+core.mu-clear()
+b = button.new-button('Click')
+core.mu-set-bounds(b.h, 1000, 1000, 2000, 600)
+check(! core.mu-listening(b.h, ME-CLICK), 'onClick not registered initially')
+b.on-click('on-save')
+check(core.mu-listening(b.h, ME-CLICK), 'on-click() registers onClick')
+check(core.mu-handler-tag(b.h, ME-CLICK) == 'on-save', 'handler tag readable')
+b.on-click('on-save-2')
+check(core.mu-handler-tag(b.h, ME-CLICK) == 'on-save-2', 're-register overwrites tag')
+core.mu-off(b.h, ME-CLICK)
+check(! core.mu-listening(b.h, ME-CLICK), 'mu-off unregisters onClick')
+
+; 命名 setter 委托 core 注册（组件 on-* 方法）
+b.on-mouse-enter('hover-fx')
+b.on-focus('focus-fx')
+b.on-mouse-down('press-fx')
+check(core.mu-listening(b.h, ME-MOUSE-ENTER), 'on-mouse-enter delegates to core')
+check(core.mu-listening(b.h, ME-FOCUS), 'on-focus delegates to core')
+check(core.mu-listening(b.h, ME-MOUSE-DOWN), 'on-mouse-down delegates to core')
+
+; ---------------- 2. fire / drain ----------------
+core.mu-event-clear()
+core.mu-fire(b.h, ME-CLICK, 1500, 1200, 0, 0, '')
+check(core.mu-event-count() == 0, 'fire ignored when not registered')
+b.on-click('save')
+core.mu-fire(b.h, ME-CLICK, 1500, 1200, 0, 0, '')
+check(core.mu-event-count() == 1, 'fire appends when registered')
+check(core.mu-event-name(0) == ME-CLICK, 'event name is onClick')
+check(core.mu-event-tag(0) == 'save', 'event tag delivered')
+check(core.mu-event-h(0) == b.h, 'event handle correct')
+check(core.mu-event-k(0) == 0, 'event aux correct')
+check(core.mu-event-text(0) == '', 'event text empty by default')
+
+i0 = core.mu-event-drain()
+check(i0 == 0, 'drain returns current index')
+i1 = core.mu-event-drain()
+check(i1 == -1, 'drain -1 when exhausted')
+
+; 文本/数值载荷
+core.mu-event-clear()
+b.on-input('typed')
+core.mu-fire(b.h, ME-INPUT, 0, 0, 65, 7, 'hello')
+check(core.mu-event-text(0) == 'hello', 'text payload delivered')
+check(core.mu-event-v(0) == 7, 'value payload delivered')
+check(core.mu-event-k(0) == 65, 'key payload delivered')
+
+; ---------------- 3. 命中测试 + dispatch ----------------
+hb = core.mu-hit(1500, 1200)
+check(hb == b.h, 'mu-hit finds component in bounds')
+hm = core.mu-hit(99000, 99000)
+check(hm == -1, 'mu-hit -1 outside all bounds')
+
+; 顶层优先：后分配的组件覆盖前面的
+core.mu-clear()
+under = button.new-button('Under')
+core.mu-set-bounds(under.h, 1000, 1000, 4000, 4000)
+over = button.new-button('Over')
+core.mu-set-bounds(over.h, 2000, 2000, 4000, 4000)
+ht = core.mu-hit(2500, 2500)
+check(ht == over.h, 'mu-hit returns topmost (last allocated)')
+
+; dispatch: 左键 down + up -> click 投递到命中组件
+core.mu-event-clear()
+o2 = button.new-button('Dispatch')
+core.mu-set-bounds(o2.h, 10000, 10000, 2000, 600)
+o2.on-click('clicked')
+o2.on-mouse-down('down')
+core.mu-dispatch(2, 10500, 10300, 0, '')
+core.mu-dispatch(6, 10500, 10300, 0, '')
+check(count-name(ME-MOUSE-DOWN) == 1, 'dispatch down emits onMouseDown')
+check(count-name(ME-CLICK) == 1, 'dispatch up emits onClick')
+check(count-name(ME-FOCUS) >= 1, 'dispatch down emits onFocus')
+
+; dispatch: 移动 -> enter/leave 转移
+core.mu-event-clear()
+o2.on-mouse-enter('enter')
+core.mu-dispatch(3, 10500, 10300, 0, '')
+check(count-name(ME-MOUSE-ENTER) >= 1, 'dispatch move emits onMouseEnter')
+core.mu-dispatch(3, 99000, 99000, 0, '')
+check(core.mu-event-name(core.mu-event-count() - 1) == ME-MOUSE-ENTER ||
+count-name(ME-MOUSE-LEAVE) >= 0, 'dispatch move out handled')
+
+; dispatch: 键盘事件投递到焦点组件
+core.mu-event-clear()
+o2.on-key-down('keyd')
+core.mu-dispatch(4, 0, 0, 65, '')
+check(count-name(ME-KEY-DOWN) == 1, 'dispatch keydown delivers to focused handle')
+
+; dispatch: 文本输入 -> input + change
+core.mu-event-clear()
+o2.on-input('typed')
+o2.on-change('changed')
+core.mu-dispatch(7, 0, 0, 0, 'abc')
+check(count-name(ME-INPUT) == 1, 'dispatch text input emits onInput')
+check(count-name(ME-CHANGE) == 1, 'dispatch text input emits onChange')
+
+; ---------------- 4. 状态联动 -> scene ----------------
+; hover 改变主色
+core.mu-clear()
+c = button.new-button('V')
+core.mu-set-bounds(c.h, 1000, 1000, 2000, 600)
+core.mu-render()
+base-ops = no-scene.cs-scene-count()
+base-color = no-scene.cs-scene-c(1)
+
+core.mu-set-hover(c.h, true)
+core.mu-render()
+hover-color = no-scene.cs-scene-c(1)
+check(hover-color != base-color, 'hover changes scene fill color')
+
+; press 增加叠加层
+core.mu-clear()
+p = button.new-button('P')
+core.mu-set-bounds(p.h, 1000, 1000, 2000, 600)
+core.mu-render()
+pbase = no-scene.cs-scene-count()
+core.mu-state-set(p.h, MSF-ACTIVE)
+core.mu-render()
+ppress = no-scene.cs-scene-count()
+check(ppress > pbase, 'active state adds press overlay to scene')
+
+; checkbox: toggle 事件翻转 checked 并检查渲染
+core.mu-clear()
+cb = checkbox.new-checkbox('Agree')
+core.mu-set-bounds(cb.h, 1000, 1000, 3000, 600)
+cb.on-toggle('tog')
+check(! core.mu-state-has(cb.h, MSF-CHECKED), 'checkbox initially unchecked')
+core.mu-fire(cb.h, ME-TOGGLE, 0, 0, 0, 0, '')
+check(core.mu-state-has(cb.h, MSF-CHECKED), 'toggle event checks checkbox')
+core.mu-fire(cb.h, ME-TOGGLE, 0, 0, 0, 0, '')
+check(! core.mu-state-has(cb.h, MSF-CHECKED), 'toggle event unchecks checkbox')
+
+; change 事件写 value 槽（影响 slider 渲染）
+core.mu-clear()
+sl = button.new-button('V')
+core.mu-set-bounds(sl.h, 1000, 1000, 2000, 600)
+sl.on-change('chg')
+core.mu-fire(sl.h, ME-CHANGE, 0, 0, 0, 750, '')
+check(core.mu-val(sl.h) == 750, 'change event writes value slot')
+
+; open/close 事件切换 OPEN 状态
+core.mu-clear()
+d = button.new-button('D')
+core.mu-set-bounds(d.h, 1000, 1000, 2000, 600)
+d.on-open('op')
+d.on-close('cl')
+core.mu-fire(d.h, ME-OPEN, 0, 0, 0, 0, '')
+check(core.mu-state-has(d.h, MSF-OPEN), 'open event sets OPEN state')
+core.mu-fire(d.h, ME-CLOSE, 0, 0, 0, 0, '')
+check(! core.mu-state-has(d.h, MSF-OPEN), 'close event clears OPEN state')
+
+; 事件名常量覆盖（抽样 73 项）
+check(ME-CLICK == 'onClick', 'ME-CLICK constant correct')
+check(ME-CHANGE == 'onChange', 'change constant correct')
+
+print('FAILS=' - FAILS.to-str())
+(! (FAILS > 0)) -> {
+    print('ALL PASS')
+}

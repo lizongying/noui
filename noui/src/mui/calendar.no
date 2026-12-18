@@ -1,0 +1,322 @@
+; ============================================================================
+; mui / Calendar —— 照 calendar.html 的 native 实现（Material UI 风格月历）
+; 视觉规格：src/mui/calendar.html；native 绘制：core.mu-paint-calendar。
+; 每张卡片：标题 + 上/下月 + 周一至日 + 6x7 日期 + 12 月面板 + 方法按钮 + log。
+; ============================================================================
+
+# noui/src/mui/core
+
+calendar_inst {
+    h i64
+}
+
+new-calendar = () (out calendar_inst) {
+    h = core.mu-alloc(MK-CALENDAR, '', '', MR-PRIMARY)
+    core.mu-set-bounds(h, 2400, 9000, 37200, 68400)
+    core.cal-select(h, 2026, 12, 18)
+    core.mu-set-prop-i(h, 'cal.todayY', 2026)
+    core.mu-set-prop-i(h, 'cal.todayM', 12)
+    core.mu-set-prop-i(h, 'cal.todayD', 18)
+    out.h = h
+}
+
+calendar_inst.color = (role i64) {
+    core.mu-set-role(.h, role)
+}
+
+calendar_inst.text = (s str) {
+    core.mu-set-text(.h, s)
+}
+
+calendar_inst.text2 = (s str) {
+    core.mu-set-text2(.h, s)
+}
+
+calendar_inst.disabled = (on bool) {
+    core.mu-set-disabled(.h, on)
+}
+
+calendar_inst.hover = (on bool) {
+    core.mu-set-hover(.h, on)
+}
+
+calendar_inst.focus = (on bool) {
+    core.mu-set-focus(.h, on)
+}
+
+calendar_inst.selected = (on bool) {
+    core.mu-set-selected(.h, on)
+}
+
+calendar_inst.checked = (on bool) {
+    core.mu-set-checked(.h, on)
+}
+
+calendar_inst.error = (on bool) {
+    core.mu-set-error(.h, on)
+}
+
+calendar_inst.elevation = (d i64) {
+    core.mu-set-val(.h, d)
+}
+
+calendar_inst.bounds = (x i64, y i64, w i64, ht i64) {
+    core.mu-set-bounds(.h, x, y, w, ht)
+}
+
+calendar_inst.place = (x i64, y i64) {
+    core.mu-place(.h, x, y)
+}
+
+calendar_inst.phase = (p i64) {
+    core.mu-set-phase(.h, p)
+}
+
+calendar_inst.advance = () {
+    core.mu-advance(.h)
+}
+
+calendar_inst.measure = () (w i64, ht i64) {
+    w, ht = core.mu-measure(.h)
+}
+
+calendar_inst.handle = () (h i64) {
+    h = .h
+}
+
+calendar_inst.prop-s = (key str, s str) {
+    core.mu-set-prop-s(.h, key, s)
+}
+
+calendar_inst.prop-i = (key str, v i64) {
+    core.mu-set-prop-i(.h, key, v)
+}
+
+calendar_inst.prop-b = (key str, on bool) {
+    core.mu-set-prop-b(.h, key, on)
+}
+
+; ---------- Calendar 状态 ----------
+calendar_inst.view = (yy i64, mm i64) {
+    core.cal-set-view(.h, yy, mm)
+}
+
+calendar_inst.select = (yy i64, mm i64, dd i64) {
+    core.cal-select(.h, yy, mm, dd)
+}
+
+calendar_inst.today = (yy i64, mm i64, dd i64) {
+    core.mu-set-prop-i(.h, 'cal.todayY', yy)
+    core.mu-set-prop-i(.h, 'cal.todayM', mm)
+    core.mu-set-prop-i(.h, 'cal.todayD', dd)
+}
+
+calendar_inst.set-log = (s str) {
+    core.mu-set-prop-s(.h, 'cal.log', s)
+}
+
+calendar_inst.get-view-y = () (v i64) {
+    v = core.cal-vy(.h)
+}
+
+calendar_inst.get-view-m = () (v i64) {
+    v = core.cal-vm(.h)
+}
+
+calendar_inst.get-sel-y = () (v i64) {
+    v = core.cal-sy(.h)
+}
+
+calendar_inst.get-sel-m = () (v i64) {
+    v = core.cal-sm(.h)
+}
+
+calendar_inst.get-sel-d = () (v i64) {
+    v = core.cal-sd(.h)
+}
+
+calendar_inst.is-open = () (on bool) {
+    on = core.mu-state-has(.h, MSF-OPEN)
+}
+
+calendar_inst.is-focused = () (on bool) {
+    on = core.mu-state-has(.h, MSF-FOCUS)
+}
+
+calendar_inst.get-prop-s = (key str) (s str) {
+    s = core.mu-prop-s(.h, key, '')
+}
+
+calendar_inst.get-prop-i = (key str) (v i64) {
+    v = core.mu-prop-i(.h, key, 0)
+}
+
+calendar_inst.get-prop-b = (key str) (on bool) {
+    on = core.mu-prop-b(.h, key, false)
+}
+
+; ---------- 命令方法（语义事件 + 状态联动）----------
+calendar_inst.do-previous = () {
+    core.mu-call(.h, MN-CAL-PREVIOUS)
+}
+
+calendar_inst.do-next = () {
+    core.mu-call(.h, MN-CAL-NEXT)
+}
+
+calendar_inst.do-open = () {
+    core.mu-call(.h, MN-CAL-OPEN)
+}
+
+calendar_inst.do-close = () {
+    core.mu-call(.h, MN-CAL-CLOSE)
+}
+
+calendar_inst.do-toggle-open = () {
+    core.mu-call(.h, MN-TOGGLE-OPEN)
+}
+
+calendar_inst.do-focus-toggle = () {
+    core.mu-call(.h, MN-CAL-FOCUS)
+}
+
+calendar_inst.do-blur = () {
+    core.mu-call(.h, MN-CAL-BLUR)
+}
+
+calendar_inst.do-reset = () {
+    core.mu-call(.h, MN-CAL-RESET)
+}
+
+calendar_inst.do-go-to = (d i64) {
+    core.mu-call-i(.h, MN-CAL-GO-TO, d)
+}
+
+calendar_inst.do-set-value = (d i64) {
+    core.mu-call-i(.h, MN-CAL-SET-VALUE, d)
+}
+
+calendar_inst.invoke = (name str) {
+    core.mu-call(.h, name)
+}
+
+calendar_inst.invoke-i = (name str, v i64) {
+    core.mu-call-i(.h, name, v)
+}
+
+calendar_inst.invoke-s = (name str, s str) {
+    core.mu-call-s(.h, name, s)
+}
+
+calendar_inst.invoke-b = (name str, on bool) {
+    core.mu-call-b(.h, name, on)
+}
+
+calendar_inst.method-count = () (n i64) {
+    n = core.mu-method-count-h(.h)
+}
+
+; ---------- 事件注册 ----------
+calendar_inst.on-click = (tag str) {
+    core.mu-on(.h, ME-CLICK, tag)
+}
+
+calendar_inst.on-double-click = (tag str) {
+    core.mu-on(.h, ME-DOUBLE-CLICK, tag)
+}
+
+calendar_inst.on-mouse-down = (tag str) {
+    core.mu-on(.h, ME-MOUSE-DOWN, tag)
+}
+
+calendar_inst.on-mouse-up = (tag str) {
+    core.mu-on(.h, ME-MOUSE-UP, tag)
+}
+
+calendar_inst.on-mouse-enter = (tag str) {
+    core.mu-on(.h, ME-MOUSE-ENTER, tag)
+}
+
+calendar_inst.on-mouse-leave = (tag str) {
+    core.mu-on(.h, ME-MOUSE-LEAVE, tag)
+}
+
+calendar_inst.on-mouse-move = (tag str) {
+    core.mu-on(.h, ME-MOUSE-MOVE, tag)
+}
+
+calendar_inst.on-context-menu = (tag str) {
+    core.mu-on(.h, ME-CONTEXT-MENU, tag)
+}
+
+calendar_inst.on-pointer-down = (tag str) {
+    core.mu-on(.h, ME-POINTER-DOWN, tag)
+}
+
+calendar_inst.on-pointer-up = (tag str) {
+    core.mu-on(.h, ME-POINTER-UP, tag)
+}
+
+calendar_inst.on-touch-start = (tag str) {
+    core.mu-on(.h, ME-TOUCH-START, tag)
+}
+
+calendar_inst.on-touch-move = (tag str) {
+    core.mu-on(.h, ME-TOUCH-MOVE, tag)
+}
+
+calendar_inst.on-touch-end = (tag str) {
+    core.mu-on(.h, ME-TOUCH-END, tag)
+}
+
+calendar_inst.on-key-down = (tag str) {
+    core.mu-on(.h, ME-KEY-DOWN, tag)
+}
+
+calendar_inst.on-key-up = (tag str) {
+    core.mu-on(.h, ME-KEY-UP, tag)
+}
+
+calendar_inst.on-focus = (tag str) {
+    core.mu-on(.h, ME-FOCUS, tag)
+}
+
+calendar_inst.on-blur = (tag str) {
+    core.mu-on(.h, ME-BLUR, tag)
+}
+
+calendar_inst.on-change = (tag str) {
+    core.mu-on(.h, ME-CHANGE, tag)
+}
+
+calendar_inst.on-input = (tag str) {
+    core.mu-on(.h, ME-INPUT, tag)
+}
+
+calendar_inst.on-select = (tag str) {
+    core.mu-on(.h, ME-SELECT, tag)
+}
+
+calendar_inst.on-date-change = (tag str) {
+    core.mu-on(.h, ME-DATE-CHANGE, tag)
+}
+
+calendar_inst.on-open = (tag str) {
+    core.mu-on(.h, ME-OPEN, tag)
+}
+
+calendar_inst.on-close = (tag str) {
+    core.mu-on(.h, ME-CLOSE, tag)
+}
+
+calendar_inst.on-reset = (tag str) {
+    core.mu-on(.h, ME-RESET, tag)
+}
+
+calendar_inst.on-scroll = (tag str) {
+    core.mu-on(.h, ME-SCROLL, tag)
+}
+
+calendar_inst.on-wheel = (tag str) {
+    core.mu-on(.h, ME-WHEEL, tag)
+}

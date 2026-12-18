@@ -1,0 +1,377 @@
+; ============================================================================
+; methods.noml —— MUI 组件方法目录（命令/ref + 状态读取）
+;
+; 130 个组件均提供：
+;   - invoke(name) / invoke-i(name,v) / invoke-s(name,s) / invoke-b(name,on)
+;   - do-*() 命令方法（MN-* 常量，委托 core.mu-call*）
+;   - get-*() / is-*() 状态读取（委托 core.mu-get-* / core.mu-prop-*）
+;   - get-prop-s/i/b(key) 读取通用属性
+; 命令方法统一写入方法日志（mu-method-*），并联动 native 状态与 scene。
+; ============================================================================
+{
+  methods: [
+    {
+      api: do-show
+      const: MN-SHOW
+      arg: none
+      effect: 清除 hidden，组件进入渲染与命中
+    }
+    {
+      api: do-hide
+      const: MN-HIDE
+      arg: none
+      effect: 设置 hidden，paint/hit 跳过
+    }
+    {
+      api: do-toggle-visible
+      const: MN-TOGGLE-VISIBLE
+      arg: none
+      effect: 翻转 hidden
+    }
+    {
+      api: do-enable
+      const: MN-ENABLE
+      arg: none
+      effect: 清除 disabled
+    }
+    {
+      api: do-disable
+      const: MN-DISABLE
+      arg: none
+      effect: 设置 disabled
+    }
+    {
+      api: do-reset
+      const: MN-RESET
+      arg: none
+      effect: 清空状态/值/相位/flag
+    }
+    {
+      api: do-press
+      const: MN-PRESS
+      arg: none
+      effect: 设置 active，ripple 相位归零
+    }
+    {
+      api: do-release
+      const: MN-RELEASE
+      arg: none
+      effect: 清除 active
+    }
+    {
+      api: do-click
+      const: MN-CLICK
+      arg: none
+      effect: 触发 onClick（已注册才投递），相位归零
+    }
+    {
+      api: do-focus
+      const: MN-FOCUS
+      arg: none
+      effect: 设置 focus + 4px focus ring
+    }
+    {
+      api: do-blur
+      const: MN-BLUR
+      arg: none
+      effect: 清除 focus
+    }
+    {
+      api: do-select
+      const: MN-SELECT
+      arg: none
+      effect: 设置 selected + onSelect
+    }
+    {
+      api: do-unselect
+      const: MN-UNSELECT
+      arg: none
+      effect: 清除 selected
+    }
+    {
+      api: do-select-all
+      const: MN-SELECT-ALL
+      arg: none
+      effect: selected + selectAll + onSelectionChange
+    }
+    {
+      api: do-check
+      const: MN-CHECK
+      arg: none
+      effect: 设置 checked
+    }
+    {
+      api: do-uncheck
+      const: MN-UNCHECK
+      arg: none
+      effect: 清除 checked
+    }
+    {
+      api: do-toggle-check
+      const: MN-TOGGLE-CHECK
+      arg: none
+      effect: 翻转 checked + onToggle
+    }
+    {
+      api: do-open
+      const: MN-OPEN
+      arg: none
+      effect: 设置 open + onOpen
+    }
+    {
+      api: do-close
+      const: MN-CLOSE
+      arg: none
+      effect: 清除 open + onClose
+    }
+    {
+      api: do-toggle-open
+      const: MN-TOGGLE-OPEN
+      arg: none
+      effect: 翻转 open
+    }
+    {
+      api: do-expand
+      const: MN-EXPAND
+      arg: none
+      effect: open + onExpandedChange(1)
+    }
+    {
+      api: do-collapse
+      const: MN-COLLAPSE
+      arg: none
+      effect: clear open + onExpandedChange(0)
+    }
+    {
+      api: do-next
+      const: MN-NEXT
+      arg: none
+      effect: value+1 + onIndexChange
+    }
+    {
+      api: do-previous
+      const: MN-PREVIOUS
+      arg: none
+      effect: value-1（下限 0）+ onIndexChange
+    }
+    {
+      api: do-go-to
+      const: MN-GO-TO
+      arg: i64
+      effect: value=n + onIndexChange
+    }
+    {
+      api: do-set-value
+      const: MN-SET-VALUE
+      arg: i64
+      effect: value=n + onValueChange
+    }
+    {
+      api: do-increase
+      const: MN-INCREASE
+      arg: none
+      effect: value+1 + onValueChange
+    }
+    {
+      api: do-decrease
+      const: MN-DECREASE
+      arg: none
+      effect: value-1 + onValueChange
+    }
+    {
+      api: do-set-text
+      const: MN-SET-TEXT
+      arg: str
+      effect: text=s + onInput(s)
+    }
+    {
+      api: do-clear
+      const: MN-CLEAR
+      arg: none
+      effect: 清空 text/value/checked/error
+    }
+    {
+      api: do-scroll-to
+      const: MN-SCROLL-TO
+      arg: i64
+      effect: value=n + onScroll
+    }
+    {
+      api: do-sort-by
+      const: MN-SORT-BY
+      arg: i64
+      effect: value=n + onSortChange
+    }
+    {
+      api: do-submit
+      const: MN-SUBMIT
+      arg: none
+      effect: onSubmit
+    }
+    {
+      api: do-validate
+      const: MN-VALIDATE
+      arg: none
+      effect: text 空则 error，否则清 error
+    }
+    {
+      api: do-enter
+      const: MN-ENTER
+      arg: none
+      effect: 显示 + phase=1000
+    }
+    {
+      api: do-exit
+      const: MN-EXIT
+      arg: none
+      effect: phase=0 + 隐藏
+    }
+    {
+      api: do-start
+      const: MN-START
+      arg: none
+      effect: started + onAnimationStart
+    }
+    {
+      api: do-stop
+      const: MN-STOP
+      arg: none
+      effect: clear started/paused + onAnimationEnd
+    }
+    {
+      api: do-pause
+      const: MN-PAUSE
+      arg: none
+      effect: paused
+    }
+    {
+      api: do-resume
+      const: MN-RESUME
+      arg: none
+      effect: clear paused
+    }
+  ]
+  getters: [
+    {
+      api: get-value
+      slot: MU-VAL
+      key: 'value'
+    }
+    {
+      api: get-phase
+      slot: MU-PHASE
+      key: 'phase'
+    }
+    {
+      api: get-variant
+      slot: MU-VAR
+      key: 'variant'
+    }
+    {
+      api: get-color
+      slot: MU-ROLE
+      key: 'color'
+    }
+    {
+      api: get-size
+      slot: MU-SIZE
+      key: 'size'
+    }
+    {
+      api: get-elevation
+      slot: MU-VAL
+      key: 'elevation'
+    }
+    {
+      api: get-kind
+      slot: MU-KIND
+      key: 'kind'
+    }
+    {
+      api: get-x
+      slot: MU-X
+      key: 'x'
+    }
+    {
+      api: get-y
+      slot: MU-Y
+      key: 'y'
+    }
+    {
+      api: get-width
+      slot: MU-W
+      key: 'width'
+    }
+    {
+      api: get-height
+      slot: MU-H
+      key: 'height'
+    }
+    {
+      api: get-text
+      slot: MU-TEXT
+      key: 'text'
+    }
+    {
+      api: get-text2
+      slot: MU-TEXT2
+      key: 'text2'
+    }
+    {
+      api: is-disabled
+      key: 'disabled'
+    }
+    {
+      api: is-hovered
+      key: 'hovered'
+    }
+    {
+      api: is-focused
+      key: 'focused'
+    }
+    {
+      api: is-active
+      key: 'active'
+    }
+    {
+      api: is-selected
+      key: 'selected'
+    }
+    {
+      api: is-checked
+      key: 'checked'
+    }
+    {
+      api: is-open
+      key: 'open'
+    }
+    {
+      api: is-error
+      key: 'error'
+    }
+    {
+      api: is-visible
+      key: 'visible'
+    }
+    {
+      api: is-hidden
+      key: 'hidden'
+    }
+    {
+      api: is-loading
+      key: 'loading'
+    }
+    {
+      api: is-started
+      key: 'started'
+    }
+    {
+      api: is-paused
+      key: 'paused'
+    }
+    {
+      api: is-full-width
+      key: 'fullWidth'
+    }
+  ]
+}

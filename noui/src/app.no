@@ -70,6 +70,8 @@ _noui-font-path = () (p str)
 #{c}
 _noui-font-size = () (s f64)
 #{c}
+_noui-font-line-h100 = () (h i64)
+#{c}
 _noui-font-reopen = (scale1000 f64) (ok i32)
 #{c}
 _noui-font-cands-clear = () ()
@@ -184,6 +186,8 @@ _noui-gpu-font-init = (path str, size f64) (ok i32)
 _noui-gpu-font-path = () (p str)
 #{c}
 _noui-gpu-font-size = () (s f64)
+#{c}
+_noui-gpu-font-line-h100 = () (h i64)
 #{c}
 _noui-gpu-font-reopen = (scale1000 f64) (ok i32)
 #{c}
@@ -461,6 +465,29 @@ app-font-size = () (s f64) {
     (gpu == 0) -> { s = _noui-font-size() }
 }
 
+; 当前字体 em box 逻辑高 ×100（与 scene 定点一致）。按后端分派；两后端都
+; 无字体时返回 0，app-text-vdy 据此走回退值。
+app-font-line-h100 = () (h i64) {
+    gpu = APP-GPU[0]: {
+        ok -> it
+
+        -> 0
+    }
+    (gpu != 0) -> { h = _noui-gpu-font-line-h100() }
+    (gpu == 0) -> { h = _noui-font-line-h100() }
+}
+
+; 文字垂直补偿（scene 定点，×100）：scene 按 CS-LINE-H 行高把纹理顶边贴到
+; 行框顶，但 TTF 纹理 em box 高随字体 / 字号变，未必等于行框高。让 em box
+; 几何居中于行框 => 下移 (CS-LINE-H - line_h100)/2。line_h100 由两个后端
+; 按「TTF_GetFontHeight / DPI scale」实时算出，换字体 / DPI 自动跟随。
+; 无字体（DebugText 回退）时 line_h100=0，此时退回原经验值 400（4.0px）。
+app-text-vdy = () (dy i64) {
+    lh = app-font-line-h100()
+    (lh == 0) -> { dy = 400 }
+    (lh != 0) -> { dy = no-scene.cs-div(no-scene.cs-sub(CS-LINE-H, lh), 2) }
+}
+
 ; 阶段90：软件后端文字纹理缓存条数（诊断 / 回归用）。GPU 后端有自己的
 ; 文字缓存，这里返回 0（不假装有同一个计数器）。
 app-text-cache-count = () (n i64) {
@@ -655,13 +682,12 @@ app-quit = () (yes bool) {
     yes = x != 0
 }
 
-; ESC 键请求退出（noui_poll 置位后返回 true）
+; 退出请求：ESC / 点窗口 X / SIGINT 都会让 shim 置 g_quit（noui_should_quit 返回非 0）。
+; 注意 _noui-should-quit 返回的是普通 i32（非 option），不能对其做
+; `v: { ok -> it; -> 0 }` place-match —— 对非 option 的 ok 分支不匹配，恒取 fallback 0，
+; 会让本函数永远 false（点 X / Ctrl+C 退不出的根因）。直接读值即可。
 app-should-quit = () (yes bool) {
-    v = _noui-should-quit(): {
-        ok -> it
-
-        -> 0
-    }
+    v = _noui-should-quit()
     yes = v != 0
 }
 
@@ -1154,6 +1180,9 @@ app-hover = (root i64, px i64, py i64) (h i64) {
 ; ============================================================================
 app-draw-scene = () {
     n = no-scene.cs-scene-count()
+    ; 文字垂直补偿按当前字体算一次（scene 定点 /100 = 逻辑像素）；字体与 DPI
+    ; 在一帧内不变，提到循环外避免每条 CS-TEXT 都跨 FFI 查询一次。
+    vdy = app-text-vdy().to-f64() / 100.0
     ; 阶段82：GPU 后端的四边形 / 纹理 / 圆角 / 投影 / 裁剪（阶段86）都有对应出口，
     ; 指令顺序即 z 序，两个后端一致。
     gpu = APP-GPU[0]: {
@@ -1195,6 +1224,9 @@ app-draw-scene = () {
             (gpu != 0) -> { _noui-gpu-clip(1, 0, 0, 0, 0) }
         }
         (k == CS-TEXT) -> {
+            ; 文字垂直补偿由 app-text-vdy() 按当前字体 em box 高动态算出（每帧一次）。
+            ; 只改呈现坐标，不动 scene 的 CS-TEXT y（测试断言不受影响）。
+            tyf = yf + vdy
             (gpu != 0) -> {
                 ; 阶段82：文字渲染成白底 alpha 蒙版纹理（按串缓存），绘制时顶点色染色
                 t = no-scene.cs-scene-t(i)
@@ -1203,7 +1235,7 @@ app-draw-scene = () {
                     wh = _noui-gpu-tex-size(tid)
                     twi = wh >> 32
                     thi = wh - no-scene.cs-mul(twi, 4294967296)
-                    _noui-gpu-draw-tex(xf, yf, twi.to-f64(), thi.to-f64(), tid,
+                    _noui-gpu-draw-tex(xf, tyf, twi.to-f64(), thi.to-f64(), tid,
                                        col-r(c), col-g(c), col-b(c), col-a(c))
                 }
             }
@@ -1215,11 +1247,11 @@ app-draw-scene = () {
                     -> 0
                 }
                 (fv == 1) -> {
-                    _noui-font-draw(xf, yf, col-r(c), col-g(c), col-b(c), col-a(c), t)
+                    _noui-font-draw(xf, tyf, col-r(c), col-g(c), col-b(c), col-a(c), t)
                 }
                 (fv == 0) -> {
                     _noui-set-color(col-r(c), col-g(c), col-b(c), col-a(c))
-                    _noui-draw-text(xf, yf, t)
+                    _noui-draw-text(xf, tyf, t)
                 }
             }
         }

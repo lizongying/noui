@@ -1,0 +1,253 @@
+; ============================================================================
+; calendar / hit —— 命中测试与交互（照 calendar.html 的事件绑定）
+;
+; 区域码和 paint.no 一致：
+;   1 prev / 2 next / 3 today / 4..45 日历格 / 50..54 颜色 /
+;   60 标题输入 / 61 时间输入 / 62 添加按钮 / 70.. 事件删除
+; 坐标是定点（px*100），来自 app-poll 的 f64 经 app.fx 转换。
+; ============================================================================
+
+# calendar/src/theme
+# calendar/src/dt
+# calendar/src/evstore
+# calendar/src/state
+# calendar/src/paint
+# noui/src/app
+
+ht-add = (a i64, b i64) (r i64) {
+    r = no-scene.cs-add(a, b)
+}
+
+ht-sub = (a i64, b i64) (r i64) {
+    r = no-scene.cs-sub(a, b)
+}
+
+ht-mul = (a i64, b i64) (r i64) {
+    r = no-scene.cs-mul(a, b)
+}
+
+ht-div = (a i64, b i64) (r i64) {
+    r = no-scene.cs-div(a, b)
+}
+
+; 点在矩形内
+ht-in = (px i64, py i64, x i64, y i64, w i64, ht i64) (yes bool) {
+    yes = false
+    ((px >= x) && (px <= ht-add(x, w)) && (py >= y) && (py <= ht-add(y, ht))) -> {
+        yes = true
+    }
+}
+
+; 右栏按钮几何（供命中与事件共用），和 paint.mc-side 对齐
+ht-side-px = () (v i64) {
+    v = ht-add(ht-add(paint.mc-side-x(), theme.CT-SIDE-PADX), 0)
+}
+
+ht-side-pw = () (v i64) {
+    v = ht-sub(theme.CT-SIDE-W, ht-mul(theme.CT-SIDE-PADX, 2))
+}
+
+ht-form-y = () (v i64) {
+    v = ht-sub(ht-add(paint.mc-card-y(), theme.CT-CARD-H), ht-add(15200, theme.CT-SIDE-PADY))
+}
+
+ht-row-y = () (v i64) {
+    v = ht-add(ht-form-y(), ht-add(theme.CT-INPUT-H, theme.CT-ADD-GAP))
+}
+
+ht-add-y = () (v i64) {
+    v = ht-add(ht-row-y(), ht-add(theme.CT-INPUT-H, theme.CT-ADD-GAP))
+}
+
+ht-list-y = () (v i64) {
+    sy = ht-add(paint.mc-card-y(), theme.CT-SIDE-PADY)
+    sub = ht-add(sy, 8200)
+    v = ht-add(sub, 3000)
+}
+
+; 右上角主题切换圆钮几何（复用 paint）
+ht-theme-x = () (v i64) {
+    v = paint.mc-theme-x()
+}
+
+ht-theme-y = () (v i64) {
+    v = paint.mc-theme-y()
+}
+
+; 窗口标题文字：选中日期。用长变量名，短名 d/m 会撞导入模块同名全局。
+ht-title-text = (yVal i64, mVal i64, dVal i64) (s str) {
+    s = 'calendar · ' - yVal.to-str() - '年' - mVal.to-str() - '月' - dVal.to-str() - '日'
+}
+
+; 当前焦点输入框的定点矩形（供输入法候选窗定位，和 paint.mc-side 一致）
+; focus=60 标题框，61 时间框。返回 x/y/w/h（px*100）。
+ht-input-area = (focus i64) (x i64, y i64, w i64, h i64) {
+    x = ht-side-px()
+    h = theme.CT-INPUT-H
+    ((focus == 61)) -> {
+        y = ht-row-y()
+        w = ht-sub(ht-side-pw(), ht-add(ht-mul(5, theme.CT-SWATCH), ht-add(ht-mul(4, 600), 1000)))
+    }
+    ((focus != 61)) -> {
+        y = ht-form-y()
+        w = ht-side-pw()
+    }
+}
+
+; 命中测试：返回区域码
+ht-region = (px i64, py i64) (r i64) {
+    r = 0
+
+    ; 右上角主题切换钮（最先判，避免被其它区覆盖）
+    (ht-in(px, py, ht-theme-x(), ht-theme-y(), theme.CT-NAV-SZ, theme.CT-NAV-SZ)) -> {
+        r = 63
+    }
+    cx = paint.mc-content-x()
+    cy = ht-add(paint.mc-card-y(), theme.CT-SIDE-PADY)
+    right = ht-add(cx, paint.mc-content-w())
+
+    ; toolbar 三个按钮
+    todayW = ht-add(ht-mul(theme.CT-TODAY-PADX, 2), ht-mul(14, 130))
+    navGap = 400
+    todayX = ht-sub(right, todayW)
+    nextX = ht-sub(ht-sub(todayX, navGap), theme.CT-NAV-SZ)
+    prevX = ht-sub(ht-sub(nextX, navGap), theme.CT-NAV-SZ)
+    (ht-in(px, py, prevX, cy, theme.CT-NAV-SZ, theme.CT-NAV-SZ)) -> {
+        r = 1
+    }
+    (ht-in(px, py, nextX, cy, theme.CT-NAV-SZ, theme.CT-NAV-SZ)) -> {
+        r = 2
+    }
+    (ht-in(px, py, todayX, ht-add(cy, 200), todayW, ht-sub(theme.CT-TODAY-H, 400))) -> {
+        r = 3
+    }
+
+    ; 42 日历格
+    i = 0
+    (i < 42) {
+        col = dt.dt-mod(i, 7)
+        row = ht-div(i, 7)
+        x, y, w, hgt = paint.mc-cell-box(col, row)
+        (ht-in(px, py, x, y, w, hgt)) -> {
+            r = ht-add(4, i)
+        }
+        i = ht-add(i, 1)
+    }
+
+    ; 右栏：颜色 5 个
+    px0 = ht-side-px()
+    pw = ht-side-pw()
+    rowY = ht-row-y()
+    timeW = ht-sub(pw, ht-add(ht-mul(5, theme.CT-SWATCH), ht-add(ht-mul(4, 600), 1000)))
+    cbx = ht-add(ht-add(px0, timeW), 1000)
+    ci = 0
+    (ci < 5) {
+        rx = ht-add(cbx, ht-mul(ci, ht-add(theme.CT-SWATCH, 600)))
+        ry = ht-add(rowY, ht-div(ht-sub(theme.CT-INPUT-H, theme.CT-SWATCH), 2))
+        (ht-in(px, py, ht-sub(rx, 100), ht-sub(ry, 100), ht-add(theme.CT-SWATCH, 200), ht-add(theme.CT-SWATCH, 200))) -> {
+            r = ht-add(50, ci)
+        }
+        ci = ht-add(ci, 1)
+    }
+
+    ; 标题 / 时间输入
+    formY = ht-form-y()
+    (ht-in(px, py, px0, formY, pw, theme.CT-INPUT-H)) -> {
+        r = 60
+    }
+    (ht-in(px, py, px0, rowY, timeW, theme.CT-INPUT-H)) -> {
+        r = 61
+    }
+
+    ; 添加按钮
+    (ht-in(px, py, px0, ht-add-y(), pw, theme.CT-ADD-BTN-H)) -> {
+        r = 62
+    }
+
+    ; 事件删除按钮（选中日）
+    key = dt.dt-key(state.SY, state.SM, state.SD)
+    n = evstore.ev-count(key)
+    k = 0
+    (k < n) {
+        iy = ht-add(ht-list-y(), ht-mul(k, ht-add(theme.CT-EVENT-H, theme.CT-EVENT-GAP)))
+        delX = ht-sub(ht-add(px0, pw), ht-add(theme.CT-DEL-SZ, 800))
+        (ht-in(px, py, delX, ht-add(iy, 1200), theme.CT-DEL-SZ, theme.CT-DEL-SZ)) -> {
+            r = ht-add(70, k)
+        }
+        k = ht-add(k, 1)
+    }
+}
+
+; 鼠标按下：执行语义动作
+ht-down = (r i64) {
+    state.st-set-press(r)
+    (r == 1) -> {
+        state.st-shift-view(-1)
+    }
+    (r == 2) -> {
+        state.st-shift-view(1)
+    }
+    (r == 3) -> {
+        state.st-go-today()
+    }
+    ((r >= 4) && (r <= 45)) -> {
+        idx = ht-sub(r, 4)
+        y, m, d, inMonth = paint.mc-cell-date(idx)
+        state.st-select(y, m, d)
+    }
+    ((r >= 50) && (r <= 54)) -> {
+        state.st-set-picked(ht-sub(r, 50))
+    }
+    (r == 60) -> {
+        state.st-set-focus(60)
+    }
+    (r == 61) -> {
+        state.st-set-focus(61)
+    }
+    (r == 62) -> {
+        ht-add-event()
+    }
+    (r == 63) -> {
+        state.st-toggle-dark()
+        theme.theme-apply(state.DARK)
+    }
+    (r >= 70) -> {
+        k = ht-sub(r, 70)
+        key = dt.dt-key(state.SY, state.SM, state.SD)
+        idx = evstore.ev-index-of(key, k)
+        evstore.ev-delete(idx)
+    }
+}
+
+; 添加日程（照 HTML addForm submit）
+ht-add-event = () {
+    title = state.st-input-title()
+    (title != '') -> {
+        tm = state.st-input-time()
+        ((tm == '')) -> {
+            tm = '09:00'
+        }
+        key = dt.dt-key(state.SY, state.SM, state.SD)
+        col = theme.ev-color(state.PICKED)
+        evstore.ev-push(key, title, tm, col)
+        state.st-clear-input()
+        state.st-set-focus(60)
+    }
+}
+
+; 键盘按下：返回是否退出
+ht-key = (code i64) (quit bool) {
+    quit = false
+    (code == 27) -> {
+        quit = true; ESC
+    }
+    ((code == 113) || (code == 81)) -> {
+        quit = true; q / Q
+    }
+    (code == 8) -> {
+        state.st-backspace(); backspace
+    }
+    (code == 13) -> {
+        ht-add-event(); enter 提交
+    }
+}

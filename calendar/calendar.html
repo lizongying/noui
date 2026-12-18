@@ -1,0 +1,508 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>MUI 日历</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap" rel="stylesheet" />
+<style>
+  /* ---- MUI 默认主题变量 ---- */
+  :root {
+    --primary: #1976d2;
+    --primary-dark: #1565c0;
+    --primary-light: #e3f2fd;
+    --secondary: #f57c00;
+    --text-primary: rgba(0, 0, 0, 0.87);
+    --text-secondary: rgba(0, 0, 0, 0.60);
+    --text-disabled: rgba(0, 0, 0, 0.38);
+    --divider: rgba(0, 0, 0, 0.12);
+    --hover: rgba(0, 0, 0, 0.04);
+    --paper: #ffffff;
+    --background: #fafafa;
+    --shadow: 0 4px 20px rgba(0, 0, 0, 0.12), 0 1px 6px rgba(0, 0, 0, 0.08);
+    --radius: 16px;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: "Roboto", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    background: var(--background);
+    color: var(--text-primary);
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* 内联 SVG 图标，不依赖外部字体 */
+  svg.icon { display: block; flex: none; }
+
+  /* ---- 卡片 (MUI Paper) ---- */
+  .calendar-card {
+    background: var(--paper);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    display: flex;
+    width: min(920px, 100%);
+    overflow: hidden;
+  }
+
+  .calendar-main { flex: 1 1 62%; padding: 24px; display: flex; flex-direction: column; }
+
+  /* ---- 顶部工具栏 ---- */
+  .toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 16px;
+  }
+  .toolbar-title { display: flex; align-items: baseline; gap: 10px; }
+  .toolbar-title h1 { font-size: 22px; font-weight: 500; letter-spacing: .2px; }
+  .toolbar-title .year { font-size: 15px; color: var(--text-secondary); }
+  .toolbar-actions { display: flex; align-items: center; gap: 4px; }
+
+  .icon-btn {
+    width: 40px; height: 40px;
+    border: none; border-radius: 50%;
+    background: transparent; color: var(--text-secondary);
+    cursor: pointer; display: grid; place-items: center;
+    transition: background .2s, color .2s;
+  }
+  .icon-btn:hover { background: var(--hover); color: var(--text-primary); }
+  .icon-btn:active { background: rgba(25, 118, 210, 0.12); }
+
+  .today-btn {
+    border: 1px solid var(--divider);
+    background: transparent; color: var(--text-primary);
+    font-family: inherit; font-size: 13px; font-weight: 500;
+    padding: 7px 14px; border-radius: 8px; cursor: pointer;
+    margin-left: 6px; transition: background .2s, border-color .2s;
+  }
+  .today-btn:hover { background: var(--hover); border-color: var(--text-secondary); }
+
+  /* ---- 星期 / 日期网格 ---- */
+  .weekdays, .days-grid {
+    display: grid; grid-template-columns: repeat(7, 1fr);
+    text-align: center;
+  }
+  .weekdays { margin-bottom: 6px; }
+  .weekdays span {
+    font-size: 12px; font-weight: 500; color: var(--text-secondary);
+    padding: 8px 0;
+  }
+  .weekdays span.weekend { color: var(--secondary); }
+
+  .days-grid { row-gap: 2px; }
+
+  /* ---- 左栏底部：选中日期天气（native 按选中日期拉 Open-Meteo 预报，此处为对照快照）---- */
+  .weather-card {
+    margin-top: auto;
+    border-radius: 8px;
+    padding: 14px 16px;
+    background: #fcfcfc;
+  }
+  .weather-main { font-size: 15px; font-weight: 500; color: var(--text-primary); }
+  .weather-main strong { color: var(--primary); font-weight: 700; }
+  .weather-sub { font-size: 12px; color: var(--text-secondary); margin-top: 8px; }
+
+  .day {
+    position: relative;
+    justify-self: center;
+    width: 44px; height: 44px;
+    border: none; border-radius: 50%;
+    background: transparent; color: var(--text-primary);
+    font-family: inherit; font-size: 14px; font-weight: 400;
+    cursor: pointer; display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    transition: background .18s, color .18s, transform .1s;
+  }
+  .day:hover { background: var(--hover); }
+  .day:active { transform: scale(.9); }
+  .day.other-month { color: var(--text-disabled); }
+  .day.weekend:not(.selected) { color: var(--secondary); }
+  .day.weekend.other-month { color: rgba(245, 124, 0, 0.4); }
+
+  .day.today { color: var(--primary); font-weight: 700; }
+  .day.today::before {
+    content: ""; position: absolute; inset: 3px;
+    border: 1px solid var(--primary); border-radius: 50%; opacity: .5;
+  }
+  .day.selected {
+    background: var(--primary); color: #fff; font-weight: 500;
+    box-shadow: 0 2px 8px rgba(25, 118, 210, 0.4);
+  }
+  .day.selected.today::before { display: none; }
+  .day.selected.weekend { color: #fff; }
+
+  /* 事件小圆点 */
+  .event-dots {
+    position: absolute; bottom: 5px; left: 0; right: 0;
+    display: flex; justify-content: center; gap: 2px;
+  }
+  .event-dots i { width: 4px; height: 4px; border-radius: 50%; display: block; }
+  .day.selected .event-dots i { background: #fff !important; }
+
+  /* ---- 侧边面板 ---- */
+  .side-panel {
+    flex: 0 0 300px;
+    border-left: 1px solid var(--divider);
+    padding: 24px 20px;
+    background: #fcfcfc;
+    display: flex; flex-direction: column;
+  }
+  .side-date { margin-bottom: 4px; }
+  .side-date .d {
+    font-size: 44px; font-weight: 300; line-height: 1; color: var(--primary);
+  }
+  .side-date .md { font-size: 14px; color: var(--text-secondary); margin-top: 6px; }
+
+  .side-subtitle {
+    font-size: 11px; font-weight: 700; letter-spacing: 1.2px;
+    color: var(--text-secondary); text-transform: uppercase;
+    margin: 22px 0 10px;
+  }
+
+  .event-list { display: flex; flex-direction: column; gap: 8px; flex: 1; min-height: 120px; }
+  .event-item {
+    display: flex; align-items: center; gap: 10px;
+    background: var(--paper); border: 1px solid var(--divider);
+    border-radius: 10px; padding: 10px 12px;
+    box-shadow: 0 1px 2px rgba(0,0,0,.04);
+    animation: fade .25s ease;
+  }
+  @keyframes fade { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+  .event-item .bar { width: 4px; align-self: stretch; border-radius: 4px; flex: none; }
+  .event-item .info { flex: 1; min-width: 0; }
+  .event-item .info .t { font-size: 14px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .event-item .info .time { font-size: 12px; color: var(--text-secondary); margin-top: 2px; }
+  .event-item .del {
+    border: none; background: transparent; cursor: pointer; color: var(--text-disabled);
+    display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; flex: none;
+  }
+  .event-item .del:hover { background: var(--hover); color: #d32f2f; }
+
+  .empty-hint { font-size: 13px; color: var(--text-disabled); text-align: center; padding: 28px 0; line-height: 1.7; }
+
+  /* 添加事件表单 */
+  .add-form {
+    margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--divider);
+    display: flex; flex-direction: column; gap: 10px;
+  }
+  .add-form input[type="text"], .add-form input[type="time"] {
+    font-family: inherit; font-size: 14px; color: var(--text-primary);
+    border: 1px solid var(--divider); border-radius: 8px;
+    padding: 10px 12px; background: var(--paper); outline: none;
+    transition: border-color .2s, box-shadow .2s;
+  }
+  .add-form input:focus { border-color: var(--primary); box-shadow: 0 0 0 3px var(--primary-light); }
+  .add-form .row { display: flex; gap: 8px; }
+  .add-form input[type="time"] { flex: 1; min-width: 0; }
+  .color-picker { display: flex; gap: 6px; align-items: center; }
+  .color-picker button {
+    width: 22px; height: 22px; border-radius: 50%; border: 2px solid transparent;
+    cursor: pointer; padding: 0; transition: transform .15s;
+  }
+  .color-picker button:hover { transform: scale(1.15); }
+  .color-picker button.active { border-color: var(--text-primary); }
+
+  .add-btn {
+    font-family: inherit; font-size: 14px; font-weight: 500;
+    background: var(--primary); color: #fff; border: none; border-radius: 8px;
+    padding: 11px; cursor: pointer; display: flex; align-items: center;
+    justify-content: center; gap: 6px; transition: background .2s, box-shadow .2s;
+  }
+  .add-btn:hover { background: var(--primary-dark); box-shadow: 0 2px 8px rgba(25,118,210,.35); }
+
+  @media (max-width: 760px) {
+    .calendar-card { flex-direction: column; }
+    .side-panel { flex: auto; border-left: none; border-top: 1px solid var(--divider); }
+    .calendar-main { padding: 20px 16px; }
+    .day { width: 40px; height: 40px; }
+  }
+</style>
+</head>
+<body>
+  <div class="calendar-card">
+    <!-- 左侧：日历主体 -->
+    <section class="calendar-main">
+      <div class="toolbar">
+        <div class="toolbar-title">
+          <h1 id="monthTitle">2026年 12月</h1>
+          <span class="year" id="yearLabel"></span>
+        </div>
+        <div class="toolbar-actions">
+          <button class="icon-btn" id="prevBtn" title="上个月">
+            <svg class="icon" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
+          </button>
+          <button class="icon-btn" id="nextBtn" title="下个月">
+            <svg class="icon" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg>
+          </button>
+          <button class="today-btn" id="todayBtn">今天</button>
+        </div>
+      </div>
+
+      <div class="weekdays" id="weekdays"></div>
+      <div class="days-grid" id="daysGrid"></div>
+
+      <div class="weather-card">
+        <div class="weather-main" id="weatherMain">12月18日 · 北京 · 阴&nbsp;&nbsp;<strong>0°C</strong></div>
+        <div class="weather-sub" id="weatherSub">最低 -8°C&nbsp;&nbsp;体感 -5°C&nbsp;&nbsp;湿度 38%&nbsp;&nbsp;风 13km/h</div>
+      </div>
+    </section>
+
+    <!-- 右侧：选中日期详情 -->
+    <aside class="side-panel">
+      <div class="side-date">
+        <div class="d" id="sideDay">18</div>
+        <div class="md" id="sideMonth">12月 · 星期五</div>
+      </div>
+
+      <div class="side-subtitle">日程安排</div>
+      <div class="event-list" id="eventList"></div>
+
+      <form class="add-form" id="addForm">
+        <input type="text" id="eventTitle" placeholder="添加新日程…" maxlength="40" required />
+        <div class="row">
+          <input type="time" id="eventTime" value="09:00" />
+          <div class="color-picker" id="colorPicker"></div>
+        </div>
+        <button type="submit" class="add-btn">
+          <svg class="icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>
+          添加日程
+        </button>
+      </form>
+    </aside>
+  </div>
+
+<script>
+  // ---- 状态 ----
+  const WEEKDAYS = ["一", "二", "三", "四", "五", "六", "日"];
+  const COLORS = ["#1976d2", "#388e3c", "#f57c00", "#d32f2f", "#7b1fa2"];
+  const CLOSE_ICON = '<svg class="icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6L6 18M6 6l12 12"/></svg>';
+
+  const today = new Date();
+  let viewYear = today.getFullYear();
+  let viewMonth = today.getMonth();           // 0-11
+  let selected = new Date(today);             // 选中日期
+
+  // 示例事件：key 为 YYYY-MM-DD
+  const events = {
+    [key(today)]: [
+      { title: "团队周会", time: "10:00", color: "#1976d2" },
+      { title: "代码评审", time: "15:30", color: "#f57c00" },
+    ],
+    [key(new Date(viewYear, viewMonth, 20))]: [{ title: "晨跑 5 公里", time: "08:00", color: "#388e3c" }],
+    [key(new Date(viewYear, viewMonth, 25))]: [{ title: "圣诞节", time: "", color: "#d32f2f" }],
+    [key(new Date(viewYear, viewMonth, 31))]: [{ title: "跨年夜聚餐", time: "20:00", color: "#7b1fa2" }],
+  };
+  let pickedColor = COLORS[0];
+
+  // ---- 工具函数 ----
+  function key(d) {
+    return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+  }
+  function sameDay(a, b) {
+    return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
+  }
+  // 周一为一周起点：把周日(0)映射为 6，其余减 1
+  function mondayIndex(d) { return (d.getDay() + 6) % 7; }
+
+  // ---- 渲染 ----
+  function renderWeekdays() {
+    const el = document.getElementById("weekdays");
+    el.innerHTML = "";
+    WEEKDAYS.forEach((w, i) => {
+      const s = document.createElement("span");
+      s.textContent = w;
+      if (i >= 5) s.className = "weekend";
+      el.appendChild(s);
+    });
+  }
+
+  function renderCalendar() {
+    document.getElementById("monthTitle").textContent = viewYear + "年 " + (viewMonth + 1) + "月";
+    document.getElementById("yearLabel").textContent = "";
+
+    const grid = document.getElementById("daysGrid");
+    grid.innerHTML = "";
+
+    const first = new Date(viewYear, viewMonth, 1);
+    const startOffset = mondayIndex(first);            // 网格第一个格子是周几
+    const totalCells = 42;                              // 固定 6 行，高度稳定
+
+    for (let i = 0; i < totalCells; i++) {
+      const d = new Date(viewYear, viewMonth, i - startOffset + 1);
+      const btn = document.createElement("button");
+      btn.className = "day";
+      btn.textContent = d.getDate();
+      btn.title = d.toLocaleDateString("zh-CN");
+
+      if (d.getMonth() !== viewMonth) btn.classList.add("other-month");
+      if (mondayIndex(d) >= 5) btn.classList.add("weekend");
+      if (sameDay(d, today)) btn.classList.add("today");
+      if (sameDay(d, selected)) btn.classList.add("selected");
+
+      const evs = events[key(d)];
+      if (evs && evs.length) {
+        const dots = document.createElement("div");
+        dots.className = "event-dots";
+        // 最多显示 3 个点
+        evs.slice(0, 3).forEach(e => {
+          const dot = document.createElement("i");
+          dot.style.background = e.color;
+          dots.appendChild(dot);
+        });
+        btn.appendChild(dots);
+      }
+
+      btn.addEventListener("click", () => {
+        selected = new Date(d);
+        viewYear = d.getFullYear();
+        viewMonth = d.getMonth();
+        renderCalendar();
+        renderSidePanel();
+      });
+
+      grid.appendChild(btn);
+    }
+  }
+
+  // 选中日期天气：与 native 同款 Open-Meteo 每日预报；离线时保留静态快照。
+  const WMO_CN = {0:"晴",1:"多云",2:"多云",3:"阴",45:"雾",48:"雾",51:"毛毛雨",53:"毛毛雨",55:"毛毛雨",
+                  61:"雨",63:"雨",65:"雨",71:"雪",73:"雪",75:"雪",80:"阵雨",81:"阵雨",82:"阵雨",
+                  85:"阵雪",86:"阵雪",95:"雷阵雨",96:"雷阵雨",99:"雷阵雨"};
+  function renderWeather() {
+    const d = key(selected);
+    const url = "http://api.open-meteo.com/v1/forecast?latitude=39.9042&longitude=116.4074"
+      + "&daily=weather_code,temperature_2m_max,temperature_2m_min,apparent_temperature_max,relative_humidity_2m_mean,wind_speed_10m_max"
+      + "&timezone=Asia%2FShanghai&format=csv&start_date=" + d + "&end_date=" + d;
+    fetch(url).then(r => r.ok ? r.text() : Promise.reject()).then(text => {
+      const line = text.split("\n").find(s => s.indexOf(d) === 0);
+      if (!line) return;
+      const p = line.split(",");
+      const dateLabel = (selected.getMonth() + 1) + "月" + selected.getDate() + "日";
+      document.getElementById("weatherMain").innerHTML =
+        dateLabel + " · 北京 · " + (WMO_CN[Number(p[1])] || "晴") + "&nbsp;&nbsp;<strong>" + Math.round(Number(p[2])) + "°C</strong>";
+      document.getElementById("weatherSub").textContent =
+        "最低 " + Math.round(Number(p[3])) + "°C  体感 " + Math.round(Number(p[4]))
+        + "°C  湿度 " + p[5] + "%  风 " + p[6] + "km/h";
+    }).catch(() => {});
+  }
+
+  function renderSidePanel() {
+    renderWeather();
+    const w = ["星期日", "星期一", "星期二", "星期三", "星期四", "星期五", "星期六"][selected.getDay()];
+    document.getElementById("sideDay").textContent = selected.getDate();
+    document.getElementById("sideMonth").textContent =
+      (selected.getMonth() + 1) + "月 · " + w + " · " + selected.getFullYear();
+
+    const list = document.getElementById("eventList");
+    list.innerHTML = "";
+    const evs = events[key(selected)] || [];
+    if (!evs.length) {
+      const hint = document.createElement("div");
+      hint.className = "empty-hint";
+      hint.textContent = "这一天还没有日程\n在下方添加一个吧";
+      hint.style.whiteSpace = "pre-line";
+      list.appendChild(hint);
+      return;
+    }
+    evs.forEach((e, idx) => {
+      const item = document.createElement("div");
+      item.className = "event-item";
+
+      const bar = document.createElement("div");
+      bar.className = "bar";
+      bar.style.background = e.color;
+
+      const info = document.createElement("div");
+      info.className = "info";
+      const t = document.createElement("div");
+      t.className = "t";
+      t.textContent = e.title;
+      const tm = document.createElement("div");
+      tm.className = "time";
+      tm.textContent = e.time ? e.time : "全天";
+      info.appendChild(t);
+      info.appendChild(tm);
+
+      const del = document.createElement("button");
+      del.className = "del";
+      del.title = "删除";
+      del.innerHTML = CLOSE_ICON;
+      del.addEventListener("click", () => {
+        evs.splice(idx, 1);
+        if (!evs.length) delete events[key(selected)];
+        renderCalendar();
+        renderSidePanel();
+      });
+
+      item.appendChild(bar);
+      item.appendChild(info);
+      item.appendChild(del);
+      list.appendChild(item);
+    });
+  }
+
+  function renderColorPicker() {
+    const box = document.getElementById("colorPicker");
+    box.innerHTML = "";
+    COLORS.forEach((c, i) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.style.background = c;
+      if (i === 0) b.className = "active";
+      b.addEventListener("click", () => {
+        pickedColor = c;
+        box.querySelectorAll("button").forEach(x => x.classList.remove("active"));
+        b.classList.add("active");
+      });
+      box.appendChild(b);
+    });
+  }
+
+  // ---- 事件绑定 ----
+  document.getElementById("prevBtn").addEventListener("click", () => {
+    viewMonth--;
+    if (viewMonth < 0) { viewMonth = 11; viewYear--; }
+    renderCalendar();
+  });
+  document.getElementById("nextBtn").addEventListener("click", () => {
+    viewMonth++;
+    if (viewMonth > 11) { viewMonth = 0; viewYear++; }
+    renderCalendar();
+  });
+  document.getElementById("todayBtn").addEventListener("click", () => {
+    selected = new Date(today);
+    viewYear = today.getFullYear();
+    viewMonth = today.getMonth();
+    renderCalendar();
+    renderSidePanel();
+  });
+  document.getElementById("addForm").addEventListener("submit", ev => {
+    ev.preventDefault();
+    const titleEl = document.getElementById("eventTitle");
+    const timeEl = document.getElementById("eventTime");
+    const title = titleEl.value.trim();
+    if (!title) return;
+    const k = key(selected);
+    if (!events[k]) events[k] = [];
+    events[k].push({ title: title, time: timeEl.value, color: pickedColor });
+    titleEl.value = "";
+    renderCalendar();
+    renderSidePanel();
+  });
+
+  // ---- 初始化 ----
+  renderWeekdays();
+  renderColorPicker();
+  renderCalendar();
+  renderSidePanel();
+</script>
+</body>
+</html>

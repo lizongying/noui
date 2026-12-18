@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<title>noui UI</title>
+<style>
+  :root{--bg:#1E1E28;--fg:#FFFFFF;--accent:#5AA0F2;--track:#3A3A4A;--muted:#9AA0B4;--ok:#50C878;--danger:#E05560;--tip:#2A2A38}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;padding:24px}
+  div[data-kind]{position:relative}
+  div[data-kind=form],div[data-kind=row],div[data-kind=grid],div[data-kind=list],div[data-kind=group-box]{display:flex;flex-direction:column}
+  div[data-kind=row],div[data-kind=grid]{flex-direction:row}
+  div[data-bits="h"],div[data-bits="h-grow"],div[data-bits="h-end"]{flex-direction:row}
+  div[data-bits="grow"],div[data-bits="h-grow"],div[data-bits="grow-end"]{flex:1}
+  div[data-bits="end"],div[data-bits="h-end"],div[data-bits="grow-end"]{justify-content:flex-end}
+  div[data-bits="center"]{justify-content:center;align-items:center}
+  div[data-align=center]{text-align:center;justify-content:center}
+  div[data-align=right]{text-align:right;justify-content:flex-end}
+  div[data-kind=label]{min-height:24px;display:flex;align-items:center;color:var(--fg)}
+  div[data-kind=label] span{white-space:nowrap}
+  div[data-kind=separator]{min-height:9px;display:flex;align-items:center}
+  div[data-kind=separator] hr{border:0;border-top:1px solid var(--track);width:100%;margin:0}
+  div[data-kind=button] button{height:40px;padding:0 16px;border:0;border-radius:6px;background:var(--track);color:var(--fg);font:inherit;cursor:pointer;min-width:64px}
+  div[data-kind=button][data-variant=primary] button{background:var(--accent);color:#FFFFFF}
+  div[data-kind=button][data-variant=secondary] button{background:var(--track);color:var(--fg)}
+  div[data-kind=button][data-variant=ghost] button{background:transparent;border:1px solid var(--track);color:var(--accent)}
+  div[data-kind=button][data-variant=danger] button{background:var(--danger);color:#FFFFFF}
+  div[data-flags=disabled] button,div[data-flags=disabled] input{opacity:.45;cursor:default}
+  div[data-kind=input] input,div[data-kind=search] input{height:40px;width:100%;padding:0 12px;border:1px solid var(--track);border-radius:6px;background:var(--bg);color:var(--fg);font:inherit}
+  div[data-kind=input] input::placeholder,div[data-kind=search] input::placeholder{color:var(--muted)}
+  div[data-kind=checkbox],div[data-kind=radio],div[data-kind=switch]{display:flex;align-items:center;min-height:24px}
+  div[data-kind=checkbox] input,div[data-kind=radio] input{accent-color:var(--accent);width:16px;height:16px;margin-right:8px}
+  div[data-kind=badge] span,div[data-kind=tag] span,div[data-kind=kbd] span{display:inline-block;padding:2px 8px;border-radius:4px;background:var(--track);color:var(--fg);font-size:12px}
+  div[data-kind=badge][data-variant=danger] span,div[data-kind=tag][data-variant=danger] span{background:var(--danger);color:#FFFFFF}
+</style>
+</head>
+<body>
+<div data-kind="form" data-key="1" data-bits="h" data-pad="12" style="padding:12px;">
+  <div data-kind="label" data-key="2" data-text="待办" data-bits="grow"><span>待办</span></div>
+  <div data-kind="button" data-key="3" data-text="新增" data-variant="primary" data-act="click" data-payload="100"><button>新增</button></div>
+  <div data-kind="separator" data-key="4"><hr></div>
+  <div data-kind="form" data-key="10" data-bits="h-grow" data-gap="8" style="gap:8px;">
+    <div data-kind="input" data-key="11" data-text2="输入后回车" data-bits="grow" data-act="submit" data-payload="1" data-bind="1" data-bind-max="64"><input placeholder="输入后回车"></div>
+    <div data-kind="button" data-key="12" data-text="提交" data-variant="danger" data-act="submit" data-payload="1"><button>提交</button></div>
+    <div data-kind="button" data-key="13" data-text="清空" data-flags="disabled" data-act="set" data-payload="1"><button>清空</button></div>
+  </div>
+  <div data-kind="checkbox" data-key="20" data-text="已完成" data-flags="chk" data-act="toggle" data-payload="2"><label><input type="checkbox" checked><span>已完成</span></label></div>
+  <div data-kind="label" data-key="21" data-text="状态" data-w="160" data-h="40" data-align="right" style="width:160px;height:40px;"><span>状态</span></div>
+</div>
+</body>
+</html>

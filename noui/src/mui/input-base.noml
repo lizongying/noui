@@ -1,0 +1,15 @@
+; mui / Input Base —— 单组件 noml 声明（方言见 mui.noml）
+; 语义：<Input Base>
+{
+  mui: [
+    {
+      kind: 'input-base'
+      text: 'Input Base'
+      text2: ''
+      x: 24
+      y: 24
+      w: 240
+      ht: 64
+    }
+  ]
+}

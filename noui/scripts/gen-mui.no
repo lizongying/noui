@@ -1,0 +1,1273 @@
+; ============================================================================
+; gen-mui.no —— 用 Nolang 把 mui.noml 编译成声明式 build 代码（src/mui/mui-gen.no）
+;
+; 方言与项目一致：{} [] '单引号字符串' 裸词/整数 ';' 行注释、逗号可省。
+; 结构：顶层 { mui: [ {组件对象}, ... ] }，每个对象字段独立成行。
+; 输出模块提供 mui-build()，逐条构造组件并写入 core 池；几何 px ×100 转定点。
+;
+; 用法（noui/ 目录）：
+;   no run -cc ./ccwrap.sh scripts/gen-mui.no          ; src/mui/mui.noml -> src/mui/mui-gen.no
+;   no run scripts/gen-mui.no <in.noml> <out.no>       ; 显式路径
+; ============================================================================
+
+; ---------- 全局状态 ----------
+TOK []str = with-len(0)
+TK []str = with-len(0)
+OUT []str = with-len(0)
+CUR = ''
+HAS-ERR = false
+
+; 当前对象字段
+F-KIND = ''
+F-TEXT = ''
+F-TEXT2 = ''
+F-VAR = ''
+F-COLOR = ''
+F-SIZE = ''
+F-X = 0
+F-Y = 0
+F-W = -1
+F-HT = -1
+F-DIS = 0
+F-FOC = 0
+F-SEL = 0
+F-DEL = 0
+F-ELEV = 0
+VAR = ''
+FNS []str = with-len(0)
+
+; 任意属性（noml 中未知键 -> core 通用属性表）
+; 0 = int, 1 = str, 2 = bool
+XK []str = with-len(0)
+XVS []str = with-len(0)
+XVN []i64 = with-len(0)
+XT []i64 = with-len(0)
+
+is-bool-key = (k str) (yes bool) {
+    yes = ((k == 'action') || (k == 'active') || (k == 'adornment') || (k == 'alt') || (k == 'alternativeLabel') || (k == 'appear') || (k == 'arrow') || (k == 'autoFocus') || (k == 'badgeContent') || (k == 'buttonGroupVariant') || (k == 'centered') || (k == 'checked') || (k == 'closable') || (k == 'col') || (k == 'connector') || (k == 'container') || (k == 'deep') || (k == 'defaultChecked') || (k == 'dense') || (k == 'denseList') || (k == 'determinate') || (k == 'disableElevation') || (k == 'disableGutters') || (k == 'disablePadding') || (k == 'disableRipple') || (k == 'disableShrink') || (k == 'disabled') || (k == 'disabledStep') || (k == 'divider') || (k == 'endIcon') || (k == 'error') || (k == 'exclusive') || (k == 'expanded') || (k == 'fullWidth') || (k == 'gutterBottom') || (k == 'headAlign') || (k == 'helperText') || (k == 'href') || (k == 'icon') || (k == 'in') || (k == 'indeterminate') || (k == 'inputPad') || (k == 'inputProps') || (k == 'invisible') || (k == 'keepMounted') || (k == 'label') || (k == 'last') || (k == 'lg') || (k == 'loading') || (k == 'marks') || (k == 'md') || (k == 'mountOnEnter') || (k == 'multiline') || (k == 'native') || (k == 'noWrap') || (k == 'open') || (k == 'padded') || (k == 'placeholder') || (k == 'readOnly') || (k == 'required') || (k == 'row') || (k == 'select') || (k == 'selected') || (k == 'separator') || (k == 'severity') || (k == 'severityIcon') || (k == 'showZero') || (k == 'sm') || (k == 'spin') || (k == 'square') || (k == 'src') || (k == 'startIcon') || (k == 'sticky') || (k == 'subheader') || (k == 'target') || (k == 'toggle') || (k == 'track') || (k == 'typographyVariant') || (k == 'unmountOnExit'))
+}
+
+XEK []str = with-len(0)
+XEV []str = with-len(0)
+
+; 命令方法键：call / call-i / call-s / call-b（值为 'method=arg' 或 'method'）
+XM-N []str = with-len(0)
+XM-A []str = with-len(0)
+XM-T []i64 = with-len(0)
+
+is-method-key = (k str) (yes bool) {
+    yes = ((k == 'call') || (k == 'call-i') || (k == 'call-s') || (k == 'call-b'))
+}
+
+split-eq = (v str) (left str, right str) {
+    left = ''
+    right = ''
+    seen = false
+    i = 0
+    !! {
+        (i >= slen(v)) -> {
+            break
+        }
+        c = char-at(v, i)
+        ((c == '=') && (! seen)) -> {
+            seen = true
+        }
+        ((c != '=') && seen) -> {
+            right = right - c
+        }
+        ((c != '=') && (! seen)) -> {
+            left = left - c
+        }
+        i = bump(i)
+    }
+    (! seen) -> {
+        left = v
+    }
+}
+
+is-event-key = (k str) (yes bool) {
+    yes = ((k == 'onClick') || (k == 'onDoubleClick') || (k == 'onMouseDown') || (k == 'onMouseUp') || (k == 'onMouseEnter') || (k == 'onMouseLeave') || (k == 'onMouseMove') || (k == 'onMouseOver') || (k == 'onMouseOut') || (k == 'onContextMenu') || (k == 'onPointerDown') || (k == 'onPointerUp') || (k == 'onPointerMove') || (k == 'onPointerEnter') || (k == 'onPointerLeave') || (k == 'onTouchStart') || (k == 'onTouchMove') || (k == 'onTouchEnd') || (k == 'onTouchCancel') || (k == 'onKeyDown') || (k == 'onKeyUp') || (k == 'onKeyPress') || (k == 'onFocus') || (k == 'onBlur') || (k == 'onChange') || (k == 'onInput') || (k == 'onInvalid') || (k == 'onSubmit') || (k == 'onReset') || (k == 'onSelect') || (k == 'onScroll') || (k == 'onWheel') || (k == 'onDragStart') || (k == 'onDragEnter') || (k == 'onDragOver') || (k == 'onDragLeave') || (k == 'onDragEnd') || (k == 'onDrop') || (k == 'onCopy') || (k == 'onCut') || (k == 'onPaste') || (k == 'onCompositionStart') || (k == 'onCompositionEnd') || (k == 'onAnimationStart') || (k == 'onAnimationEnd') || (k == 'onTransitionEnd') || (k == 'onLoad') || (k == 'onError') || (k == 'onClose') || (k == 'onOpen') || (k == 'onToggle') || (k == 'onExpandedChange') || (k == 'onToggleIndexChange') || (k == 'onActiveStepChange') || (k == 'onPageChange') || (k == 'onRowsPerPageChange') || (k == 'onSelectionChange') || (k == 'onSortChange') || (k == 'onTabChange') || (k == 'onIndexChange') || (k == 'onValueChange') || (k == 'onRatingChange') || (k == 'onInputChange') || (k == 'onHighlightChange') || (k == 'onAutocompleteChange') || (k == 'onDateChange') || (k == 'onAccept') || (k == 'onDismiss') || (k == 'onRowClick') || (k == 'onCellClick') || (k == 'onMouseCapture') || (k == 'onGotFocus') || (k == 'onLostFocus'))
+}
+
+bump = (a i64) (r i64) {
+    x = a + 1: {
+        ok -> it
+
+        -> a
+    }
+    r = x
+}
+
+slen = (s str) (n i64) {
+    n = s.len()
+}
+
+vlen = (v []str) (n i64) {
+    n = v.len()
+}
+
+char-at = (s str, i i64) (c str) {
+    c = s.slice(i, i + 1)
+}
+
+fail = (msg str) {
+    HAS-ERR = true
+    eprint('gen-mui: ' - msg)
+}
+
+; ---------- 分词（与 gen-ui.no 同构）----------
+tokenize = (src str) {
+    TOK.clear()
+    cur = ''
+    i = 0
+    n = slen(src)
+    !! {
+        (i >= n) -> {
+            break
+        }
+        c = char-at(src, i)
+        ((c == ' ') || (c == '\n') || (c == '\r') || (c == '\t') || (c == ',')) -> {
+            (cur != '') -> {
+                TOK.push(cur)
+                cur = ''
+            }
+            i = bump(i)
+        }
+        (c == ';') -> {
+            (cur != '') -> {
+                TOK.push(cur)
+                cur = ''
+            }
+            !! {
+                (i >= n) -> {
+                    break
+                }
+                cc = char-at(src, i)
+                (cc == '\n') -> {
+                    i = bump(i)
+                    break
+                }
+                i = bump(i)
+            }
+        }
+        (c == '\'') -> {
+            (cur != '') -> {
+                TOK.push(cur)
+                cur = ''
+            }
+            i = bump(i)
+            sv str = ''
+            !! {
+                (i >= n) -> {
+                    break
+                }
+                sc = char-at(src, i)
+                (sc == '\'') -> {
+                    i = bump(i)
+                    break
+                }
+                (sc == '\\') -> {
+                    i = bump(i)
+                    (i < n) -> {
+                        sv.push-str(char-at(src, i))
+                        i = bump(i)
+                    }
+                }
+                (sc != '\'' && sc != '\\') -> {
+                    sv.push-str(sc)
+                    i = bump(i)
+                }
+            }
+            TOK.push('~' - sv)
+        }
+        ((c == '{') || (c == '}') || (c == '[') || (c == ']') || (c == ':')) -> {
+            (cur != '') -> {
+                TOK.push(cur)
+                cur = ''
+            }
+            TOK.push(c)
+            i = bump(i)
+        }
+        ((c != ' ') && (c != '\n') && (c != '\r') && (c != '\t') && (c != ',') && (c != ';') &&
+(c != '\'') && (c != '{') && (c != '}') && (c != '[') && (c != ']') && (c != ':')) -> {
+            cur.push-str(c)
+            i = bump(i)
+        }
+    }
+    (cur != '') -> {
+        TOK.push(cur)
+    }
+}
+
+advance = () {
+    (vlen(TK) > 0) -> {
+        e = TK.pop(): {
+            ok -> it
+
+            -> ''
+        }
+        CUR = e
+    }
+    (vlen(TK) == 0) -> {
+        CUR = ''
+    }
+}
+
+pop-str = (v []str) (s str) {
+    s = v.pop(): {
+        ok -> it
+
+        -> ''
+    }
+}
+
+is-str-tok = (t str) (y bool) {
+    y = false
+    (t.starts-with('~')) -> {
+        y = true
+    }
+}
+
+str-val = (t str) (s str) {
+    s = t.slice(1, slen(t))
+}
+
+num-val = (t str) (v i64) {
+    n = t.to-i64(): {
+        ok -> it
+
+        -> 0
+    }
+    v = n
+}
+
+; ---------- 符号映射 ----------
+kind-ctor = (k str) (s str) {
+    s = ''
+    (k == 'button') -> {
+        s = 'button.new-button'
+    }
+    (k == 'icon-button') -> {
+        s = 'icon-button.new-icon-button'
+    }
+    (k == 'text-field') -> {
+        s = 'text-field.new-text-field'
+    }
+    (k == 'chip') -> {
+        s = 'chip.new-chip'
+    }
+    (k == 'card') -> {
+        s = 'card.new-card'
+    }
+    (k == 'app-bar') -> {
+        s = 'app-bar.new-app-bar'
+    }
+    (k == 'paper') -> {
+        s = 'paper.new-paper'
+    }
+    (k == 'box') -> {
+        s = 'box.new-box'
+    }
+    (k == 'container') -> {
+        s = 'container.new-container'
+    }
+    (k == 'divider') -> {
+        s = 'divider.new-divider'
+    }
+    (k == 'typography') -> {
+        s = 'typography.new-typography'
+    }
+    (k == 'link') -> {
+        s = 'link.new-link'
+    }
+    (k == 'alert') -> {
+        s = 'alert.new-alert'
+    }
+    (k == 'snackbar') -> {
+        s = 'snackbar.new-snackbar'
+    }
+    (k == 'skeleton') -> {
+        s = 'skeleton.new-skeleton'
+    }
+    (k == 'backdrop') -> {
+        s = 'backdrop.new-backdrop'
+    }
+    (k == 'tooltip') -> {
+        s = 'tooltip.new-tooltip'
+    }
+    (k == 'dialog') -> {
+        s = 'dialog.new-dialog'
+    }
+    (k == 'checkbox') -> {
+        s = 'checkbox.new-checkbox'
+    }
+    (k == 'radio') -> {
+        s = 'radio.new-radio'
+    }
+    (k == 'mui-switch') -> {
+        s = 'mui-switch.new-mui-switch'
+    }
+    (k == 'slider') -> {
+        s = 'slider.new-slider'
+    }
+    (k == 'rating') -> {
+        s = 'rating.new-rating'
+    }
+    (k == 'input') -> {
+        s = 'input.new-input'
+    }
+    (k == 'select') -> {
+        s = 'select.new-select'
+    }
+    (k == 'autocomplete') -> {
+        s = 'autocomplete.new-autocomplete'
+    }
+    (k == 'button-group') -> {
+        s = 'button-group.new-button-group'
+    }
+    (k == 'toggle-button') -> {
+        s = 'toggle-button.new-toggle-button'
+    }
+    (k == 'fab') -> {
+        s = 'fab.new-fab'
+    }
+    (k == 'form-control') -> {
+        s = 'form-control.new-form-control'
+    }
+    (k == 'transfer-list') -> {
+        s = 'transfer-list.new-transfer-list'
+    }
+    (k == 'avatar') -> {
+        s = 'avatar.new-avatar'
+    }
+    (k == 'badge') -> {
+        s = 'badge.new-badge'
+    }
+    (k == 'list') -> {
+        s = 'list.new-list'
+    }
+    (k == 'table') -> {
+        s = 'table.new-table'
+    }
+    (k == 'menu') -> {
+        s = 'menu.new-menu'
+    }
+    (k == 'tabs') -> {
+        s = 'tabs.new-tabs'
+    }
+    (k == 'stepper') -> {
+        s = 'stepper.new-stepper'
+    }
+    (k == 'breadcrumbs') -> {
+        s = 'breadcrumbs.new-breadcrumbs'
+    }
+    (k == 'bottom-navigation') -> {
+        s = 'bottom-navigation.new-bottom-navigation'
+    }
+    (k == 'drawer') -> {
+        s = 'drawer.new-drawer'
+    }
+    (k == 'speed-dial') -> {
+        s = 'speed-dial.new-speed-dial'
+    }
+    (k == 'pagination') -> {
+        s = 'pagination.new-pagination'
+    }
+    (k == 'image-list') -> {
+        s = 'image-list.new-image-list'
+    }
+    (k == 'timeline') -> {
+        s = 'timeline.new-timeline'
+    }
+    (k == 'linear-progress') -> {
+        s = 'linear-progress.new-linear-progress'
+    }
+    (k == 'circular-progress') -> {
+        s = 'circular-progress.new-circular-progress'
+    }
+    (k == 'fade') -> {
+        s = 'fade.new-fade'
+    }
+    (k == 'grow') -> {
+        s = 'grow.new-grow'
+    }
+    (k == 'zoom') -> {
+        s = 'zoom.new-zoom'
+    }
+    (k == 'collapse') -> {
+        s = 'collapse.new-collapse'
+    }
+    (k == 'accordion') -> {
+        s = 'accordion.new-accordion'
+    }
+    (k == 'stack') -> {
+        s = 'stack.new-stack'
+    }
+    (k == 'grid') -> {
+        s = 'grid.new-grid'
+    }
+    (k == 'modal') -> {
+        s = 'modal.new-modal'
+    }
+    (k == 'popover') -> {
+        s = 'popover.new-popover'
+    }
+    (k == 'popper') -> {
+        s = 'popper.new-popper'
+    }
+    (k == 'mobile-stepper') -> {
+        s = 'mobile-stepper.new-mobile-stepper'
+    }
+    (k == 'data-grid') -> {
+        s = 'data-grid.new-data-grid'
+    }
+    (k == 'date-picker') -> {
+        s = 'date-picker.new-date-picker'
+    }
+    (k == 'calendar') -> {
+        s = 'calendar.new-calendar'
+    }
+    (k == 'tree-view') -> {
+        s = 'tree-view.new-tree-view'
+    }
+    (k == 'icon') -> {
+        s = 'icon.new-icon'
+    }
+    (k == 'masonry') -> {
+        s = 'masonry.new-masonry'
+    }
+    (k == 'banner') -> {
+        s = 'banner.new-banner'
+    }
+    (k == 'number-field') -> {
+        s = 'number-field.new-number-field'
+    }
+    (k == 'swipeable-drawer') -> {
+        s = 'swipeable-drawer.new-swipeable-drawer'
+    }
+    (k == 'grid-v2') -> {
+        s = 'grid-v2.new-grid-v2'
+    }
+    (k == 'slide') -> {
+        s = 'slide.new-slide'
+    }
+    (k == 'accordion-summary') -> {
+        s = 'accordion-summary.new-accordion-summary'
+    }
+    (k == 'accordion-details') -> {
+        s = 'accordion-details.new-accordion-details'
+    }
+    (k == 'alert-title') -> {
+        s = 'alert-title.new-alert-title'
+    }
+    (k == 'avatar-group') -> {
+        s = 'avatar-group.new-avatar-group'
+    }
+    (k == 'card-content') -> {
+        s = 'card-content.new-card-content'
+    }
+    (k == 'card-actions') -> {
+        s = 'card-actions.new-card-actions'
+    }
+    (k == 'card-header') -> {
+        s = 'card-header.new-card-header'
+    }
+    (k == 'card-media') -> {
+        s = 'card-media.new-card-media'
+    }
+    (k == 'card-action-area') -> {
+        s = 'card-action-area.new-card-action-area'
+    }
+    (k == 'dialog-title') -> {
+        s = 'dialog-title.new-dialog-title'
+    }
+    (k == 'dialog-content') -> {
+        s = 'dialog-content.new-dialog-content'
+    }
+    (k == 'dialog-content-text') -> {
+        s = 'dialog-content-text.new-dialog-content-text'
+    }
+    (k == 'dialog-actions') -> {
+        s = 'dialog-actions.new-dialog-actions'
+    }
+    (k == 'form-label') -> {
+        s = 'form-label.new-form-label'
+    }
+    (k == 'form-helper-text') -> {
+        s = 'form-helper-text.new-form-helper-text'
+    }
+    (k == 'form-group') -> {
+        s = 'form-group.new-form-group'
+    }
+    (k == 'form-control-label') -> {
+        s = 'form-control-label.new-form-control-label'
+    }
+    (k == 'radio-group') -> {
+        s = 'radio-group.new-radio-group'
+    }
+    (k == 'toggle-button-group') -> {
+        s = 'toggle-button-group.new-toggle-button-group'
+    }
+    (k == 'input-label') -> {
+        s = 'input-label.new-input-label'
+    }
+    (k == 'input-adornment') -> {
+        s = 'input-adornment.new-input-adornment'
+    }
+    (k == 'outlined-input') -> {
+        s = 'outlined-input.new-outlined-input'
+    }
+    (k == 'filled-input') -> {
+        s = 'filled-input.new-filled-input'
+    }
+    (k == 'input-base') -> {
+        s = 'input-base.new-input-base'
+    }
+    (k == 'native-select') -> {
+        s = 'native-select.new-native-select'
+    }
+    (k == 'list-item') -> {
+        s = 'list-item.new-list-item'
+    }
+    (k == 'list-item-text') -> {
+        s = 'list-item-text.new-list-item-text'
+    }
+    (k == 'list-item-icon') -> {
+        s = 'list-item-icon.new-list-item-icon'
+    }
+    (k == 'list-item-avatar') -> {
+        s = 'list-item-avatar.new-list-item-avatar'
+    }
+    (k == 'list-item-button') -> {
+        s = 'list-item-button.new-list-item-button'
+    }
+    (k == 'list-item-secondary-action') -> {
+        s = 'list-item-secondary-action.new-list-item-secondary-action'
+    }
+    (k == 'list-subheader') -> {
+        s = 'list-subheader.new-list-subheader'
+    }
+    (k == 'table-head') -> {
+        s = 'table-head.new-table-head'
+    }
+    (k == 'table-body') -> {
+        s = 'table-body.new-table-body'
+    }
+    (k == 'table-row') -> {
+        s = 'table-row.new-table-row'
+    }
+    (k == 'table-cell') -> {
+        s = 'table-cell.new-table-cell'
+    }
+    (k == 'table-container') -> {
+        s = 'table-container.new-table-container'
+    }
+    (k == 'table-footer') -> {
+        s = 'table-footer.new-table-footer'
+    }
+    (k == 'table-sort-label') -> {
+        s = 'table-sort-label.new-table-sort-label'
+    }
+    (k == 'table-pagination') -> {
+        s = 'table-pagination.new-table-pagination'
+    }
+    (k == 'step') -> {
+        s = 'step.new-step'
+    }
+    (k == 'step-label') -> {
+        s = 'step-label.new-step-label'
+    }
+    (k == 'step-icon') -> {
+        s = 'step-icon.new-step-icon'
+    }
+    (k == 'step-connector') -> {
+        s = 'step-connector.new-step-connector'
+    }
+    (k == 'step-content') -> {
+        s = 'step-content.new-step-content'
+    }
+    (k == 'step-button') -> {
+        s = 'step-button.new-step-button'
+    }
+    (k == 'tab') -> {
+        s = 'tab.new-tab'
+    }
+    (k == 'toolbar') -> {
+        s = 'toolbar.new-toolbar'
+    }
+    (k == 'button-base') -> {
+        s = 'button-base.new-button-base'
+    }
+    (k == 'image-list-item') -> {
+        s = 'image-list-item.new-image-list-item'
+    }
+    (k == 'image-list-item-bar') -> {
+        s = 'image-list-item-bar.new-image-list-item-bar'
+    }
+    (k == 'timeline-item') -> {
+        s = 'timeline-item.new-timeline-item'
+    }
+    (k == 'timeline-separator') -> {
+        s = 'timeline-separator.new-timeline-separator'
+    }
+    (k == 'timeline-connector') -> {
+        s = 'timeline-connector.new-timeline-connector'
+    }
+    (k == 'timeline-content') -> {
+        s = 'timeline-content.new-timeline-content'
+    }
+    (k == 'timeline-dot') -> {
+        s = 'timeline-dot.new-timeline-dot'
+    }
+    (k == 'tree-item') -> {
+        s = 'tree-item.new-tree-item'
+    }
+    (k == 'bottom-navigation-action') -> {
+        s = 'bottom-navigation-action.new-bottom-navigation-action'
+    }
+    (k == 'pagination-item') -> {
+        s = 'pagination-item.new-pagination-item'
+    }
+    (k == 'snackbar-content') -> {
+        s = 'snackbar-content.new-snackbar-content'
+    }
+    (k == 'speed-dial-action') -> {
+        s = 'speed-dial-action.new-speed-dial-action'
+    }
+    (k == 'speed-dial-icon') -> {
+        s = 'speed-dial-icon.new-speed-dial-icon'
+    }
+}
+
+var-const = (v str) (s str) {
+    s = 'MV-CONTAINED'
+    (v == 'text') -> {
+        s = 'MV-TEXT'
+    }
+    (v == 'outlined') -> {
+        s = 'MV-OUTLINED'
+    }
+    (v == 'contained') -> {
+        s = 'MV-CONTAINED'
+    }
+    (v == 'filled') -> {
+        s = 'MV-FILLED'
+    }
+    (v == 'elevation') -> {
+        s = 'MV-ELEVATION'
+    }
+}
+
+color-const = (v str) (s str) {
+    s = 'MR-PRIMARY'
+    (v == 'primary') -> {
+        s = 'MR-PRIMARY'
+    }
+    (v == 'secondary') -> {
+        s = 'MR-SECONDARY'
+    }
+    (v == 'error') -> {
+        s = 'MR-ERROR'
+    }
+    (v == 'warning') -> {
+        s = 'MR-WARNING'
+    }
+    (v == 'info') -> {
+        s = 'MR-INFO'
+    }
+    (v == 'success') -> {
+        s = 'MR-SUCCESS'
+    }
+}
+
+size-const = (v str) (s str) {
+    s = 'MS-MEDIUM'
+    (v == 'small') -> {
+        s = 'MS-SMALL'
+    }
+    (v == 'medium') -> {
+        s = 'MS-MEDIUM'
+    }
+    (v == 'large') -> {
+        s = 'MS-LARGE'
+    }
+}
+
+px100 = (v i64) (r i64) {
+    r = v * 100: {
+        ok -> it
+
+        -> v
+    }
+}
+
+; ---------- 读取一个组件对象：{ field: value ... } ----------
+read-obj = () {
+
+    ; 重置字段
+    F-KIND = ''
+    F-TEXT = ''
+    F-TEXT2 = ''
+    F-VAR = ''
+    F-COLOR = ''
+    F-SIZE = ''
+    F-X = 0
+    F-Y = 0
+    F-W = -1
+    F-HT = -1
+    F-DIS = 0
+    F-FOC = 0
+    F-SEL = 0
+    F-DEL = 0
+    F-ELEV = 0
+    XK.clear()
+    XVS.clear()
+    XVN.clear()
+    XT.clear()
+    XEK.clear()
+    XEV.clear()
+    XM-N.clear()
+    XM-A.clear()
+    XM-T.clear()
+    (CUR == '{') -> {
+        advance()
+    }
+    !! {
+        (CUR == '}') -> {
+            advance()
+            break
+        }
+        (CUR == '') -> {
+            break
+        }
+
+        ; 读字段名
+        key = CUR
+        advance()
+        (CUR == ':') -> {
+            advance()
+        }
+        val = CUR
+        val-s str = ''
+        (is-str-tok(val)) -> {
+            val-s = str-val(val)
+        }
+        advance()
+        (key == 'kind') -> {
+            F-KIND = val-s
+        }
+        (key == 'text') -> {
+            F-TEXT = val-s
+        }
+        (key == 'text2') -> {
+            F-TEXT2 = val-s
+        }
+        (key == 'variant') -> {
+            F-VAR = val-s
+        }
+        (key == 'color') -> {
+            F-COLOR = val-s
+        }
+        (key == 'size') -> {
+            F-SIZE = val-s
+        }
+        (key == 'x') -> {
+            F-X = num-val(val)
+        }
+        (key == 'y') -> {
+            F-Y = num-val(val)
+        }
+        (key == 'w') -> {
+            F-W = num-val(val)
+        }
+        (key == 'ht') -> {
+            F-HT = num-val(val)
+        }
+        (key == 'disabled') -> {
+            F-DIS = num-val(val)
+        }
+        (key == 'focus') -> {
+            F-FOC = num-val(val)
+        }
+        (key == 'selected') -> {
+            F-SEL = num-val(val)
+        }
+        (key == 'deletable') -> {
+            F-DEL = num-val(val)
+        }
+        (key == 'elevation') -> {
+            F-ELEV = num-val(val)
+        }
+
+        ; on* 事件键 -> 事件注册表（值为 handler tag 字符串）
+        (is-event-key(key)) -> {
+            XEK.push(key)
+            et = ''
+            (is-str-tok(val)) -> {
+                et = val-s
+            }
+            (! is-str-tok(val)) -> {
+                et = val
+            }
+            XEV.push(et)
+        }
+
+        ; call* 命令方法键 -> core.mu-call*（值为 'method' 或 'method=arg'）
+        (is-method-key(key)) -> {
+            mv = val
+            (is-str-tok(val)) -> {
+                mv = val-s
+            }
+            mn = ''
+            ma = ''
+            mn, ma = split-eq(mv)
+            mt = 0
+            (key == 'call-i') -> {
+                mt = 1
+            }
+            (key == 'call-s') -> {
+                mt = 2
+            }
+            (key == 'call-b') -> {
+                mt = 3
+            }
+            XM-N.push(mn)
+            XM-A.push(ma)
+            XM-T.push(mt)
+        }
+
+        ; 其余键 -> 通用属性表（任意 MUI 官方 prop）
+        ((key != 'kind') && (key != 'text') && (key != 'text2') && (key != 'variant') && (key != 'color') && (key != 'size') &&
+(key != 'x') && (key != 'y') && (key != 'w') && (key != 'ht') &&
+(key != 'disabled') && (key != 'focus') && (key != 'selected') &&
+(key != 'deletable') && (key != 'elevation') && (! is-event-key(key)) && (! is-method-key(key))) -> {
+            XK.push(key)
+            (is-str-tok(val)) -> {
+                XVS.push(val-s)
+                XVN.push(0)
+                XT.push(1)
+            }
+            (! is-str-tok(val)) -> {
+                XVS.push('')
+                nv = num-val(val)
+                (is-bool-key(key)) -> {
+                    XVN.push(nv)
+                    XT.push(2)
+                }
+                (! is-bool-key(key)) -> {
+                    XVN.push(nv)
+                    XT.push(0)
+                }
+            }
+        }
+    }
+    emit-obj()
+}
+
+; ---------- 发射一个组件对象的 build 代码 ----------
+emit-obj = () {
+    ctor = kind-ctor(F-KIND)
+    (ctor == '') -> {
+        fail('unknown kind: ' - F-KIND)
+    }
+    (ctor != '') -> {
+        arg = F-TEXT
+        ((F-KIND == 'icon-button') || (F-KIND == 'text-field')) -> {
+            arg = F-TEXT2
+        }
+        quote = '\'' - arg - '\''
+        hh = VAR - '.h'
+        OUT.push('    ' - VAR - ' = ' - ctor - '(' - quote - ')')
+        ((F-KIND != 'icon-button') && (F-KIND != 'text-field') && (F-TEXT2 != '')) -> {
+            OUT.push('    core.mu-set-text2(' - hh - ', \'' - F-TEXT2 - '\')')
+        }
+        (F-VAR != '') -> {
+            OUT.push('    core.mu-set-var(' - hh - ', ' - var-const(F-VAR) - ')')
+        }
+        (F-COLOR != '') -> {
+            OUT.push('    core.mu-set-role(' - hh - ', ' - color-const(F-COLOR) - ')')
+        }
+        (F-SIZE != '') -> {
+            OUT.push('    core.mu-set-size(' - hh - ', ' - size-const(F-SIZE) - ')')
+        }
+        (F-DIS == 1) -> {
+            OUT.push('    core.mu-set-disabled(' - hh - ', true)')
+        }
+        (F-FOC == 1) -> {
+            OUT.push('    core.mu-set-focus(' - hh - ', true)')
+        }
+        (F-SEL == 1) -> {
+            OUT.push('    core.mu-set-selected(' - hh - ', true)')
+        }
+        (F-DEL == 1) -> {
+            OUT.push('    core.mu-flag-set(' - hh - ', M2-DELETABLE)')
+        }
+        (F-ELEV > 0) -> {
+            ev = px100(F-ELEV)
+            OUT.push('    core.mu-set-val(' - hh - ', ' - ev.to-str() - ')')
+        }
+        ei = 0
+        ec = XEK.len()
+        !! {
+            (ei >= ec) -> {
+                break
+            }
+            ek = XEK[ei]: {
+                ok -> it
+
+                -> ''
+            }
+            evtag = XEV[ei]: {
+                ok -> it
+
+                -> ''
+            }
+            OUT.push('    core.mu-on(' - hh - ', \'' - ek - '\', \'' - evtag - '\')')
+            ei = bump(ei)
+        }
+        mi = 0
+        mc = XM-N.len()
+        !! {
+            (mi >= mc) -> {
+                break
+            }
+            mname = XM-N[mi]: {
+                ok -> it
+
+                -> ''
+            }
+            marg = XM-A[mi]: {
+                ok -> it
+
+                -> ''
+            }
+            mtype = XM-T[mi]: {
+                ok -> it
+
+                -> 0
+            }
+            (mtype == 0) -> {
+                OUT.push('    core.mu-call(' - hh - ', \'' - mname - '\')')
+            }
+            (mtype == 1) -> {
+                OUT.push('    core.mu-call-i(' - hh - ', \'' - mname - '\', ' - marg - ')')
+            }
+            (mtype == 2) -> {
+                OUT.push('    core.mu-call-s(' - hh - ', \'' - mname - '\', \'' - marg - '\')')
+            }
+            (mtype == 3) -> {
+                mb = 'false'
+                ((marg == '1') || (marg == 'true')) -> {
+                    mb = 'true'
+                }
+                OUT.push('    core.mu-call-b(' - hh - ', \'' - mname - '\', ' - mb - ')')
+            }
+            mi = bump(mi)
+        }
+        xi = 0
+        xc = XK.len()
+        !! {
+            (xi >= xc) -> {
+                break
+            }
+            xkey = XK[xi]: {
+                ok -> it
+
+                -> ''
+            }
+            xt = XT[xi]: {
+                ok -> it
+
+                -> 0
+            }
+            (xt == 1) -> {
+                xv = XVS[xi]: {
+                    ok -> it
+
+                    -> ''
+                }
+                OUT.push('    core.mu-set-prop-s(' - hh - ', \'' - xkey - '\', \'' - xv - '\')')
+            }
+            (xt == 2) -> {
+                xb = XVN[xi]: {
+                    ok -> it
+
+                    -> 0
+                }
+                (xb > 0) -> {
+                    OUT.push('    core.mu-set-prop-b(' - hh - ', \'' - xkey - '\', true)')
+                }
+                (xb <= 0) -> {
+                    OUT.push('    core.mu-set-prop-b(' - hh - ', \'' - xkey - '\', false)')
+                }
+            }
+            (xt == 0) -> {
+                xn = XVN[xi]: {
+                    ok -> it
+
+                    -> 0
+                }
+                OUT.push('    core.mu-set-prop-i(' - hh - ', \'' - xkey - '\', ' - xn.to-str() - ')')
+            }
+            xi = bump(xi)
+        }
+        bx = px100(F-X)
+        by = px100(F-Y)
+        (F-HT >= 0) -> {
+            bw = px100(F-W)
+            bh = px100(F-HT)
+            OUT.push('    core.mu-set-bounds(' - hh - ', ' - bx.to-str() - ', ' - by.to-str() - ', ' - bw.to-str() - ', ' - bh.to-str() - ')')
+        }
+        ((F-HT < 0) && (F-W >= 0)) -> {
+            bw = px100(F-W)
+            OUT.push('    core.mu-set-bounds(' - hh - ', ' - bx.to-str() - ', ' - by.to-str() - ', ' - bw.to-str() - ', 0)')
+        }
+        (F-HT < 0 && F-W < 0) -> {
+            OUT.push('    core.mu-place(' - hh - ', ' - bx.to-str() - ', ' - by.to-str() - ')')
+        }
+    }
+}
+
+; ---------- 主流程 ----------
+gen-main = () {
+    in-path = 'src/mui/mui.noml'
+    out-path = 'src/mui/mui-gen.no'
+    p1 = os.arg(1): {
+        ok -> it
+
+        -> ''
+    }
+    (p1 != '') -> {
+        in-path = p1
+    }
+    p2 = os.arg(2): {
+        ok -> it
+
+        -> ''
+    }
+    (p2 != '') -> {
+        out-path = p2
+    }
+
+    content = fs.read-str(in-path): {
+        ok -> it
+
+        -> ''
+    }
+    (content.empty()) -> {
+        fail('cannot read ' - in-path)
+    }
+    (! HAS-ERR) -> {
+        tokenize(content)
+        TK.clear()
+        ti i64 = 0
+        tc = vlen(TOK)
+        !! {
+            (ti >= tc) -> {
+                break
+            }
+            TK.push(pop-str(TOK))
+            ti = bump(ti)
+        }
+        advance()
+        OUT.push('; 自动生成，勿手改 —— 源：' - in-path - ' ; 生成器：scripts/gen-mui.no')
+        OUT.push('')
+        OUT.push('# noui/src/mui/tokens')
+        OUT.push('# noui/src/mui/core')
+        OUT.push('# noui/src/mui/button')
+        OUT.push('# noui/src/mui/icon-button')
+        OUT.push('# noui/src/mui/text-field')
+        OUT.push('# noui/src/mui/chip')
+        OUT.push('# noui/src/mui/card')
+        OUT.push('# noui/src/mui/app-bar')
+        OUT.push('# noui/src/mui/paper')
+        OUT.push('# noui/src/mui/box')
+        OUT.push('# noui/src/mui/container')
+        OUT.push('# noui/src/mui/divider')
+        OUT.push('# noui/src/mui/typography')
+        OUT.push('# noui/src/mui/link')
+        OUT.push('# noui/src/mui/alert')
+        OUT.push('# noui/src/mui/snackbar')
+        OUT.push('# noui/src/mui/skeleton')
+        OUT.push('# noui/src/mui/backdrop')
+        OUT.push('# noui/src/mui/tooltip')
+        OUT.push('# noui/src/mui/dialog')
+        OUT.push('# noui/src/mui/checkbox')
+        OUT.push('# noui/src/mui/radio')
+        OUT.push('# noui/src/mui/mui-switch')
+        OUT.push('# noui/src/mui/slider')
+        OUT.push('# noui/src/mui/rating')
+        OUT.push('# noui/src/mui/input')
+        OUT.push('# noui/src/mui/select')
+        OUT.push('# noui/src/mui/autocomplete')
+        OUT.push('# noui/src/mui/button-group')
+        OUT.push('# noui/src/mui/toggle-button')
+        OUT.push('# noui/src/mui/fab')
+        OUT.push('# noui/src/mui/form-control')
+        OUT.push('# noui/src/mui/transfer-list')
+        OUT.push('# noui/src/mui/avatar')
+        OUT.push('# noui/src/mui/badge')
+        OUT.push('# noui/src/mui/list')
+        OUT.push('# noui/src/mui/table')
+        OUT.push('# noui/src/mui/menu')
+        OUT.push('# noui/src/mui/tabs')
+        OUT.push('# noui/src/mui/stepper')
+        OUT.push('# noui/src/mui/breadcrumbs')
+        OUT.push('# noui/src/mui/bottom-navigation')
+        OUT.push('# noui/src/mui/drawer')
+        OUT.push('# noui/src/mui/speed-dial')
+        OUT.push('# noui/src/mui/pagination')
+        OUT.push('# noui/src/mui/image-list')
+        OUT.push('# noui/src/mui/timeline')
+        OUT.push('# noui/src/mui/linear-progress')
+        OUT.push('# noui/src/mui/circular-progress')
+        OUT.push('# noui/src/mui/fade')
+        OUT.push('# noui/src/mui/grow')
+        OUT.push('# noui/src/mui/zoom')
+        OUT.push('# noui/src/mui/collapse')
+        OUT.push('# noui/src/mui/accordion')
+        OUT.push('# noui/src/mui/stack')
+        OUT.push('# noui/src/mui/grid')
+        OUT.push('# noui/src/mui/modal')
+        OUT.push('# noui/src/mui/popover')
+        OUT.push('# noui/src/mui/popper')
+        OUT.push('# noui/src/mui/mobile-stepper')
+        OUT.push('# noui/src/mui/data-grid')
+        OUT.push('# noui/src/mui/date-picker')
+        OUT.push('# noui/src/mui/calendar')
+        OUT.push('# noui/src/mui/tree-view')
+        OUT.push('# noui/src/mui/icon')
+        OUT.push('# noui/src/mui/masonry')
+        OUT.push('# noui/src/mui/banner')
+        OUT.push('# noui/src/mui/number-field')
+        OUT.push('# noui/src/mui/swipeable-drawer')
+        OUT.push('# noui/src/mui/grid-v2')
+        OUT.push('# noui/src/mui/slide')
+        OUT.push('# noui/src/mui/accordion-summary')
+        OUT.push('# noui/src/mui/accordion-details')
+        OUT.push('# noui/src/mui/alert-title')
+        OUT.push('# noui/src/mui/avatar-group')
+        OUT.push('# noui/src/mui/card-content')
+        OUT.push('# noui/src/mui/card-actions')
+        OUT.push('# noui/src/mui/card-header')
+        OUT.push('# noui/src/mui/card-media')
+        OUT.push('# noui/src/mui/card-action-area')
+        OUT.push('# noui/src/mui/dialog-title')
+        OUT.push('# noui/src/mui/dialog-content')
+        OUT.push('# noui/src/mui/dialog-content-text')
+        OUT.push('# noui/src/mui/dialog-actions')
+        OUT.push('# noui/src/mui/form-label')
+        OUT.push('# noui/src/mui/form-helper-text')
+        OUT.push('# noui/src/mui/form-group')
+        OUT.push('# noui/src/mui/form-control-label')
+        OUT.push('# noui/src/mui/radio-group')
+        OUT.push('# noui/src/mui/toggle-button-group')
+        OUT.push('# noui/src/mui/input-label')
+        OUT.push('# noui/src/mui/input-adornment')
+        OUT.push('# noui/src/mui/outlined-input')
+        OUT.push('# noui/src/mui/filled-input')
+        OUT.push('# noui/src/mui/input-base')
+        OUT.push('# noui/src/mui/native-select')
+        OUT.push('# noui/src/mui/list-item')
+        OUT.push('# noui/src/mui/list-item-text')
+        OUT.push('# noui/src/mui/list-item-icon')
+        OUT.push('# noui/src/mui/list-item-avatar')
+        OUT.push('# noui/src/mui/list-item-button')
+        OUT.push('# noui/src/mui/list-item-secondary-action')
+        OUT.push('# noui/src/mui/list-subheader')
+        OUT.push('# noui/src/mui/table-head')
+        OUT.push('# noui/src/mui/table-body')
+        OUT.push('# noui/src/mui/table-row')
+        OUT.push('# noui/src/mui/table-cell')
+        OUT.push('# noui/src/mui/table-container')
+        OUT.push('# noui/src/mui/table-footer')
+        OUT.push('# noui/src/mui/table-sort-label')
+        OUT.push('# noui/src/mui/table-pagination')
+        OUT.push('# noui/src/mui/step')
+        OUT.push('# noui/src/mui/step-label')
+        OUT.push('# noui/src/mui/step-icon')
+        OUT.push('# noui/src/mui/step-connector')
+        OUT.push('# noui/src/mui/step-content')
+        OUT.push('# noui/src/mui/step-button')
+        OUT.push('# noui/src/mui/tab')
+        OUT.push('# noui/src/mui/toolbar')
+        OUT.push('# noui/src/mui/button-base')
+        OUT.push('# noui/src/mui/image-list-item')
+        OUT.push('# noui/src/mui/image-list-item-bar')
+        OUT.push('# noui/src/mui/timeline-item')
+        OUT.push('# noui/src/mui/timeline-separator')
+        OUT.push('# noui/src/mui/timeline-connector')
+        OUT.push('# noui/src/mui/timeline-content')
+        OUT.push('# noui/src/mui/timeline-dot')
+        OUT.push('# noui/src/mui/tree-item')
+        OUT.push('# noui/src/mui/bottom-navigation-action')
+        OUT.push('# noui/src/mui/pagination-item')
+        OUT.push('# noui/src/mui/snackbar-content')
+        OUT.push('# noui/src/mui/speed-dial-action')
+        OUT.push('# noui/src/mui/speed-dial-icon')
+        OUT.push('')
+        FNS.clear()
+
+        ; 跳到组件数组 [ ... ]
+        !! {
+            (CUR == '') -> {
+                break
+            }
+            (CUR == '[') -> {
+                advance()
+                break
+            }
+            advance()
+        }
+        idx = 0
+        !! {
+            (CUR == ']') -> {
+                break
+            }
+            (CUR == '') -> {
+                break
+            }
+            (CUR == '{') -> {
+                VAR = 'wa'
+                fn = 'mb-' - idx.to-str()
+                OUT.push(fn - ' = () {')
+                read-obj()
+                OUT.push('}')
+                FNS.push('    ' - fn - '()')
+                idx = bump(idx)
+            }
+            (CUR != '{') -> {
+                advance()
+            }
+        }
+        OUT.push('mui-build = () {')
+        i = 0
+        fc = vlen(FNS)
+        !! {
+            (i >= fc) -> {
+                break
+            }
+            fline str = FNS[i]: {
+                ok -> it
+
+                -> ''
+            }
+            OUT.push(fline)
+            i = bump(i)
+        }
+        OUT.push('}')
+        OUT.push('')
+        OUT.push('; 作为入口直接运行：no run -cc ./ccwrap.sh src/mui/mui-gen.no')
+        OUT.push('mui-build()')
+        fs.write-str(out-path, OUT.join('\n') - '\n')
+        yes = fs.exists(out-path)
+        (yes) -> {
+            print('gen-mui: ' - in-path - ' -> ' - out-path - ' (' - vlen(OUT).to-str() - ' lines, ' - idx.to-str() - ' components)')
+        }
+        (! yes) -> {
+            fail('write failed: ' - out-path)
+        }
+    }
+}
+
+gen-main()

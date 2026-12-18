@@ -10,6 +10,7 @@
 #include <stdio.h>
 #include <math.h>
 #include <stdatomic.h>
+#include <signal.h>
 #include "shim.h"
 #include "img_png.h"
 
@@ -32,6 +33,14 @@ static TTF_Font *g_font = NULL;
 static SDL_Cursor *g_cursor_default = NULL;
 static SDL_Cursor *g_cursor_pointer = NULL;
 static int g_quit = 0;
+/* Ctrl+C(SIGINT) / kill -TERM：signal handler 里只能写 sig_atomic_t。
+ * SDL 自带的信号处理在 dummy 驱动 / 非主线程场景下不保证投递 SDL_EVENT_QUIT，
+ * 所以显式捕获，合并进退出判定，并让 noui_poll 合成一个 QUIT 事件。 */
+static volatile sig_atomic_t g_signal_quit = 0;
+static void noui_signal_handler(int sig) {
+    (void)sig;
+    g_signal_quit = 1;
+}
 static long long g_frames = 0;      /* noui_end_frame 调用次数（测试闸用） */
 static long long g_max_frames = 0;  /* NOUI_MAX_FRAMES，0 = 不限 */
 static char g_text_buf[256];        /* 最近一次 SDL_EVENT_TEXT_INPUT 的 UTF-8 */
@@ -235,6 +244,7 @@ static SDL_Texture *tcache_render(int slot, SDL_Color fg, const char *text,
 
 int noui_init(void) {
     g_quit = 0;
+    g_signal_quit = 0;
     g_frames = 0;
     /* 静态零初始化时 slot == 0，会被误认成「窗口 0 的条目」。
      * 只在第一次 init 时统一置 -1（重复 init 不能清空已有纹理）。 */
@@ -249,6 +259,10 @@ int noui_init(void) {
     if (mf && *mf) g_max_frames = strtoll(mf, NULL, 10);
     if (!SDL_Init(SDL_INIT_VIDEO)) return 0;
     if (!TTF_Init()) return 0;
+    /* 在 SDL_Init 之后装，覆盖 SDL 默认 handler（dummy 驱动下它不投递 QUIT）。
+     * 只捕获终止类信号；SIGSEGV 等保持默认以便调试。 */
+    signal(SIGINT, noui_signal_handler);
+    signal(SIGTERM, noui_signal_handler);
     return 1;
 }
 
@@ -266,8 +280,15 @@ long long noui_window_create(const char *title, int w, int h) {
             g_windows[i] = NULL;
             return 0;
         }
+        /* 颜色常量是 0xRRGGBBAA：不开启混合时 alpha<255 会被当成不透明，
+         * 投影 / 半透明令牌全部画成硬边色块（选中日期下的"假阴影"即由此而来）。 */
+        SDL_SetRenderDrawBlendMode(g_renderers[i], SDL_BLENDMODE_BLEND);
         g_sdl_ids[i] = SDL_GetWindowID(g_windows[i]);
         win_attach(i);          /* 新窗成为当前窗（沿用「最近建的就是主窗」语义） */
+        /* SDL3 桌面端不主动投递 SDL_EVENT_TEXT_INPUT：必须显式开启，否则
+         * 文本输入管线（事件→g_text_buf→noui_text_take→app-text）整条失效。
+         * 全局开启即可，app 侧用 INPUT-FOCUS 自行决定是否消费文本。 */
+        SDL_StartTextInput(g_windows[i]);
         return (long long)i + 1;
     }
     return 0;                   /* 槽位满 */
@@ -383,6 +404,18 @@ void noui_set_cursor(int pointer) {
                                                : SDL_SYSTEM_CURSOR_DEFAULT);
     }
     if (*slot) SDL_SetCursor(*slot);
+}
+
+/* 输入法候选窗定位：rect 用窗口逻辑坐标（scene 定点 px*100，内部 /100）。
+ * 不调用时 SDL 默认把候选窗放到窗口左上角。cursor=0 表示贴输入框左缘。 */
+void noui_set_text_input_area(long long x, long long y, long long w, long long h) {
+    if (!g_window) return;
+    SDL_Rect r;
+    r.x = (int)(x / 100);
+    r.y = (int)(y / 100);
+    r.w = (int)(w / 100);
+    r.h = (int)(h / 100);
+    SDL_SetTextInputArea(g_window, &r, 0);
 }
 
 /* 当前窗口「逻辑坐标 -> 物理像素」缩放。无窗口 / 查询失败回退 1.0。 */
@@ -520,6 +553,19 @@ static int font_open_one(const char *path, double ptsize) {
 }
 
 double noui_font_size(void) { return g_font_pts; }
+
+/* 当前字体 em box 的逻辑像素高 ×100（与 scene 定点单位一致）。
+ * TTF_GetFontHeight 是物理像素；字体打开时 ptsize 已乘过 DPI scale，
+ * renderer 又按同一 scale 把逻辑坐标放大，故除回去得逻辑高。
+ * 行框 CS-LINE-H=2400 恒定，文字垂直居中量 = (2400 - 本值)/2。
+ * 无字体返回 0，调用方据此跳过补偿。 */
+long long noui_font_line_h100(void) {
+    if (!g_font) return 0;
+    float s = win_render_scale();
+    if (!(s > 0.0f)) s = 1.0f;
+    int ph = TTF_GetFontHeight(g_font);
+    return (long long)(ph * 100.0f / s + 0.5f);
+}
 
 /* 未乘 DPI 的基准字号：DPI 变化时用它 × 新 scale 重开。
  * app.no 传进来的 ptsize 已乘过初始 DPI，直接拿它当基准会逐次累积放大。 */
@@ -775,6 +821,13 @@ void noui_event_push(long long e) {
 
 long long noui_poll(void) {
     SDL_Event e;
+    /* Ctrl+C / SIGTERM：合成一个 QUIT 事件，让应用主循环既能从 t==1 分支
+     * 退出，也能从 should_quit 退出；只合成一次。 */
+    if (g_signal_quit) {
+        g_signal_quit = 0;
+        g_quit = 1;
+        return ev_pack(NOUI_EV_QUIT, 0, 0, 0);
+    }
     if (g_inj_head != g_inj_tail) {
         long long v = g_inj[g_inj_head];
         g_inj_head = (g_inj_head + 1) % NOUI_INJ_MAX;
@@ -944,7 +997,7 @@ long long noui_poll(void) {
     return ev_pack((int)type, x, y, (int)d);
 }
 
-int noui_should_quit(void) { return g_quit; }
+int noui_should_quit(void) { return g_quit || g_signal_quit; }
 void noui_delay(int ms) { if (ms < 0) ms = 0; SDL_Delay((Uint32)ms); }
 
 /* 取走最近一次文本输入事件的 UTF-8。返回内部静态缓冲，**读完即清空**
@@ -1164,15 +1217,17 @@ void noui_draw_round_rect(double x, double y, double w, double h, double rad,
 }
 
 /* 投影：以目标矩形为形，向下偏移 dy，画多层外扩的半透明圆角矩形叠出柔和边缘。
- * alpha 逐级递减，层数固定 6 层（够柔和且开销恒定）。 */
+ * 12 层、外扩 1..11px、alpha 线性递减，近似 CSS `blur(8px)` 的灰度渐变；
+ * 旧版只有 6 层 / 6px 且 alpha 过高，配上未开混合时会变成突兀的硬边色块。 */
 void noui_draw_shadow(double x, double y, double w, double h, double rad, double dy,
                       int r, int g, int b, int a) {
     if (!g_renderer || w <= 0.0f || h <= 0.0f || a <= 0) return;
+    const int layers = 12;
     int layer;
-    for (layer = 5; layer >= 0; layer--) {
-        float t = (float)layer / 5.0f;             /* 1 -> 外层最淡 */
-        float grow = 2.0f + t * 4.0f;
-        int la = (int)((float)a * (1.0f - t) * 0.35f);
+    for (layer = layers - 1; layer >= 0; layer--) {
+        float t = (float)layer / (float)(layers - 1); /* 1=最外最淡, 0=最内最浓 */
+        float grow = 1.0f + t * 11.0f;               /* 1..12px 外扩 */
+        int la = (int)((float)a * (1.0f - t) * 0.16f);
         if (la <= 0) continue;
         noui_draw_round_rect(x - grow, y - grow + dy, w + 2.0f * grow,
                              h + 2.0f * grow, rad + grow, r, g, b, la);

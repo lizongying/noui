@@ -1,0 +1,485 @@
+; ============================================================================
+; calendar.no —— 独立 calendar package 验证（照根目录 calendar.html）
+;   1) 日期数学：闰年/月天数/周一=0 星期/key/跨月补位/±1天
+;   2) 日程数据：seed 5 条 / count / index-of / delete / time-label
+;   3) 状态：select 夹取 / shift-view 跨年 / go-today / 输入缓冲
+;   4) scene：卡片/标题/星期/42格/侧栏事件与表单/圆点/selected 填充
+;   5) 命中：prev/next/today/日期格/颜色/输入/添加/删除
+; ============================================================================
+
+# calendar/src/theme
+# calendar/src/dt
+# calendar/src/evstore
+# calendar/src/state
+# calendar/src/paint
+# calendar/src/weather
+# calendar/src/hit
+# noui/src/no-scene
+
+FAILS = 0
+
+check = (ok bool, msg str) {
+    (ok) -> {
+        print('PASS ' - msg)
+    }
+    (! ok) -> {
+        print('FAIL ' - msg)
+        FAILS = FAILS + 1: {
+            ok -> it
+
+            -> FAILS
+        }
+    }
+}
+
+scene-has-text = (t str) (yes bool) {
+    yes = false
+    n = no-scene.cs-scene-count()
+    i = 0
+    (i < n) {
+        (no-scene.cs-scene-t(i) == t) -> {
+            yes = true
+        }
+        i = i + 1: {
+            ok -> it
+
+            -> i
+        }
+    }
+}
+
+; 取某段文字在 scene 里的 x 坐标（未找到返回 -1）
+scene-text-x = (t str) (x i64) {
+    x = -1
+    n = no-scene.cs-scene-count()
+    i = 0
+    (i < n) {
+        (no-scene.cs-scene-t(i) == t) -> {
+            x = no-scene.cs-scene-x(i)
+        }
+        i = i + 1: {
+            ok -> it
+
+            -> i
+        }
+    }
+}
+
+; 取某段文字在 scene 里的裁剪标志 cf（未找到返回 -1）
+scene-text-cf = (t str) (cf i64) {
+    cf = -1
+    n = no-scene.cs-scene-count()
+    i = 0
+    (i < n) {
+        (no-scene.cs-scene-t(i) == t) -> {
+            cf = no-scene.cs-scene-cf(i)
+        }
+        i = i + 1: {
+            ok -> it
+
+            -> i
+        }
+    }
+}
+
+; 取某段文字在 scene 里的裁剪宽度 cw（未找到返回 -1）
+scene-text-cw = (t str) (cw i64) {
+    cw = -1
+    n = no-scene.cs-scene-count()
+    i = 0
+    (i < n) {
+        (no-scene.cs-scene-t(i) == t) -> {
+            cw = no-scene.cs-scene-cw(i)
+        }
+        i = i + 1: {
+            ok -> it
+
+            -> i
+        }
+    }
+}
+
+scene-count-color = (c i64) (n i64) {
+    n = 0
+    total = no-scene.cs-scene-count()
+    i = 0
+    (i < total) {
+        (no-scene.cs-scene-c(i) == c) -> {
+            n = n + 1: {
+                ok -> it
+
+                -> n
+            }
+        }
+        i = i + 1: {
+            ok -> it
+
+            -> i
+        }
+    }
+}
+
+; 统计几何+颜色完全匹配的场景指令；查天气卡片是否只剩底色、没有边框。
+scene-count-box = (w i64, h i64, c i64) (n i64) {
+    n = 0
+    total = no-scene.cs-scene-count()
+    i = 0
+    (i < total) {
+        ((no-scene.cs-scene-w(i) == w) && (no-scene.cs-scene-h(i) == h) && (no-scene.cs-scene-c(i) == c)) -> {
+            n = n + 1: {
+                ok -> it
+
+                -> n
+            }
+        }
+        i = i + 1: {
+            ok -> it
+
+            -> i
+        }
+    }
+}
+
+; 取指定几何矩形的 y（未找到返回 -1）
+scene-box-y = (w i64, h i64) (y i64) {
+    y = -1
+    total = no-scene.cs-scene-count()
+    i = 0
+    (i < total) {
+        ((no-scene.cs-scene-w(i) == w) && (no-scene.cs-scene-h(i) == h)) -> {
+            y = no-scene.cs-scene-y(i)
+        }
+        i = i + 1: {
+            ok -> it
+
+            -> i
+        }
+    }
+}
+
+; 找指定颜色的 CS-SHADOW(6) 指令：返回 y / dy，未找到返回 -1。
+; 用来钉住 selected 投影走 alpha 令牌、且 2px 偏移只施加一次。
+scene-shadow-y = (c i64) (y i64) {
+    y = -1
+    total = no-scene.cs-scene-count()
+    i = 0
+    (i < total) {
+        ((no-scene.cs-scene-kind(i) == 6) && (no-scene.cs-scene-c(i) == c)) -> {
+            y = no-scene.cs-scene-y(i)
+        }
+        i = i + 1: {
+            ok -> it
+
+            -> i
+        }
+    }
+}
+
+scene-shadow-dy = (c i64) (dy i64) {
+    dy = -1
+    total = no-scene.cs-scene-count()
+    i = 0
+    (i < total) {
+        ((no-scene.cs-scene-kind(i) == 6) && (no-scene.cs-scene-c(i) == c)) -> {
+            dy = no-scene.cs-scene-sd(i)
+        }
+        i = i + 1: {
+            ok -> it
+
+            -> i
+        }
+    }
+}
+
+; 第一个 4x4 圆点（CS-ROUND kind=5）的 y，用来核对 event-dots 贴底不压日期。
+scene-dot-y = () (y i64) {
+    y = -1
+    total = no-scene.cs-scene-count()
+    i = 0
+    (i < total) {
+        ((y == -1) && (no-scene.cs-scene-kind(i) == 5) && (no-scene.cs-scene-w(i) == theme.CT-DOT) && (no-scene.cs-scene-h(i) == theme.CT-DOT)) -> {
+            y = no-scene.cs-scene-y(i)
+        }
+        i = i + 1: {
+            ok -> it
+
+            -> i
+        }
+    }
+}
+
+; ---------- 1. 日期数学 ----------
+check(dt.dt-leap(2024), '2024 is leap')
+check(! dt.dt-leap(2026), '2026 not leap')
+check(dt.dt-leap(2000), '2000 is leap (400 rule)')
+check(! dt.dt-leap(1900), '1900 not leap (100 rule)')
+check(dt.dt-dim(2026, 2) == 28, 'Feb 2026 = 28')
+check(dt.dt-dim(2024, 2) == 29, 'Feb 2024 = 29')
+check(dt.dt-dim(2026, 4) == 30, 'Apr = 30')
+check(dt.dt-wd(2026, 12, 1) == 1, '2026-12-01 weekday=1 (Tue, Mon=0)')
+check(dt.dt-wd(2026, 12, 18) == 4, '2026-12-18 weekday=4 (Fri)')
+check(dt.dt-getday(2026, 12, 18) == 5, 'getDay=5 (Friday, Sun=0)')
+check(dt.dt-key(2026, 12, 18) == '2026-12-18', 'key zero-pad')
+check(dt.dt-key(2026, 1, 5) == '2026-01-05', 'key month pad')
+check(dt.dt-week-cn(5) == '星期五', 'week cn Friday')
+check(dt.dt-week-short(6) == '日', 'week short Sunday')
+ny, nm, nd = dt.dt-nextday(2026, 12, 31)
+check((ny == 2027) && (nm == 1) && (nd == 1), 'next day year rollover')
+py, pm, pd = dt.dt-prevday(2026, 1, 1)
+check((py == 2025) && (pm == 12) && (pd == 31), 'prev day year rollover')
+
+; ---------- 2. 日程数据 ----------
+evstore.ev-seed(2026, 12, 18)
+kToday = dt.dt-key(2026, 12, 18)
+check(evstore.ev-count(kToday) == 2, 'today has 2 events')
+check(evstore.ev-title-at(0) == '团队周会', 'event 0 title')
+check(evstore.ev-time-label(2) == '08:00', 'event 2 time')
+k25 = dt.dt-key(2026, 12, 25)
+check(evstore.ev-time-label(3) == '全天', 'all-day label')
+k20 = dt.dt-key(2026, 12, 20)
+idx = evstore.ev-index-of(k20, 0)
+check(idx >= 0, 'event 20 exists')
+check(evstore.ev-count(k20) == 1, 'Dec 20 has 1 event')
+evstore.ev-delete(idx)
+check(evstore.ev-count(k20) == 0, 'delete event -> count 0')
+
+; ---------- 3. 状态 ----------
+state.st-select(2026, 12, 18)
+check((state.SY == 2026) && (state.SM == 12) && (state.SD == 18), 'select 12/18')
+state.st-select(2026, 2, 30)
+check(state.SD == 28, 'select clamps Feb 2026 to 28')
+state.st-select(2026, 12, 18)
+state.st-shift-view(1)
+check((state.VY == 2027) && (state.VM == 1), 'shift view Dec->Jan rollover')
+state.st-shift-view(-1)
+check((state.VY == 2026) && (state.VM == 12), 'shift view back to Dec')
+state.st-go-today()
+check((state.SY == 2026) && (state.SM == 12) && (state.SD == 18), 'go-today')
+state.st-append-title('团队')
+ttl = state.st-input-title()
+check(ttl == '团队', 'input title append')
+
+; 时间严格 HHMM：逐位录入，格式化补零；非单字符 / 非数字被忽略。
+state.st-clear-input()
+state.st-append-time('0')
+state.st-append-time('9')
+check(state.st-input-time() == '09:00', 'time formats 09 to 09:00')
+state.st-append-time('14'); 多位串忽略
+state.st-append-time('x'); 非数字忽略
+check(state.st-input-time() == '09:00', 'time rejects multi-char and non-digit')
+state.st-backspace()
+ttl2 = state.st-input-title()
+check(ttl2 == '', 'backspace clears title token')
+
+; 点击输入框 -> 焦点切换 -> 文本按 main.no 的分发进对应框
+; （此前跨模块写 state.INPUT-FOCUS 不生效 + shim 缺 SDL_StartTextInput，两个 bug 叠加导致无法输入）
+state.st-set-focus(60)
+state.st-clear-input()
+hit.ht-down(61); 点时间框
+check(state.INPUT-FOCUS == 61, 'click time field sets focus 61')
+state.st-append-time('1')
+state.st-append-time('4')
+state.st-append-time('3')
+state.st-append-time('0'); 逐位录入 14:30（严格 HHMM，不再接受整串 '14:30'）
+check(state.st-input-time() == '14:30', 'typed text goes to time field')
+state.st-append-time('9'); 已满四位，忽略
+check(state.st-input-time() == '14:30', 'time caps at 4 digits')
+state.st-append-time('9')
+check(state.st-input-time() == '14:30', 'time ignores input when full')
+
+; 越界拒绝：首位>2 拒绝；小时>23 拒绝；分钟十位>5 拒绝。
+state.st-clear-input()
+state.st-append-time('9')
+check(state.st-input-time() == '', 'time rejects hour tens > 2')
+state.st-append-time('2')
+state.st-append-time('4')
+check(state.st-input-time() == '02:00', 'time rejects hour > 23')
+state.st-clear-input()
+state.st-append-time('1')
+state.st-append-time('2')
+state.st-append-time('6')
+check(state.st-input-time() == '12:00', 'time rejects minute tens > 5')
+check(state.st-input-title() == '', 'title untouched while time focused')
+hit.ht-down(60); 点标题框
+check(state.INPUT-FOCUS == 60, 'click title field sets focus 60')
+state.st-append-title('周会')
+check(state.st-input-title() == '周会', 'typed text goes to title field')
+hit.ht-add-event(); 提交：标题非空 -> 落一条日程
+keyadd = dt.dt-key(state.SY, state.SM, state.SD)
+check(evstore.ev-count(keyadd) > 0, 'submit adds event')
+paint.mc-paint()
+check(scene-has-text('周会'), 'event text visible after repaint')
+
+; ---------- 4. scene ----------
+state.TY = 2026
+state.TM = 12
+state.TD = 18
+state.st-select(2026, 12, 18)
+state.PICKED = 0
+evstore.ev-seed(2026, 12, 18)
+weather.w-set('北京', '12月18日', '晴', '0°C', '-8°C', '-5°C', '38%', '13km/h', 1)
+paint.mc-paint()
+NOPS = no-scene.cs-scene-count()
+check(NOPS > 80, 'scene has full layout ops')
+check(scene-has-text('2026年 12月'), 'scene title')
+check(scene-has-text('今天'), 'scene today button')
+check(scene-has-text('日程安排'), 'scene subtitle')
+check(scene-has-text('团队周会'), 'scene event title')
+check(scene-has-text('+ 添加日程'), 'scene add button')
+check(scene-has-text('30'), 'scene cross-month leading day')
+check(scene-count-color(theme.CT-PRIMARY) >= 1, 'scene selected fill present')
+check(scene-count-color(theme.CT-SIDE-BG) >= 1, 'scene side background present')
+
+; 左栏底部：选中日期天气（native 拉 Open-Meteo 当日预报，这里用固定值钉住绘制文本）
+check(scene-has-text('12月18日 · 北京 · 晴  0°C'), 'weather main line shows selected date')
+check(scene-has-text('最低 -8°C  体感 -5°C  湿度 38%  风 13km/h'), 'weather detail line present')
+check(weather.w-code-cn(0) == '晴', 'weather code 0')
+check(weather.w-code-cn(2) == '多云', 'weather code 2')
+check(weather.w-code-cn(3) == '阴', 'weather code 3')
+check(weather.w-code-cn(61) == '雨', 'weather code 61')
+check(weather.w-code-cn(95) == '雷阵雨', 'weather code 95')
+check(weather.w-code-cn(-1) == '晴', 'weather code fallback')
+
+; 天气卡片：底边与「添加日程」按钮底边齐平，且无边框（只有一层底色）
+wantWeatherY = no-scene.cs-sub(paint.mc-add-btn-bottom(), theme.CT-WEATHER-H)
+check(scene-box-y(paint.mc-content-w(), theme.CT-WEATHER-H) == wantWeatherY, 'weather bottom aligns with add button')
+check(scene-count-box(paint.mc-content-w(), theme.CT-WEATHER-H, theme.CT-SIDE-BG) == 1, 'weather card has background only')
+check(scene-count-box(paint.mc-content-w(), theme.CT-WEATHER-H, theme.CT-DIVIDER) == 0, 'weather card has no border')
+
+; selected 投影：alpha 令牌 + 单次 2px 偏移（旧版用不透明 CT-PRIMARY-012 且 y/dy 各偏 2px）
+check(scene-shadow-y(theme.CT-PRIMARY-SHADOW) >= 0, 'selected shadow uses translucent primary')
+selIdx = dt.dt-start-offset(2026, 12) + 17
+selCol = dt.dt-mod(selIdx, 7)
+selRow = selIdx / 7
+selCellX, selCellY, selCellW, selCellH = paint.mc-cell-box(selCol, selRow)
+check(scene-shadow-y(theme.CT-PRIMARY-SHADOW) == selCellY, 'selected shadow y not double-offset')
+check(scene-shadow-dy(theme.CT-PRIMARY-SHADOW) == 200, 'selected shadow dy = 2px')
+
+; 事件圆点贴格底（bottom:5px）：y = 格心 + 22px - 5px - 4px = 格顶 + 35px
+selCenterY = selCellY + theme.CT-CELL / 2
+check(scene-dot-y() == paint.mc-dot-y(selCenterY), 'event dots sit below date number')
+check(scene-dot-y() == selCellY + 3500, 'event dots bottom:5px in 44px cell')
+
+; 左右翻页 hover 底色：hover prev / next 时各多画一个 CT-HOVER 圆底（和日期格同款）。
+state.st-set-hover(0)
+paint.mc-paint()
+navBase = scene-count-color(theme.CT-HOVER)
+state.st-set-hover(1)
+paint.mc-paint()
+check(scene-count-color(theme.CT-HOVER) == navBase + 1, 'prev hover paints hover底色')
+state.st-set-hover(2)
+paint.mc-paint()
+check(scene-count-color(theme.CT-HOVER) == navBase + 1, 'next hover paints hover底色')
+state.st-set-hover(0)
+paint.mc-paint()
+
+; 输入框文字裁剪（overflow:hidden）：标题占位符与时间占位符带 clip，普通文字不带。
+check(scene-text-cf('添加新日程…') == 1, 'title input text clipped')
+check(scene-text-cf('09:00') == 1, 'time input text clipped')
+check(scene-text-cf('2026年 12月') == 0, 'plain title text not clipped')
+
+; 裁剪矩形宽度 = 输入框内区宽（pw-200），确认隐藏的是框外文字而非整段。
+pwClip = theme.CT-SIDE-W - theme.CT-SIDE-PADX * 2 - 200
+check(scene-text-cw('添加新日程…') == pwClip, 'title clip width = inner box')
+
+; 不用大背景板：卡片=窗口、无圆角，几何铺满。
+check(theme.CT-CARD-W == theme.CT-WIN-W, 'card spans full window width')
+check(theme.CT-CARD-H == theme.CT-WIN-H, 'card spans full window height')
+check(theme.CT-CARD-R == 0, 'no card radius')
+check(paint.mc-card-x() == 0, 'card origin x at 0')
+check(paint.mc-card-y() == 0, 'card origin y at 0')
+
+; 按钮文字水平居中（UTF-8 宽度估算）：文字 x 应落在按钮框中心附近。
+; 今天按钮：框 (todayX, todayW)，文字宽 3200
+cxp = paint.mc-content-x()
+rt = cxp + paint.mc-content-w()
+twBtn = theme.CT-TODAY-PADX * 2 + 14 * 130
+txBtn = rt - twBtn
+txWant = txBtn + (twBtn - 3200) / 2
+txGot = scene-text-x('今天')
+check(txGot >= txWant - 150 && txGot <= txWant + 150, 'today label centered')
+
+; 添加按钮：框 (px, pw)，文字宽 8000
+spx = paint.mc-side-x() + theme.CT-SIDE-PADX
+spw = theme.CT-SIDE-W - theme.CT-SIDE-PADX * 2
+axWant = spx + (spw - 8000) / 2
+axGot = scene-text-x('+ 添加日程')
+check(axGot >= axWant - 150 && axGot <= axWant + 150, 'add label centered')
+
+; ---------- 5. 命中 ----------
+cx = paint.mc-content-x()
+cy = paint.mc-card-y() + theme.CT-SIDE-PADY
+right = cx + paint.mc-content-w()
+todayW = theme.CT-TODAY-PADX * 2 + 14 * 130
+todayX = right - todayW
+nextX = todayX - 400 - theme.CT-NAV-SZ
+prevX = nextX - 400 - theme.CT-NAV-SZ
+check(hit.ht-region(prevX + 2000, cy + 2000) == 1, 'hit prev')
+check(hit.ht-region(nextX + 2000, cy + 2000) == 2, 'hit next')
+check(hit.ht-region(todayX + 2000, cy + 1500) == 3, 'hit today')
+
+; 日期格 18 日：col4 row2（start-offset=1）
+gx = cx + 4 * paint.mc-colw() + (paint.mc-colw() - theme.CT-CELL) / 2 + theme.CT-CELL / 2
+gy = paint.mc-grid-y() + 2 * paint.mc-rowh() + theme.CT-CELL / 2
+cellReg = hit.ht-region(gx, gy)
+check(cellReg >= 4, 'hit day cell region')
+y18, m18, d18, im18 = paint.mc-cell-date(cellReg - 4)
+check((y18 == 2026) && (m18 == 12) && (d18 == 18), 'hit maps to Dec 18')
+
+formY = paint.mc-card-y() + theme.CT-CARD-H - 15200 - theme.CT-SIDE-PADY
+px0 = paint.mc-side-x() + theme.CT-SIDE-PADX
+check(hit.ht-region(px0 + 2000, formY + 2000) == 60, 'hit title input')
+rowY = formY + theme.CT-INPUT-H + theme.CT-ADD-GAP
+check(hit.ht-region(px0 + 200, rowY + 2000) == 61, 'hit time input')
+addY = rowY + theme.CT-INPUT-H + theme.CT-ADD-GAP
+check(hit.ht-region(px0 + 2000, addY + 2000) == 62, 'hit add button')
+
+; 输入法候选窗定位：焦点矩形与绘制的输入框几何一致。
+; 焦点 60 标题框 = (side-px, formY, side-pw, INPUT-H)
+tax, tay, taw, tah = hit.ht-input-area(60)
+check(tax == px0 && tay == formY && taw == theme.CT-SIDE-W - theme.CT-SIDE-PADX * 2 && tah == theme.CT-INPUT-H, 'input area focus title matches painted box')
+
+; 焦点 61 时间框 = 同一 x/y=rowY，宽 = side-pw - 5*swatch - 4*600 - 1000
+tix, tiy, tiw, tih = hit.ht-input-area(61)
+expTimeW = (theme.CT-SIDE-W - theme.CT-SIDE-PADX * 2) - (theme.CT-SWATCH * 5 + 600 * 4 + 1000)
+check(tix == px0 && tiy == rowY && tiw == expTimeW && tih == theme.CT-INPUT-H, 'input area focus time matches painted box')
+
+; 两个焦点的 y 不同（标题框与时间框上下排列）
+check(tay != tiy, 'input area title/time y differ')
+
+; 窗口标题文字 = 选中日期（短变量名 d/m 会撞全局导致 18 显示成 1，故钉住此断言）。
+check(hit.ht-title-text(2026, 12, 18) == 'calendar · 2026年12月18日', 'title text shows selected date')
+
+; ---------- 6. 主题切换 ----------
+; 右上角圆钮命中区域 63。
+themeBtnX = paint.mc-theme-x() + theme.CT-NAV-SZ / 2
+themeBtnY = paint.mc-theme-y() + theme.CT-NAV-SZ / 2
+check(hit.ht-region(themeBtnX, themeBtnY) == 63, 'hit theme toggle button')
+
+; 点击切换：DARK 0->1，调色板切到深色，按钮显示「亮」。
+state.st-set-dark(0)
+theme.theme-apply(0)
+lightPaper = theme.CT-PAPER
+hit.ht-down(63)
+darkNow = state.DARK
+darkPaper = theme.CT-PAPER
+check(darkNow == 1, 'theme toggle sets dark')
+check(darkPaper != lightPaper, 'theme apply changes palette')
+paint.mc-paint()
+check(scene-has-text('亮'), 'dark mode shows light-toggle label')
+
+; 再点切回浅色，调色板恢复，按钮显示「暗」。
+hit.ht-down(63)
+check(state.DARK == 0, 'theme toggle back to light')
+check(theme.CT-PAPER == lightPaper, 'theme restore light palette')
+paint.mc-paint()
+check(scene-has-text('暗'), 'light mode shows dark-toggle label')
+theme.theme-apply(0); 保险：末尾统一恢复浅色
+
+; ---------- 汇总 ----------
+(FAILS == 0) -> {
+    print('ALL PASS')
+}
+(FAILS > 0) -> {
+    print('FAILS=' - FAILS.to-str())
+}

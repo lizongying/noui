@@ -1,0 +1,614 @@
+; ============================================================================
+; props.noml —— MUI 官方 props 目录（native 通用属性表）
+;
+; 每个 prop 以属性名（camelCase）存入 core 的通用属性表，
+;   - str / bool / int 三类；bool 存 0|1；enum 以字符串值存。
+;   - 130 个组件均提供 prop-s/prop-i/prop-b 通用 setter；
+;   - 高频 props 另有命名 setter（MUI 风格），见各组件 .no。
+;   - mu-apply-props / mu-paint-props-overlay 将 prop 投影到渲染槽位与附加 Scene。
+; 本文件是声明目录：每行 key: value，value = 类型标签（str | bool | int | enum:<值域>）。
+; ============================================================================
+{
+  props: [
+    {
+      key: 'variant'
+      const: MP-VARIANT
+      type: enum:<text|outlined|contained|filled|standard|elevation>
+    }
+    {
+      key: 'color'
+      const: MP-COLOR
+      type: enum:<primary|secondary|error|warning|info|success|inherit>
+    }
+    {
+      key: 'size'
+      const: MP-SIZE
+      type: enum:<small|medium|large>
+    }
+    {
+      key: 'disabled'
+      const: MP-DISABLED
+      type: bool
+    }
+    {
+      key: 'fullWidth'
+      const: MP-FULL-WIDTH
+      type: bool
+    }
+    {
+      key: 'disableElevation'
+      const: MP-DISABLE-ELEVATION
+      type: bool
+    }
+    {
+      key: 'disableRipple'
+      const: MP-DISABLE-RIPPLE
+      type: bool
+    }
+    {
+      key: 'loading'
+      const: MP-LOADING
+      type: bool
+    }
+    {
+      key: 'loadingPosition'
+      const: MP-LOADING-POSITION
+      type: enum:<start|end|center>
+    }
+    {
+      key: 'href'
+      const: MP-HREF
+      type: bool
+    }
+    {
+      key: 'target'
+      const: MP-TARGET
+      type: bool
+    }
+    {
+      key: 'startIcon'
+      const: MP-START-ICON
+      type: bool
+    }
+    {
+      key: 'endIcon'
+      const: MP-END-ICON
+      type: bool
+    }
+    {
+      key: 'icon'
+      const: MP-ICON
+      type: bool
+    }
+    {
+      key: 'iconPosition'
+      const: MP-ICON-POSITION
+      type: enum:<start|end>
+    }
+    {
+      key: 'severity'
+      const: MP-SEVERITY
+      type: bool
+    }
+    {
+      key: 'alertVariant'
+      const: MP-VARIANT-ALERT
+      type: enum:<filled|outlined|standard>
+    }
+    {
+      key: 'action'
+      const: MP-ACTION
+      type: bool
+    }
+    {
+      key: 'closable'
+      const: MP-CLOSABLE
+      type: bool
+    }
+    {
+      key: 'position'
+      const: MP-POSITION
+      type: enum:<fixed|absolute|sticky|static|relative>
+    }
+    {
+      key: 'anchor'
+      const: MP-ANCHOR
+      type: enum:<left|right|top|bottom>
+    }
+    {
+      key: 'open'
+      const: MP-OPEN
+      type: bool
+    }
+    {
+      key: 'max'
+      const: MP-MAX
+      type: int
+    }
+    {
+      key: 'min'
+      const: MP-MIN
+      type: int
+    }
+    {
+      key: 'step'
+      const: MP-STEP
+      type: int
+    }
+    {
+      key: 'value'
+      const: MP-VALUE
+      type: int
+    }
+    {
+      key: 'orientation'
+      const: MP-ORIENTATION
+      type: enum:<horizontal|vertical>
+    }
+    {
+      key: 'marks'
+      const: MP-MARKS
+      type: bool
+    }
+    {
+      key: 'valueLabelDisplay'
+      const: MP-VALUE-LABEL
+      type: enum:<off|auto|on>
+    }
+    {
+      key: 'indeterminate'
+      const: MP-INDETERMINATE
+      type: bool
+    }
+    {
+      key: 'required'
+      const: MP-REQUIRED
+      type: bool
+    }
+    {
+      key: 'readOnly'
+      const: MP-READONLY
+      type: bool
+    }
+    {
+      key: 'error'
+      const: MP-ERROR
+      type: bool
+    }
+    {
+      key: 'helperText'
+      const: MP-HELPER-TEXT
+      type: bool
+    }
+    {
+      key: 'label'
+      const: MP-LABEL
+      type: bool
+    }
+    {
+      key: 'placeholder'
+      const: MP-PLACEHOLDER
+      type: bool
+    }
+    {
+      key: 'multiline'
+      const: MP-MULTILINE
+      type: bool
+    }
+    {
+      key: 'rows'
+      const: MP-ROWS
+      type: int
+    }
+    {
+      key: 'type'
+      const: MP-TYPE
+      type: enum:<text|password|email|number|search|tel|url>
+    }
+    {
+      key: 'autoFocus'
+      const: MP-AUTO-FOCUS
+      type: bool
+    }
+    {
+      key: 'select'
+      const: MP-SELECT
+      type: bool
+    }
+    {
+      key: 'native'
+      const: MP-NATIVE
+      type: bool
+    }
+    {
+      key: 'checked'
+      const: MP-CHECKED
+      type: bool
+    }
+    {
+      key: 'defaultChecked'
+      const: MP-DEFAULT-CHECKED
+      type: bool
+    }
+    {
+      key: 'invisible'
+      const: MP-INVISIBLE
+      type: bool
+    }
+    {
+      key: 'showZero'
+      const: MP-SHOW-ZERO
+      type: bool
+    }
+    {
+      key: 'badgeContent'
+      const: MP-BADGE-CONTENT
+      type: bool
+    }
+    {
+      key: 'overlap'
+      const: MP-OVERLAP
+      type: enum:<circular|rectangular>
+    }
+    {
+      key: 'badgeVariant'
+      const: MP-VARIANT-BADGE
+      type: enum:<standard|dot>
+    }
+    {
+      key: 'alt'
+      const: MP-ALT
+      type: bool
+    }
+    {
+      key: 'src'
+      const: MP-SRC
+      type: bool
+    }
+    {
+      key: 'avatarVariant'
+      const: MP-VARIANT-AVATAR
+      type: enum:<circular|rounded|square>
+    }
+    {
+      key: 'gutterBottom'
+      const: MP-GUTTER-BOTTOM
+      type: bool
+    }
+    {
+      key: 'noWrap'
+      const: MP-NO-WRAP
+      type: bool
+    }
+    {
+      key: 'align'
+      const: MP-ALIGN
+      type: enum:<inherit|left|center|right|justify>
+    }
+    {
+      key: 'typographyVariant'
+      const: MP-TYPO-VARIANT
+      type: bool
+    }
+    {
+      key: 'underline'
+      const: MP-UNDERLINE
+      type: enum:<always|hover|none>
+    }
+    {
+      key: 'adornment'
+      const: MP-ADORNMENT
+      type: bool
+    }
+    {
+      key: 'inputProps'
+      const: MP-INPUT-PROPS
+      type: bool
+    }
+    {
+      key: 'inputPad'
+      const: MP-INPUT-PAD
+      type: bool
+    }
+    {
+      key: 'row'
+      const: MP-ROW
+      type: bool
+    }
+    {
+      key: 'col'
+      const: MP-COL
+      type: bool
+    }
+    {
+      key: 'container'
+      const: MP-CONTAINER
+      type: bool
+    }
+    {
+      key: 'spacing'
+      const: MP-SPACING
+      type: int
+    }
+    {
+      key: 'direction'
+      const: MP-DIRECTION
+      type: enum:<row|column|row-reverse|column-reverse>
+    }
+    {
+      key: 'justifyContent'
+      const: MP-JUSTIFY
+      type: enum:<flex-start|center|flex-end|space-between|space-around>
+    }
+    {
+      key: 'alignItems'
+      const: MP-ALIGN-ITEMS
+      type: enum:<flex-start|center|flex-end|stretch|baseline>
+    }
+    {
+      key: 'flexWrap'
+      const: MP-WRAP
+      type: enum:<nowrap|wrap|wrap-reverse>
+    }
+    {
+      key: 'columns'
+      const: MP-COLUMNS
+      type: int
+    }
+    {
+      key: 'sm'
+      const: MP-SM
+      type: bool
+    }
+    {
+      key: 'md'
+      const: MP-MD
+      type: bool
+    }
+    {
+      key: 'lg'
+      const: MP-LG
+      type: bool
+    }
+    {
+      key: 'elevation'
+      const: MP-ELEVATION
+      type: int
+    }
+    {
+      key: 'square'
+      const: MP-SQUARE
+      type: bool
+    }
+    {
+      key: 'deep'
+      const: MP-DEEP
+      type: bool
+    }
+    {
+      key: 'dense'
+      const: MP-DENSE
+      type: bool
+    }
+    {
+      key: 'disableGutters'
+      const: MP-DISABLE-GUTTER
+      type: bool
+    }
+    {
+      key: 'tabVariant'
+      const: MP-VARIANT-TAB
+      type: enum:<standard|scrollable|fullWidth>
+    }
+    {
+      key: 'indicatorColor'
+      const: MP-INDICATOR-COLOR
+      type: enum:<primary|secondary>
+    }
+    {
+      key: 'textColor'
+      const: MP-TEXT-COLOR
+      type: enum:<primary|secondary|inherit>
+    }
+    {
+      key: 'centered'
+      const: MP-CENTERED
+      type: bool
+    }
+    {
+      key: 'activeStep'
+      const: MP-ACTIVE-STEP
+      type: int
+    }
+    {
+      key: 'alternativeLabel'
+      const: MP-ALTERNATIVE-LABEL
+      type: bool
+    }
+    {
+      key: 'connector'
+      const: MP-CONNECTOR
+      type: bool
+    }
+    {
+      key: 'disabledStep'
+      const: MP-DISABLED-STEP
+      type: bool
+    }
+    {
+      key: 'last'
+      const: MP-LAST
+      type: bool
+    }
+    {
+      key: 'expanded'
+      const: MP-EXPANDED
+      type: bool
+    }
+    {
+      key: 'toggle'
+      const: MP-TOGGLE
+      type: bool
+    }
+    {
+      key: 'divider'
+      const: MP-DIVIDER
+      type: bool
+    }
+    {
+      key: 'disablePadding'
+      const: MP-DISABLE-PADDING
+      type: bool
+    }
+    {
+      key: 'selected'
+      const: MP-SELECTED
+      type: bool
+    }
+    {
+      key: 'denseList'
+      const: MP-DENSE-LIST
+      type: bool
+    }
+    {
+      key: 'sticky'
+      const: MP-STICKY
+      type: bool
+    }
+    {
+      key: 'subheader'
+      const: MP-SUBHEADER
+      type: bool
+    }
+    {
+      key: 'headAlign'
+      const: MP-HEAD-ALIGN
+      type: bool
+    }
+    {
+      key: 'sortDirection'
+      const: MP-SORT-DIRECTION
+      type: enum:<asc|desc|false>
+    }
+    {
+      key: 'active'
+      const: MP-ACTIVE
+      type: bool
+    }
+    {
+      key: 'padded'
+      const: MP-PADDED
+      type: bool
+    }
+    {
+      key: 'buttonGroupVariant'
+      const: MP-VARIANT-BTN-GROUP
+      type: bool
+    }
+    {
+      key: 'exclusive'
+      const: MP-EXCLUSIVE
+      type: bool
+    }
+    {
+      key: 'valueLow'
+      const: MP-VALUE-LOW
+      type: int
+    }
+    {
+      key: 'valueHigh'
+      const: MP-VALUE-HIGH
+      type: int
+    }
+    {
+      key: 'sliderVariant'
+      const: MP-SLIDER-VARIANT
+      type: enum:<standard|track>
+    }
+    {
+      key: 'track'
+      const: MP-TRACK
+      type: bool
+    }
+    {
+      key: 'thickness'
+      const: MP-THICKNESS
+      type: int
+    }
+    {
+      key: 'spin'
+      const: MP-SPIN
+      type: bool
+    }
+    {
+      key: 'determinate'
+      const: MP-DETERMINATE
+      type: bool
+    }
+    {
+      key: 'transitionDuration'
+      const: MP-TRANSITION-DURATION
+      type: int
+    }
+    {
+      key: 'in'
+      const: MP-IN
+      type: bool
+    }
+    {
+      key: 'appear'
+      const: MP-APPEAR
+      type: bool
+    }
+    {
+      key: 'timeout'
+      const: MP-TIMEOUT
+      type: int
+    }
+    {
+      key: 'mountOnEnter'
+      const: MP-MOUNT-ON-ENTER
+      type: bool
+    }
+    {
+      key: 'unmountOnExit'
+      const: MP-UNMOUNT-ON-EXIT
+      type: bool
+    }
+    {
+      key: 'keepMounted'
+      const: MP-KEEP-MOUNTED
+      type: bool
+    }
+    {
+      key: 'disableShrink'
+      const: MP-DISABLE-SHRINK
+      type: bool
+    }
+    {
+      key: 'anchorOrigin'
+      const: MP-ANCHOR-ORIGIN
+      type: enum:<top-left|top-right|bottom-left|bottom-right>
+    }
+    {
+      key: 'transition'
+      const: MP-TRANSITION
+      type: enum:<fade|grow|zoom|collapse|slide>
+    }
+    {
+      key: 'severityIcon'
+      const: MP-SEVERITY-ICON
+      type: bool
+    }
+    {
+      key: 'arrow'
+      const: MP-ARROW
+      type: bool
+    }
+    {
+      key: 'separator'
+      const: MP-SEPARATOR
+      type: bool
+    }
+  ]
+}

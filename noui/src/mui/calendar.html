@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MUI Calendar · native 方法对照</title>
+<style>
+  :root {
+    --primary: #1976d2;
+    --primary-dark: #1565c0;
+    --primary-light: #e3f2fd;
+    --text-primary: #212121;
+    --text-secondary: #757575;
+    --text-disabled: #bdbdbd;
+    --divider: #e0e0e0;
+    --hover: #f5f5f5;
+    --paper: #ffffff;
+    --background: #fafafa;
+    --ease: cubic-bezier(.4, 0, .2, 1);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: Roboto, Arial, "Helvetica Neue", sans-serif;
+    background: var(--background);
+    color: var(--text-primary);
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .calendar-card {
+    width: 372px;
+    background: var(--paper);
+    border-radius: 16px;
+    box-shadow: 0 4px 20px rgba(0,0,0,.12), 0 1px 6px rgba(0,0,0,.08);
+    padding: 20px;
+    outline: none;
+    transition: box-shadow 250ms var(--ease);
+  }
+  .calendar-card.focused { box-shadow: 0 0 0 2px var(--primary), 0 4px 20px rgba(0,0,0,.12); }
+
+  .header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 12px;
+  }
+  .title {
+    border: 0;
+    background: transparent;
+    font: 500 18px/1.4 Roboto, Arial, sans-serif;
+    color: var(--text-primary);
+    padding: 6px 10px;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: background 250ms var(--ease);
+  }
+  .title:hover { background: var(--hover); }
+  .title:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+  .nav { display: flex; gap: 4px; }
+  .icon-btn {
+    width: 40px; height: 40px;
+    border: 0; border-radius: 50%;
+    background: transparent;
+    color: var(--text-secondary);
+    cursor: pointer;
+    display: grid; place-items: center;
+    transition: background 250ms var(--ease), color 250ms var(--ease), transform 150ms var(--ease);
+  }
+  .icon-btn:hover { background: var(--hover); color: var(--text-primary); }
+  .icon-btn:active { background: var(--primary-light); transform: scale(.92); }
+  .icon-btn svg { width: 22px; height: 22px; }
+
+  .weekdays, .days {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+  }
+  .weekdays span {
+    text-align: center;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--text-secondary);
+    padding: 8px 0 10px;
+  }
+  .weekdays span.weekend { color: var(--primary); }
+  .days { row-gap: 2px; }
+  .days.enter { animation: month-in 220ms var(--ease); }
+  @keyframes month-in {
+    from { opacity: 0; transform: translateY(6px); }
+    to   { opacity: 1; transform: none; }
+  }
+
+  .day {
+    position: relative;
+    justify-self: center;
+    width: 42px; height: 42px;
+    border: 0; border-radius: 50%;
+    background: transparent;
+    color: var(--text-primary);
+    font: 400 14px/1 Roboto, Arial, sans-serif;
+    cursor: pointer;
+    overflow: hidden;
+    display: grid; place-items: center;
+    transition: background 250ms var(--ease), color 250ms var(--ease), transform 150ms var(--ease);
+  }
+  .day:hover { background: var(--hover); }
+  .day:active { transform: scale(.9); }
+  .day.other { color: var(--text-disabled); }
+  .day.weekend:not(.selected):not(.other) { color: var(--primary); }
+  .day.today:not(.selected) { color: var(--primary); font-weight: 700; }
+  .day.today:not(.selected)::before {
+    content: ""; position: absolute; inset: 4px;
+    border: 1px solid var(--primary); border-radius: 50%; opacity: .55;
+  }
+  .day.selected {
+    background: var(--primary);
+    color: #fff;
+    font-weight: 500;
+    box-shadow: 0 2px 8px rgba(25,118,210,.35);
+  }
+  .day.selected:hover { background: var(--primary-dark); }
+  .day .ripple {
+    position: absolute; inset: 0;
+    border-radius: 50%;
+    background: currentColor;
+    opacity: .18;
+    pointer-events: none;
+    animation: ripple 550ms var(--ease) forwards;
+  }
+  @keyframes ripple {
+    from { transform: scale(.2); opacity: .18; }
+    to   { transform: scale(4); opacity: 0; }
+  }
+
+  .picker {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 4px;
+    margin-top: 4px;
+  }
+  .picker[hidden] { display: none; }
+  .picker button {
+    border: 0; border-radius: 8px;
+    background: transparent;
+    color: var(--text-primary);
+    font: 500 13px/1 Roboto, Arial, sans-serif;
+    padding: 10px 2px;
+    cursor: pointer;
+    transition: background 250ms var(--ease), color 250ms var(--ease);
+  }
+  .picker button:hover { background: var(--hover); }
+  .picker button.active { background: var(--primary); color: #fff; }
+
+  .footer {
+    border-top: 1px solid var(--divider);
+    margin-top: 14px;
+    padding-top: 14px;
+  }
+  .selected-text {
+    font-size: 13px;
+    color: var(--text-secondary);
+    margin-bottom: 12px;
+  }
+  .selected-text strong { color: var(--primary); font-weight: 500; }
+  .methods { display: flex; flex-wrap: wrap; gap: 6px; }
+  .methods button {
+    border: 1px solid var(--divider);
+    border-radius: 16px;
+    background: #fff;
+    color: var(--text-secondary);
+    font: 500 12px/1 Roboto, Arial, sans-serif;
+    padding: 7px 11px;
+    cursor: pointer;
+    transition: border-color 250ms var(--ease), background 250ms var(--ease), color 250ms var(--ease);
+  }
+  .methods button:hover {
+    border-color: var(--primary);
+    background: var(--primary-light);
+    color: var(--primary-dark);
+  }
+  .methods button:active { transform: scale(.96); }
+  .log {
+    margin-top: 10px;
+    min-height: 34px;
+    font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    color: var(--text-secondary);
+    word-break: break-word;
+  }
+  .log code { color: var(--primary-dark); }
+</style>
+</head>
+<body>
+  <main class="calendar-card" id="card">
+    <div class="header">
+      <button class="title" id="title" aria-label="切换月份/年份选择">2026年 12月</button>
+      <div class="nav">
+        <button class="icon-btn" id="prev" title="上一个月 (do-previous)" aria-label="上一个月">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
+        </button>
+        <button class="icon-btn" id="next" title="下一个月 (do-next)" aria-label="下一个月">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <div class="weekdays" id="weekdays">
+      <span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span class="weekend">六</span><span class="weekend">日</span>
+    </div>
+
+    <div class="days" id="days"></div>
+
+    <div class="picker" id="picker" hidden></div>
+
+    <div class="footer">
+      <div class="selected-text">选中日期：<strong id="selectedText">2026-12-18</strong></div>
+      <div class="methods">
+        <button type="button" data-m="previous">do-previous()</button>
+        <button type="button" data-m="next">do-next()</button>
+        <button type="button" data-m="goTo">do-go-to(15)</button>
+        <button type="button" data-m="setValue">do-set-value(21)</button>
+        <button type="button" data-m="focus">do-focus()</button>
+        <button type="button" data-m="reset">do-reset()</button>
+      </div>
+      <div class="log" id="log">点击日期或方法按钮，查看等价的 native 方法调用。</div>
+    </div>
+  </main>
+
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var card = $('card');
+  var daysEl = $('days');
+  var picker = $('picker');
+  var logEl = $('log');
+  var titleEl = $('title');
+  var today = new Date();
+  var view = new Date(2026, 11, 1);
+  var selected = new Date(2026, 11, 18);
+  var showingPicker = false;
+
+  function pad(n) { return n < 10 ? '0' + n : String(n); }
+  function key(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+  function sameDay(a, b) {
+    return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
+  }
+  function monthTitle(d) { return d.getFullYear() + '年 ' + (d.getMonth() + 1) + '月'; }
+  function log(call) {
+    logEl.innerHTML = '<code>' + call + '</code>';
+  }
+
+  function firstCell(d) {
+    var first = new Date(d.getFullYear(), d.getMonth(), 1);
+    var shift = (first.getDay() + 6) % 7;
+    return new Date(first.getFullYear(), first.getMonth(), 1 - shift);
+  }
+
+  function renderDays(animate) {
+    titleEl.textContent = monthTitle(view);
+    daysEl.innerHTML = '';
+    var start = firstCell(view);
+    for (var i = 0; i < 42; i++) {
+      var d = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i);
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'day';
+      btn.textContent = String(d.getDate());
+      btn.setAttribute('aria-label', key(d));
+      if (d.getMonth() !== view.getMonth()) btn.classList.add('other');
+      if ((d.getDay() === 0 || d.getDay() === 6)) btn.classList.add('weekend');
+      if (sameDay(d, today)) btn.classList.add('today');
+      if (sameDay(d, selected)) btn.classList.add('selected');
+      (function (date) {
+        btn.addEventListener('click', function (e) {
+          ripple(e.currentTarget);
+          select(date, 'do-go-to(' + date.getDate() + ')');
+        });
+      })(d);
+      daysEl.appendChild(btn);
+    }
+    $('selectedText').textContent = key(selected);
+    if (animate) {
+      daysEl.classList.remove('enter');
+      void daysEl.offsetWidth;
+      daysEl.classList.add('enter');
+    }
+  }
+
+  function ripple(btn) {
+    if (btn.querySelector('.ripple')) return;
+    var r = document.createElement('span');
+    r.className = 'ripple';
+    btn.appendChild(r);
+    setTimeout(function () { r.remove(); }, 560);
+  }
+
+  function renderPicker() {
+    picker.innerHTML = '';
+    for (var m = 0; m < 12; m++) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = (m + 1) + '月';
+      if (m === view.getMonth()) b.className = 'active';
+      (function (mm) {
+        b.addEventListener('click', function () {
+          view = new Date(view.getFullYear(), mm, 1);
+          showingPicker = false;
+          picker.hidden = true;
+          renderDays(true);
+          log("core.mu-call-i(h, 'goTo', " + (mm + 1) + ')');
+        });
+      })(m);
+      picker.appendChild(b);
+    }
+  }
+
+  function select(d, call) {
+    selected = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+    view = new Date(selected.getFullYear(), selected.getMonth(), 1);
+    showingPicker = false;
+    picker.hidden = true;
+    renderDays(true);
+    log(call);
+  }
+
+  function move(delta) {
+    view = new Date(view.getFullYear(), view.getMonth() + delta, 1);
+    renderDays(true);
+    log(delta < 0 ? "core.mu-call(h, 'previous')" : "core.mu-call(h, 'next')");
+  }
+
+  $('prev').addEventListener('click', function () { move(-1); });
+  $('next').addEventListener('click', function () { move(1); });
+  titleEl.addEventListener('click', function () {
+    showingPicker = !showingPicker;
+    picker.hidden = !showingPicker;
+    if (showingPicker) renderPicker();
+    log(showingPicker ? "ui.mu-toggle-open(calendar)" : "ui.mu-close(calendar)");
+  });
+
+  document.querySelectorAll('.methods button').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var m = btn.getAttribute('data-m');
+      if (m === 'previous') move(-1);
+      if (m === 'next') move(1);
+      if (m === 'goTo') select(new Date(view.getFullYear(), view.getMonth(), 15), "core.mu-call-i(h, 'goTo', 15)");
+      if (m === 'setValue') select(new Date(view.getFullYear(), view.getMonth(), 21), "core.mu-call-i(h, 'setValue', 21)");
+      if (m === 'focus') {
+        card.classList.toggle('focused');
+        log(card.classList.contains('focused') ? "core.mu-call(h, 'focus')" : "core.mu-call(h, 'blur')");
+      }
+      if (m === 'reset') {
+        today = new Date();
+        selected = new Date(today);
+        view = new Date(today.getFullYear(), today.getMonth(), 1);
+        card.classList.remove('focused');
+        renderDays(true);
+        log("core.mu-call(h, 'reset')");
+      }
+    });
+  });
+
+  document.addEventListener('keydown', function (e) {
+    var step = 0;
+    if (e.key === 'ArrowLeft') step = -1;
+    if (e.key === 'ArrowRight') step = 1;
+    if (step !== 0) {
+      select(new Date(selected.getFullYear(), selected.getMonth(), selected.getDate() + step),
+        step < 0 ? "core.mu-call(h, 'previous')" : "core.mu-call(h, 'next')");
+    }
+  });
+
+  renderDays(false);
+})();
+</script>
+</body>
+</html>

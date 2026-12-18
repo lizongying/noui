@@ -391,6 +391,18 @@ const char *noui_gpu_font_path(void) { return g_font_path; }
 
 double noui_gpu_font_size(void) { return g_font_pts; }
 
+/* 与软件后端 noui_font_line_h100 对称：em box 逻辑像素高 ×100。
+ * 字体按 ptsize=16*scale 打开，纹理物理高 = TTF_GetFontHeight，
+ * 绘制在逻辑坐标系里进行，故除以 gpu_render_scale 换算回逻辑高。
+ * 无字体返回 0。 */
+long long noui_gpu_font_line_h100(void) {
+    if (!g_font) return 0;
+    float s = gpu_render_scale();
+    if (!(s > 0.0f)) s = 1.0f;
+    int ph = TTF_GetFontHeight(g_font);
+    return (long long)(ph * 100.0f / s + 0.5f);
+}
+
 int noui_gpu_font_active(void) { return g_font ? 1 : 0; }
 
 void noui_gpu_font_close(void) {
@@ -867,14 +879,15 @@ void noui_gpu_draw_tex_rot(double x, double y, double w, double h, long long id,
     tex_push(id, x, y, w, h, angle, flip, 255, 255, 255, 255);
 }
 
-/* 投影：与软件后端同构，多层外扩的半透明圆角矩形叠加 */
+/* 投影：与软件后端同构，12 层外扩半透明圆角矩形叠加，近似 CSS blur(8px) */
 void noui_gpu_draw_shadow(double x, double y, double w, double h, double rad,
                           double dy, int r, int g, int b, int a) {
+    const int layers = 12;
     int layer;
-    for (layer = 5; layer >= 0; layer--) {
-        double t = (double)layer / 5.0;
-        double grow = 2.0 + t * 4.0;
-        int la = (int)((double)a * (1.0 - t) * 0.35);
+    for (layer = layers - 1; layer >= 0; layer--) {
+        double t = (double)layer / (double)(layers - 1);
+        double grow = 1.0 + t * 11.0;
+        int la = (int)(a * (1.0 - t) * 0.16);
         if (la <= 0) continue;
         noui_gpu_draw_round(x - grow, y - grow + dy, w + 2.0 * grow,
                             h + 2.0 * grow, rad + grow, r, g, b, la);

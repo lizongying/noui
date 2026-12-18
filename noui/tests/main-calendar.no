@@ -1,0 +1,56 @@
+; ============================================================================
+; noui 窗口 demo：native Calendar（对照 src/mui/calendar.html）
+; 运行：no run -cc ./ccwrap.sh tests/main-calendar.no
+; 退出：ESC / q / 帧数上限。
+; ============================================================================
+
+# noui/src/app
+# noui/src/mui/core
+# noui/src/mui/calendar
+
+RT-MAX-FRAMES = 900
+
+frames = 0
+quit = false
+
+app.app-init('mui · Calendar (native)')
+app.app-set-bg(0xfafaff)
+
+; 372x684 卡片居中；窗口逻辑坐标按像素
+cw = app.fx(24)
+ch = app.fx(24)
+cal = calendar.new-calendar()
+cal.place(cw, ch)
+cal.select(2026, 12, 18)
+cal.today(2026, 12, 18)
+cal.on-date-change('on-cal-date')
+
+!! {
+    t, ex, ey = app.app-poll()
+    ((t == 4) && ((ex == 113.0) || (ex == 27.0))) -> {
+        quit = true
+    }
+    (app.app-should-quit()) -> {
+        quit = true
+    }
+    (quit) -> {
+        break
+    }
+    ((t > 0) && (t != 1)) -> {
+        core.mu-dispatch(t, app.fx(ex), app.fx(ey), app.app-mods(), '')
+    }
+    core.mu-render()
+    app.app-frame()
+    app.app-delay(16)
+    frames = frames + 1: {
+        ok -> it
+
+        -> frames
+    }
+    (frames >= RT-MAX-FRAMES) -> {
+        break
+    }
+}
+
+app.app-quit()
+print('bye frames=' - frames.to-str())

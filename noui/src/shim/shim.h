@@ -34,6 +34,9 @@ long long noui_font_defaults_count(void);
 const char *noui_font_defaults_at(long long i);
 const char *noui_font_path(void);
 double noui_font_size(void);
+/* 当前字体 em box 逻辑高 ×100（与 scene 定点一致）；无字体返回 0。
+ * app.no 用它算文字垂直居中量 (CS-LINE-H - line_h100)/2。 */
+long long noui_font_line_h100(void);
 int  noui_font_reopen(double scale1000);
 void noui_set_color(int r, int g, int b, int a);
 void noui_end_frame(void);
@@ -105,6 +108,10 @@ const char *noui_window_get_title(void);
 /* 鼠标指针：pointer=1 用系统小手（链接指针），0 恢复默认箭头。
  * 系统 cursor 由 shim 缓存复用，调用方每帧传标量即可。 */
 void noui_set_cursor(int pointer);
+
+/* 输入法候选窗定位：x/y/w/h 为窗口逻辑坐标（scene 定点 px*100，内部 /100）。
+ * 未调用时 SDL 默认把候选窗放在窗口左上角。 */
+void noui_set_text_input_area(long long x, long long y, long long w, long long h);
 
 /* 阶段91：原生文件 / 文件夹选择对话框（SDL3 >= 3.2.0，跨平台）。
  * open-file 带图片过滤器（png/jpg/jpeg/bmp/gif/tiff/webp/tga/pnm/ppm/pgm/pbm/pam）；

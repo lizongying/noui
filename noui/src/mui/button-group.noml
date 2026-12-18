@@ -1,0 +1,15 @@
+; mui / Button Group —— 单组件 noml 声明（方言见 mui.noml）
+; 语义：<Button Group>
+{
+  mui: [
+    {
+      kind: 'button-group'
+      text: 'Button Group'
+      text2: ''
+      x: 24
+      y: 24
+      w: 240
+      ht: 64
+    }
+  ]
+}

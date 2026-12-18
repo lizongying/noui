@@ -1,0 +1,17 @@
+; mui / Button —— 单个组件的 noml 声明（方言见 mui.noml）
+; 语义：<Button variant="contained" color="primary" size="medium">Contained</Button>
+{
+  mui: [
+    {
+      kind: 'button'
+      text: 'Contained'
+      variant: 'contained'
+      color: 'primary'
+      size: 'medium'
+      x: 24
+      y: 96
+      w: 128
+      ht: 37
+    }
+  ]
+}

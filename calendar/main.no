@@ -1,0 +1,162 @@
+; ============================================================================
+; calendar —— 照根目录 calendar.html 的 Nolang native 实现（独立 package）
+;
+; 运行：cd <workspace> && no run -cc ./noui/ccwrap.sh calendar
+; 无头：SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy NOUI_MAX_FRAMES=900 ...
+; 退出：ESC / q / 关窗；交互运行不限时。设置了 NOUI_MAX_FRAMES(>0) 时
+;       由本入口自计数到第 N 帧退出（无头测试用；不依赖 shim 的 renderer 帧闸）。
+; ============================================================================
+
+# std/env
+# calendar/src/theme
+# calendar/src/dt
+# calendar/src/evstore
+# calendar/src/state
+# calendar/src/paint
+# calendar/src/weather
+# calendar/src/hit
+# noui/src/app
+# noui/src/no-scene
+
+#{c}
+_noui-window-set-size = (w i32, h i32)
+
+#{c}
+_noui-set-cursor = (pointer i32)
+
+#{c}
+_noui-set-text-input-area = (x i64, y i64, w i64, h i64)
+
+#{c}
+_noui-window-set-title = (t str)
+
+; NOUI_MAX_FRAMES > 0 作为自计数帧上限（0 = 不限时）。
+; 放在函数里读，避免模块级链式调用 codegen 失败。
+frame-limit = () (n i64) {
+    s = env.get-with-default('NOUI_MAX_FRAMES', '0')
+    v = s.to-i64(): {
+        ok -> it
+
+        -> 0
+    }
+    n = v
+}
+
+MAX-FRAMES = frame-limit()
+frames = 0
+quit = false
+last-focus = -1
+last-sel-key = ''
+
+WEATHER-CITY = env.get-with-default('NOUI_WEATHER_CITY', 'Beijing')
+WEATHER-SKIP = env.get-with-default('NOUI_WEATHER', '0')
+
+; NOUI_WEATHER=1 时跳过网络请求（离线 / 无头）。
+refresh-weather = () {
+    (WEATHER-SKIP == '1') -> {
+        return
+    }
+    weather.weather-load-date(state.SY, state.SM, state.SD, WEATHER-CITY)
+}
+
+; 选中日期变化时：窗口标题换成选中日期，天气面板换成该日预报。
+; 字符串拼接用局部变量，避免模块全局链式 .to-str() 的 codegen 坑。
+sync-selection = () {
+    selKey = dt.dt-key(state.SY, state.SM, state.SD)
+    (selKey != last-sel-key) -> {
+
+        ; 拼接放在 hit.ht-title-text 的纯函数里（用长变量名，避开短名撞全局的坑）。
+        titleText = hit.ht-title-text(state.SY, state.SM, state.SD)
+        _noui-window-set-title(titleText)
+        last-sel-key = selKey
+        refresh-weather()
+    }
+}
+
+app.app-init('calendar · native')
+_noui-window-set-size(1000, 640)
+app.app-set-bg(theme.CT-BACKGROUND)
+
+; 照 HTML：today = 2026-12-18（示例固定，保证对照可复现）
+state.st-set-today(2026, 12, 18)
+evstore.ev-seed(state.TY, state.TM, state.TD)
+state.st-select(2026, 12, 18)
+
+; 左栏底部天气：默认拉取选中日期（今天）的预报；NOUI_WEATHER=1 可跳过（离线/无头）。
+refresh-weather()
+last-sel-key = dt.dt-key(state.SY, state.SM, state.SD)
+
+!! {
+    t, ex, ey = app.app-poll()
+
+    ; 退出事件（点窗口 X / SIGINT 转 QUIT）：显式置 quit，双保险。
+    (t == 1) -> {
+        quit = true
+    }
+    (t == 7) -> {
+        s = app.app-text()
+        ((state.INPUT-FOCUS == 60)) -> {
+            state.st-append-title(s)
+        }
+        ((state.INPUT-FOCUS == 61)) -> {
+            state.st-append-time(s)
+        }
+    }
+    (t == 4) -> {
+        q = hit.ht-key(ex.to-i64())
+        (q) -> {
+            quit = true
+        }
+    }
+    (t == 3) -> {
+        px = app.fx(ex)
+        py = app.fx(ey)
+        r = hit.ht-region(px, py)
+        state.st-set-hover(r)
+
+        ; 可交互区域（按钮 / 日期格 / 输入框 / 删除）显示小手，空白处箭头。
+        cp = 0
+        (r != 0) -> {
+            cp = 1
+        }
+        _noui-set-cursor(cp)
+    }
+    (t == 2) -> {
+        px = app.fx(ex)
+        py = app.fx(ey)
+        r = hit.ht-region(px, py)
+        hit.ht-down(r)
+    }
+    (t == 6) -> {
+        state.st-set-press(0)
+    }
+    (app.app-should-quit()) -> {
+        quit = true
+    }
+    (quit) -> {
+        break
+    }
+
+    ; 输入法候选窗跟随当前焦点输入框（焦点变化时才重设，避免每帧抖动）。
+    (state.INPUT-FOCUS != last-focus) -> {
+        iax, iay, iaw, iah = hit.ht-input-area(state.INPUT-FOCUS)
+        _noui-set-text-input-area(iax, iay, iaw, iah)
+        last-focus = state.INPUT-FOCUS
+    }
+    sync-selection()
+
+    paint.mc-paint()
+    app.app-frame()
+    app.app-delay(16)
+    frames = frames + 1: {
+        ok -> it
+
+        -> frames
+    }
+    ((MAX-FRAMES > 0) && (frames >= MAX-FRAMES)) -> {
+        break
+    }
+}
+
+app.app-quit()
+print('bye frames=' - frames.to-str())

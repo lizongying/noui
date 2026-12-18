@@ -1,0 +1,15 @@
+; mui / Link —— 单组件 noml 声明（方言见 mui.noml）
+; 语义：<Link>
+{
+  mui: [
+    {
+      kind: 'link'
+      text: 'Link'
+      text2: ''
+      x: 24
+      y: 24
+      w: 240
+      ht: 64
+    }
+  ]
+}

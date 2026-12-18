@@ -1,0 +1,1131 @@
+; ============================================================================
+; mui.noml —— 用 noml 声明 Material UI 组件树（与 ui.noml 同方言）
+;
+; 编译：no run scripts/gen-mui.no mui/mui.noml mui/mui-gen.no
+; 每个对象 = 一个组件；字段按项目约定每个属性独立成行。
+;
+; 字段：
+;   kind       必填：button | icon-button | text-field | chip | card | app-bar
+;   text       主文案（button/chip/card 标题/text-field 值/app-bar 标题）
+;   text2      副文案（text-field label / card body / app-bar action / icon glyph）
+;   variant    text | outlined | contained | filled | elevation
+;   color      primary | secondary | error | warning | info | success
+;   size       small | medium | large
+;   x, y       位置，单位 px（生成器 ×100 转定点）
+;   w, ht      尺寸，单位 px（可省略，省略时运行时 mu-measure）
+;   disabled   0 | 1      focus    0 | 1
+;   selected   0 | 1      deletable 0 | 1
+;   elevation  像素偏移（0 用组件默认档）
+;   on*        事件注册：onClick/onChange/... 值为 handler tag 字符串（见 events.noml）
+;   call*      命令方法：call='focus' / call-i='setValue=50' / call-s='setText=hi'
+;              / call-b='selectAll=true'（见 methods.noml）
+; ============================================================================
+{
+  mui: [
+    {
+      kind: 'app-bar'
+      text: 'MUI / Nolang'
+      text2: 'Actions'
+      color: 'primary'
+      x: 0
+      y: 0
+      w: 640
+      ht: 64
+    }
+    {
+      kind: 'button'
+      text: 'Contained'
+      variant: 'contained'
+      color: 'primary'
+      onClick: 'on-contained-click'
+      onMouseEnter: 'on-contained-hover'
+      call: 'focus'
+      call-i: 'setValue=50'
+      x: 24
+      y: 96
+      w: 128
+      ht: 37
+    }
+    {
+      kind: 'button'
+      text: 'Outlined'
+      variant: 'outlined'
+      color: 'primary'
+      x: 168
+      y: 96
+      w: 128
+      ht: 37
+    }
+    {
+      kind: 'button'
+      text: 'Text'
+      variant: 'text'
+      color: 'primary'
+      x: 312
+      y: 96
+      w: 96
+      ht: 37
+    }
+    {
+      kind: 'button'
+      text: 'Disabled'
+      variant: 'contained'
+      x: 424
+      y: 96
+      w: 128
+      ht: 37
+      disabled: 1
+    }
+    {
+      kind: 'icon-button'
+      text2: '+'
+      x: 24
+      y: 168
+    }
+    {
+      kind: 'text-field'
+      text: ''
+      text2: 'Label'
+      variant: 'outlined'
+      x: 96
+      y: 168
+      w: 220
+      ht: 56
+      focus: 1
+    }
+    {
+      kind: 'chip'
+      text: 'Default'
+      x: 24
+      y: 248
+      deletable: 0
+    }
+    {
+      kind: 'chip'
+      text: 'Deletable'
+      variant: 'outlined'
+      x: 128
+      y: 248
+      deletable: 1
+    }
+    {
+      kind: 'card'
+      text: 'Title'
+      text2: 'Body — card content area.'
+      x: 24
+      y: 304
+      w: 280
+      ht: 96
+    }
+    ; ---- 全量扩展组件 ----
+    {
+      kind: 'paper'
+      text: 'paper'
+      x: 24
+      y: 420
+      w: 200
+      ht: 56
+    }
+    {
+      kind: 'box'
+      text: 'box'
+      x: 24
+      y: 490
+      w: 200
+      ht: 56
+    }
+    {
+      kind: 'container'
+      text: 'container'
+      x: 24
+      y: 560
+      w: 200
+      ht: 56
+    }
+    {
+      kind: 'divider'
+      text: 'divider'
+      x: 24
+      y: 630
+      w: 200
+      ht: 56
+    }
+    {
+      kind: 'typography'
+      text: 'typography'
+      x: 24
+      y: 700
+      w: 200
+      ht: 56
+    }
+    {
+      kind: 'link'
+      text: 'link'
+      x: 24
+      y: 770
+      w: 200
+      ht: 56
+    }
+    {
+      kind: 'alert'
+      text: 'alert'
+      x: 24
+      y: 840
+      w: 200
+      ht: 56
+    }
+    {
+      kind: 'snackbar'
+      text: 'snackbar'
+      x: 24
+      y: 910
+      w: 200
+      ht: 56
+    }
+    {
+      kind: 'skeleton'
+      text: 'skeleton'
+      x: 24
+      y: 980
+      w: 200
+      ht: 56
+    }
+    {
+      kind: 'backdrop'
+      text: 'backdrop'
+      x: 24
+      y: 1050
+      w: 200
+      ht: 56
+    }
+    {
+      kind: 'tooltip'
+      text: 'tooltip'
+      x: 24
+      y: 1120
+      w: 200
+      ht: 56
+    }
+    {
+      kind: 'dialog'
+      text: 'dialog'
+      x: 24
+      y: 1190
+      w: 200
+      ht: 56
+    }
+    {
+      kind: 'checkbox'
+      text: 'checkbox'
+      x: 24
+      y: 1260
+      w: 200
+      ht: 56
+    }
+    {
+      kind: 'radio'
+      text: 'radio'
+      x: 24
+      y: 1330
+      w: 200
+      ht: 56
+    }
+    {
+      kind: 'mui-switch'
+      text: 'mui-switch'
+      x: 24
+      y: 1400
+      w: 200
+      ht: 56
+    }
+    {
+      kind: 'slider'
+      text: 'slider'
+      x: 264
+      y: 420
+      w: 200
+      ht: 56
+    }
+    {
+      kind: 'rating'
+      text: 'rating'
+      x: 264
+      y: 490
+      w: 200
+      ht: 56
+    }
+    {
+      kind: 'input'
+      text: 'input'
+      x: 264
+      y: 560
+      w: 200
+      ht: 56
+    }
+    {
+      kind: 'select'
+      text: 'select'
+      x: 264
+      y: 630
+      w: 200
+      ht: 56
+    }
+    {
+      kind: 'autocomplete'
+      text: 'autocomplete'
+      x: 264
+      y: 700
+      w: 200
+      ht: 56
+    }
+    {
+      kind: 'button-group'
+      text: 'button-group'
+      x: 264
+      y: 770
+      w: 200
+      ht: 56
+    }
+    {
+      kind: 'toggle-button'
+      text: 'toggle-button'
+      x: 264
+      y: 840
+      w: 200
+      ht: 56
+    }
+    {
+      kind: 'fab'
+      text: 'fab'
+      x: 264
+      y: 910
+      w: 200
+      ht: 56
+    }
+    {
+      kind: 'form-control'
+      text: 'form-control'
+      x: 264
+      y: 980
+      w: 200
+      ht: 56
+    }
+    {
+      kind: 'transfer-list'
+      text: 'transfer-list'
+      x: 264
+      y: 1050
+      w: 200
+      ht: 56
+    }
+    {
+      kind: 'avatar'
+      text: 'avatar'
+      x: 264
+      y: 1120
+      w: 200
+      ht: 56
+    }
+    {
+      kind: 'badge'
+      text: 'badge'
+      x: 264
+      y: 1190
+      w: 200
+      ht: 56
+    }
+    {
+      kind: 'list'
+      text: 'list'
+      x: 264
+      y: 1260
+      w: 200
+      ht: 56
+    }
+    {
+      kind: 'table'
+      text: 'table'
+      x: 264
+      y: 1330
+      w: 200
+      ht: 56
+    }
+    {
+      kind: 'menu'
+      text: 'menu'
+      x: 264
+      y: 1400
+      w: 200
+      ht: 56
+    }
+    {
+      kind: 'tabs'
+      text: 'tabs'
+      x: 504
+      y: 420
+      w: 200
+      ht: 56
+    }
+    {
+      kind: 'stepper'
+      text: 'stepper'
+      x: 504
+      y: 490
+      w: 200
+      ht: 56
+    }
+    {
+      kind: 'breadcrumbs'
+      text: 'breadcrumbs'
+      x: 504
+      y: 560
+      w: 200
+      ht: 56
+    }
+    {
+      kind: 'bottom-navigation'
+      text: 'bottom-navigation'
+      x: 504
+      y: 630
+      w: 200
+      ht: 56
+    }
+    {
+      kind: 'drawer'
+      text: 'drawer'
+      x: 504
+      y: 700
+      w: 200
+      ht: 56
+    }
+    {
+      kind: 'speed-dial'
+      text: 'speed-dial'
+      x: 504
+      y: 770
+      w: 200
+      ht: 56
+    }
+    {
+      kind: 'pagination'
+      text: 'pagination'
+      x: 504
+      y: 840
+      w: 200
+      ht: 56
+    }
+    {
+      kind: 'image-list'
+      text: 'image-list'
+      x: 504
+      y: 910
+      w: 200
+      ht: 56
+    }
+    {
+      kind: 'timeline'
+      text: 'timeline'
+      x: 504
+      y: 980
+      w: 200
+      ht: 56
+    }
+    {
+      kind: 'linear-progress'
+      text: 'linear-progress'
+      x: 504
+      y: 1050
+      w: 200
+      ht: 56
+    }
+    {
+      kind: 'circular-progress'
+      text: 'circular-progress'
+      x: 504
+      y: 1120
+      w: 200
+      ht: 56
+    }
+    {
+      kind: 'fade'
+      text: 'fade'
+      x: 504
+      y: 1190
+      w: 200
+      ht: 56
+    }
+    {
+      kind: 'grow'
+      text: 'grow'
+      x: 504
+      y: 1260
+      w: 200
+      ht: 56
+    }
+    {
+      kind: 'zoom'
+      text: 'zoom'
+      x: 504
+      y: 1330
+      w: 200
+      ht: 56
+    }
+    {
+      kind: 'collapse'
+      text: 'collapse'
+      x: 504
+      y: 1400
+      w: 200
+      ht: 56
+    }
+    {
+      kind: 'accordion'
+      text: 'accordion'
+      x: 744
+      y: 420
+      w: 200
+      ht: 56
+    }
+    {
+      kind: 'stack'
+      text: 'stack'
+      x: 744
+      y: 490
+      w: 200
+      ht: 56
+    }
+    {
+      kind: 'grid'
+      text: 'grid'
+      x: 744
+      y: 560
+      w: 200
+      ht: 56
+    }
+    {
+      kind: 'modal'
+      text: 'modal'
+      x: 744
+      y: 630
+      w: 200
+      ht: 56
+    }
+    {
+      kind: 'popover'
+      text: 'popover'
+      x: 744
+      y: 700
+      w: 200
+      ht: 56
+    }
+    {
+      kind: 'popper'
+      text: 'popper'
+      x: 744
+      y: 770
+      w: 200
+      ht: 56
+    }
+    {
+      kind: 'mobile-stepper'
+      text: 'mobile-stepper'
+      x: 744
+      y: 840
+      w: 200
+      ht: 56
+    }
+    {
+      kind: 'data-grid'
+      text: 'data-grid'
+      x: 744
+      y: 910
+      w: 200
+      ht: 56
+    }
+    {
+      kind: 'date-picker'
+      text: 'date-picker'
+      x: 744
+      y: 980
+      w: 200
+      ht: 56
+    }
+    {
+      kind: 'tree-view'
+      text: 'tree-view'
+      x: 744
+      y: 1050
+      w: 200
+      ht: 56
+    }
+    ; ---- 第二批补齐组件 ----
+    {
+      kind: 'icon'
+      text: 'Icon'
+      x: 24
+      y: 1600
+      w: 240
+      ht: 64
+    }
+    {
+      kind: 'masonry'
+      text: 'Masonry'
+      x: 24
+      y: 1670
+      w: 240
+      ht: 64
+    }
+    {
+      kind: 'banner'
+      text: 'Banner'
+      x: 24
+      y: 1740
+      w: 240
+      ht: 64
+    }
+    {
+      kind: 'number-field'
+      text: 'Number Field'
+      x: 24
+      y: 1810
+      w: 240
+      ht: 64
+    }
+    {
+      kind: 'swipeable-drawer'
+      text: 'Swipeable Drawer'
+      x: 24
+      y: 1880
+      w: 240
+      ht: 64
+    }
+    {
+      kind: 'grid-v2'
+      text: 'Grid v2'
+      x: 24
+      y: 1950
+      w: 240
+      ht: 64
+    }
+    {
+      kind: 'slide'
+      text: 'Slide'
+      x: 24
+      y: 2020
+      w: 240
+      ht: 64
+    }
+    {
+      kind: 'accordion-summary'
+      text: 'Accordion Summary'
+      x: 24
+      y: 2090
+      w: 240
+      ht: 64
+    }
+    {
+      kind: 'accordion-details'
+      text: 'Accordion Details'
+      x: 24
+      y: 2160
+      w: 240
+      ht: 64
+    }
+    {
+      kind: 'alert-title'
+      text: 'Alert Title'
+      x: 24
+      y: 2230
+      w: 240
+      ht: 64
+    }
+    {
+      kind: 'avatar-group'
+      text: 'Avatar Group'
+      x: 24
+      y: 2300
+      w: 240
+      ht: 64
+    }
+    {
+      kind: 'card-content'
+      text: 'Card Content'
+      x: 24
+      y: 2370
+      w: 240
+      ht: 64
+    }
+    {
+      kind: 'card-actions'
+      text: 'Card Actions'
+      x: 24
+      y: 2440
+      w: 240
+      ht: 64
+    }
+    {
+      kind: 'card-header'
+      text: 'Card Header'
+      x: 24
+      y: 2510
+      w: 240
+      ht: 64
+    }
+    {
+      kind: 'card-media'
+      text: 'Card Media'
+      x: 24
+      y: 2580
+      w: 240
+      ht: 64
+    }
+    {
+      kind: 'card-action-area'
+      text: 'Card Action Area'
+      x: 304
+      y: 1600
+      w: 240
+      ht: 64
+    }
+    {
+      kind: 'dialog-title'
+      text: 'Dialog Title'
+      x: 304
+      y: 1670
+      w: 240
+      ht: 64
+    }
+    {
+      kind: 'dialog-content'
+      text: 'Dialog Content'
+      x: 304
+      y: 1740
+      w: 240
+      ht: 64
+    }
+    {
+      kind: 'dialog-content-text'
+      text: 'Dialog Content Text'
+      x: 304
+      y: 1810
+      w: 240
+      ht: 64
+    }
+    {
+      kind: 'dialog-actions'
+      text: 'Dialog Actions'
+      x: 304
+      y: 1880
+      w: 240
+      ht: 64
+    }
+    {
+      kind: 'form-label'
+      text: 'Form Label'
+      x: 304
+      y: 1950
+      w: 240
+      ht: 64
+    }
+    {
+      kind: 'form-helper-text'
+      text: 'Form Helper Text'
+      x: 304
+      y: 2020
+      w: 240
+      ht: 64
+    }
+    {
+      kind: 'form-group'
+      text: 'Form Group'
+      x: 304
+      y: 2090
+      w: 240
+      ht: 64
+    }
+    {
+      kind: 'form-control-label'
+      text: 'Form Control Label'
+      x: 304
+      y: 2160
+      w: 240
+      ht: 64
+    }
+    {
+      kind: 'radio-group'
+      text: 'Radio Group'
+      x: 304
+      y: 2230
+      w: 240
+      ht: 64
+    }
+    {
+      kind: 'toggle-button-group'
+      text: 'Toggle Button Group'
+      x: 304
+      y: 2300
+      w: 240
+      ht: 64
+    }
+    {
+      kind: 'input-label'
+      text: 'Input Label'
+      x: 304
+      y: 2370
+      w: 240
+      ht: 64
+    }
+    {
+      kind: 'input-adornment'
+      text: 'Input Adornment'
+      x: 304
+      y: 2440
+      w: 240
+      ht: 64
+    }
+    {
+      kind: 'outlined-input'
+      text: 'Outlined Input'
+      x: 304
+      y: 2510
+      w: 240
+      ht: 64
+    }
+    {
+      kind: 'filled-input'
+      text: 'Filled Input'
+      x: 304
+      y: 2580
+      w: 240
+      ht: 64
+    }
+    {
+      kind: 'input-base'
+      text: 'Input Base'
+      x: 584
+      y: 1600
+      w: 240
+      ht: 64
+    }
+    {
+      kind: 'native-select'
+      text: 'Native Select'
+      x: 584
+      y: 1670
+      w: 240
+      ht: 64
+    }
+    {
+      kind: 'list-item'
+      text: 'List Item'
+      x: 584
+      y: 1740
+      w: 240
+      ht: 64
+    }
+    {
+      kind: 'list-item-text'
+      text: 'List Item Text'
+      x: 584
+      y: 1810
+      w: 240
+      ht: 64
+    }
+    {
+      kind: 'list-item-icon'
+      text: 'List Item Icon'
+      x: 584
+      y: 1880
+      w: 240
+      ht: 64
+    }
+    {
+      kind: 'list-item-avatar'
+      text: 'List Item Avatar'
+      x: 584
+      y: 1950
+      w: 240
+      ht: 64
+    }
+    {
+      kind: 'list-item-button'
+      text: 'List Item Button'
+      x: 584
+      y: 2020
+      w: 240
+      ht: 64
+    }
+    {
+      kind: 'list-item-secondary-action'
+      text: 'List Item Secondary Action'
+      x: 584
+      y: 2090
+      w: 240
+      ht: 64
+    }
+    {
+      kind: 'list-subheader'
+      text: 'List Subheader'
+      x: 584
+      y: 2160
+      w: 240
+      ht: 64
+    }
+    {
+      kind: 'table-head'
+      text: 'Table Head'
+      x: 584
+      y: 2230
+      w: 240
+      ht: 64
+    }
+    {
+      kind: 'table-body'
+      text: 'Table Body'
+      x: 584
+      y: 2300
+      w: 240
+      ht: 64
+    }
+    {
+      kind: 'table-row'
+      text: 'Table Row'
+      x: 584
+      y: 2370
+      w: 240
+      ht: 64
+    }
+    {
+      kind: 'table-cell'
+      text: 'Table Cell'
+      x: 584
+      y: 2440
+      w: 240
+      ht: 64
+    }
+    {
+      kind: 'table-container'
+      text: 'Table Container'
+      x: 584
+      y: 2510
+      w: 240
+      ht: 64
+    }
+    {
+      kind: 'table-footer'
+      text: 'Table Footer'
+      x: 584
+      y: 2580
+      w: 240
+      ht: 64
+    }
+    {
+      kind: 'table-sort-label'
+      text: 'Table Sort Label'
+      x: 864
+      y: 1600
+      w: 240
+      ht: 64
+    }
+    {
+      kind: 'table-pagination'
+      text: 'Table Pagination'
+      x: 864
+      y: 1670
+      w: 240
+      ht: 64
+    }
+    {
+      kind: 'step'
+      text: 'Step'
+      x: 864
+      y: 1740
+      w: 240
+      ht: 64
+    }
+    {
+      kind: 'step-label'
+      text: 'Step Label'
+      x: 864
+      y: 1810
+      w: 240
+      ht: 64
+    }
+    {
+      kind: 'step-icon'
+      text: 'Step Icon'
+      x: 864
+      y: 1880
+      w: 240
+      ht: 64
+    }
+    {
+      kind: 'step-connector'
+      text: 'Step Connector'
+      x: 864
+      y: 1950
+      w: 240
+      ht: 64
+    }
+    {
+      kind: 'step-content'
+      text: 'Step Content'
+      x: 864
+      y: 2020
+      w: 240
+      ht: 64
+    }
+    {
+      kind: 'step-button'
+      text: 'Step Button'
+      x: 864
+      y: 2090
+      w: 240
+      ht: 64
+    }
+    {
+      kind: 'tab'
+      text: 'Tab'
+      x: 864
+      y: 2160
+      w: 240
+      ht: 64
+    }
+    {
+      kind: 'toolbar'
+      text: 'Toolbar'
+      x: 864
+      y: 2230
+      w: 240
+      ht: 64
+    }
+    {
+      kind: 'button-base'
+      text: 'Button Base'
+      x: 864
+      y: 2300
+      w: 240
+      ht: 64
+    }
+    {
+      kind: 'image-list-item'
+      text: 'Image List Item'
+      x: 864
+      y: 2370
+      w: 240
+      ht: 64
+    }
+    {
+      kind: 'image-list-item-bar'
+      text: ' Image List Item Bar'
+      x: 864
+      y: 2440
+      w: 240
+      ht: 64
+    }
+    {
+      kind: 'timeline-item'
+      text: 'Timeline Item'
+      x: 864
+      y: 2510
+      w: 240
+      ht: 64
+    }
+    {
+      kind: 'timeline-separator'
+      text: 'Timeline Separator'
+      x: 864
+      y: 2580
+      w: 240
+      ht: 64
+    }
+    {
+      kind: 'timeline-connector'
+      text: 'Timeline Connector'
+      x: 1144
+      y: 1600
+      w: 240
+      ht: 64
+    }
+    {
+      kind: 'timeline-content'
+      text: 'Timeline Content'
+      x: 1144
+      y: 1670
+      w: 240
+      ht: 64
+    }
+    {
+      kind: 'timeline-dot'
+      text: 'Timeline Dot'
+      x: 1144
+      y: 1740
+      w: 240
+      ht: 64
+    }
+    {
+      kind: 'tree-item'
+      text: 'Tree Item'
+      x: 1144
+      y: 1810
+      w: 240
+      ht: 64
+    }
+    {
+      kind: 'bottom-navigation-action'
+      text: 'Bottom Navigation Action'
+      x: 1144
+      y: 1880
+      w: 240
+      ht: 64
+    }
+    {
+      kind: 'pagination-item'
+      text: 'Pagination Item'
+      x: 1144
+      y: 1950
+      w: 240
+      ht: 64
+    }
+    {
+      kind: 'snackbar-content'
+      text: 'Snackbar Content'
+      x: 1144
+      y: 2020
+      w: 240
+      ht: 64
+    }
+    {
+      kind: 'speed-dial-action'
+      text: 'Speed Dial Action'
+      x: 1144
+      y: 2090
+      w: 240
+      ht: 64
+    }
+    {
+      kind: 'speed-dial-icon'
+      text: 'Speed Dial Icon'
+      x: 1144
+      y: 2160
+      w: 240
+      ht: 64
+    }
+    {
+      kind: 'calendar'
+      text: 'Calendar'
+      x: 24
+      y: 24
+      w: 372
+      ht: 500
+      viewY: 2026
+      viewM: 12
+      selD: 18
+      todayY: 2026
+      todayM: 12
+      todayD: 18
+      call-i: 'goTo=15'
+      onDateChange: 'on-calendar-date-change'
+    }
+  ]
+}

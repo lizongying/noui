@@ -1,0 +1,135 @@
+; ============================================================================
+; noui 窗口 demo：Material UI 组件树（手工构造代表组件）
+;
+; 与 src/mui/*.html 对照页做「视觉效果是否一致」的比对。
+; 由 core.mu-render() 直接 emit Scene 指令 —— 不经过 dv / cs-paint。
+; 说明：不 import mui-gen 生成模块，避免 Nolang codegen 对「被 import 模块
+;       内跨模块实例方法」的已知解析缺陷；mui.noml 的编译产物可用
+;       `no run -cc ./ccwrap.sh src/mui/mui-gen.no` 直接执行验证。
+;
+; 运行（noui/ 下）：no run -cc ./ccwrap.sh tests/main-mui.no
+; 退出：ESC / q / 帧数上限（RT-MAX-FRAMES）。
+; ============================================================================
+
+# noui/src/app
+# noui/src/mui/core
+# noui/src/mui/button
+# noui/src/mui/icon-button
+# noui/src/mui/text-field
+# noui/src/mui/chip
+# noui/src/mui/card
+# noui/src/mui/app-bar
+# noui/src/mui/checkbox
+# noui/src/mui/mui-switch
+# noui/src/mui/slider
+# noui/src/mui/rating
+# noui/src/mui/avatar
+# noui/src/mui/badge
+# noui/src/mui/alert
+# noui/src/mui/linear-progress
+# noui/src/mui/circular-progress
+# noui/src/mui/tabs
+# noui/src/mui/list
+# noui/src/mui/table
+# noui/src/mui/paper
+# noui/src/mui/fab
+
+RT-MAX-FRAMES = 900
+
+frames = 0
+quit = false
+
+app.app-init('mui · Material UI in Nolang')
+app.app-set-bg(0xffffffff); MUI 默认 background.default = #fff
+
+; 构造组件树
+w0 = button.new-button('Contained')
+core.mu-set-bounds(w0.h, 2400, 9000, 24000, 5600)
+w1 = icon-button.new-icon-button('+')
+core.mu-set-bounds(w1.h, 29400, 9000, 24000, 5600)
+w2 = text-field.new-text-field('Label')
+core.mu-set-bounds(w2.h, 56400, 9000, 24000, 5600)
+w3 = chip.new-chip('Chip')
+core.mu-set-bounds(w3.h, 83400, 9000, 24000, 5600)
+w4 = card.new-card('Title')
+core.mu-set-bounds(w4.h, 110400, 9000, 24000, 5600)
+w5 = app-bar.new-app-bar('MUI / Nolang')
+core.mu-set-bounds(w5.h, 2400, 16500, 24000, 5600)
+w6 = checkbox.new-checkbox('Check')
+core.mu-set-bounds(w6.h, 29400, 16500, 24000, 5600)
+w7 = mui-switch.new-mui-switch('Switch')
+core.mu-set-bounds(w7.h, 56400, 16500, 24000, 5600)
+w8 = slider.new-slider('Slider')
+core.mu-set-bounds(w8.h, 83400, 16500, 24000, 5600)
+w9 = rating.new-rating('4.0')
+core.mu-set-bounds(w9.h, 110400, 16500, 24000, 5600)
+w10 = avatar.new-avatar('H')
+core.mu-set-bounds(w10.h, 2400, 24000, 24000, 5600)
+w11 = badge.new-badge('4')
+core.mu-set-bounds(w11.h, 29400, 24000, 24000, 5600)
+w12 = alert.new-alert('Success')
+core.mu-set-bounds(w12.h, 56400, 24000, 24000, 5600)
+w13 = linear-progress.new-linear-progress('Progress')
+core.mu-set-bounds(w13.h, 83400, 24000, 24000, 5600)
+w14 = circular-progress.new-circular-progress('C')
+core.mu-set-bounds(w14.h, 110400, 24000, 24000, 5600)
+w15 = tabs.new-tabs('Tab one')
+core.mu-set-bounds(w15.h, 2400, 31500, 24000, 5600)
+w16 = list.new-list('Item A')
+core.mu-set-bounds(w16.h, 29400, 31500, 24000, 5600)
+w17 = table.new-table('Name')
+core.mu-set-bounds(w17.h, 56400, 31500, 24000, 5600)
+w18 = paper.new-paper('Paper')
+core.mu-set-bounds(w18.h, 83400, 31500, 24000, 5600)
+w19 = fab.new-fab('+')
+core.mu-set-bounds(w19.h, 110400, 31500, 24000, 5600)
+
+; 事件注册：把 app-poll 事件经 mu-dispatch 转成 MUI 语义事件
+w0.on-click('on-button-click')
+w0.on-mouse-enter('on-button-hover')
+w5.on-focus('on-appbar-focus')
+
+!! {
+
+    ; 事件：q / ESC 退出
+    t, ex, ey = app.app-poll()
+    ((t == 4) && ((ex == 113.0) || (ex == 27.0))) -> {
+        quit = true
+    }
+    (app.app-should-quit()) -> {
+        quit = true
+    }
+    (quit) -> {
+        break
+    }
+
+    ; 把 app-poll 事件派发给 MUI 组件（fx: 像素 -> 定点；mods 作 aux）
+    ((t > 0) && (t != 1)) -> {
+        exf = app.fx(ex)
+        eyf = app.fx(ey)
+        core.mu-dispatch(t, exf, eyf, app.app-mods(), '')
+    }
+
+    ; 推进相位：按钮 ripple 0 -> 1000，约 18 帧 @30fps = 550ms（CSS 同值）
+    ph = core.mu-phase(0)
+    (ph < 1000) -> {
+        core.mu-set-phase(0, core.mu-add(ph, 60))
+    }
+
+    ; 绘制：mu-render 内部 cs-clear + 全部 mui 组件 emit；app-frame 上屏
+    core.mu-render()
+    app.app-frame()
+    app.app-delay(16)
+
+    frames = frames + 1: {
+        ok -> it
+
+        -> frames
+    }
+    (frames >= RT-MAX-FRAMES) -> {
+        break
+    }
+}
+
+app.app-quit()
+print('bye frames=' - frames.to-str())

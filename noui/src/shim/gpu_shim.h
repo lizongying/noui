@@ -43,6 +43,8 @@ long long noui_gpu_font_defaults_count(void);
 const char *noui_gpu_font_defaults_at(long long i);
 const char *noui_gpu_font_path(void);
 double noui_gpu_font_size(void);
+/* 与软件后端对称：em box 逻辑高 ×100；无字体返回 0。 */
+long long noui_gpu_font_line_h100(void);
 int  noui_gpu_font_reopen(double scale1000);
 long long noui_gpu_img_load(const char *path);
 /* 阶段90：释放图片纹理（帧末延迟回收，避开本帧已入队的 op 引用）。 */

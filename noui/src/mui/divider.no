@@ -1,0 +1,1046 @@
+; ============================================================================
+; mui / Divider —— Material UI Divider
+; API 对齐 https://mui.com/material-ui/react-divider/
+; ============================================================================
+
+# noui/src/mui/core
+
+divider_inst {
+    h i64
+}
+
+new-divider = (text str) (out divider_inst) {
+    h = core.mu-alloc(MK-DIVIDER, text, '', MR-PRIMARY)
+    out.h = h
+}
+
+divider_inst.color = (role i64) {
+    core.mu-set-role(.h, role)
+}
+
+divider_inst.text = (s str) {
+    core.mu-set-text(.h, s)
+}
+
+divider_inst.text2 = (s str) {
+    core.mu-set-text2(.h, s)
+}
+
+divider_inst.disabled = (on bool) {
+    core.mu-set-disabled(.h, on)
+}
+
+divider_inst.hover = (on bool) {
+    core.mu-set-hover(.h, on)
+}
+
+divider_inst.focus = (on bool) {
+    core.mu-set-focus(.h, on)
+}
+
+divider_inst.selected = (on bool) {
+    core.mu-set-selected(.h, on)
+}
+
+divider_inst.checked = (on bool) {
+    core.mu-set-checked(.h, on)
+}
+
+divider_inst.error = (on bool) {
+    core.mu-set-error(.h, on)
+}
+
+divider_inst.elevation = (d i64) {
+    core.mu-set-val(.h, d)
+}
+
+divider_inst.value = (v i64) {
+    core.mu-set-val(.h, v)
+}
+
+divider_inst.bounds = (x i64, y i64, w i64, ht i64) {
+    core.mu-set-bounds(.h, x, y, w, ht)
+}
+
+divider_inst.place = (x i64, y i64) {
+    core.mu-place(.h, x, y)
+}
+
+divider_inst.phase = (p i64) {
+    core.mu-set-phase(.h, p)
+}
+
+divider_inst.advance = () {
+    core.mu-advance(.h)
+}
+
+divider_inst.measure = () (w i64, ht i64) {
+    w, ht = core.mu-measure(.h)
+}
+
+divider_inst.handle = () (h i64) {
+    h = .h
+}
+
+divider_inst.prop-s = (key str, s str) {
+    core.mu-set-prop-s(.h, key, s)
+}
+
+divider_inst.prop-i = (key str, v i64) {
+    core.mu-set-prop-i(.h, key, v)
+}
+
+divider_inst.prop-b = (key str, on bool) {
+    core.mu-set-prop-b(.h, key, on)
+}
+
+divider_inst.variant = (s str) {
+    core.mu-set-prop-s(.h, MP-VARIANT, s)
+}
+
+divider_inst.size = (s str) {
+    core.mu-set-prop-s(.h, MP-SIZE, s)
+}
+
+divider_inst.full-width = (on bool) {
+    core.mu-set-prop-b(.h, MP-FULL-WIDTH, on)
+}
+
+divider_inst.disable-elevation = (on bool) {
+    core.mu-set-prop-b(.h, MP-DISABLE-ELEVATION, on)
+}
+
+divider_inst.disable-ripple = (on bool) {
+    core.mu-set-prop-b(.h, MP-DISABLE-RIPPLE, on)
+}
+
+divider_inst.loading = (on bool) {
+    core.mu-set-prop-b(.h, MP-LOADING, on)
+}
+
+divider_inst.loading-position = (s str) {
+    core.mu-set-prop-s(.h, MP-LOADING-POSITION, s)
+}
+
+divider_inst.href = (s str) {
+    core.mu-set-prop-s(.h, MP-HREF, s)
+}
+
+divider_inst.target = (s str) {
+    core.mu-set-prop-s(.h, MP-TARGET, s)
+}
+
+divider_inst.start-icon = (s str) {
+    core.mu-set-prop-s(.h, MP-START-ICON, s)
+}
+
+divider_inst.end-icon = (s str) {
+    core.mu-set-prop-s(.h, MP-END-ICON, s)
+}
+
+divider_inst.icon = (s str) {
+    core.mu-set-prop-s(.h, MP-ICON, s)
+}
+
+divider_inst.icon-position = (s str) {
+    core.mu-set-prop-s(.h, MP-ICON-POSITION, s)
+}
+
+divider_inst.required = (on bool) {
+    core.mu-set-prop-b(.h, MP-REQUIRED, on)
+}
+
+divider_inst.read-only = (on bool) {
+    core.mu-set-prop-b(.h, MP-READ-ONLY, on)
+}
+
+divider_inst.helper-text = (s str) {
+    core.mu-set-prop-s(.h, MP-HELPER-TEXT, s)
+}
+
+divider_inst.label = (s str) {
+    core.mu-set-prop-s(.h, MP-LABEL, s)
+}
+
+divider_inst.placeholder = (s str) {
+    core.mu-set-prop-s(.h, MP-PLACEHOLDER, s)
+}
+
+divider_inst.multiline = (on bool) {
+    core.mu-set-prop-b(.h, MP-MULTILINE, on)
+}
+
+divider_inst.rows = (v i64) {
+    core.mu-set-prop-i(.h, MP-ROWS, v)
+}
+
+divider_inst.type = (s str) {
+    core.mu-set-prop-s(.h, MP-TYPE, s)
+}
+
+divider_inst.auto-focus = (on bool) {
+    core.mu-set-prop-b(.h, MP-AUTO-FOCUS, on)
+}
+
+divider_inst.select = (on bool) {
+    core.mu-set-prop-b(.h, MP-SELECT, on)
+}
+
+divider_inst.is-native = (on bool) {
+    core.mu-set-prop-b(.h, MP-NATIVE, on)
+}
+
+divider_inst.min = (v i64) {
+    core.mu-set-prop-i(.h, MP-MIN, v)
+}
+
+divider_inst.max = (v i64) {
+    core.mu-set-prop-i(.h, MP-MAX, v)
+}
+
+divider_inst.step = (v i64) {
+    core.mu-set-prop-i(.h, MP-STEP, v)
+}
+
+divider_inst.open = (on bool) {
+    core.mu-set-prop-b(.h, MP-OPEN, on)
+}
+
+divider_inst.default-checked = (on bool) {
+    core.mu-set-prop-b(.h, MP-DEFAULT-CHECKED, on)
+}
+
+divider_inst.indeterminate = (on bool) {
+    core.mu-set-prop-b(.h, MP-INDETERMINATE, on)
+}
+
+divider_inst.severity = (s str) {
+    core.mu-set-prop-s(.h, MP-SEVERITY, s)
+}
+
+divider_inst.closable = (on bool) {
+    core.mu-set-prop-b(.h, MP-CLOSABLE, on)
+}
+
+divider_inst.action = (s str) {
+    core.mu-set-prop-s(.h, MP-ACTION, s)
+}
+
+divider_inst.position = (s str) {
+    core.mu-set-prop-s(.h, MP-POSITION, s)
+}
+
+divider_inst.anchor = (s str) {
+    core.mu-set-prop-s(.h, MP-ANCHOR, s)
+}
+
+divider_inst.anchor-origin = (s str) {
+    core.mu-set-prop-s(.h, MP-ANCHOR-ORIGIN, s)
+}
+
+divider_inst.orientation = (s str) {
+    core.mu-set-prop-s(.h, MP-ORIENTATION, s)
+}
+
+divider_inst.marks = (on bool) {
+    core.mu-set-prop-b(.h, MP-MARKS, on)
+}
+
+divider_inst.value-label = (s str) {
+    core.mu-set-prop-s(.h, MP-VALUE-LABEL, s)
+}
+
+divider_inst.align = (s str) {
+    core.mu-set-prop-s(.h, MP-ALIGN, s)
+}
+
+divider_inst.no-wrap = (on bool) {
+    core.mu-set-prop-b(.h, MP-NO-WRAP, on)
+}
+
+divider_inst.gutter-bottom = (on bool) {
+    core.mu-set-prop-b(.h, MP-GUTTER-BOTTOM, on)
+}
+
+divider_inst.underline = (s str) {
+    core.mu-set-prop-s(.h, MP-UNDERLINE, s)
+}
+
+divider_inst.dense = (on bool) {
+    core.mu-set-prop-b(.h, MP-DENSE, on)
+}
+
+divider_inst.square = (on bool) {
+    core.mu-set-prop-b(.h, MP-SQUARE, on)
+}
+
+divider_inst.invisible = (on bool) {
+    core.mu-set-prop-b(.h, MP-INVISIBLE, on)
+}
+
+divider_inst.show-zero = (on bool) {
+    core.mu-set-prop-b(.h, MP-SHOW-ZERO, on)
+}
+
+divider_inst.badge-content = (s str) {
+    core.mu-set-prop-s(.h, MP-BADGE-CONTENT, s)
+}
+
+divider_inst.overlap = (s str) {
+    core.mu-set-prop-s(.h, MP-OVERLAP, s)
+}
+
+divider_inst.alt = (s str) {
+    core.mu-set-prop-s(.h, MP-ALT, s)
+}
+
+divider_inst.src = (s str) {
+    core.mu-set-prop-s(.h, MP-SRC, s)
+}
+
+divider_inst.spacing = (v i64) {
+    core.mu-set-prop-i(.h, MP-SPACING, v)
+}
+
+divider_inst.direction = (s str) {
+    core.mu-set-prop-s(.h, MP-DIRECTION, s)
+}
+
+divider_inst.justify = (s str) {
+    core.mu-set-prop-s(.h, MP-JUSTIFY, s)
+}
+
+divider_inst.align-items = (s str) {
+    core.mu-set-prop-s(.h, MP-ALIGN-ITEMS, s)
+}
+
+divider_inst.wrap = (s str) {
+    core.mu-set-prop-s(.h, MP-WRAP, s)
+}
+
+divider_inst.columns = (v i64) {
+    core.mu-set-prop-i(.h, MP-COLUMNS, v)
+}
+
+divider_inst.active-step = (v i64) {
+    core.mu-set-prop-i(.h, MP-ACTIVE-STEP, v)
+}
+
+divider_inst.expanded = (on bool) {
+    core.mu-set-prop-b(.h, MP-EXPANDED, on)
+}
+
+divider_inst.toggle = (on bool) {
+    core.mu-set-prop-b(.h, MP-TOGGLE, on)
+}
+
+divider_inst.divider = (on bool) {
+    core.mu-set-prop-b(.h, MP-DIVIDER, on)
+}
+
+divider_inst.disable-padding = (on bool) {
+    core.mu-set-prop-b(.h, MP-DISABLE-PADDING, on)
+}
+
+divider_inst.sticky = (on bool) {
+    core.mu-set-prop-b(.h, MP-STICKY, on)
+}
+
+divider_inst.subheader = (s str) {
+    core.mu-set-prop-s(.h, MP-SUBHEADER, s)
+}
+
+divider_inst.head-align = (s str) {
+    core.mu-set-prop-s(.h, MP-HEAD-ALIGN, s)
+}
+
+divider_inst.sort-direction = (s str) {
+    core.mu-set-prop-s(.h, MP-SORT-DIRECTION, s)
+}
+
+divider_inst.is-active = (on bool) {
+    core.mu-set-prop-b(.h, MP-ACTIVE, on)
+}
+
+divider_inst.padded = (on bool) {
+    core.mu-set-prop-b(.h, MP-PADDED, on)
+}
+
+divider_inst.centered = (on bool) {
+    core.mu-set-prop-b(.h, MP-CENTERED, on)
+}
+
+divider_inst.tabs-variant = (s str) {
+    core.mu-set-prop-s(.h, MP-VARIANT-TAB, s)
+}
+
+divider_inst.indicator-color = (s str) {
+    core.mu-set-prop-s(.h, MP-INDICATOR-COLOR, s)
+}
+
+divider_inst.transition-in = (on bool) {
+    core.mu-set-prop-b(.h, MP-IN, on)
+}
+
+divider_inst.appear = (on bool) {
+    core.mu-set-prop-b(.h, MP-APPEAR, on)
+}
+
+divider_inst.timeout = (v i64) {
+    core.mu-set-prop-i(.h, MP-TIMEOUT, v)
+}
+
+divider_inst.mount-on-enter = (on bool) {
+    core.mu-set-prop-b(.h, MP-MOUNT-ON-ENTER, on)
+}
+
+divider_inst.unmount-on-exit = (on bool) {
+    core.mu-set-prop-b(.h, MP-UNMOUNT-ON-EXIT, on)
+}
+
+divider_inst.keep-mounted = (on bool) {
+    core.mu-set-prop-b(.h, MP-KEEP-MOUNTED, on)
+}
+
+divider_inst.transition-duration = (v i64) {
+    core.mu-set-prop-i(.h, MP-TRANSITION-DURATION, v)
+}
+
+divider_inst.spin = (on bool) {
+    core.mu-set-prop-b(.h, MP-SPIN, on)
+}
+
+divider_inst.determinate = (on bool) {
+    core.mu-set-prop-b(.h, MP-DETERMINATE, on)
+}
+
+divider_inst.thickness = (v i64) {
+    core.mu-set-prop-i(.h, MP-THICKNESS, v)
+}
+
+divider_inst.exclusive = (on bool) {
+    core.mu-set-prop-b(.h, MP-EXCLUSIVE, on)
+}
+
+divider_inst.row = (on bool) {
+    core.mu-set-prop-b(.h, MP-ROW, on)
+}
+
+divider_inst.is-last = (on bool) {
+    core.mu-set-prop-b(.h, MP-LAST, on)
+}
+
+divider_inst.value-low = (v i64) {
+    core.mu-set-prop-i(.h, MP-VALUE-LOW, v)
+}
+
+divider_inst.value-high = (v i64) {
+    core.mu-set-prop-i(.h, MP-VALUE-HIGH, v)
+}
+
+divider_inst.disable-shrink = (on bool) {
+    core.mu-set-prop-b(.h, MP-DISABLE-SHRINK, on)
+}
+
+divider_inst.transition = (s str) {
+    core.mu-set-prop-s(.h, MP-TRANSITION, s)
+}
+
+divider_inst.severity-icon = (s str) {
+    core.mu-set-prop-s(.h, MP-SEVERITY-ICON, s)
+}
+
+divider_inst.on-click = (tag str) {
+    core.mu-on(.h, ME-CLICK, tag)
+}
+
+divider_inst.on-double-click = (tag str) {
+    core.mu-on(.h, ME-DOUBLE-CLICK, tag)
+}
+
+divider_inst.on-mouse-down = (tag str) {
+    core.mu-on(.h, ME-MOUSE-DOWN, tag)
+}
+
+divider_inst.on-mouse-up = (tag str) {
+    core.mu-on(.h, ME-MOUSE-UP, tag)
+}
+
+divider_inst.on-mouse-enter = (tag str) {
+    core.mu-on(.h, ME-MOUSE-ENTER, tag)
+}
+
+divider_inst.on-mouse-leave = (tag str) {
+    core.mu-on(.h, ME-MOUSE-LEAVE, tag)
+}
+
+divider_inst.on-mouse-move = (tag str) {
+    core.mu-on(.h, ME-MOUSE-MOVE, tag)
+}
+
+divider_inst.on-mouse-over = (tag str) {
+    core.mu-on(.h, ME-MOUSE-OVER, tag)
+}
+
+divider_inst.on-mouse-out = (tag str) {
+    core.mu-on(.h, ME-MOUSE-OUT, tag)
+}
+
+divider_inst.on-context-menu = (tag str) {
+    core.mu-on(.h, ME-CONTEXT-MENU, tag)
+}
+
+divider_inst.on-pointer-down = (tag str) {
+    core.mu-on(.h, ME-POINTER-DOWN, tag)
+}
+
+divider_inst.on-pointer-up = (tag str) {
+    core.mu-on(.h, ME-POINTER-UP, tag)
+}
+
+divider_inst.on-pointer-move = (tag str) {
+    core.mu-on(.h, ME-POINTER-MOVE, tag)
+}
+
+divider_inst.on-pointer-enter = (tag str) {
+    core.mu-on(.h, ME-POINTER-ENTER, tag)
+}
+
+divider_inst.on-pointer-leave = (tag str) {
+    core.mu-on(.h, ME-POINTER-LEAVE, tag)
+}
+
+divider_inst.on-touch-start = (tag str) {
+    core.mu-on(.h, ME-TOUCH-START, tag)
+}
+
+divider_inst.on-touch-move = (tag str) {
+    core.mu-on(.h, ME-TOUCH-MOVE, tag)
+}
+
+divider_inst.on-touch-end = (tag str) {
+    core.mu-on(.h, ME-TOUCH-END, tag)
+}
+
+divider_inst.on-touch-cancel = (tag str) {
+    core.mu-on(.h, ME-TOUCH-CANCEL, tag)
+}
+
+divider_inst.on-key-down = (tag str) {
+    core.mu-on(.h, ME-KEY-DOWN, tag)
+}
+
+divider_inst.on-key-up = (tag str) {
+    core.mu-on(.h, ME-KEY-UP, tag)
+}
+
+divider_inst.on-key-press = (tag str) {
+    core.mu-on(.h, ME-KEY-PRESS, tag)
+}
+
+divider_inst.on-focus = (tag str) {
+    core.mu-on(.h, ME-FOCUS, tag)
+}
+
+divider_inst.on-blur = (tag str) {
+    core.mu-on(.h, ME-BLUR, tag)
+}
+
+divider_inst.on-change = (tag str) {
+    core.mu-on(.h, ME-CHANGE, tag)
+}
+
+divider_inst.on-input = (tag str) {
+    core.mu-on(.h, ME-INPUT, tag)
+}
+
+divider_inst.on-invalid = (tag str) {
+    core.mu-on(.h, ME-INVALID, tag)
+}
+
+divider_inst.on-submit = (tag str) {
+    core.mu-on(.h, ME-SUBMIT, tag)
+}
+
+divider_inst.on-reset = (tag str) {
+    core.mu-on(.h, ME-RESET, tag)
+}
+
+divider_inst.on-select = (tag str) {
+    core.mu-on(.h, ME-SELECT, tag)
+}
+
+divider_inst.on-scroll = (tag str) {
+    core.mu-on(.h, ME-SCROLL, tag)
+}
+
+divider_inst.on-wheel = (tag str) {
+    core.mu-on(.h, ME-WHEEL, tag)
+}
+
+divider_inst.on-drag-start = (tag str) {
+    core.mu-on(.h, ME-DRAG-START, tag)
+}
+
+divider_inst.on-drag-enter = (tag str) {
+    core.mu-on(.h, ME-DRAG-ENTER, tag)
+}
+
+divider_inst.on-drag-over = (tag str) {
+    core.mu-on(.h, ME-DRAG-OVER, tag)
+}
+
+divider_inst.on-drag-leave = (tag str) {
+    core.mu-on(.h, ME-DRAG-LEAVE, tag)
+}
+
+divider_inst.on-drag-end = (tag str) {
+    core.mu-on(.h, ME-DRAG-END, tag)
+}
+
+divider_inst.on-drop = (tag str) {
+    core.mu-on(.h, ME-DROP, tag)
+}
+
+divider_inst.on-copy = (tag str) {
+    core.mu-on(.h, ME-COPY, tag)
+}
+
+divider_inst.on-cut = (tag str) {
+    core.mu-on(.h, ME-CUT, tag)
+}
+
+divider_inst.on-paste = (tag str) {
+    core.mu-on(.h, ME-PASTE, tag)
+}
+
+divider_inst.on-composition-start = (tag str) {
+    core.mu-on(.h, ME-COMPOSITION-START, tag)
+}
+
+divider_inst.on-composition-end = (tag str) {
+    core.mu-on(.h, ME-COMPOSITION-END, tag)
+}
+
+divider_inst.on-animation-start = (tag str) {
+    core.mu-on(.h, ME-ANIMATION-START, tag)
+}
+
+divider_inst.on-animation-end = (tag str) {
+    core.mu-on(.h, ME-ANIMATION-END, tag)
+}
+
+divider_inst.on-transition-end = (tag str) {
+    core.mu-on(.h, ME-TRANSITION-END, tag)
+}
+
+divider_inst.on-load = (tag str) {
+    core.mu-on(.h, ME-LOAD, tag)
+}
+
+divider_inst.on-error = (tag str) {
+    core.mu-on(.h, ME-ERROR, tag)
+}
+
+divider_inst.on-close = (tag str) {
+    core.mu-on(.h, ME-CLOSE, tag)
+}
+
+divider_inst.on-open = (tag str) {
+    core.mu-on(.h, ME-OPEN, tag)
+}
+
+divider_inst.on-toggle = (tag str) {
+    core.mu-on(.h, ME-TOGGLE, tag)
+}
+
+divider_inst.on-expanded-change = (tag str) {
+    core.mu-on(.h, ME-EXPANDED-CHANGE, tag)
+}
+
+divider_inst.on-toggle-index-change = (tag str) {
+    core.mu-on(.h, ME-TOGGLE-INDEX-CHANGE, tag)
+}
+
+divider_inst.on-active-step-change = (tag str) {
+    core.mu-on(.h, ME-ACTIVE-STEP-CHANGE, tag)
+}
+
+divider_inst.on-page-change = (tag str) {
+    core.mu-on(.h, ME-PAGE-CHANGE, tag)
+}
+
+divider_inst.on-rows-per-page-change = (tag str) {
+    core.mu-on(.h, ME-ROWS-PER-PAGE-CHANGE, tag)
+}
+
+divider_inst.on-selection-change = (tag str) {
+    core.mu-on(.h, ME-SELECTION-CHANGE, tag)
+}
+
+divider_inst.on-sort-change = (tag str) {
+    core.mu-on(.h, ME-SORT-CHANGE, tag)
+}
+
+divider_inst.on-tab-change = (tag str) {
+    core.mu-on(.h, ME-TAB-CHANGE, tag)
+}
+
+divider_inst.on-index-change = (tag str) {
+    core.mu-on(.h, ME-INDEX-CHANGE, tag)
+}
+
+divider_inst.on-value-change = (tag str) {
+    core.mu-on(.h, ME-VALUE-CHANGE, tag)
+}
+
+divider_inst.on-rating-change = (tag str) {
+    core.mu-on(.h, ME-RATING-CHANGE, tag)
+}
+
+divider_inst.on-input-change = (tag str) {
+    core.mu-on(.h, ME-INPUT-CHANGE, tag)
+}
+
+divider_inst.on-highlight-change = (tag str) {
+    core.mu-on(.h, ME-HIGHLIGHT-CHANGE, tag)
+}
+
+divider_inst.on-autocomplete-change = (tag str) {
+    core.mu-on(.h, ME-AUTOCOMPLETE-CHANGE, tag)
+}
+
+divider_inst.on-date-change = (tag str) {
+    core.mu-on(.h, ME-DATE-CHANGE, tag)
+}
+
+divider_inst.on-accept = (tag str) {
+    core.mu-on(.h, ME-ACCEPT, tag)
+}
+
+divider_inst.on-dismiss = (tag str) {
+    core.mu-on(.h, ME-DISMISS, tag)
+}
+
+divider_inst.on-row-click = (tag str) {
+    core.mu-on(.h, ME-ROW-CLICK, tag)
+}
+
+divider_inst.on-cell-click = (tag str) {
+    core.mu-on(.h, ME-CELL-CLICK, tag)
+}
+
+divider_inst.on-mouse-capture = (tag str) {
+    core.mu-on(.h, ME-MOUSE-CAPTURE, tag)
+}
+
+divider_inst.on-got-focus = (tag str) {
+    core.mu-on(.h, ME-GOT-FOCUS, tag)
+}
+
+divider_inst.on-lost-focus = (tag str) {
+    core.mu-on(.h, ME-LOST-FOCUS, tag)
+}
+
+; ---------- 命令方法 / ref methods（生成）----------
+; 所有方法委托 core.mu-call* / core.mu-get-*；调用后真实改变渲染槽位。
+
+divider_inst.invoke = (name str) {
+    core.mu-call(.h, name)
+}
+
+divider_inst.invoke-i = (name str, v i64) {
+    core.mu-call-i(.h, name, v)
+}
+
+divider_inst.invoke-s = (name str, s str) {
+    core.mu-call-s(.h, name, s)
+}
+
+divider_inst.invoke-b = (name str, on bool) {
+    core.mu-call-b(.h, name, on)
+}
+
+divider_inst.do-show = () {
+    core.mu-call(.h, MN-SHOW)
+}
+
+divider_inst.do-hide = () {
+    core.mu-call(.h, MN-HIDE)
+}
+
+divider_inst.do-toggle-visible = () {
+    core.mu-call(.h, MN-TOGGLE-VISIBLE)
+}
+
+divider_inst.do-enable = () {
+    core.mu-call(.h, MN-ENABLE)
+}
+
+divider_inst.do-disable = () {
+    core.mu-call(.h, MN-DISABLE)
+}
+
+divider_inst.do-reset = () {
+    core.mu-call(.h, MN-RESET)
+}
+
+divider_inst.do-press = () {
+    core.mu-call(.h, MN-PRESS)
+}
+
+divider_inst.do-release = () {
+    core.mu-call(.h, MN-RELEASE)
+}
+
+divider_inst.do-click = () {
+    core.mu-call(.h, MN-CLICK)
+}
+
+divider_inst.do-focus = () {
+    core.mu-call(.h, MN-FOCUS)
+}
+
+divider_inst.do-blur = () {
+    core.mu-call(.h, MN-BLUR)
+}
+
+divider_inst.do-select = () {
+    core.mu-call(.h, MN-SELECT)
+}
+
+divider_inst.do-unselect = () {
+    core.mu-call(.h, MN-UNSELECT)
+}
+
+divider_inst.do-select-all = () {
+    core.mu-call(.h, MN-SELECT-ALL)
+}
+
+divider_inst.do-check = () {
+    core.mu-call(.h, MN-CHECK)
+}
+
+divider_inst.do-uncheck = () {
+    core.mu-call(.h, MN-UNCHECK)
+}
+
+divider_inst.do-toggle-check = () {
+    core.mu-call(.h, MN-TOGGLE-CHECK)
+}
+
+divider_inst.do-open = () {
+    core.mu-call(.h, MN-OPEN)
+}
+
+divider_inst.do-close = () {
+    core.mu-call(.h, MN-CLOSE)
+}
+
+divider_inst.do-toggle-open = () {
+    core.mu-call(.h, MN-TOGGLE-OPEN)
+}
+
+divider_inst.do-expand = () {
+    core.mu-call(.h, MN-EXPAND)
+}
+
+divider_inst.do-collapse = () {
+    core.mu-call(.h, MN-COLLAPSE)
+}
+
+divider_inst.do-next = () {
+    core.mu-call(.h, MN-NEXT)
+}
+
+divider_inst.do-previous = () {
+    core.mu-call(.h, MN-PREVIOUS)
+}
+
+divider_inst.do-go-to = (v i64) {
+    core.mu-call-i(.h, MN-GO-TO, v)
+}
+
+divider_inst.do-set-value = (v i64) {
+    core.mu-call-i(.h, MN-SET-VALUE, v)
+}
+
+divider_inst.do-increase = () {
+    core.mu-call(.h, MN-INCREASE)
+}
+
+divider_inst.do-decrease = () {
+    core.mu-call(.h, MN-DECREASE)
+}
+
+divider_inst.do-set-text = (s str) {
+    core.mu-call-s(.h, MN-SET-TEXT, s)
+}
+
+divider_inst.do-clear = () {
+    core.mu-call(.h, MN-CLEAR)
+}
+
+divider_inst.do-scroll-to = (v i64) {
+    core.mu-call-i(.h, MN-SCROLL-TO, v)
+}
+
+divider_inst.do-sort-by = (v i64) {
+    core.mu-call-i(.h, MN-SORT-BY, v)
+}
+
+divider_inst.do-submit = () {
+    core.mu-call(.h, MN-SUBMIT)
+}
+
+divider_inst.do-validate = () {
+    core.mu-call(.h, MN-VALIDATE)
+}
+
+divider_inst.do-enter = () {
+    core.mu-call(.h, MN-ENTER)
+}
+
+divider_inst.do-exit = () {
+    core.mu-call(.h, MN-EXIT)
+}
+
+divider_inst.do-start = () {
+    core.mu-call(.h, MN-START)
+}
+
+divider_inst.do-stop = () {
+    core.mu-call(.h, MN-STOP)
+}
+
+divider_inst.do-pause = () {
+    core.mu-call(.h, MN-PAUSE)
+}
+
+divider_inst.do-resume = () {
+    core.mu-call(.h, MN-RESUME)
+}
+
+divider_inst.method-count = () (n i64) {
+    n = core.mu-method-count-h(.h)
+}
+
+divider_inst.get-value = () (v i64) {
+    v = core.mu-get-i(.h, 'value')
+}
+
+divider_inst.get-phase = () (v i64) {
+    v = core.mu-get-i(.h, 'phase')
+}
+
+divider_inst.get-variant = () (v i64) {
+    v = core.mu-get-i(.h, 'variant')
+}
+
+divider_inst.get-color = () (v i64) {
+    v = core.mu-get-i(.h, 'color')
+}
+
+divider_inst.get-size = () (v i64) {
+    v = core.mu-get-i(.h, 'size')
+}
+
+divider_inst.get-elevation = () (v i64) {
+    v = core.mu-get-i(.h, 'elevation')
+}
+
+divider_inst.get-kind = () (v i64) {
+    v = core.mu-get-i(.h, 'kind')
+}
+
+divider_inst.get-x = () (v i64) {
+    v = core.mu-get-i(.h, 'x')
+}
+
+divider_inst.get-y = () (v i64) {
+    v = core.mu-get-i(.h, 'y')
+}
+
+divider_inst.get-width = () (v i64) {
+    v = core.mu-get-i(.h, 'width')
+}
+
+divider_inst.get-height = () (v i64) {
+    v = core.mu-get-i(.h, 'height')
+}
+
+divider_inst.get-text = () (s str) {
+    s = core.mu-get-s(.h, 'text')
+}
+
+divider_inst.get-text2 = () (s str) {
+    s = core.mu-get-s(.h, 'text2')
+}
+
+divider_inst.is-disabled = () (on bool) {
+    on = core.mu-get-b(.h, 'disabled')
+}
+
+divider_inst.is-hovered = () (on bool) {
+    on = core.mu-get-b(.h, 'hovered')
+}
+
+divider_inst.is-focused = () (on bool) {
+    on = core.mu-get-b(.h, 'focused')
+}
+
+divider_inst.is-active = () (on bool) {
+    on = core.mu-get-b(.h, 'active')
+}
+
+divider_inst.is-selected = () (on bool) {
+    on = core.mu-get-b(.h, 'selected')
+}
+
+divider_inst.is-checked = () (on bool) {
+    on = core.mu-get-b(.h, 'checked')
+}
+
+divider_inst.is-open = () (on bool) {
+    on = core.mu-get-b(.h, 'open')
+}
+
+divider_inst.is-error = () (on bool) {
+    on = core.mu-get-b(.h, 'error')
+}
+
+divider_inst.is-visible = () (on bool) {
+    on = core.mu-get-b(.h, 'visible')
+}
+
+divider_inst.is-hidden = () (on bool) {
+    on = core.mu-get-b(.h, 'hidden')
+}
+
+divider_inst.is-loading = () (on bool) {
+    on = core.mu-get-b(.h, 'loading')
+}
+
+divider_inst.is-started = () (on bool) {
+    on = core.mu-get-b(.h, 'started')
+}
+
+divider_inst.is-paused = () (on bool) {
+    on = core.mu-get-b(.h, 'paused')
+}
+
+divider_inst.is-full-width = () (on bool) {
+    on = core.mu-get-b(.h, 'fullWidth')
+}
+
+divider_inst.get-prop-s = (key str) (s str) {
+    s = core.mu-prop-s(.h, key, '')
+}
+
+divider_inst.get-prop-i = (key str) (v i64) {
+    v = core.mu-prop-i(.h, key, 0)
+}
+
+divider_inst.get-prop-b = (key str) (on bool) {
+    on = core.mu-prop-b(.h, key, false)
+}

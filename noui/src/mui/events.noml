@@ -1,0 +1,305 @@
+; ============================================================================
+; events.noml —— MUI 官方事件目录（native 事件注册表）
+;
+; 每个事件以 MUI/React 官方 on* 名注册；Nolang 无闭包，handler 用字符串 tag 表示。
+;   - 130 个组件均提供 on-<kebab>(tag) 注册器（如 on-click / on-change）。
+;   - core.mu-on(h, ME-*, tag) 写入注册表；mu-fire 投递并触发状态联动。
+;   - mu-dispatch(t,px,py,aux,text) 把 app-poll 事件转成语义事件。
+;   - mu-event-drain() 从日志取事件，app 层按 tag 分派。
+; ============================================================================
+{
+  events: [
+    {
+      name: 'onClick'
+      const: ME-CLICK
+    }
+    {
+      name: 'onDoubleClick'
+      const: ME-DOUBLE-CLICK
+    }
+    {
+      name: 'onMouseDown'
+      const: ME-MOUSE-DOWN
+    }
+    {
+      name: 'onMouseUp'
+      const: ME-MOUSE-UP
+    }
+    {
+      name: 'onMouseEnter'
+      const: ME-MOUSE-ENTER
+    }
+    {
+      name: 'onMouseLeave'
+      const: ME-MOUSE-LEAVE
+    }
+    {
+      name: 'onMouseMove'
+      const: ME-MOUSE-MOVE
+    }
+    {
+      name: 'onMouseOver'
+      const: ME-MOUSE-OVER
+    }
+    {
+      name: 'onMouseOut'
+      const: ME-MOUSE-OUT
+    }
+    {
+      name: 'onContextMenu'
+      const: ME-CONTEXT-MENU
+    }
+    {
+      name: 'onPointerDown'
+      const: ME-POINTER-DOWN
+    }
+    {
+      name: 'onPointerUp'
+      const: ME-POINTER-UP
+    }
+    {
+      name: 'onPointerMove'
+      const: ME-POINTER-MOVE
+    }
+    {
+      name: 'onPointerEnter'
+      const: ME-POINTER-ENTER
+    }
+    {
+      name: 'onPointerLeave'
+      const: ME-POINTER-LEAVE
+    }
+    {
+      name: 'onTouchStart'
+      const: ME-TOUCH-START
+    }
+    {
+      name: 'onTouchMove'
+      const: ME-TOUCH-MOVE
+    }
+    {
+      name: 'onTouchEnd'
+      const: ME-TOUCH-END
+    }
+    {
+      name: 'onTouchCancel'
+      const: ME-TOUCH-CANCEL
+    }
+    {
+      name: 'onKeyDown'
+      const: ME-KEY-DOWN
+    }
+    {
+      name: 'onKeyUp'
+      const: ME-KEY-UP
+    }
+    {
+      name: 'onKeyPress'
+      const: ME-KEY-PRESS
+    }
+    {
+      name: 'onFocus'
+      const: ME-FOCUS
+    }
+    {
+      name: 'onBlur'
+      const: ME-BLUR
+    }
+    {
+      name: 'onChange'
+      const: ME-CHANGE
+    }
+    {
+      name: 'onInput'
+      const: ME-INPUT
+    }
+    {
+      name: 'onInvalid'
+      const: ME-INVALID
+    }
+    {
+      name: 'onSubmit'
+      const: ME-SUBMIT
+    }
+    {
+      name: 'onReset'
+      const: ME-RESET
+    }
+    {
+      name: 'onSelect'
+      const: ME-SELECT
+    }
+    {
+      name: 'onScroll'
+      const: ME-SCROLL
+    }
+    {
+      name: 'onWheel'
+      const: ME-WHEEL
+    }
+    {
+      name: 'onDragStart'
+      const: ME-DRAG-START
+    }
+    {
+      name: 'onDragEnter'
+      const: ME-DRAG-ENTER
+    }
+    {
+      name: 'onDragOver'
+      const: ME-DRAG-OVER
+    }
+    {
+      name: 'onDragLeave'
+      const: ME-DRAG-LEAVE
+    }
+    {
+      name: 'onDragEnd'
+      const: ME-DRAG-END
+    }
+    {
+      name: 'onDrop'
+      const: ME-DROP
+    }
+    {
+      name: 'onCopy'
+      const: ME-COPY
+    }
+    {
+      name: 'onCut'
+      const: ME-CUT
+    }
+    {
+      name: 'onPaste'
+      const: ME-PASTE
+    }
+    {
+      name: 'onCompositionStart'
+      const: ME-COMPOSITION-START
+    }
+    {
+      name: 'onCompositionEnd'
+      const: ME-COMPOSITION-END
+    }
+    {
+      name: 'onAnimationStart'
+      const: ME-ANIMATION-START
+    }
+    {
+      name: 'onAnimationEnd'
+      const: ME-ANIMATION-END
+    }
+    {
+      name: 'onTransitionEnd'
+      const: ME-TRANSITION-END
+    }
+    {
+      name: 'onLoad'
+      const: ME-LOAD
+    }
+    {
+      name: 'onError'
+      const: ME-ERROR
+    }
+    {
+      name: 'onClose'
+      const: ME-CLOSE
+    }
+    {
+      name: 'onOpen'
+      const: ME-OPEN
+    }
+    {
+      name: 'onToggle'
+      const: ME-TOGGLE
+    }
+    {
+      name: 'onExpandedChange'
+      const: ME-EXPANDED-CHANGE
+    }
+    {
+      name: 'onToggleIndexChange'
+      const: ME-TOGGLE-INDEX-CHANGE
+    }
+    {
+      name: 'onActiveStepChange'
+      const: ME-ACTIVE-STEP-CHANGE
+    }
+    {
+      name: 'onPageChange'
+      const: ME-PAGE-CHANGE
+    }
+    {
+      name: 'onRowsPerPageChange'
+      const: ME-ROWS-PER-PAGE-CHANGE
+    }
+    {
+      name: 'onSelectionChange'
+      const: ME-SELECTION-CHANGE
+    }
+    {
+      name: 'onSortChange'
+      const: ME-SORT-CHANGE
+    }
+    {
+      name: 'onTabChange'
+      const: ME-TAB-CHANGE
+    }
+    {
+      name: 'onIndexChange'
+      const: ME-INDEX-CHANGE
+    }
+    {
+      name: 'onValueChange'
+      const: ME-VALUE-CHANGE
+    }
+    {
+      name: 'onRatingChange'
+      const: ME-RATING-CHANGE
+    }
+    {
+      name: 'onInputChange'
+      const: ME-INPUT-CHANGE
+    }
+    {
+      name: 'onHighlightChange'
+      const: ME-HIGHLIGHT-CHANGE
+    }
+    {
+      name: 'onAutocompleteChange'
+      const: ME-AUTOCOMPLETE-CHANGE
+    }
+    {
+      name: 'onDateChange'
+      const: ME-DATE-CHANGE
+    }
+    {
+      name: 'onAccept'
+      const: ME-ACCEPT
+    }
+    {
+      name: 'onDismiss'
+      const: ME-DISMISS
+    }
+    {
+      name: 'onRowClick'
+      const: ME-ROW-CLICK
+    }
+    {
+      name: 'onCellClick'
+      const: ME-CELL-CLICK
+    }
+    {
+      name: 'onMouseCapture'
+      const: ME-MOUSE-CAPTURE
+    }
+    {
+      name: 'onGotFocus'
+      const: ME-GOT-FOCUS
+    }
+    {
+      name: 'onLostFocus'
+      const: ME-LOST-FOCUS
+    }
+  ]
+}

@@ -1,0 +1,1046 @@
+; ============================================================================
+; mui / Card Action Area —— Material UI Card Action Area
+; API 对齐 https://mui.com/material-ui/react-card/
+; ============================================================================
+
+# noui/src/mui/core
+
+card_action_area_inst {
+    h i64
+}
+
+new-card-action-area = (text str) (out card_action_area_inst) {
+    h = core.mu-alloc(MK-CARD-ACTION-AREA, text, '', MR-PRIMARY)
+    out.h = h
+}
+
+card_action_area_inst.color = (role i64) {
+    core.mu-set-role(.h, role)
+}
+
+card_action_area_inst.text = (s str) {
+    core.mu-set-text(.h, s)
+}
+
+card_action_area_inst.text2 = (s str) {
+    core.mu-set-text2(.h, s)
+}
+
+card_action_area_inst.disabled = (on bool) {
+    core.mu-set-disabled(.h, on)
+}
+
+card_action_area_inst.hover = (on bool) {
+    core.mu-set-hover(.h, on)
+}
+
+card_action_area_inst.focus = (on bool) {
+    core.mu-set-focus(.h, on)
+}
+
+card_action_area_inst.selected = (on bool) {
+    core.mu-set-selected(.h, on)
+}
+
+card_action_area_inst.checked = (on bool) {
+    core.mu-set-checked(.h, on)
+}
+
+card_action_area_inst.error = (on bool) {
+    core.mu-set-error(.h, on)
+}
+
+card_action_area_inst.elevation = (d i64) {
+    core.mu-set-val(.h, d)
+}
+
+card_action_area_inst.value = (v i64) {
+    core.mu-set-val(.h, v)
+}
+
+card_action_area_inst.bounds = (x i64, y i64, w i64, ht i64) {
+    core.mu-set-bounds(.h, x, y, w, ht)
+}
+
+card_action_area_inst.place = (x i64, y i64) {
+    core.mu-place(.h, x, y)
+}
+
+card_action_area_inst.phase = (p i64) {
+    core.mu-set-phase(.h, p)
+}
+
+card_action_area_inst.advance = () {
+    core.mu-advance(.h)
+}
+
+card_action_area_inst.measure = () (w i64, ht i64) {
+    w, ht = core.mu-measure(.h)
+}
+
+card_action_area_inst.handle = () (h i64) {
+    h = .h
+}
+
+card_action_area_inst.prop-s = (key str, s str) {
+    core.mu-set-prop-s(.h, key, s)
+}
+
+card_action_area_inst.prop-i = (key str, v i64) {
+    core.mu-set-prop-i(.h, key, v)
+}
+
+card_action_area_inst.prop-b = (key str, on bool) {
+    core.mu-set-prop-b(.h, key, on)
+}
+
+card_action_area_inst.variant = (s str) {
+    core.mu-set-prop-s(.h, MP-VARIANT, s)
+}
+
+card_action_area_inst.size = (s str) {
+    core.mu-set-prop-s(.h, MP-SIZE, s)
+}
+
+card_action_area_inst.full-width = (on bool) {
+    core.mu-set-prop-b(.h, MP-FULL-WIDTH, on)
+}
+
+card_action_area_inst.disable-elevation = (on bool) {
+    core.mu-set-prop-b(.h, MP-DISABLE-ELEVATION, on)
+}
+
+card_action_area_inst.disable-ripple = (on bool) {
+    core.mu-set-prop-b(.h, MP-DISABLE-RIPPLE, on)
+}
+
+card_action_area_inst.loading = (on bool) {
+    core.mu-set-prop-b(.h, MP-LOADING, on)
+}
+
+card_action_area_inst.loading-position = (s str) {
+    core.mu-set-prop-s(.h, MP-LOADING-POSITION, s)
+}
+
+card_action_area_inst.href = (s str) {
+    core.mu-set-prop-s(.h, MP-HREF, s)
+}
+
+card_action_area_inst.target = (s str) {
+    core.mu-set-prop-s(.h, MP-TARGET, s)
+}
+
+card_action_area_inst.start-icon = (s str) {
+    core.mu-set-prop-s(.h, MP-START-ICON, s)
+}
+
+card_action_area_inst.end-icon = (s str) {
+    core.mu-set-prop-s(.h, MP-END-ICON, s)
+}
+
+card_action_area_inst.icon = (s str) {
+    core.mu-set-prop-s(.h, MP-ICON, s)
+}
+
+card_action_area_inst.icon-position = (s str) {
+    core.mu-set-prop-s(.h, MP-ICON-POSITION, s)
+}
+
+card_action_area_inst.required = (on bool) {
+    core.mu-set-prop-b(.h, MP-REQUIRED, on)
+}
+
+card_action_area_inst.read-only = (on bool) {
+    core.mu-set-prop-b(.h, MP-READ-ONLY, on)
+}
+
+card_action_area_inst.helper-text = (s str) {
+    core.mu-set-prop-s(.h, MP-HELPER-TEXT, s)
+}
+
+card_action_area_inst.label = (s str) {
+    core.mu-set-prop-s(.h, MP-LABEL, s)
+}
+
+card_action_area_inst.placeholder = (s str) {
+    core.mu-set-prop-s(.h, MP-PLACEHOLDER, s)
+}
+
+card_action_area_inst.multiline = (on bool) {
+    core.mu-set-prop-b(.h, MP-MULTILINE, on)
+}
+
+card_action_area_inst.rows = (v i64) {
+    core.mu-set-prop-i(.h, MP-ROWS, v)
+}
+
+card_action_area_inst.type = (s str) {
+    core.mu-set-prop-s(.h, MP-TYPE, s)
+}
+
+card_action_area_inst.auto-focus = (on bool) {
+    core.mu-set-prop-b(.h, MP-AUTO-FOCUS, on)
+}
+
+card_action_area_inst.select = (on bool) {
+    core.mu-set-prop-b(.h, MP-SELECT, on)
+}
+
+card_action_area_inst.is-native = (on bool) {
+    core.mu-set-prop-b(.h, MP-NATIVE, on)
+}
+
+card_action_area_inst.min = (v i64) {
+    core.mu-set-prop-i(.h, MP-MIN, v)
+}
+
+card_action_area_inst.max = (v i64) {
+    core.mu-set-prop-i(.h, MP-MAX, v)
+}
+
+card_action_area_inst.step = (v i64) {
+    core.mu-set-prop-i(.h, MP-STEP, v)
+}
+
+card_action_area_inst.open = (on bool) {
+    core.mu-set-prop-b(.h, MP-OPEN, on)
+}
+
+card_action_area_inst.default-checked = (on bool) {
+    core.mu-set-prop-b(.h, MP-DEFAULT-CHECKED, on)
+}
+
+card_action_area_inst.indeterminate = (on bool) {
+    core.mu-set-prop-b(.h, MP-INDETERMINATE, on)
+}
+
+card_action_area_inst.severity = (s str) {
+    core.mu-set-prop-s(.h, MP-SEVERITY, s)
+}
+
+card_action_area_inst.closable = (on bool) {
+    core.mu-set-prop-b(.h, MP-CLOSABLE, on)
+}
+
+card_action_area_inst.action = (s str) {
+    core.mu-set-prop-s(.h, MP-ACTION, s)
+}
+
+card_action_area_inst.position = (s str) {
+    core.mu-set-prop-s(.h, MP-POSITION, s)
+}
+
+card_action_area_inst.anchor = (s str) {
+    core.mu-set-prop-s(.h, MP-ANCHOR, s)
+}
+
+card_action_area_inst.anchor-origin = (s str) {
+    core.mu-set-prop-s(.h, MP-ANCHOR-ORIGIN, s)
+}
+
+card_action_area_inst.orientation = (s str) {
+    core.mu-set-prop-s(.h, MP-ORIENTATION, s)
+}
+
+card_action_area_inst.marks = (on bool) {
+    core.mu-set-prop-b(.h, MP-MARKS, on)
+}
+
+card_action_area_inst.value-label = (s str) {
+    core.mu-set-prop-s(.h, MP-VALUE-LABEL, s)
+}
+
+card_action_area_inst.align = (s str) {
+    core.mu-set-prop-s(.h, MP-ALIGN, s)
+}
+
+card_action_area_inst.no-wrap = (on bool) {
+    core.mu-set-prop-b(.h, MP-NO-WRAP, on)
+}
+
+card_action_area_inst.gutter-bottom = (on bool) {
+    core.mu-set-prop-b(.h, MP-GUTTER-BOTTOM, on)
+}
+
+card_action_area_inst.underline = (s str) {
+    core.mu-set-prop-s(.h, MP-UNDERLINE, s)
+}
+
+card_action_area_inst.dense = (on bool) {
+    core.mu-set-prop-b(.h, MP-DENSE, on)
+}
+
+card_action_area_inst.square = (on bool) {
+    core.mu-set-prop-b(.h, MP-SQUARE, on)
+}
+
+card_action_area_inst.invisible = (on bool) {
+    core.mu-set-prop-b(.h, MP-INVISIBLE, on)
+}
+
+card_action_area_inst.show-zero = (on bool) {
+    core.mu-set-prop-b(.h, MP-SHOW-ZERO, on)
+}
+
+card_action_area_inst.badge-content = (s str) {
+    core.mu-set-prop-s(.h, MP-BADGE-CONTENT, s)
+}
+
+card_action_area_inst.overlap = (s str) {
+    core.mu-set-prop-s(.h, MP-OVERLAP, s)
+}
+
+card_action_area_inst.alt = (s str) {
+    core.mu-set-prop-s(.h, MP-ALT, s)
+}
+
+card_action_area_inst.src = (s str) {
+    core.mu-set-prop-s(.h, MP-SRC, s)
+}
+
+card_action_area_inst.spacing = (v i64) {
+    core.mu-set-prop-i(.h, MP-SPACING, v)
+}
+
+card_action_area_inst.direction = (s str) {
+    core.mu-set-prop-s(.h, MP-DIRECTION, s)
+}
+
+card_action_area_inst.justify = (s str) {
+    core.mu-set-prop-s(.h, MP-JUSTIFY, s)
+}
+
+card_action_area_inst.align-items = (s str) {
+    core.mu-set-prop-s(.h, MP-ALIGN-ITEMS, s)
+}
+
+card_action_area_inst.wrap = (s str) {
+    core.mu-set-prop-s(.h, MP-WRAP, s)
+}
+
+card_action_area_inst.columns = (v i64) {
+    core.mu-set-prop-i(.h, MP-COLUMNS, v)
+}
+
+card_action_area_inst.active-step = (v i64) {
+    core.mu-set-prop-i(.h, MP-ACTIVE-STEP, v)
+}
+
+card_action_area_inst.expanded = (on bool) {
+    core.mu-set-prop-b(.h, MP-EXPANDED, on)
+}
+
+card_action_area_inst.toggle = (on bool) {
+    core.mu-set-prop-b(.h, MP-TOGGLE, on)
+}
+
+card_action_area_inst.divider = (on bool) {
+    core.mu-set-prop-b(.h, MP-DIVIDER, on)
+}
+
+card_action_area_inst.disable-padding = (on bool) {
+    core.mu-set-prop-b(.h, MP-DISABLE-PADDING, on)
+}
+
+card_action_area_inst.sticky = (on bool) {
+    core.mu-set-prop-b(.h, MP-STICKY, on)
+}
+
+card_action_area_inst.subheader = (s str) {
+    core.mu-set-prop-s(.h, MP-SUBHEADER, s)
+}
+
+card_action_area_inst.head-align = (s str) {
+    core.mu-set-prop-s(.h, MP-HEAD-ALIGN, s)
+}
+
+card_action_area_inst.sort-direction = (s str) {
+    core.mu-set-prop-s(.h, MP-SORT-DIRECTION, s)
+}
+
+card_action_area_inst.is-active = (on bool) {
+    core.mu-set-prop-b(.h, MP-ACTIVE, on)
+}
+
+card_action_area_inst.padded = (on bool) {
+    core.mu-set-prop-b(.h, MP-PADDED, on)
+}
+
+card_action_area_inst.centered = (on bool) {
+    core.mu-set-prop-b(.h, MP-CENTERED, on)
+}
+
+card_action_area_inst.tabs-variant = (s str) {
+    core.mu-set-prop-s(.h, MP-VARIANT-TAB, s)
+}
+
+card_action_area_inst.indicator-color = (s str) {
+    core.mu-set-prop-s(.h, MP-INDICATOR-COLOR, s)
+}
+
+card_action_area_inst.transition-in = (on bool) {
+    core.mu-set-prop-b(.h, MP-IN, on)
+}
+
+card_action_area_inst.appear = (on bool) {
+    core.mu-set-prop-b(.h, MP-APPEAR, on)
+}
+
+card_action_area_inst.timeout = (v i64) {
+    core.mu-set-prop-i(.h, MP-TIMEOUT, v)
+}
+
+card_action_area_inst.mount-on-enter = (on bool) {
+    core.mu-set-prop-b(.h, MP-MOUNT-ON-ENTER, on)
+}
+
+card_action_area_inst.unmount-on-exit = (on bool) {
+    core.mu-set-prop-b(.h, MP-UNMOUNT-ON-EXIT, on)
+}
+
+card_action_area_inst.keep-mounted = (on bool) {
+    core.mu-set-prop-b(.h, MP-KEEP-MOUNTED, on)
+}
+
+card_action_area_inst.transition-duration = (v i64) {
+    core.mu-set-prop-i(.h, MP-TRANSITION-DURATION, v)
+}
+
+card_action_area_inst.spin = (on bool) {
+    core.mu-set-prop-b(.h, MP-SPIN, on)
+}
+
+card_action_area_inst.determinate = (on bool) {
+    core.mu-set-prop-b(.h, MP-DETERMINATE, on)
+}
+
+card_action_area_inst.thickness = (v i64) {
+    core.mu-set-prop-i(.h, MP-THICKNESS, v)
+}
+
+card_action_area_inst.exclusive = (on bool) {
+    core.mu-set-prop-b(.h, MP-EXCLUSIVE, on)
+}
+
+card_action_area_inst.row = (on bool) {
+    core.mu-set-prop-b(.h, MP-ROW, on)
+}
+
+card_action_area_inst.is-last = (on bool) {
+    core.mu-set-prop-b(.h, MP-LAST, on)
+}
+
+card_action_area_inst.value-low = (v i64) {
+    core.mu-set-prop-i(.h, MP-VALUE-LOW, v)
+}
+
+card_action_area_inst.value-high = (v i64) {
+    core.mu-set-prop-i(.h, MP-VALUE-HIGH, v)
+}
+
+card_action_area_inst.disable-shrink = (on bool) {
+    core.mu-set-prop-b(.h, MP-DISABLE-SHRINK, on)
+}
+
+card_action_area_inst.transition = (s str) {
+    core.mu-set-prop-s(.h, MP-TRANSITION, s)
+}
+
+card_action_area_inst.severity-icon = (s str) {
+    core.mu-set-prop-s(.h, MP-SEVERITY-ICON, s)
+}
+
+card_action_area_inst.on-click = (tag str) {
+    core.mu-on(.h, ME-CLICK, tag)
+}
+
+card_action_area_inst.on-double-click = (tag str) {
+    core.mu-on(.h, ME-DOUBLE-CLICK, tag)
+}
+
+card_action_area_inst.on-mouse-down = (tag str) {
+    core.mu-on(.h, ME-MOUSE-DOWN, tag)
+}
+
+card_action_area_inst.on-mouse-up = (tag str) {
+    core.mu-on(.h, ME-MOUSE-UP, tag)
+}
+
+card_action_area_inst.on-mouse-enter = (tag str) {
+    core.mu-on(.h, ME-MOUSE-ENTER, tag)
+}
+
+card_action_area_inst.on-mouse-leave = (tag str) {
+    core.mu-on(.h, ME-MOUSE-LEAVE, tag)
+}
+
+card_action_area_inst.on-mouse-move = (tag str) {
+    core.mu-on(.h, ME-MOUSE-MOVE, tag)
+}
+
+card_action_area_inst.on-mouse-over = (tag str) {
+    core.mu-on(.h, ME-MOUSE-OVER, tag)
+}
+
+card_action_area_inst.on-mouse-out = (tag str) {
+    core.mu-on(.h, ME-MOUSE-OUT, tag)
+}
+
+card_action_area_inst.on-context-menu = (tag str) {
+    core.mu-on(.h, ME-CONTEXT-MENU, tag)
+}
+
+card_action_area_inst.on-pointer-down = (tag str) {
+    core.mu-on(.h, ME-POINTER-DOWN, tag)
+}
+
+card_action_area_inst.on-pointer-up = (tag str) {
+    core.mu-on(.h, ME-POINTER-UP, tag)
+}
+
+card_action_area_inst.on-pointer-move = (tag str) {
+    core.mu-on(.h, ME-POINTER-MOVE, tag)
+}
+
+card_action_area_inst.on-pointer-enter = (tag str) {
+    core.mu-on(.h, ME-POINTER-ENTER, tag)
+}
+
+card_action_area_inst.on-pointer-leave = (tag str) {
+    core.mu-on(.h, ME-POINTER-LEAVE, tag)
+}
+
+card_action_area_inst.on-touch-start = (tag str) {
+    core.mu-on(.h, ME-TOUCH-START, tag)
+}
+
+card_action_area_inst.on-touch-move = (tag str) {
+    core.mu-on(.h, ME-TOUCH-MOVE, tag)
+}
+
+card_action_area_inst.on-touch-end = (tag str) {
+    core.mu-on(.h, ME-TOUCH-END, tag)
+}
+
+card_action_area_inst.on-touch-cancel = (tag str) {
+    core.mu-on(.h, ME-TOUCH-CANCEL, tag)
+}
+
+card_action_area_inst.on-key-down = (tag str) {
+    core.mu-on(.h, ME-KEY-DOWN, tag)
+}
+
+card_action_area_inst.on-key-up = (tag str) {
+    core.mu-on(.h, ME-KEY-UP, tag)
+}
+
+card_action_area_inst.on-key-press = (tag str) {
+    core.mu-on(.h, ME-KEY-PRESS, tag)
+}
+
+card_action_area_inst.on-focus = (tag str) {
+    core.mu-on(.h, ME-FOCUS, tag)
+}
+
+card_action_area_inst.on-blur = (tag str) {
+    core.mu-on(.h, ME-BLUR, tag)
+}
+
+card_action_area_inst.on-change = (tag str) {
+    core.mu-on(.h, ME-CHANGE, tag)
+}
+
+card_action_area_inst.on-input = (tag str) {
+    core.mu-on(.h, ME-INPUT, tag)
+}
+
+card_action_area_inst.on-invalid = (tag str) {
+    core.mu-on(.h, ME-INVALID, tag)
+}
+
+card_action_area_inst.on-submit = (tag str) {
+    core.mu-on(.h, ME-SUBMIT, tag)
+}
+
+card_action_area_inst.on-reset = (tag str) {
+    core.mu-on(.h, ME-RESET, tag)
+}
+
+card_action_area_inst.on-select = (tag str) {
+    core.mu-on(.h, ME-SELECT, tag)
+}
+
+card_action_area_inst.on-scroll = (tag str) {
+    core.mu-on(.h, ME-SCROLL, tag)
+}
+
+card_action_area_inst.on-wheel = (tag str) {
+    core.mu-on(.h, ME-WHEEL, tag)
+}
+
+card_action_area_inst.on-drag-start = (tag str) {
+    core.mu-on(.h, ME-DRAG-START, tag)
+}
+
+card_action_area_inst.on-drag-enter = (tag str) {
+    core.mu-on(.h, ME-DRAG-ENTER, tag)
+}
+
+card_action_area_inst.on-drag-over = (tag str) {
+    core.mu-on(.h, ME-DRAG-OVER, tag)
+}
+
+card_action_area_inst.on-drag-leave = (tag str) {
+    core.mu-on(.h, ME-DRAG-LEAVE, tag)
+}
+
+card_action_area_inst.on-drag-end = (tag str) {
+    core.mu-on(.h, ME-DRAG-END, tag)
+}
+
+card_action_area_inst.on-drop = (tag str) {
+    core.mu-on(.h, ME-DROP, tag)
+}
+
+card_action_area_inst.on-copy = (tag str) {
+    core.mu-on(.h, ME-COPY, tag)
+}
+
+card_action_area_inst.on-cut = (tag str) {
+    core.mu-on(.h, ME-CUT, tag)
+}
+
+card_action_area_inst.on-paste = (tag str) {
+    core.mu-on(.h, ME-PASTE, tag)
+}
+
+card_action_area_inst.on-composition-start = (tag str) {
+    core.mu-on(.h, ME-COMPOSITION-START, tag)
+}
+
+card_action_area_inst.on-composition-end = (tag str) {
+    core.mu-on(.h, ME-COMPOSITION-END, tag)
+}
+
+card_action_area_inst.on-animation-start = (tag str) {
+    core.mu-on(.h, ME-ANIMATION-START, tag)
+}
+
+card_action_area_inst.on-animation-end = (tag str) {
+    core.mu-on(.h, ME-ANIMATION-END, tag)
+}
+
+card_action_area_inst.on-transition-end = (tag str) {
+    core.mu-on(.h, ME-TRANSITION-END, tag)
+}
+
+card_action_area_inst.on-load = (tag str) {
+    core.mu-on(.h, ME-LOAD, tag)
+}
+
+card_action_area_inst.on-error = (tag str) {
+    core.mu-on(.h, ME-ERROR, tag)
+}
+
+card_action_area_inst.on-close = (tag str) {
+    core.mu-on(.h, ME-CLOSE, tag)
+}
+
+card_action_area_inst.on-open = (tag str) {
+    core.mu-on(.h, ME-OPEN, tag)
+}
+
+card_action_area_inst.on-toggle = (tag str) {
+    core.mu-on(.h, ME-TOGGLE, tag)
+}
+
+card_action_area_inst.on-expanded-change = (tag str) {
+    core.mu-on(.h, ME-EXPANDED-CHANGE, tag)
+}
+
+card_action_area_inst.on-toggle-index-change = (tag str) {
+    core.mu-on(.h, ME-TOGGLE-INDEX-CHANGE, tag)
+}
+
+card_action_area_inst.on-active-step-change = (tag str) {
+    core.mu-on(.h, ME-ACTIVE-STEP-CHANGE, tag)
+}
+
+card_action_area_inst.on-page-change = (tag str) {
+    core.mu-on(.h, ME-PAGE-CHANGE, tag)
+}
+
+card_action_area_inst.on-rows-per-page-change = (tag str) {
+    core.mu-on(.h, ME-ROWS-PER-PAGE-CHANGE, tag)
+}
+
+card_action_area_inst.on-selection-change = (tag str) {
+    core.mu-on(.h, ME-SELECTION-CHANGE, tag)
+}
+
+card_action_area_inst.on-sort-change = (tag str) {
+    core.mu-on(.h, ME-SORT-CHANGE, tag)
+}
+
+card_action_area_inst.on-tab-change = (tag str) {
+    core.mu-on(.h, ME-TAB-CHANGE, tag)
+}
+
+card_action_area_inst.on-index-change = (tag str) {
+    core.mu-on(.h, ME-INDEX-CHANGE, tag)
+}
+
+card_action_area_inst.on-value-change = (tag str) {
+    core.mu-on(.h, ME-VALUE-CHANGE, tag)
+}
+
+card_action_area_inst.on-rating-change = (tag str) {
+    core.mu-on(.h, ME-RATING-CHANGE, tag)
+}
+
+card_action_area_inst.on-input-change = (tag str) {
+    core.mu-on(.h, ME-INPUT-CHANGE, tag)
+}
+
+card_action_area_inst.on-highlight-change = (tag str) {
+    core.mu-on(.h, ME-HIGHLIGHT-CHANGE, tag)
+}
+
+card_action_area_inst.on-autocomplete-change = (tag str) {
+    core.mu-on(.h, ME-AUTOCOMPLETE-CHANGE, tag)
+}
+
+card_action_area_inst.on-date-change = (tag str) {
+    core.mu-on(.h, ME-DATE-CHANGE, tag)
+}
+
+card_action_area_inst.on-accept = (tag str) {
+    core.mu-on(.h, ME-ACCEPT, tag)
+}
+
+card_action_area_inst.on-dismiss = (tag str) {
+    core.mu-on(.h, ME-DISMISS, tag)
+}
+
+card_action_area_inst.on-row-click = (tag str) {
+    core.mu-on(.h, ME-ROW-CLICK, tag)
+}
+
+card_action_area_inst.on-cell-click = (tag str) {
+    core.mu-on(.h, ME-CELL-CLICK, tag)
+}
+
+card_action_area_inst.on-mouse-capture = (tag str) {
+    core.mu-on(.h, ME-MOUSE-CAPTURE, tag)
+}
+
+card_action_area_inst.on-got-focus = (tag str) {
+    core.mu-on(.h, ME-GOT-FOCUS, tag)
+}
+
+card_action_area_inst.on-lost-focus = (tag str) {
+    core.mu-on(.h, ME-LOST-FOCUS, tag)
+}
+
+; ---------- 命令方法 / ref methods（生成）----------
+; 所有方法委托 core.mu-call* / core.mu-get-*；调用后真实改变渲染槽位。
+
+card_action_area_inst.invoke = (name str) {
+    core.mu-call(.h, name)
+}
+
+card_action_area_inst.invoke-i = (name str, v i64) {
+    core.mu-call-i(.h, name, v)
+}
+
+card_action_area_inst.invoke-s = (name str, s str) {
+    core.mu-call-s(.h, name, s)
+}
+
+card_action_area_inst.invoke-b = (name str, on bool) {
+    core.mu-call-b(.h, name, on)
+}
+
+card_action_area_inst.do-show = () {
+    core.mu-call(.h, MN-SHOW)
+}
+
+card_action_area_inst.do-hide = () {
+    core.mu-call(.h, MN-HIDE)
+}
+
+card_action_area_inst.do-toggle-visible = () {
+    core.mu-call(.h, MN-TOGGLE-VISIBLE)
+}
+
+card_action_area_inst.do-enable = () {
+    core.mu-call(.h, MN-ENABLE)
+}
+
+card_action_area_inst.do-disable = () {
+    core.mu-call(.h, MN-DISABLE)
+}
+
+card_action_area_inst.do-reset = () {
+    core.mu-call(.h, MN-RESET)
+}
+
+card_action_area_inst.do-press = () {
+    core.mu-call(.h, MN-PRESS)
+}
+
+card_action_area_inst.do-release = () {
+    core.mu-call(.h, MN-RELEASE)
+}
+
+card_action_area_inst.do-click = () {
+    core.mu-call(.h, MN-CLICK)
+}
+
+card_action_area_inst.do-focus = () {
+    core.mu-call(.h, MN-FOCUS)
+}
+
+card_action_area_inst.do-blur = () {
+    core.mu-call(.h, MN-BLUR)
+}
+
+card_action_area_inst.do-select = () {
+    core.mu-call(.h, MN-SELECT)
+}
+
+card_action_area_inst.do-unselect = () {
+    core.mu-call(.h, MN-UNSELECT)
+}
+
+card_action_area_inst.do-select-all = () {
+    core.mu-call(.h, MN-SELECT-ALL)
+}
+
+card_action_area_inst.do-check = () {
+    core.mu-call(.h, MN-CHECK)
+}
+
+card_action_area_inst.do-uncheck = () {
+    core.mu-call(.h, MN-UNCHECK)
+}
+
+card_action_area_inst.do-toggle-check = () {
+    core.mu-call(.h, MN-TOGGLE-CHECK)
+}
+
+card_action_area_inst.do-open = () {
+    core.mu-call(.h, MN-OPEN)
+}
+
+card_action_area_inst.do-close = () {
+    core.mu-call(.h, MN-CLOSE)
+}
+
+card_action_area_inst.do-toggle-open = () {
+    core.mu-call(.h, MN-TOGGLE-OPEN)
+}
+
+card_action_area_inst.do-expand = () {
+    core.mu-call(.h, MN-EXPAND)
+}
+
+card_action_area_inst.do-collapse = () {
+    core.mu-call(.h, MN-COLLAPSE)
+}
+
+card_action_area_inst.do-next = () {
+    core.mu-call(.h, MN-NEXT)
+}
+
+card_action_area_inst.do-previous = () {
+    core.mu-call(.h, MN-PREVIOUS)
+}
+
+card_action_area_inst.do-go-to = (v i64) {
+    core.mu-call-i(.h, MN-GO-TO, v)
+}
+
+card_action_area_inst.do-set-value = (v i64) {
+    core.mu-call-i(.h, MN-SET-VALUE, v)
+}
+
+card_action_area_inst.do-increase = () {
+    core.mu-call(.h, MN-INCREASE)
+}
+
+card_action_area_inst.do-decrease = () {
+    core.mu-call(.h, MN-DECREASE)
+}
+
+card_action_area_inst.do-set-text = (s str) {
+    core.mu-call-s(.h, MN-SET-TEXT, s)
+}
+
+card_action_area_inst.do-clear = () {
+    core.mu-call(.h, MN-CLEAR)
+}
+
+card_action_area_inst.do-scroll-to = (v i64) {
+    core.mu-call-i(.h, MN-SCROLL-TO, v)
+}
+
+card_action_area_inst.do-sort-by = (v i64) {
+    core.mu-call-i(.h, MN-SORT-BY, v)
+}
+
+card_action_area_inst.do-submit = () {
+    core.mu-call(.h, MN-SUBMIT)
+}
+
+card_action_area_inst.do-validate = () {
+    core.mu-call(.h, MN-VALIDATE)
+}
+
+card_action_area_inst.do-enter = () {
+    core.mu-call(.h, MN-ENTER)
+}
+
+card_action_area_inst.do-exit = () {
+    core.mu-call(.h, MN-EXIT)
+}
+
+card_action_area_inst.do-start = () {
+    core.mu-call(.h, MN-START)
+}
+
+card_action_area_inst.do-stop = () {
+    core.mu-call(.h, MN-STOP)
+}
+
+card_action_area_inst.do-pause = () {
+    core.mu-call(.h, MN-PAUSE)
+}
+
+card_action_area_inst.do-resume = () {
+    core.mu-call(.h, MN-RESUME)
+}
+
+card_action_area_inst.method-count = () (n i64) {
+    n = core.mu-method-count-h(.h)
+}
+
+card_action_area_inst.get-value = () (v i64) {
+    v = core.mu-get-i(.h, 'value')
+}
+
+card_action_area_inst.get-phase = () (v i64) {
+    v = core.mu-get-i(.h, 'phase')
+}
+
+card_action_area_inst.get-variant = () (v i64) {
+    v = core.mu-get-i(.h, 'variant')
+}
+
+card_action_area_inst.get-color = () (v i64) {
+    v = core.mu-get-i(.h, 'color')
+}
+
+card_action_area_inst.get-size = () (v i64) {
+    v = core.mu-get-i(.h, 'size')
+}
+
+card_action_area_inst.get-elevation = () (v i64) {
+    v = core.mu-get-i(.h, 'elevation')
+}
+
+card_action_area_inst.get-kind = () (v i64) {
+    v = core.mu-get-i(.h, 'kind')
+}
+
+card_action_area_inst.get-x = () (v i64) {
+    v = core.mu-get-i(.h, 'x')
+}
+
+card_action_area_inst.get-y = () (v i64) {
+    v = core.mu-get-i(.h, 'y')
+}
+
+card_action_area_inst.get-width = () (v i64) {
+    v = core.mu-get-i(.h, 'width')
+}
+
+card_action_area_inst.get-height = () (v i64) {
+    v = core.mu-get-i(.h, 'height')
+}
+
+card_action_area_inst.get-text = () (s str) {
+    s = core.mu-get-s(.h, 'text')
+}
+
+card_action_area_inst.get-text2 = () (s str) {
+    s = core.mu-get-s(.h, 'text2')
+}
+
+card_action_area_inst.is-disabled = () (on bool) {
+    on = core.mu-get-b(.h, 'disabled')
+}
+
+card_action_area_inst.is-hovered = () (on bool) {
+    on = core.mu-get-b(.h, 'hovered')
+}
+
+card_action_area_inst.is-focused = () (on bool) {
+    on = core.mu-get-b(.h, 'focused')
+}
+
+card_action_area_inst.is-active = () (on bool) {
+    on = core.mu-get-b(.h, 'active')
+}
+
+card_action_area_inst.is-selected = () (on bool) {
+    on = core.mu-get-b(.h, 'selected')
+}
+
+card_action_area_inst.is-checked = () (on bool) {
+    on = core.mu-get-b(.h, 'checked')
+}
+
+card_action_area_inst.is-open = () (on bool) {
+    on = core.mu-get-b(.h, 'open')
+}
+
+card_action_area_inst.is-error = () (on bool) {
+    on = core.mu-get-b(.h, 'error')
+}
+
+card_action_area_inst.is-visible = () (on bool) {
+    on = core.mu-get-b(.h, 'visible')
+}
+
+card_action_area_inst.is-hidden = () (on bool) {
+    on = core.mu-get-b(.h, 'hidden')
+}
+
+card_action_area_inst.is-loading = () (on bool) {
+    on = core.mu-get-b(.h, 'loading')
+}
+
+card_action_area_inst.is-started = () (on bool) {
+    on = core.mu-get-b(.h, 'started')
+}
+
+card_action_area_inst.is-paused = () (on bool) {
+    on = core.mu-get-b(.h, 'paused')
+}
+
+card_action_area_inst.is-full-width = () (on bool) {
+    on = core.mu-get-b(.h, 'fullWidth')
+}
+
+card_action_area_inst.get-prop-s = (key str) (s str) {
+    s = core.mu-prop-s(.h, key, '')
+}
+
+card_action_area_inst.get-prop-i = (key str) (v i64) {
+    v = core.mu-prop-i(.h, key, 0)
+}
+
+card_action_area_inst.get-prop-b = (key str) (on bool) {
+    on = core.mu-prop-b(.h, key, false)
+}

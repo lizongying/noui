@@ -93,6 +93,22 @@ CS-ROUND = 5        ; 阶段81：圆角矩形（半径在 CS-SR）
 CS-SHADOW = 6       ; 阶段81：投影（半径 CS-SR，纵向偏移 CS-SD）
 CS-IMGR = 7         ; 阶段81：旋转 / 翻转纹理（角度 CS-SA，翻转 CS-SF）
 
+; 全局圆角半径（定点，×100）：0=所有 cs-emit-rect 保持方角（默认，兼容既有布局与断言）。
+; 由声明式 UI 生成器设为 600（=6px，对应 HTML border-radius:6px）后，尺寸足够的
+; 块级矩形自动升级为 CS-ROUND；细线（分隔线 / 聚焦描边）因 min(w,ht)<2*radius 保持方角。
+CS-RADIUS []i64 = [0]
+cs-set-radius = (r i64) {
+    CS-RADIUS[0] = r
+}
+cs-get-radius = () (r i64) {
+    rv = CS-RADIUS[0]: {
+        ok -> it
+
+        -> 0
+    }
+    r = rv
+}
+
 CS-HOVER = 0x5AA0F2FF
 CS-WHITE = 0xFFFFFFFF
 CS-FIELD = 0x1E1E28FF
@@ -1800,7 +1816,18 @@ cs-layout-inner = (h i64, x i64, y i64, w i64, ht i64) {
 ; Scene 指令发射
 ; ============================================================================
 cs-emit-rect = (x i64, y i64, w i64, ht i64, color i64) {
-    CS-KIND.push(CS-RECT)
+    ; 全局圆角：半径>0 且块级尺寸容得下 2*r 时升级为圆角矩形。细线（分隔线 / 聚焦
+    ; 描边）min(w,ht) < 2*r，保持 CS-RECT，否则圆角近似会把 1px 线画没。
+    kd = CS-RECT
+    rad = 0
+    r0 = cs-get-radius()
+    mn = w
+    (ht < mn) -> { mn = ht }
+    ((r0 > 0) && (mn >= cs-mul(r0, 2))) -> {
+        kd = CS-ROUND
+        rad = r0
+    }
+    CS-KIND.push(kd)
     CS-SX.push(x)
     CS-SY.push(y)
     CS-SW.push(w)
@@ -1808,7 +1835,7 @@ cs-emit-rect = (x i64, y i64, w i64, ht i64, color i64) {
     CS-SC.push(color)
     CS-ST.push('')
     CS-SI.push(-1)
-    CS-SR.push(0)
+    CS-SR.push(rad)
     CS-SD.push(0)
     CS-SA.push(0)
     CS-SF.push(0)
@@ -1838,6 +1865,20 @@ cs-emit-clip = () {
     CS-CY.push(CS-CLIP[2])
     CS-CW.push(CS-CLIP[3])
     CS-CH.push(CS-CLIP[4])
+}
+
+; 公开裁剪开关：对其后 emit 的指令生效，供调用方做 overflow:hidden（如输入框文字）。
+; 裁剪矩形为定点 px*100；用后成对调用 cs-clip-off 复原，避免污染后续指令。
+cs-clip-on = (x i64, y i64, w i64, ht i64) {
+    CS-CLIP[0] = 1
+    CS-CLIP[1] = x
+    CS-CLIP[2] = y
+    CS-CLIP[3] = w
+    CS-CLIP[4] = ht
+}
+
+cs-clip-off = () {
+    CS-CLIP[0] = 0
 }
 
 cs-emit-text = (x i64, y i64, color i64, t str) {

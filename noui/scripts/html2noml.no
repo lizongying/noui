@@ -1,0 +1,350 @@
+; ============================================================================
+; html2noml.no —— 把 noml2html 生成的 HTML 还原成 noml（round-trip）
+;
+; 只解析本工具生成的 HTML：节点是带 data-kind 的 <div>，一行一个开标签；
+; 叶子同行闭合、容器由更深缩进行作为 children、独立 </div> 结束。
+; data-* 精确保存原字段，故可无损还原（含 act/bind/hover/lay/size 等）。
+; 输出遵循项目约定：对象每个属性独立成行，字符串用单引号。
+;
+; 用法（在 noui/ 目录）：
+;   no run scripts/html2noml.no                       ; ui.html -> ui-round.noml
+;   no run scripts/html2noml.no in.html out.noml      ; 显式路径
+; ============================================================================
+
+OUT []str = with-len(0)
+PART []str = with-len(0)
+LINES []str = with-len(0)
+LI = 0
+DEPTH-OFFSET = 0
+ROOT-FLAG = false
+HAS-ERR = false
+
+bump = (a i64) (r i64) {
+    x = a + 1: {
+        ok -> it
+
+        -> a
+    }
+    r = x
+}
+
+slen = (s str) (n i64) {
+    n = s.len()
+}
+
+vlen = (v []str) (n i64) {
+    n = v.len()
+}
+
+char-at = (s str, i i64) (c str) {
+    c = s.slice(i, i + 1)
+}
+
+; 裸索引返回 ?str，统一解包为 str
+elem = (v []str, i i64) (s str) {
+    s = v[i]: {
+        ok -> it
+
+        -> ''
+    }
+}
+
+fail = (msg str) {
+    HAS-ERR = true
+    eprint('html2noml: ' - msg)
+}
+
+; HTML 实体反转义（顺序：先长后短）
+unesc = (s str) (o str) {
+    o = s.replace-str('&quot;', '"')
+    o = o.replace-str('&lt;', '<')
+    o = o.replace-str('&gt;', '>')
+    o = o.replace-str('&amp;', '&')
+}
+
+spaces = (s str) (n i64) {
+    n = 0
+    i = 0
+    lim = slen(s)
+    !! {
+        (i >= lim) -> {
+            break
+        }
+        c = char-at(s, i)
+        (c != ' ') -> {
+            break
+        }
+        n = bump(n)
+        i = bump(i)
+    }
+}
+
+indent = (d i64) (s str) {
+    s = ''
+    di = 0
+    !! {
+        (di >= d) -> {
+            break
+        }
+        s.push-str('  ')
+        di = bump(di)
+    }
+}
+
+; 把行按双引号切开到全局 PART
+part-of = (line str) {
+    PART.clear()
+    parts = line.split('"')
+    qi = 0
+    ql = vlen(parts)
+    !! {
+        (qi >= ql) -> {
+            break
+        }
+        PART.push(elem(parts, qi))
+        qi = bump(qi)
+    }
+}
+
+clean-key = (s str) (k str) {
+    k = s.replace-str('=', '')
+    k = k.replace-str('<div', '')
+    k = k.replace-str(' ', '')
+}
+
+; 按属性名取 data-* 值；调用前需先 part-of(line)
+attr = (name str) (v str) {
+    v = ''
+    pi = 1
+    pl = vlen(PART)
+    !! {
+        (pi >= pl) -> {
+            break
+        }
+        k = clean-key(elem(PART, pi - 1))
+        (k == name) -> {
+            v = unesc(elem(PART, pi))
+            break
+        }
+        pi = bump(bump(pi))
+    }
+}
+
+field = (d i64, name str, val str) {
+    (val != '') -> {
+        ind = indent(d)
+        q = '\'' - val - '\''
+        OUT.push(ind - name - ': ' - q)
+    }
+}
+
+; 裸词字段（key/color/value/value2 等数值或符号，不加引号）
+field-bare = (d i64, name str, val str) {
+    (val != '') -> {
+        ind = indent(d)
+        OUT.push(ind - name - ': ' - val)
+    }
+}
+
+field-obj-begin = (d i64, name str) {
+    ind = indent(d)
+    OUT.push(ind - name - ': {')
+}
+
+field-obj-end = (d i64) {
+    ind = indent(d)
+    OUT.push(ind - '}')
+}
+
+field-obj-item = (d i64, name str, val str) {
+    (val != '') -> {
+        ind = indent(d)
+        OUT.push(ind - '  ' - name - ': ' - val)
+    }
+}
+
+; 输出当前 LINES[LI] 节点的字段部分（不含 { } 与 children）
+emit-fields = (depth i64) {
+    part-of(elem(LINES, LI))
+
+    kind = attr('data-kind')
+    key = attr('data-key')
+    text = attr('data-text')
+    text2 = attr('data-text2')
+    color = attr('data-color')
+    val1 = attr('data-value')
+    val2 = attr('data-value2')
+    flags = attr('data-flags')
+    bits = attr('data-bits')
+    gap = attr('data-gap')
+    pad = attr('data-pad')
+    wid = attr('data-w')
+    hei = attr('data-h')
+    align = attr('data-align')
+    variant = attr('data-variant')
+    act = attr('data-act')
+    payload = attr('data-payload')
+    bind = attr('data-bind')
+    bindmax = attr('data-bind-max')
+    hover = attr('data-hover')
+
+    field(depth + 1, 'kind', kind)
+    field-bare(depth + 1, 'key', key)
+    field(depth + 1, 'text', text)
+    field(depth + 1, 'text2', text2)
+    field-bare(depth + 1, 'color', color)
+    field-bare(depth + 1, 'value', val1)
+    field-bare(depth + 1, 'value2', val2)
+    field(depth + 1, 'flags', flags)
+
+    (bits != '' || gap != '' || pad != '') -> {
+        field-obj-begin(depth + 1, 'lay')
+        field-obj-item(depth + 1, 'bits', bits)
+        field-obj-item(depth + 1, 'gap', gap)
+        field-obj-item(depth + 1, 'pad', pad)
+        field-obj-end(depth + 1)
+    }
+    (wid != '' || hei != '') -> {
+        field-obj-begin(depth + 1, 'size')
+        field-obj-item(depth + 1, 'w', wid)
+        field-obj-item(depth + 1, 'h', hei)
+        field-obj-end(depth + 1)
+    }
+    field(depth + 1, 'align', align)
+    field(depth + 1, 'variant', variant)
+
+    (act != '') -> {
+        field-obj-begin(depth + 1, 'act')
+        field-obj-item(depth + 1, 'id', act)
+        field-obj-item(depth + 1, 'payload', payload)
+        field-obj-end(depth + 1)
+    }
+    (bind != '') -> {
+        field-obj-begin(depth + 1, 'bind')
+        field-obj-item(depth + 1, 'slot', bind)
+        field-obj-item(depth + 1, 'max', bindmax)
+        field-obj-end(depth + 1)
+    }
+    (hover != '') -> {
+        field-obj-begin(depth + 1, 'hover')
+        field-obj-item(depth + 1, 'slot', hover)
+        field-obj-end(depth + 1)
+    }
+}
+
+; 递归解析一个节点（LINES[LI] 是其开标签行），LI 前进到该节点结束
+parse-node = () {
+    line = elem(LINES, LI)
+    depth = spaces(line) / 2 + DEPTH-OFFSET
+    ind = indent(depth)
+    is-root = ROOT-FLAG
+    ROOT-FLAG = false
+    (is-root) -> {
+        OUT.push(ind - 'root: {')
+    }
+    (! is-root) -> {
+        OUT.push(ind - '{')
+    }
+    emit-fields(depth)
+    LI = bump(LI)
+
+    ; 收集紧随其后、缩进更深的节点作为 children
+    has-kids = false
+    (LI < vlen(LINES)) -> {
+        nl = elem(LINES, LI)
+        (nl.contains('<div data-kind')) -> {
+            nd = spaces(nl) / 2 + DEPTH-OFFSET
+            (nd > depth) -> {
+                has-kids = true
+            }
+        }
+    }
+    (has-kids) -> {
+        ci = indent(depth + 1)
+        OUT.push(ci - 'children: [')
+        !! {
+            (LI >= vlen(LINES)) -> {
+                break
+            }
+            cl = elem(LINES, LI)
+            (cl.contains('<div data-kind') == false) -> {
+                break
+            }
+            cd = spaces(cl) / 2 + DEPTH-OFFSET
+            (cd <= depth) -> {
+                break
+            }
+            parse-node()
+        }
+        OUT.push(ci - ']')
+    }
+    OUT.push(ind - '}')
+}
+
+conv-main = () {
+    in-path = 'ui.html'
+    out-path = 'ui-round.noml'
+    p1 = os.arg(1): {
+        ok -> it
+
+        -> ''
+    }
+    (p1 != '') -> {
+        in-path = p1
+    }
+    p2 = os.arg(2): {
+        ok -> it
+
+        -> ''
+    }
+    (p2 != '') -> {
+        out-path = p2
+    }
+
+    content = fs.read-str(in-path): {
+        ok -> it
+
+        -> ''
+    }
+    (content.empty()) -> {
+        fail('cannot read ' - in-path)
+    }
+    (! HAS-ERR) -> {
+        OUT.clear()
+        LINES.clear()
+        LI = 0
+        all-lines = content.split('\n')
+        ri i64 = 0
+        rl = vlen(all-lines)
+        !! {
+            (ri >= rl) -> {
+                break
+            }
+            ln = elem(all-lines, ri)
+            (ln.contains('<div data-kind')) -> {
+                LINES.push(ln)
+            }
+            ri = bump(ri)
+        }
+        (vlen(LINES) == 0) -> {
+            fail('no node div found')
+        }
+        (! HAS-ERR) -> {
+            OUT.push('{')
+            DEPTH-OFFSET = 1
+            ROOT-FLAG = true
+            parse-node()
+            OUT.push('}')
+            fs.write-str(out-path, OUT.join('\n') - '\n')
+            yes = fs.exists(out-path)
+            (yes) -> {
+                print('html2noml: ' - in-path - ' -> ' - out-path - ' (' - vlen(OUT).to-str() - ' lines)')
+            }
+            (! yes) -> {
+                fail('write failed: ' - out-path)
+            }
+        }
+    }
+}
+
+conv-main()

@@ -1,0 +1,15 @@
+; mui / Timeline Item —— 单组件 noml 声明（方言见 mui.noml）
+; 语义：<Timeline Item>
+{
+  mui: [
+    {
+      kind: 'timeline-item'
+      text: 'Timeline Item'
+      text2: ''
+      x: 24
+      y: 24
+      w: 240
+      ht: 64
+    }
+  ]
+}

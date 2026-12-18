@@ -1,0 +1,223 @@
+; ============================================================================
+; calendar / dt —— 日期数学（照 calendar.html 的 JS 逻辑）
+;
+; 与 HTML 一致：mondayIndex(d) = (getDay()+6)%7，getDay 周日=0；
+; 这里统一用「周一=0 .. 周日=6」的内部表示，Sakamoto 求星期。
+; 全部整数运算，减法/除法走 no-scene 的安全包装（裸 - 返回 ?i64）。
+; ============================================================================
+
+# noui/src/no-scene
+
+dt-add = (a i64, b i64) (r i64) {
+    r = no-scene.cs-add(a, b)
+}
+
+dt-sub = (a i64, b i64) (r i64) {
+    r = no-scene.cs-sub(a, b)
+}
+
+dt-mul = (a i64, b i64) (r i64) {
+    r = no-scene.cs-mul(a, b)
+}
+
+dt-div = (a i64, b i64) (r i64) {
+    r = no-scene.cs-div(a, b)
+}
+
+; 取模（% 返回 ?i64，这里显式解包）
+dt-mod = (a i64, b i64) (r i64) {
+    r = a % b: {
+        ok -> it
+
+        -> 0
+    }
+}
+
+dt-leap = (yr i64) (yes bool) {
+    yes = false
+    (((yr % 4) == 0) && (((yr % 100) != 0) || ((yr % 400) == 0))) -> {
+        yes = true
+    }
+}
+
+dt-dim = (yr i64, mo i64) (d i64) {
+    d = 31
+    (mo == 2) -> {
+        d = 28
+        (dt-leap(yr)) -> {
+            d = 29
+        }
+    }
+    ((mo == 4) || (mo == 6) || (mo == 9) || (mo == 11)) -> {
+        d = 30
+    }
+}
+
+; Sakamoto 每月偏移表 t[]，下标 = mo-1（1..12）
+dt-til = (mo i64) (t i64) {
+    t = 0
+    (mo == 1) -> {
+        t = 0
+    }
+    (mo == 2) -> {
+        t = 3
+    }
+    (mo == 3) -> {
+        t = 2
+    }
+    (mo == 4) -> {
+        t = 5
+    }
+    (mo == 5) -> {
+        t = 0
+    }
+    (mo == 6) -> {
+        t = 3
+    }
+    (mo == 7) -> {
+        t = 5
+    }
+    (mo == 8) -> {
+        t = 1
+    }
+    (mo == 9) -> {
+        t = 4
+    }
+    (mo == 10) -> {
+        t = 6
+    }
+    (mo == 11) -> {
+        t = 2
+    }
+    (mo == 12) -> {
+        t = 4
+    }
+}
+
+; 周一=0 .. 周日=6
+dt-wd = (yr i64, mo i64, dd i64) (wd i64) {
+    yy = yr
+    (mo < 3) -> {
+        yy = dt-sub(yr, 1)
+    }
+    ti = dt-til(mo)
+    s = dt-add(yy, dt-add(dt-div(yy, 4), dt-add(dt-sub(dt-div(yy, 400), dt-div(yy, 100)), dt-add(ti, dd))))
+    w = dt-mod(s, 7)
+    (w < 0) -> {
+        w = dt-add(w, 7)
+    }
+    w6 = dt-add(w, 6)
+    wd = dt-mod(w6, 7)
+}
+
+; 周日=0 .. 周六=6（给 side-panel 星期中文名用，和 JS getDay 一致）
+dt-getday = (yr i64, mo i64, dd i64) (d i64) {
+    mw = dt-wd(yr, mo, dd)
+    m1 = dt-add(mw, 1)
+    d = dt-mod(m1, 7)
+}
+
+; 月第一格是周一=0 的哪一天之前的空格数 = mondayIndex(first)
+dt-start-offset = (yr i64, mo i64) (n i64) {
+    n = dt-wd(yr, mo, 1)
+}
+
+; 两位补零
+dt-pad2 = (v i64) (s str) {
+    s = v.to-str()
+    (v < 10) -> {
+        s = '0' - v.to-str()
+    }
+}
+
+; key = YYYY-MM-DD（与 HTML key() 同构）
+dt-key = (y i64, m i64, d i64) (s str) {
+    s = y.to-str() - '-' - dt-pad2(m) - '-' - dt-pad2(d)
+}
+
+; 中文星期（周日开头，索引 = getDay）
+dt-week-cn = (d i64) (s str) {
+    s = '星期日'
+    (d == 1) -> {
+        s = '星期一'
+    }
+    (d == 2) -> {
+        s = '星期二'
+    }
+    (d == 3) -> {
+        s = '星期三'
+    }
+    (d == 4) -> {
+        s = '星期四'
+    }
+    (d == 5) -> {
+        s = '星期五'
+    }
+    (d == 6) -> {
+        s = '星期六'
+    }
+}
+
+; 星期一开头的短标签（表头）
+dt-week-short = (i i64) (s str) {
+    s = ''
+    (i == 0) -> {
+        s = '一'
+    }
+    (i == 1) -> {
+        s = '二'
+    }
+    (i == 2) -> {
+        s = '三'
+    }
+    (i == 3) -> {
+        s = '四'
+    }
+    (i == 4) -> {
+        s = '五'
+    }
+    (i == 5) -> {
+        s = '六'
+    }
+    (i == 6) -> {
+        s = '日'
+    }
+}
+
+; 日期加一天（归一到 y/m/d），用于 42 格跨月补位
+dt-nextday = (y i64, m i64, d i64) (ny i64, nm i64, nd i64) {
+    ny = y
+    nm = m
+    nd = dt-add(d, 1)
+    (nd > dt-dim(y, m)) -> {
+        nd = 1
+        nm = dt-add(m, 1)
+        (nm > 12) -> {
+            nm = 1
+            ny = dt-add(y, 1)
+        }
+    }
+}
+
+; 日期减一天
+dt-prevday = (y i64, m i64, d i64) (py i64, pm i64, pd i64) {
+    py = y
+    pm = m
+    pd = dt-sub(d, 1)
+    (pd < 1) -> {
+        pm = dt-sub(m, 1)
+        (pm < 1) -> {
+            pm = 12
+            py = dt-sub(y, 1)
+        }
+        pd = dt-dim(py, pm)
+    }
+}
+
+; 同日比较
+dt-same = (ay i64, am i64, ad i64, by i64, bm i64, bd i64) (yes bool) {
+    yes = false
+    ((ay == by) && (am == bm) && (ad == bd)) -> {
+        yes = true
+    }
+}

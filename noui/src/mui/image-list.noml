@@ -1,0 +1,15 @@
+; mui / Image List —— 单组件 noml 声明（方言见 mui.noml）
+; 语义：<Image List>
+{
+  mui: [
+    {
+      kind: 'image-list'
+      text: 'Image List'
+      text2: ''
+      x: 24
+      y: 24
+      w: 240
+      ht: 64
+    }
+  ]
+}

@@ -1,0 +1,15 @@
+; mui / Floating Action Button —— 单组件 noml 声明（方言见 mui.noml）
+; 语义：<Floating Action Button>
+{
+  mui: [
+    {
+      kind: 'fab'
+      text: 'Floating Action Button'
+      text2: ''
+      x: 24
+      y: 24
+      w: 240
+      ht: 64
+    }
+  ]
+}

@@ -1,0 +1,35 @@
+; 自动生成，勿手改 —— 源：ui.noml ; 生成器：scripts/gen-ui.no
+; 每帧调用 ui-build()（内部 dv-clear），再把返回值交给 dv-render。
+# noui/src/dv
+# noui/src/components/core
+# noui/src/no-scene
+
+ui-build = () (view_root i64) {
+    dv.dv-clear()
+    no-scene.cs-set-radius(600)   ; 6px，对应 HTML border-radius:6px
+    n1 = dv.dv-node(C-FORM, 1, '', '', 0, 0, 0, dv.dv-on(), -1)
+    dv.dv-lay(n1, dv.dv-lay-h(), 0, 12)
+    n2 = dv.dv-node(C-LABEL, 2, '待办', '', 0, 0, 0, dv.dv-on(), n1)
+    dv.dv-lay(n2, dv.dv-lay-grow(), 0, 0)
+    n3 = dv.dv-node(C-BUTTON, 3, '新增', '', 0, 0, 0, dv.dv-on(), n1)
+    dv.dv-variant(n3, dv.dv-var-primary())
+    dv.dv-act(n3, DV-A-CLICK, 100)
+    n4 = dv.dv-node(C-SEPARATOR, 4, '', '', 0, 0, 0, dv.dv-on(), n1)
+    n5 = dv.dv-node(C-FORM, 10, '', '', 0, 0, 0, dv.dv-on(), n1)
+    dv.dv-lay(n5, dv.dv-lay-h-grow(), 8, 0)
+    n6 = dv.dv-node(C-INPUT, 11, '', '输入后回车', 0, 0, 0, dv.dv-on(), n5)
+    dv.dv-lay(n6, dv.dv-lay-grow(), 0, 0)
+    dv.dv-act(n6, DV-A-SUBMIT, 1)
+    dv.dv-bind(n6, 1, 64)
+    n7 = dv.dv-node(C-BUTTON, 12, '提交', '', 0, 0, 0, dv.dv-on(), n5)
+    dv.dv-variant(n7, dv.dv-var-danger())
+    dv.dv-act(n7, DV-A-SUBMIT, 1)
+    n8 = dv.dv-node(C-BUTTON, 13, '清空', '', 0, 0, 0, dv.dv-disabled(), n5)
+    dv.dv-act(n8, DV-A-SET, 1)
+    n9 = dv.dv-node(C-CHECKBOX, 20, '已完成', '', 0, 0, 0, dv.dv-on-chk(), n1)
+    dv.dv-act(n9, DV-A-TOGGLE, 2)
+    n10 = dv.dv-node(C-LABEL, 21, '状态', '', 0, 0, 0, dv.dv-on(), n1)
+    dv.dv-size(n10, 160, 40)
+    dv.dv-align(n10, dv.dv-align-right())
+    view_root = n1
+}

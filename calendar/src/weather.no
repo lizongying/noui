@@ -1,0 +1,183 @@
+; ============================================================================
+; calendar / weather —— 左栏底部天气状况（选中日期）
+;
+; 数据源：Open-Meteo 每日预报，CSV 格式（HTTP，无 key）。std/http 不支持 HTTPS，
+; 这里用 http://；CSV 只有几行，避开 json.parse 在大数据上的崩溃。
+;   ?daily=weather_code,temperature_2m_max,temperature_2m_min,
+;          apparent_temperature_max,relative_humidity_2m_mean,wind_speed_10m_max
+;   &start_date=YYYY-MM-DD&end_date=YYYY-MM-DD&format=csv
+; 跨模块读全局有效、写全局无效，因此所有写入统一走 w-set()。
+; ============================================================================
+
+# std/http
+
+W-CITY = '北京'
+W-DATE = ''
+W-COND = '晴'
+W-TEMP = '--'
+W-MIN = '--'
+W-FEELS = '--'
+W-HUMID = '--'
+W-WIND = '--'
+W-OK = 0
+
+OM-BASE = 'http://api.open-meteo.com/v1/forecast?latitude=39.9042&longitude=116.4074&daily=weather_code,temperature_2m_max,temperature_2m_min,apparent_temperature_max,relative_humidity_2m_mean,wind_speed_10m_max&timezone=Asia%2FShanghai&format=csv'
+
+w-set = (city str, date str, cond str, temp str, tmin str, feels str, humid str, wind str, ok i64) {
+    W-CITY = city
+    W-DATE = date
+    W-COND = cond
+    W-TEMP = temp
+    W-MIN = tmin
+    W-FEELS = feels
+    W-HUMID = humid
+    W-WIND = wind
+    W-OK = ok
+}
+
+w-fallback = (city str, date str) {
+    w-set(w-city-label(city), date, '天气暂不可用', '--', '--', '--', '--', '--', 0)
+}
+
+w-city-label = (city str) (label str) {
+    label = city
+    (city == 'Beijing') -> {
+        label = '北京'
+    }
+    (city == 'Shanghai') -> {
+        label = '上海'
+    }
+    (city == 'Guangzhou') -> {
+        label = '广州'
+    }
+    (city == 'Shenzhen') -> {
+        label = '深圳'
+    }
+}
+
+w-pad2 = (n i64) (s str) {
+    s = n.to-str()
+    (n < 10) -> {
+        s = '0' - s
+    }
+}
+
+; WMO weather code -> 中文描述；done 保证先匹配到的优先。
+w-code-cn = (code i64) (cn str) {
+    cn = '晴'
+    done = 0
+    ((done == 0) && (code == 0)) -> {
+        cn = '晴'
+        done = 1
+    }
+    ((done == 0) && ((code == 1) || (code == 2))) -> {
+        cn = '多云'
+        done = 1
+    }
+    ((done == 0) && (code == 3)) -> {
+        cn = '阴'
+        done = 1
+    }
+    ((done == 0) && ((code == 45) || (code == 48))) -> {
+        cn = '雾'
+        done = 1
+    }
+    ((done == 0) && ((code >= 51) && (code <= 57))) -> {
+        cn = '毛毛雨'
+        done = 1
+    }
+    ((done == 0) && ((code >= 61) && (code <= 65))) -> {
+        cn = '雨'
+        done = 1
+    }
+    ((done == 0) && ((code >= 71) && (code <= 77))) -> {
+        cn = '雪'
+        done = 1
+    }
+    ((done == 0) && ((code >= 80) && (code <= 82))) -> {
+        cn = '阵雨'
+        done = 1
+    }
+    ((done == 0) && ((code >= 85) && (code <= 86))) -> {
+        cn = '阵雪'
+        done = 1
+    }
+    ((done == 0) && (code >= 95)) -> {
+        cn = '雷阵雨'
+        done = 1
+    }
+}
+
+; 取 split 后的第 i 段；越界返回空串。
+w-field = (parts []str, i i64) (v str) {
+    v = ''
+    parts[i]: {
+        ok -> {
+            v = it
+        }
+
+        -> {
+            v = ''
+        }
+    }
+}
+
+; 加载指定日期的天气。选中日期变化时由 main 调用（NOUI_WEATHER=1 可跳过）。
+weather-load-date = (y i64, m i64, d i64, city str) {
+    mo = w-pad2(m)
+    da = w-pad2(d)
+    dateStr = y.to-str() - '-' - mo - '-' - da
+    dateLabel = m.to-str() - '月' - d.to-str() - '日'
+    url = OM-BASE - '&start_date=' - dateStr - '&end_date=' - dateStr
+    resp = http.get(url)
+    resp: {
+        ok -> {
+            raw = it.body
+            lines = raw.split('\n')
+            dataLine = ''
+            i = 0
+            (i < lines.len()) {
+                ln = w-field(lines, i)
+                (ln.contains(dateStr)) -> {
+                    dataLine = ln
+                }
+                i = i + 1: {
+                    ok -> it
+
+                    -> i
+                }
+            }
+            ((dataLine == '')) -> {
+                w-fallback(city, dateLabel)
+            }
+            ((dataLine != '')) -> {
+                parts = dataLine.split(',')
+                code = w-field(parts, 1)
+                tmax = w-field(parts, 2)
+                tmin = w-field(parts, 3)
+                feels = w-field(parts, 4)
+                humid = w-field(parts, 5)
+                wind = w-field(parts, 6)
+                codeI = code.to-i64(): {
+                    ok -> it
+
+                    -> -1
+                }
+                ((codeI >= 0)) -> {
+                    w-set(w-city-label(city), dateLabel, w-code-cn(codeI), tmax - '°C', tmin - '°C', feels - '°C', humid - '%', wind - 'km/h', 1)
+                }
+                ((codeI < 0)) -> {
+                    w-fallback(city, dateLabel)
+                }
+            }
+        }
+
+        err(e) -> {
+            w-fallback(city, dateLabel)
+        }
+
+        -> {
+            w-fallback(city, dateLabel)
+        }
+    }
+}

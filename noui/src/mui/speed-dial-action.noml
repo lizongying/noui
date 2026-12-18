@@ -1,0 +1,15 @@
+; mui / Speed Dial Action —— 单组件 noml 声明（方言见 mui.noml）
+; 语义：<Speed Dial Action>
+{
+  mui: [
+    {
+      kind: 'speed-dial-action'
+      text: 'Speed Dial Action'
+      text2: ''
+      x: 24
+      y: 24
+      w: 240
+      ht: 64
+    }
+  ]
+}

@@ -1,0 +1,33 @@
+; ============================================================================
+; ui.noml -> src/ui-gen.no codegen 产物验证
+; 只检查 dv 视图池数据，不建窗口、不调用 SDL。
+; ============================================================================
+
+# noui/src/dv
+# noui/src/components/core
+# noui/src/ui-gen
+
+print('=== ui-gen tests ===')
+
+v = ui-gen.ui-build()
+n = dv.dv-node-count()
+
+r1 = n == 10
+r2 = v == 0 && dv.dv-kind(v) == C-FORM && dv.dv-key(v) == 1 && dv.dv-parent(v) == -1
+r3 = dv.dv-kind(1) == C-LABEL && dv.dv-key(1) == 2 && dv.dv-text(1) == '待办' && dv.dv-parent(1) == 0
+r4 = dv.dv-kind(2) == C-BUTTON && dv.dv-key(2) == 3 && dv.dv-text(2) == '新增' && dv.dv-parent(2) == 0
+r5 = dv.dv-kind(4) == C-FORM && dv.dv-key(4) == 10 && dv.dv-parent(4) == 0
+r6 = dv.dv-kind(5) == C-INPUT && dv.dv-key(5) == 11 && dv.dv-text2(5) == '输入后回车' && dv.dv-parent(5) == 4
+r7 = dv.dv-bind-of(5) == 1 && dv.dv-bind-max-of(5) == 64
+r8 = dv.dv-flags(7) == dv.dv-disabled()
+r9 = dv.dv-kind(9) == C-LABEL && dv.dv-key(9) == 21 && dv.dv-sw-of(9) == 160 && dv.dv-sh-of(9) == 40
+
+all-ok = r1 && r2 && r3 && r4 && r5 && r6 && r7 && r8 && r9
+print('nodes={n} tree={r2}{r3}{r4}{r5}{r6} props={r7}{r8}{r9}')
+print('all-ok={all-ok}')
+(all-ok) -> {
+    print('ALL UI-GEN TESTS PASSED')
+}
+(! all-ok) -> {
+    print('SOME UI-GEN TESTS FAILED'); exit(1) }
+}

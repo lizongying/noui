@@ -1,0 +1,26 @@
+; mui / Calendar —— 单组件 noml 声明（方言见 mui.noml）
+; 视觉规格：src/mui/calendar.html；native 实现：src/mui/calendar.no + core。
+; 状态：viewY/viewM = 当前显示月；selY/selM/selD = 选中日；today* = 今日。
+{
+  mui: [
+    {
+      kind: 'calendar'
+      text: 'Calendar'
+      text2: ''
+      x: 24
+      y: 24
+      w: 372
+      ht: 500
+      viewY: 2026
+      viewM: 12
+      selY: 2026
+      selM: 12
+      selD: 18
+      todayY: 2026
+      todayM: 12
+      todayD: 18
+      call-i: 'goTo=15'
+      onDateChange: 'on-calendar-date-change'
+    }
+  ]
+}

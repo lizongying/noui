@@ -1,0 +1,15 @@
+; mui / AppBar —— <AppBar position="static" color="primary"><Toolbar>Actions</Toolbar></AppBar>
+{
+  mui: [
+    {
+      kind: 'app-bar'
+      text: 'MUI / Nolang'
+      text2: 'Actions'
+      color: 'primary'
+      x: 0
+      y: 0
+      w: 640
+      ht: 64
+    }
+  ]
+}

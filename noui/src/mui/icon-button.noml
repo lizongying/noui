@@ -1,0 +1,12 @@
+; mui / IconButton —— <IconButton aria-label="add">+</IconButton>
+; 省略 w/ht 时生成器用 core.mu-place 按 intrinsic 尺寸放置（48x48）。
+{
+  mui: [
+    {
+      kind: 'icon-button'
+      text2: '+'
+      x: 24
+      y: 168
+    }
+  ]
+}

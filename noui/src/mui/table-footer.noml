@@ -1,0 +1,15 @@
+; mui / Table Footer —— 单组件 noml 声明（方言见 mui.noml）
+; 语义：<Table Footer>
+{
+  mui: [
+    {
+      kind: 'table-footer'
+      text: 'Table Footer'
+      text2: ''
+      x: 24
+      y: 24
+      w: 240
+      ht: 64
+    }
+  ]
+}

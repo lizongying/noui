@@ -1,0 +1,100 @@
+{
+  root: {
+    kind: 'form'
+    key: 1
+    lay: {
+      bits: h
+      pad: 12
+    }
+    children: [
+    {
+      kind: 'label'
+      key: 2
+      text: '待办'
+      lay: {
+        bits: grow
+      }
+    }
+    {
+      kind: 'button'
+      key: 3
+      text: '新增'
+      variant: 'primary'
+      act: {
+        id: click
+        payload: 100
+      }
+    }
+    {
+      kind: 'separator'
+      key: 4
+    }
+    {
+      kind: 'form'
+      key: 10
+      lay: {
+        bits: h-grow
+        gap: 8
+      }
+      children: [
+      {
+        kind: 'input'
+        key: 11
+        text2: '输入后回车'
+        lay: {
+          bits: grow
+        }
+        act: {
+          id: submit
+          payload: 1
+        }
+        bind: {
+          slot: 1
+          max: 64
+        }
+      }
+      {
+        kind: 'button'
+        key: 12
+        text: '提交'
+        variant: 'danger'
+        act: {
+          id: submit
+          payload: 1
+        }
+      }
+      {
+        kind: 'button'
+        key: 13
+        text: '清空'
+        flags: 'disabled'
+        act: {
+          id: set
+          payload: 1
+        }
+      }
+      ]
+    }
+    {
+      kind: 'checkbox'
+      key: 20
+      text: '已完成'
+      flags: 'chk'
+      act: {
+        id: toggle
+        payload: 2
+      }
+    }
+    {
+      kind: 'label'
+      key: 21
+      text: '状态'
+      size: {
+        w: 160
+        h: 40
+      }
+      align: 'right'
+    }
+    ]
+  }
+}

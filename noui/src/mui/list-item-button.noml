@@ -1,0 +1,15 @@
+; mui / List Item Button —— 单组件 noml 声明（方言见 mui.noml）
+; 语义：<List Item Button>
+{
+  mui: [
+    {
+      kind: 'list-item-button'
+      text: 'List Item Button'
+      text2: ''
+      x: 24
+      y: 24
+      w: 240
+      ht: 64
+    }
+  ]
+}

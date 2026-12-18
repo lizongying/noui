@@ -1,0 +1,1046 @@
+; ============================================================================
+; mui / Icon —— Material UI Icon
+; API 对齐 https://mui.com/material-ui/react-icons/
+; ============================================================================
+
+# noui/src/mui/core
+
+icon_inst {
+    h i64
+}
+
+new-icon = (text str) (out icon_inst) {
+    h = core.mu-alloc(MK-ICON, text, '', MR-PRIMARY)
+    out.h = h
+}
+
+icon_inst.color = (role i64) {
+    core.mu-set-role(.h, role)
+}
+
+icon_inst.text = (s str) {
+    core.mu-set-text(.h, s)
+}
+
+icon_inst.text2 = (s str) {
+    core.mu-set-text2(.h, s)
+}
+
+icon_inst.disabled = (on bool) {
+    core.mu-set-disabled(.h, on)
+}
+
+icon_inst.hover = (on bool) {
+    core.mu-set-hover(.h, on)
+}
+
+icon_inst.focus = (on bool) {
+    core.mu-set-focus(.h, on)
+}
+
+icon_inst.selected = (on bool) {
+    core.mu-set-selected(.h, on)
+}
+
+icon_inst.checked = (on bool) {
+    core.mu-set-checked(.h, on)
+}
+
+icon_inst.error = (on bool) {
+    core.mu-set-error(.h, on)
+}
+
+icon_inst.elevation = (d i64) {
+    core.mu-set-val(.h, d)
+}
+
+icon_inst.value = (v i64) {
+    core.mu-set-val(.h, v)
+}
+
+icon_inst.bounds = (x i64, y i64, w i64, ht i64) {
+    core.mu-set-bounds(.h, x, y, w, ht)
+}
+
+icon_inst.place = (x i64, y i64) {
+    core.mu-place(.h, x, y)
+}
+
+icon_inst.phase = (p i64) {
+    core.mu-set-phase(.h, p)
+}
+
+icon_inst.advance = () {
+    core.mu-advance(.h)
+}
+
+icon_inst.measure = () (w i64, ht i64) {
+    w, ht = core.mu-measure(.h)
+}
+
+icon_inst.handle = () (h i64) {
+    h = .h
+}
+
+icon_inst.prop-s = (key str, s str) {
+    core.mu-set-prop-s(.h, key, s)
+}
+
+icon_inst.prop-i = (key str, v i64) {
+    core.mu-set-prop-i(.h, key, v)
+}
+
+icon_inst.prop-b = (key str, on bool) {
+    core.mu-set-prop-b(.h, key, on)
+}
+
+icon_inst.variant = (s str) {
+    core.mu-set-prop-s(.h, MP-VARIANT, s)
+}
+
+icon_inst.size = (s str) {
+    core.mu-set-prop-s(.h, MP-SIZE, s)
+}
+
+icon_inst.full-width = (on bool) {
+    core.mu-set-prop-b(.h, MP-FULL-WIDTH, on)
+}
+
+icon_inst.disable-elevation = (on bool) {
+    core.mu-set-prop-b(.h, MP-DISABLE-ELEVATION, on)
+}
+
+icon_inst.disable-ripple = (on bool) {
+    core.mu-set-prop-b(.h, MP-DISABLE-RIPPLE, on)
+}
+
+icon_inst.loading = (on bool) {
+    core.mu-set-prop-b(.h, MP-LOADING, on)
+}
+
+icon_inst.loading-position = (s str) {
+    core.mu-set-prop-s(.h, MP-LOADING-POSITION, s)
+}
+
+icon_inst.href = (s str) {
+    core.mu-set-prop-s(.h, MP-HREF, s)
+}
+
+icon_inst.target = (s str) {
+    core.mu-set-prop-s(.h, MP-TARGET, s)
+}
+
+icon_inst.start-icon = (s str) {
+    core.mu-set-prop-s(.h, MP-START-ICON, s)
+}
+
+icon_inst.end-icon = (s str) {
+    core.mu-set-prop-s(.h, MP-END-ICON, s)
+}
+
+icon_inst.icon = (s str) {
+    core.mu-set-prop-s(.h, MP-ICON, s)
+}
+
+icon_inst.icon-position = (s str) {
+    core.mu-set-prop-s(.h, MP-ICON-POSITION, s)
+}
+
+icon_inst.required = (on bool) {
+    core.mu-set-prop-b(.h, MP-REQUIRED, on)
+}
+
+icon_inst.read-only = (on bool) {
+    core.mu-set-prop-b(.h, MP-READ-ONLY, on)
+}
+
+icon_inst.helper-text = (s str) {
+    core.mu-set-prop-s(.h, MP-HELPER-TEXT, s)
+}
+
+icon_inst.label = (s str) {
+    core.mu-set-prop-s(.h, MP-LABEL, s)
+}
+
+icon_inst.placeholder = (s str) {
+    core.mu-set-prop-s(.h, MP-PLACEHOLDER, s)
+}
+
+icon_inst.multiline = (on bool) {
+    core.mu-set-prop-b(.h, MP-MULTILINE, on)
+}
+
+icon_inst.rows = (v i64) {
+    core.mu-set-prop-i(.h, MP-ROWS, v)
+}
+
+icon_inst.type = (s str) {
+    core.mu-set-prop-s(.h, MP-TYPE, s)
+}
+
+icon_inst.auto-focus = (on bool) {
+    core.mu-set-prop-b(.h, MP-AUTO-FOCUS, on)
+}
+
+icon_inst.select = (on bool) {
+    core.mu-set-prop-b(.h, MP-SELECT, on)
+}
+
+icon_inst.is-native = (on bool) {
+    core.mu-set-prop-b(.h, MP-NATIVE, on)
+}
+
+icon_inst.min = (v i64) {
+    core.mu-set-prop-i(.h, MP-MIN, v)
+}
+
+icon_inst.max = (v i64) {
+    core.mu-set-prop-i(.h, MP-MAX, v)
+}
+
+icon_inst.step = (v i64) {
+    core.mu-set-prop-i(.h, MP-STEP, v)
+}
+
+icon_inst.open = (on bool) {
+    core.mu-set-prop-b(.h, MP-OPEN, on)
+}
+
+icon_inst.default-checked = (on bool) {
+    core.mu-set-prop-b(.h, MP-DEFAULT-CHECKED, on)
+}
+
+icon_inst.indeterminate = (on bool) {
+    core.mu-set-prop-b(.h, MP-INDETERMINATE, on)
+}
+
+icon_inst.severity = (s str) {
+    core.mu-set-prop-s(.h, MP-SEVERITY, s)
+}
+
+icon_inst.closable = (on bool) {
+    core.mu-set-prop-b(.h, MP-CLOSABLE, on)
+}
+
+icon_inst.action = (s str) {
+    core.mu-set-prop-s(.h, MP-ACTION, s)
+}
+
+icon_inst.position = (s str) {
+    core.mu-set-prop-s(.h, MP-POSITION, s)
+}
+
+icon_inst.anchor = (s str) {
+    core.mu-set-prop-s(.h, MP-ANCHOR, s)
+}
+
+icon_inst.anchor-origin = (s str) {
+    core.mu-set-prop-s(.h, MP-ANCHOR-ORIGIN, s)
+}
+
+icon_inst.orientation = (s str) {
+    core.mu-set-prop-s(.h, MP-ORIENTATION, s)
+}
+
+icon_inst.marks = (on bool) {
+    core.mu-set-prop-b(.h, MP-MARKS, on)
+}
+
+icon_inst.value-label = (s str) {
+    core.mu-set-prop-s(.h, MP-VALUE-LABEL, s)
+}
+
+icon_inst.align = (s str) {
+    core.mu-set-prop-s(.h, MP-ALIGN, s)
+}
+
+icon_inst.no-wrap = (on bool) {
+    core.mu-set-prop-b(.h, MP-NO-WRAP, on)
+}
+
+icon_inst.gutter-bottom = (on bool) {
+    core.mu-set-prop-b(.h, MP-GUTTER-BOTTOM, on)
+}
+
+icon_inst.underline = (s str) {
+    core.mu-set-prop-s(.h, MP-UNDERLINE, s)
+}
+
+icon_inst.dense = (on bool) {
+    core.mu-set-prop-b(.h, MP-DENSE, on)
+}
+
+icon_inst.square = (on bool) {
+    core.mu-set-prop-b(.h, MP-SQUARE, on)
+}
+
+icon_inst.invisible = (on bool) {
+    core.mu-set-prop-b(.h, MP-INVISIBLE, on)
+}
+
+icon_inst.show-zero = (on bool) {
+    core.mu-set-prop-b(.h, MP-SHOW-ZERO, on)
+}
+
+icon_inst.badge-content = (s str) {
+    core.mu-set-prop-s(.h, MP-BADGE-CONTENT, s)
+}
+
+icon_inst.overlap = (s str) {
+    core.mu-set-prop-s(.h, MP-OVERLAP, s)
+}
+
+icon_inst.alt = (s str) {
+    core.mu-set-prop-s(.h, MP-ALT, s)
+}
+
+icon_inst.src = (s str) {
+    core.mu-set-prop-s(.h, MP-SRC, s)
+}
+
+icon_inst.spacing = (v i64) {
+    core.mu-set-prop-i(.h, MP-SPACING, v)
+}
+
+icon_inst.direction = (s str) {
+    core.mu-set-prop-s(.h, MP-DIRECTION, s)
+}
+
+icon_inst.justify = (s str) {
+    core.mu-set-prop-s(.h, MP-JUSTIFY, s)
+}
+
+icon_inst.align-items = (s str) {
+    core.mu-set-prop-s(.h, MP-ALIGN-ITEMS, s)
+}
+
+icon_inst.wrap = (s str) {
+    core.mu-set-prop-s(.h, MP-WRAP, s)
+}
+
+icon_inst.columns = (v i64) {
+    core.mu-set-prop-i(.h, MP-COLUMNS, v)
+}
+
+icon_inst.active-step = (v i64) {
+    core.mu-set-prop-i(.h, MP-ACTIVE-STEP, v)
+}
+
+icon_inst.expanded = (on bool) {
+    core.mu-set-prop-b(.h, MP-EXPANDED, on)
+}
+
+icon_inst.toggle = (on bool) {
+    core.mu-set-prop-b(.h, MP-TOGGLE, on)
+}
+
+icon_inst.divider = (on bool) {
+    core.mu-set-prop-b(.h, MP-DIVIDER, on)
+}
+
+icon_inst.disable-padding = (on bool) {
+    core.mu-set-prop-b(.h, MP-DISABLE-PADDING, on)
+}
+
+icon_inst.sticky = (on bool) {
+    core.mu-set-prop-b(.h, MP-STICKY, on)
+}
+
+icon_inst.subheader = (s str) {
+    core.mu-set-prop-s(.h, MP-SUBHEADER, s)
+}
+
+icon_inst.head-align = (s str) {
+    core.mu-set-prop-s(.h, MP-HEAD-ALIGN, s)
+}
+
+icon_inst.sort-direction = (s str) {
+    core.mu-set-prop-s(.h, MP-SORT-DIRECTION, s)
+}
+
+icon_inst.is-active = (on bool) {
+    core.mu-set-prop-b(.h, MP-ACTIVE, on)
+}
+
+icon_inst.padded = (on bool) {
+    core.mu-set-prop-b(.h, MP-PADDED, on)
+}
+
+icon_inst.centered = (on bool) {
+    core.mu-set-prop-b(.h, MP-CENTERED, on)
+}
+
+icon_inst.tabs-variant = (s str) {
+    core.mu-set-prop-s(.h, MP-VARIANT-TAB, s)
+}
+
+icon_inst.indicator-color = (s str) {
+    core.mu-set-prop-s(.h, MP-INDICATOR-COLOR, s)
+}
+
+icon_inst.transition-in = (on bool) {
+    core.mu-set-prop-b(.h, MP-IN, on)
+}
+
+icon_inst.appear = (on bool) {
+    core.mu-set-prop-b(.h, MP-APPEAR, on)
+}
+
+icon_inst.timeout = (v i64) {
+    core.mu-set-prop-i(.h, MP-TIMEOUT, v)
+}
+
+icon_inst.mount-on-enter = (on bool) {
+    core.mu-set-prop-b(.h, MP-MOUNT-ON-ENTER, on)
+}
+
+icon_inst.unmount-on-exit = (on bool) {
+    core.mu-set-prop-b(.h, MP-UNMOUNT-ON-EXIT, on)
+}
+
+icon_inst.keep-mounted = (on bool) {
+    core.mu-set-prop-b(.h, MP-KEEP-MOUNTED, on)
+}
+
+icon_inst.transition-duration = (v i64) {
+    core.mu-set-prop-i(.h, MP-TRANSITION-DURATION, v)
+}
+
+icon_inst.spin = (on bool) {
+    core.mu-set-prop-b(.h, MP-SPIN, on)
+}
+
+icon_inst.determinate = (on bool) {
+    core.mu-set-prop-b(.h, MP-DETERMINATE, on)
+}
+
+icon_inst.thickness = (v i64) {
+    core.mu-set-prop-i(.h, MP-THICKNESS, v)
+}
+
+icon_inst.exclusive = (on bool) {
+    core.mu-set-prop-b(.h, MP-EXCLUSIVE, on)
+}
+
+icon_inst.row = (on bool) {
+    core.mu-set-prop-b(.h, MP-ROW, on)
+}
+
+icon_inst.is-last = (on bool) {
+    core.mu-set-prop-b(.h, MP-LAST, on)
+}
+
+icon_inst.value-low = (v i64) {
+    core.mu-set-prop-i(.h, MP-VALUE-LOW, v)
+}
+
+icon_inst.value-high = (v i64) {
+    core.mu-set-prop-i(.h, MP-VALUE-HIGH, v)
+}
+
+icon_inst.disable-shrink = (on bool) {
+    core.mu-set-prop-b(.h, MP-DISABLE-SHRINK, on)
+}
+
+icon_inst.transition = (s str) {
+    core.mu-set-prop-s(.h, MP-TRANSITION, s)
+}
+
+icon_inst.severity-icon = (s str) {
+    core.mu-set-prop-s(.h, MP-SEVERITY-ICON, s)
+}
+
+icon_inst.on-click = (tag str) {
+    core.mu-on(.h, ME-CLICK, tag)
+}
+
+icon_inst.on-double-click = (tag str) {
+    core.mu-on(.h, ME-DOUBLE-CLICK, tag)
+}
+
+icon_inst.on-mouse-down = (tag str) {
+    core.mu-on(.h, ME-MOUSE-DOWN, tag)
+}
+
+icon_inst.on-mouse-up = (tag str) {
+    core.mu-on(.h, ME-MOUSE-UP, tag)
+}
+
+icon_inst.on-mouse-enter = (tag str) {
+    core.mu-on(.h, ME-MOUSE-ENTER, tag)
+}
+
+icon_inst.on-mouse-leave = (tag str) {
+    core.mu-on(.h, ME-MOUSE-LEAVE, tag)
+}
+
+icon_inst.on-mouse-move = (tag str) {
+    core.mu-on(.h, ME-MOUSE-MOVE, tag)
+}
+
+icon_inst.on-mouse-over = (tag str) {
+    core.mu-on(.h, ME-MOUSE-OVER, tag)
+}
+
+icon_inst.on-mouse-out = (tag str) {
+    core.mu-on(.h, ME-MOUSE-OUT, tag)
+}
+
+icon_inst.on-context-menu = (tag str) {
+    core.mu-on(.h, ME-CONTEXT-MENU, tag)
+}
+
+icon_inst.on-pointer-down = (tag str) {
+    core.mu-on(.h, ME-POINTER-DOWN, tag)
+}
+
+icon_inst.on-pointer-up = (tag str) {
+    core.mu-on(.h, ME-POINTER-UP, tag)
+}
+
+icon_inst.on-pointer-move = (tag str) {
+    core.mu-on(.h, ME-POINTER-MOVE, tag)
+}
+
+icon_inst.on-pointer-enter = (tag str) {
+    core.mu-on(.h, ME-POINTER-ENTER, tag)
+}
+
+icon_inst.on-pointer-leave = (tag str) {
+    core.mu-on(.h, ME-POINTER-LEAVE, tag)
+}
+
+icon_inst.on-touch-start = (tag str) {
+    core.mu-on(.h, ME-TOUCH-START, tag)
+}
+
+icon_inst.on-touch-move = (tag str) {
+    core.mu-on(.h, ME-TOUCH-MOVE, tag)
+}
+
+icon_inst.on-touch-end = (tag str) {
+    core.mu-on(.h, ME-TOUCH-END, tag)
+}
+
+icon_inst.on-touch-cancel = (tag str) {
+    core.mu-on(.h, ME-TOUCH-CANCEL, tag)
+}
+
+icon_inst.on-key-down = (tag str) {
+    core.mu-on(.h, ME-KEY-DOWN, tag)
+}
+
+icon_inst.on-key-up = (tag str) {
+    core.mu-on(.h, ME-KEY-UP, tag)
+}
+
+icon_inst.on-key-press = (tag str) {
+    core.mu-on(.h, ME-KEY-PRESS, tag)
+}
+
+icon_inst.on-focus = (tag str) {
+    core.mu-on(.h, ME-FOCUS, tag)
+}
+
+icon_inst.on-blur = (tag str) {
+    core.mu-on(.h, ME-BLUR, tag)
+}
+
+icon_inst.on-change = (tag str) {
+    core.mu-on(.h, ME-CHANGE, tag)
+}
+
+icon_inst.on-input = (tag str) {
+    core.mu-on(.h, ME-INPUT, tag)
+}
+
+icon_inst.on-invalid = (tag str) {
+    core.mu-on(.h, ME-INVALID, tag)
+}
+
+icon_inst.on-submit = (tag str) {
+    core.mu-on(.h, ME-SUBMIT, tag)
+}
+
+icon_inst.on-reset = (tag str) {
+    core.mu-on(.h, ME-RESET, tag)
+}
+
+icon_inst.on-select = (tag str) {
+    core.mu-on(.h, ME-SELECT, tag)
+}
+
+icon_inst.on-scroll = (tag str) {
+    core.mu-on(.h, ME-SCROLL, tag)
+}
+
+icon_inst.on-wheel = (tag str) {
+    core.mu-on(.h, ME-WHEEL, tag)
+}
+
+icon_inst.on-drag-start = (tag str) {
+    core.mu-on(.h, ME-DRAG-START, tag)
+}
+
+icon_inst.on-drag-enter = (tag str) {
+    core.mu-on(.h, ME-DRAG-ENTER, tag)
+}
+
+icon_inst.on-drag-over = (tag str) {
+    core.mu-on(.h, ME-DRAG-OVER, tag)
+}
+
+icon_inst.on-drag-leave = (tag str) {
+    core.mu-on(.h, ME-DRAG-LEAVE, tag)
+}
+
+icon_inst.on-drag-end = (tag str) {
+    core.mu-on(.h, ME-DRAG-END, tag)
+}
+
+icon_inst.on-drop = (tag str) {
+    core.mu-on(.h, ME-DROP, tag)
+}
+
+icon_inst.on-copy = (tag str) {
+    core.mu-on(.h, ME-COPY, tag)
+}
+
+icon_inst.on-cut = (tag str) {
+    core.mu-on(.h, ME-CUT, tag)
+}
+
+icon_inst.on-paste = (tag str) {
+    core.mu-on(.h, ME-PASTE, tag)
+}
+
+icon_inst.on-composition-start = (tag str) {
+    core.mu-on(.h, ME-COMPOSITION-START, tag)
+}
+
+icon_inst.on-composition-end = (tag str) {
+    core.mu-on(.h, ME-COMPOSITION-END, tag)
+}
+
+icon_inst.on-animation-start = (tag str) {
+    core.mu-on(.h, ME-ANIMATION-START, tag)
+}
+
+icon_inst.on-animation-end = (tag str) {
+    core.mu-on(.h, ME-ANIMATION-END, tag)
+}
+
+icon_inst.on-transition-end = (tag str) {
+    core.mu-on(.h, ME-TRANSITION-END, tag)
+}
+
+icon_inst.on-load = (tag str) {
+    core.mu-on(.h, ME-LOAD, tag)
+}
+
+icon_inst.on-error = (tag str) {
+    core.mu-on(.h, ME-ERROR, tag)
+}
+
+icon_inst.on-close = (tag str) {
+    core.mu-on(.h, ME-CLOSE, tag)
+}
+
+icon_inst.on-open = (tag str) {
+    core.mu-on(.h, ME-OPEN, tag)
+}
+
+icon_inst.on-toggle = (tag str) {
+    core.mu-on(.h, ME-TOGGLE, tag)
+}
+
+icon_inst.on-expanded-change = (tag str) {
+    core.mu-on(.h, ME-EXPANDED-CHANGE, tag)
+}
+
+icon_inst.on-toggle-index-change = (tag str) {
+    core.mu-on(.h, ME-TOGGLE-INDEX-CHANGE, tag)
+}
+
+icon_inst.on-active-step-change = (tag str) {
+    core.mu-on(.h, ME-ACTIVE-STEP-CHANGE, tag)
+}
+
+icon_inst.on-page-change = (tag str) {
+    core.mu-on(.h, ME-PAGE-CHANGE, tag)
+}
+
+icon_inst.on-rows-per-page-change = (tag str) {
+    core.mu-on(.h, ME-ROWS-PER-PAGE-CHANGE, tag)
+}
+
+icon_inst.on-selection-change = (tag str) {
+    core.mu-on(.h, ME-SELECTION-CHANGE, tag)
+}
+
+icon_inst.on-sort-change = (tag str) {
+    core.mu-on(.h, ME-SORT-CHANGE, tag)
+}
+
+icon_inst.on-tab-change = (tag str) {
+    core.mu-on(.h, ME-TAB-CHANGE, tag)
+}
+
+icon_inst.on-index-change = (tag str) {
+    core.mu-on(.h, ME-INDEX-CHANGE, tag)
+}
+
+icon_inst.on-value-change = (tag str) {
+    core.mu-on(.h, ME-VALUE-CHANGE, tag)
+}
+
+icon_inst.on-rating-change = (tag str) {
+    core.mu-on(.h, ME-RATING-CHANGE, tag)
+}
+
+icon_inst.on-input-change = (tag str) {
+    core.mu-on(.h, ME-INPUT-CHANGE, tag)
+}
+
+icon_inst.on-highlight-change = (tag str) {
+    core.mu-on(.h, ME-HIGHLIGHT-CHANGE, tag)
+}
+
+icon_inst.on-autocomplete-change = (tag str) {
+    core.mu-on(.h, ME-AUTOCOMPLETE-CHANGE, tag)
+}
+
+icon_inst.on-date-change = (tag str) {
+    core.mu-on(.h, ME-DATE-CHANGE, tag)
+}
+
+icon_inst.on-accept = (tag str) {
+    core.mu-on(.h, ME-ACCEPT, tag)
+}
+
+icon_inst.on-dismiss = (tag str) {
+    core.mu-on(.h, ME-DISMISS, tag)
+}
+
+icon_inst.on-row-click = (tag str) {
+    core.mu-on(.h, ME-ROW-CLICK, tag)
+}
+
+icon_inst.on-cell-click = (tag str) {
+    core.mu-on(.h, ME-CELL-CLICK, tag)
+}
+
+icon_inst.on-mouse-capture = (tag str) {
+    core.mu-on(.h, ME-MOUSE-CAPTURE, tag)
+}
+
+icon_inst.on-got-focus = (tag str) {
+    core.mu-on(.h, ME-GOT-FOCUS, tag)
+}
+
+icon_inst.on-lost-focus = (tag str) {
+    core.mu-on(.h, ME-LOST-FOCUS, tag)
+}
+
+; ---------- 命令方法 / ref methods（生成）----------
+; 所有方法委托 core.mu-call* / core.mu-get-*；调用后真实改变渲染槽位。
+
+icon_inst.invoke = (name str) {
+    core.mu-call(.h, name)
+}
+
+icon_inst.invoke-i = (name str, v i64) {
+    core.mu-call-i(.h, name, v)
+}
+
+icon_inst.invoke-s = (name str, s str) {
+    core.mu-call-s(.h, name, s)
+}
+
+icon_inst.invoke-b = (name str, on bool) {
+    core.mu-call-b(.h, name, on)
+}
+
+icon_inst.do-show = () {
+    core.mu-call(.h, MN-SHOW)
+}
+
+icon_inst.do-hide = () {
+    core.mu-call(.h, MN-HIDE)
+}
+
+icon_inst.do-toggle-visible = () {
+    core.mu-call(.h, MN-TOGGLE-VISIBLE)
+}
+
+icon_inst.do-enable = () {
+    core.mu-call(.h, MN-ENABLE)
+}
+
+icon_inst.do-disable = () {
+    core.mu-call(.h, MN-DISABLE)
+}
+
+icon_inst.do-reset = () {
+    core.mu-call(.h, MN-RESET)
+}
+
+icon_inst.do-press = () {
+    core.mu-call(.h, MN-PRESS)
+}
+
+icon_inst.do-release = () {
+    core.mu-call(.h, MN-RELEASE)
+}
+
+icon_inst.do-click = () {
+    core.mu-call(.h, MN-CLICK)
+}
+
+icon_inst.do-focus = () {
+    core.mu-call(.h, MN-FOCUS)
+}
+
+icon_inst.do-blur = () {
+    core.mu-call(.h, MN-BLUR)
+}
+
+icon_inst.do-select = () {
+    core.mu-call(.h, MN-SELECT)
+}
+
+icon_inst.do-unselect = () {
+    core.mu-call(.h, MN-UNSELECT)
+}
+
+icon_inst.do-select-all = () {
+    core.mu-call(.h, MN-SELECT-ALL)
+}
+
+icon_inst.do-check = () {
+    core.mu-call(.h, MN-CHECK)
+}
+
+icon_inst.do-uncheck = () {
+    core.mu-call(.h, MN-UNCHECK)
+}
+
+icon_inst.do-toggle-check = () {
+    core.mu-call(.h, MN-TOGGLE-CHECK)
+}
+
+icon_inst.do-open = () {
+    core.mu-call(.h, MN-OPEN)
+}
+
+icon_inst.do-close = () {
+    core.mu-call(.h, MN-CLOSE)
+}
+
+icon_inst.do-toggle-open = () {
+    core.mu-call(.h, MN-TOGGLE-OPEN)
+}
+
+icon_inst.do-expand = () {
+    core.mu-call(.h, MN-EXPAND)
+}
+
+icon_inst.do-collapse = () {
+    core.mu-call(.h, MN-COLLAPSE)
+}
+
+icon_inst.do-next = () {
+    core.mu-call(.h, MN-NEXT)
+}
+
+icon_inst.do-previous = () {
+    core.mu-call(.h, MN-PREVIOUS)
+}
+
+icon_inst.do-go-to = (v i64) {
+    core.mu-call-i(.h, MN-GO-TO, v)
+}
+
+icon_inst.do-set-value = (v i64) {
+    core.mu-call-i(.h, MN-SET-VALUE, v)
+}
+
+icon_inst.do-increase = () {
+    core.mu-call(.h, MN-INCREASE)
+}
+
+icon_inst.do-decrease = () {
+    core.mu-call(.h, MN-DECREASE)
+}
+
+icon_inst.do-set-text = (s str) {
+    core.mu-call-s(.h, MN-SET-TEXT, s)
+}
+
+icon_inst.do-clear = () {
+    core.mu-call(.h, MN-CLEAR)
+}
+
+icon_inst.do-scroll-to = (v i64) {
+    core.mu-call-i(.h, MN-SCROLL-TO, v)
+}
+
+icon_inst.do-sort-by = (v i64) {
+    core.mu-call-i(.h, MN-SORT-BY, v)
+}
+
+icon_inst.do-submit = () {
+    core.mu-call(.h, MN-SUBMIT)
+}
+
+icon_inst.do-validate = () {
+    core.mu-call(.h, MN-VALIDATE)
+}
+
+icon_inst.do-enter = () {
+    core.mu-call(.h, MN-ENTER)
+}
+
+icon_inst.do-exit = () {
+    core.mu-call(.h, MN-EXIT)
+}
+
+icon_inst.do-start = () {
+    core.mu-call(.h, MN-START)
+}
+
+icon_inst.do-stop = () {
+    core.mu-call(.h, MN-STOP)
+}
+
+icon_inst.do-pause = () {
+    core.mu-call(.h, MN-PAUSE)
+}
+
+icon_inst.do-resume = () {
+    core.mu-call(.h, MN-RESUME)
+}
+
+icon_inst.method-count = () (n i64) {
+    n = core.mu-method-count-h(.h)
+}
+
+icon_inst.get-value = () (v i64) {
+    v = core.mu-get-i(.h, 'value')
+}
+
+icon_inst.get-phase = () (v i64) {
+    v = core.mu-get-i(.h, 'phase')
+}
+
+icon_inst.get-variant = () (v i64) {
+    v = core.mu-get-i(.h, 'variant')
+}
+
+icon_inst.get-color = () (v i64) {
+    v = core.mu-get-i(.h, 'color')
+}
+
+icon_inst.get-size = () (v i64) {
+    v = core.mu-get-i(.h, 'size')
+}
+
+icon_inst.get-elevation = () (v i64) {
+    v = core.mu-get-i(.h, 'elevation')
+}
+
+icon_inst.get-kind = () (v i64) {
+    v = core.mu-get-i(.h, 'kind')
+}
+
+icon_inst.get-x = () (v i64) {
+    v = core.mu-get-i(.h, 'x')
+}
+
+icon_inst.get-y = () (v i64) {
+    v = core.mu-get-i(.h, 'y')
+}
+
+icon_inst.get-width = () (v i64) {
+    v = core.mu-get-i(.h, 'width')
+}
+
+icon_inst.get-height = () (v i64) {
+    v = core.mu-get-i(.h, 'height')
+}
+
+icon_inst.get-text = () (s str) {
+    s = core.mu-get-s(.h, 'text')
+}
+
+icon_inst.get-text2 = () (s str) {
+    s = core.mu-get-s(.h, 'text2')
+}
+
+icon_inst.is-disabled = () (on bool) {
+    on = core.mu-get-b(.h, 'disabled')
+}
+
+icon_inst.is-hovered = () (on bool) {
+    on = core.mu-get-b(.h, 'hovered')
+}
+
+icon_inst.is-focused = () (on bool) {
+    on = core.mu-get-b(.h, 'focused')
+}
+
+icon_inst.is-active = () (on bool) {
+    on = core.mu-get-b(.h, 'active')
+}
+
+icon_inst.is-selected = () (on bool) {
+    on = core.mu-get-b(.h, 'selected')
+}
+
+icon_inst.is-checked = () (on bool) {
+    on = core.mu-get-b(.h, 'checked')
+}
+
+icon_inst.is-open = () (on bool) {
+    on = core.mu-get-b(.h, 'open')
+}
+
+icon_inst.is-error = () (on bool) {
+    on = core.mu-get-b(.h, 'error')
+}
+
+icon_inst.is-visible = () (on bool) {
+    on = core.mu-get-b(.h, 'visible')
+}
+
+icon_inst.is-hidden = () (on bool) {
+    on = core.mu-get-b(.h, 'hidden')
+}
+
+icon_inst.is-loading = () (on bool) {
+    on = core.mu-get-b(.h, 'loading')
+}
+
+icon_inst.is-started = () (on bool) {
+    on = core.mu-get-b(.h, 'started')
+}
+
+icon_inst.is-paused = () (on bool) {
+    on = core.mu-get-b(.h, 'paused')
+}
+
+icon_inst.is-full-width = () (on bool) {
+    on = core.mu-get-b(.h, 'fullWidth')
+}
+
+icon_inst.get-prop-s = (key str) (s str) {
+    s = core.mu-prop-s(.h, key, '')
+}
+
+icon_inst.get-prop-i = (key str) (v i64) {
+    v = core.mu-prop-i(.h, key, 0)
+}
+
+icon_inst.get-prop-b = (key str) (on bool) {
+    on = core.mu-prop-b(.h, key, false)
+}

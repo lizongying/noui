@@ -1,0 +1,1046 @@
+; ============================================================================
+; mui / Fade —— Material UI Fade
+; API 对齐 https://mui.com/material-ui/react-fade/
+; ============================================================================
+
+# noui/src/mui/core
+
+fade_inst {
+    h i64
+}
+
+new-fade = (text str) (out fade_inst) {
+    h = core.mu-alloc(MK-FADE, text, '', MR-PRIMARY)
+    out.h = h
+}
+
+fade_inst.color = (role i64) {
+    core.mu-set-role(.h, role)
+}
+
+fade_inst.text = (s str) {
+    core.mu-set-text(.h, s)
+}
+
+fade_inst.text2 = (s str) {
+    core.mu-set-text2(.h, s)
+}
+
+fade_inst.disabled = (on bool) {
+    core.mu-set-disabled(.h, on)
+}
+
+fade_inst.hover = (on bool) {
+    core.mu-set-hover(.h, on)
+}
+
+fade_inst.focus = (on bool) {
+    core.mu-set-focus(.h, on)
+}
+
+fade_inst.selected = (on bool) {
+    core.mu-set-selected(.h, on)
+}
+
+fade_inst.checked = (on bool) {
+    core.mu-set-checked(.h, on)
+}
+
+fade_inst.error = (on bool) {
+    core.mu-set-error(.h, on)
+}
+
+fade_inst.elevation = (d i64) {
+    core.mu-set-val(.h, d)
+}
+
+fade_inst.value = (v i64) {
+    core.mu-set-val(.h, v)
+}
+
+fade_inst.bounds = (x i64, y i64, w i64, ht i64) {
+    core.mu-set-bounds(.h, x, y, w, ht)
+}
+
+fade_inst.place = (x i64, y i64) {
+    core.mu-place(.h, x, y)
+}
+
+fade_inst.phase = (p i64) {
+    core.mu-set-phase(.h, p)
+}
+
+fade_inst.advance = () {
+    core.mu-advance(.h)
+}
+
+fade_inst.measure = () (w i64, ht i64) {
+    w, ht = core.mu-measure(.h)
+}
+
+fade_inst.handle = () (h i64) {
+    h = .h
+}
+
+fade_inst.prop-s = (key str, s str) {
+    core.mu-set-prop-s(.h, key, s)
+}
+
+fade_inst.prop-i = (key str, v i64) {
+    core.mu-set-prop-i(.h, key, v)
+}
+
+fade_inst.prop-b = (key str, on bool) {
+    core.mu-set-prop-b(.h, key, on)
+}
+
+fade_inst.variant = (s str) {
+    core.mu-set-prop-s(.h, MP-VARIANT, s)
+}
+
+fade_inst.size = (s str) {
+    core.mu-set-prop-s(.h, MP-SIZE, s)
+}
+
+fade_inst.full-width = (on bool) {
+    core.mu-set-prop-b(.h, MP-FULL-WIDTH, on)
+}
+
+fade_inst.disable-elevation = (on bool) {
+    core.mu-set-prop-b(.h, MP-DISABLE-ELEVATION, on)
+}
+
+fade_inst.disable-ripple = (on bool) {
+    core.mu-set-prop-b(.h, MP-DISABLE-RIPPLE, on)
+}
+
+fade_inst.loading = (on bool) {
+    core.mu-set-prop-b(.h, MP-LOADING, on)
+}
+
+fade_inst.loading-position = (s str) {
+    core.mu-set-prop-s(.h, MP-LOADING-POSITION, s)
+}
+
+fade_inst.href = (s str) {
+    core.mu-set-prop-s(.h, MP-HREF, s)
+}
+
+fade_inst.target = (s str) {
+    core.mu-set-prop-s(.h, MP-TARGET, s)
+}
+
+fade_inst.start-icon = (s str) {
+    core.mu-set-prop-s(.h, MP-START-ICON, s)
+}
+
+fade_inst.end-icon = (s str) {
+    core.mu-set-prop-s(.h, MP-END-ICON, s)
+}
+
+fade_inst.icon = (s str) {
+    core.mu-set-prop-s(.h, MP-ICON, s)
+}
+
+fade_inst.icon-position = (s str) {
+    core.mu-set-prop-s(.h, MP-ICON-POSITION, s)
+}
+
+fade_inst.required = (on bool) {
+    core.mu-set-prop-b(.h, MP-REQUIRED, on)
+}
+
+fade_inst.read-only = (on bool) {
+    core.mu-set-prop-b(.h, MP-READ-ONLY, on)
+}
+
+fade_inst.helper-text = (s str) {
+    core.mu-set-prop-s(.h, MP-HELPER-TEXT, s)
+}
+
+fade_inst.label = (s str) {
+    core.mu-set-prop-s(.h, MP-LABEL, s)
+}
+
+fade_inst.placeholder = (s str) {
+    core.mu-set-prop-s(.h, MP-PLACEHOLDER, s)
+}
+
+fade_inst.multiline = (on bool) {
+    core.mu-set-prop-b(.h, MP-MULTILINE, on)
+}
+
+fade_inst.rows = (v i64) {
+    core.mu-set-prop-i(.h, MP-ROWS, v)
+}
+
+fade_inst.type = (s str) {
+    core.mu-set-prop-s(.h, MP-TYPE, s)
+}
+
+fade_inst.auto-focus = (on bool) {
+    core.mu-set-prop-b(.h, MP-AUTO-FOCUS, on)
+}
+
+fade_inst.select = (on bool) {
+    core.mu-set-prop-b(.h, MP-SELECT, on)
+}
+
+fade_inst.is-native = (on bool) {
+    core.mu-set-prop-b(.h, MP-NATIVE, on)
+}
+
+fade_inst.min = (v i64) {
+    core.mu-set-prop-i(.h, MP-MIN, v)
+}
+
+fade_inst.max = (v i64) {
+    core.mu-set-prop-i(.h, MP-MAX, v)
+}
+
+fade_inst.step = (v i64) {
+    core.mu-set-prop-i(.h, MP-STEP, v)
+}
+
+fade_inst.open = (on bool) {
+    core.mu-set-prop-b(.h, MP-OPEN, on)
+}
+
+fade_inst.default-checked = (on bool) {
+    core.mu-set-prop-b(.h, MP-DEFAULT-CHECKED, on)
+}
+
+fade_inst.indeterminate = (on bool) {
+    core.mu-set-prop-b(.h, MP-INDETERMINATE, on)
+}
+
+fade_inst.severity = (s str) {
+    core.mu-set-prop-s(.h, MP-SEVERITY, s)
+}
+
+fade_inst.closable = (on bool) {
+    core.mu-set-prop-b(.h, MP-CLOSABLE, on)
+}
+
+fade_inst.action = (s str) {
+    core.mu-set-prop-s(.h, MP-ACTION, s)
+}
+
+fade_inst.position = (s str) {
+    core.mu-set-prop-s(.h, MP-POSITION, s)
+}
+
+fade_inst.anchor = (s str) {
+    core.mu-set-prop-s(.h, MP-ANCHOR, s)
+}
+
+fade_inst.anchor-origin = (s str) {
+    core.mu-set-prop-s(.h, MP-ANCHOR-ORIGIN, s)
+}
+
+fade_inst.orientation = (s str) {
+    core.mu-set-prop-s(.h, MP-ORIENTATION, s)
+}
+
+fade_inst.marks = (on bool) {
+    core.mu-set-prop-b(.h, MP-MARKS, on)
+}
+
+fade_inst.value-label = (s str) {
+    core.mu-set-prop-s(.h, MP-VALUE-LABEL, s)
+}
+
+fade_inst.align = (s str) {
+    core.mu-set-prop-s(.h, MP-ALIGN, s)
+}
+
+fade_inst.no-wrap = (on bool) {
+    core.mu-set-prop-b(.h, MP-NO-WRAP, on)
+}
+
+fade_inst.gutter-bottom = (on bool) {
+    core.mu-set-prop-b(.h, MP-GUTTER-BOTTOM, on)
+}
+
+fade_inst.underline = (s str) {
+    core.mu-set-prop-s(.h, MP-UNDERLINE, s)
+}
+
+fade_inst.dense = (on bool) {
+    core.mu-set-prop-b(.h, MP-DENSE, on)
+}
+
+fade_inst.square = (on bool) {
+    core.mu-set-prop-b(.h, MP-SQUARE, on)
+}
+
+fade_inst.invisible = (on bool) {
+    core.mu-set-prop-b(.h, MP-INVISIBLE, on)
+}
+
+fade_inst.show-zero = (on bool) {
+    core.mu-set-prop-b(.h, MP-SHOW-ZERO, on)
+}
+
+fade_inst.badge-content = (s str) {
+    core.mu-set-prop-s(.h, MP-BADGE-CONTENT, s)
+}
+
+fade_inst.overlap = (s str) {
+    core.mu-set-prop-s(.h, MP-OVERLAP, s)
+}
+
+fade_inst.alt = (s str) {
+    core.mu-set-prop-s(.h, MP-ALT, s)
+}
+
+fade_inst.src = (s str) {
+    core.mu-set-prop-s(.h, MP-SRC, s)
+}
+
+fade_inst.spacing = (v i64) {
+    core.mu-set-prop-i(.h, MP-SPACING, v)
+}
+
+fade_inst.direction = (s str) {
+    core.mu-set-prop-s(.h, MP-DIRECTION, s)
+}
+
+fade_inst.justify = (s str) {
+    core.mu-set-prop-s(.h, MP-JUSTIFY, s)
+}
+
+fade_inst.align-items = (s str) {
+    core.mu-set-prop-s(.h, MP-ALIGN-ITEMS, s)
+}
+
+fade_inst.wrap = (s str) {
+    core.mu-set-prop-s(.h, MP-WRAP, s)
+}
+
+fade_inst.columns = (v i64) {
+    core.mu-set-prop-i(.h, MP-COLUMNS, v)
+}
+
+fade_inst.active-step = (v i64) {
+    core.mu-set-prop-i(.h, MP-ACTIVE-STEP, v)
+}
+
+fade_inst.expanded = (on bool) {
+    core.mu-set-prop-b(.h, MP-EXPANDED, on)
+}
+
+fade_inst.toggle = (on bool) {
+    core.mu-set-prop-b(.h, MP-TOGGLE, on)
+}
+
+fade_inst.divider = (on bool) {
+    core.mu-set-prop-b(.h, MP-DIVIDER, on)
+}
+
+fade_inst.disable-padding = (on bool) {
+    core.mu-set-prop-b(.h, MP-DISABLE-PADDING, on)
+}
+
+fade_inst.sticky = (on bool) {
+    core.mu-set-prop-b(.h, MP-STICKY, on)
+}
+
+fade_inst.subheader = (s str) {
+    core.mu-set-prop-s(.h, MP-SUBHEADER, s)
+}
+
+fade_inst.head-align = (s str) {
+    core.mu-set-prop-s(.h, MP-HEAD-ALIGN, s)
+}
+
+fade_inst.sort-direction = (s str) {
+    core.mu-set-prop-s(.h, MP-SORT-DIRECTION, s)
+}
+
+fade_inst.is-active = (on bool) {
+    core.mu-set-prop-b(.h, MP-ACTIVE, on)
+}
+
+fade_inst.padded = (on bool) {
+    core.mu-set-prop-b(.h, MP-PADDED, on)
+}
+
+fade_inst.centered = (on bool) {
+    core.mu-set-prop-b(.h, MP-CENTERED, on)
+}
+
+fade_inst.tabs-variant = (s str) {
+    core.mu-set-prop-s(.h, MP-VARIANT-TAB, s)
+}
+
+fade_inst.indicator-color = (s str) {
+    core.mu-set-prop-s(.h, MP-INDICATOR-COLOR, s)
+}
+
+fade_inst.transition-in = (on bool) {
+    core.mu-set-prop-b(.h, MP-IN, on)
+}
+
+fade_inst.appear = (on bool) {
+    core.mu-set-prop-b(.h, MP-APPEAR, on)
+}
+
+fade_inst.timeout = (v i64) {
+    core.mu-set-prop-i(.h, MP-TIMEOUT, v)
+}
+
+fade_inst.mount-on-enter = (on bool) {
+    core.mu-set-prop-b(.h, MP-MOUNT-ON-ENTER, on)
+}
+
+fade_inst.unmount-on-exit = (on bool) {
+    core.mu-set-prop-b(.h, MP-UNMOUNT-ON-EXIT, on)
+}
+
+fade_inst.keep-mounted = (on bool) {
+    core.mu-set-prop-b(.h, MP-KEEP-MOUNTED, on)
+}
+
+fade_inst.transition-duration = (v i64) {
+    core.mu-set-prop-i(.h, MP-TRANSITION-DURATION, v)
+}
+
+fade_inst.spin = (on bool) {
+    core.mu-set-prop-b(.h, MP-SPIN, on)
+}
+
+fade_inst.determinate = (on bool) {
+    core.mu-set-prop-b(.h, MP-DETERMINATE, on)
+}
+
+fade_inst.thickness = (v i64) {
+    core.mu-set-prop-i(.h, MP-THICKNESS, v)
+}
+
+fade_inst.exclusive = (on bool) {
+    core.mu-set-prop-b(.h, MP-EXCLUSIVE, on)
+}
+
+fade_inst.row = (on bool) {
+    core.mu-set-prop-b(.h, MP-ROW, on)
+}
+
+fade_inst.is-last = (on bool) {
+    core.mu-set-prop-b(.h, MP-LAST, on)
+}
+
+fade_inst.value-low = (v i64) {
+    core.mu-set-prop-i(.h, MP-VALUE-LOW, v)
+}
+
+fade_inst.value-high = (v i64) {
+    core.mu-set-prop-i(.h, MP-VALUE-HIGH, v)
+}
+
+fade_inst.disable-shrink = (on bool) {
+    core.mu-set-prop-b(.h, MP-DISABLE-SHRINK, on)
+}
+
+fade_inst.transition = (s str) {
+    core.mu-set-prop-s(.h, MP-TRANSITION, s)
+}
+
+fade_inst.severity-icon = (s str) {
+    core.mu-set-prop-s(.h, MP-SEVERITY-ICON, s)
+}
+
+fade_inst.on-click = (tag str) {
+    core.mu-on(.h, ME-CLICK, tag)
+}
+
+fade_inst.on-double-click = (tag str) {
+    core.mu-on(.h, ME-DOUBLE-CLICK, tag)
+}
+
+fade_inst.on-mouse-down = (tag str) {
+    core.mu-on(.h, ME-MOUSE-DOWN, tag)
+}
+
+fade_inst.on-mouse-up = (tag str) {
+    core.mu-on(.h, ME-MOUSE-UP, tag)
+}
+
+fade_inst.on-mouse-enter = (tag str) {
+    core.mu-on(.h, ME-MOUSE-ENTER, tag)
+}
+
+fade_inst.on-mouse-leave = (tag str) {
+    core.mu-on(.h, ME-MOUSE-LEAVE, tag)
+}
+
+fade_inst.on-mouse-move = (tag str) {
+    core.mu-on(.h, ME-MOUSE-MOVE, tag)
+}
+
+fade_inst.on-mouse-over = (tag str) {
+    core.mu-on(.h, ME-MOUSE-OVER, tag)
+}
+
+fade_inst.on-mouse-out = (tag str) {
+    core.mu-on(.h, ME-MOUSE-OUT, tag)
+}
+
+fade_inst.on-context-menu = (tag str) {
+    core.mu-on(.h, ME-CONTEXT-MENU, tag)
+}
+
+fade_inst.on-pointer-down = (tag str) {
+    core.mu-on(.h, ME-POINTER-DOWN, tag)
+}
+
+fade_inst.on-pointer-up = (tag str) {
+    core.mu-on(.h, ME-POINTER-UP, tag)
+}
+
+fade_inst.on-pointer-move = (tag str) {
+    core.mu-on(.h, ME-POINTER-MOVE, tag)
+}
+
+fade_inst.on-pointer-enter = (tag str) {
+    core.mu-on(.h, ME-POINTER-ENTER, tag)
+}
+
+fade_inst.on-pointer-leave = (tag str) {
+    core.mu-on(.h, ME-POINTER-LEAVE, tag)
+}
+
+fade_inst.on-touch-start = (tag str) {
+    core.mu-on(.h, ME-TOUCH-START, tag)
+}
+
+fade_inst.on-touch-move = (tag str) {
+    core.mu-on(.h, ME-TOUCH-MOVE, tag)
+}
+
+fade_inst.on-touch-end = (tag str) {
+    core.mu-on(.h, ME-TOUCH-END, tag)
+}
+
+fade_inst.on-touch-cancel = (tag str) {
+    core.mu-on(.h, ME-TOUCH-CANCEL, tag)
+}
+
+fade_inst.on-key-down = (tag str) {
+    core.mu-on(.h, ME-KEY-DOWN, tag)
+}
+
+fade_inst.on-key-up = (tag str) {
+    core.mu-on(.h, ME-KEY-UP, tag)
+}
+
+fade_inst.on-key-press = (tag str) {
+    core.mu-on(.h, ME-KEY-PRESS, tag)
+}
+
+fade_inst.on-focus = (tag str) {
+    core.mu-on(.h, ME-FOCUS, tag)
+}
+
+fade_inst.on-blur = (tag str) {
+    core.mu-on(.h, ME-BLUR, tag)
+}
+
+fade_inst.on-change = (tag str) {
+    core.mu-on(.h, ME-CHANGE, tag)
+}
+
+fade_inst.on-input = (tag str) {
+    core.mu-on(.h, ME-INPUT, tag)
+}
+
+fade_inst.on-invalid = (tag str) {
+    core.mu-on(.h, ME-INVALID, tag)
+}
+
+fade_inst.on-submit = (tag str) {
+    core.mu-on(.h, ME-SUBMIT, tag)
+}
+
+fade_inst.on-reset = (tag str) {
+    core.mu-on(.h, ME-RESET, tag)
+}
+
+fade_inst.on-select = (tag str) {
+    core.mu-on(.h, ME-SELECT, tag)
+}
+
+fade_inst.on-scroll = (tag str) {
+    core.mu-on(.h, ME-SCROLL, tag)
+}
+
+fade_inst.on-wheel = (tag str) {
+    core.mu-on(.h, ME-WHEEL, tag)
+}
+
+fade_inst.on-drag-start = (tag str) {
+    core.mu-on(.h, ME-DRAG-START, tag)
+}
+
+fade_inst.on-drag-enter = (tag str) {
+    core.mu-on(.h, ME-DRAG-ENTER, tag)
+}
+
+fade_inst.on-drag-over = (tag str) {
+    core.mu-on(.h, ME-DRAG-OVER, tag)
+}
+
+fade_inst.on-drag-leave = (tag str) {
+    core.mu-on(.h, ME-DRAG-LEAVE, tag)
+}
+
+fade_inst.on-drag-end = (tag str) {
+    core.mu-on(.h, ME-DRAG-END, tag)
+}
+
+fade_inst.on-drop = (tag str) {
+    core.mu-on(.h, ME-DROP, tag)
+}
+
+fade_inst.on-copy = (tag str) {
+    core.mu-on(.h, ME-COPY, tag)
+}
+
+fade_inst.on-cut = (tag str) {
+    core.mu-on(.h, ME-CUT, tag)
+}
+
+fade_inst.on-paste = (tag str) {
+    core.mu-on(.h, ME-PASTE, tag)
+}
+
+fade_inst.on-composition-start = (tag str) {
+    core.mu-on(.h, ME-COMPOSITION-START, tag)
+}
+
+fade_inst.on-composition-end = (tag str) {
+    core.mu-on(.h, ME-COMPOSITION-END, tag)
+}
+
+fade_inst.on-animation-start = (tag str) {
+    core.mu-on(.h, ME-ANIMATION-START, tag)
+}
+
+fade_inst.on-animation-end = (tag str) {
+    core.mu-on(.h, ME-ANIMATION-END, tag)
+}
+
+fade_inst.on-transition-end = (tag str) {
+    core.mu-on(.h, ME-TRANSITION-END, tag)
+}
+
+fade_inst.on-load = (tag str) {
+    core.mu-on(.h, ME-LOAD, tag)
+}
+
+fade_inst.on-error = (tag str) {
+    core.mu-on(.h, ME-ERROR, tag)
+}
+
+fade_inst.on-close = (tag str) {
+    core.mu-on(.h, ME-CLOSE, tag)
+}
+
+fade_inst.on-open = (tag str) {
+    core.mu-on(.h, ME-OPEN, tag)
+}
+
+fade_inst.on-toggle = (tag str) {
+    core.mu-on(.h, ME-TOGGLE, tag)
+}
+
+fade_inst.on-expanded-change = (tag str) {
+    core.mu-on(.h, ME-EXPANDED-CHANGE, tag)
+}
+
+fade_inst.on-toggle-index-change = (tag str) {
+    core.mu-on(.h, ME-TOGGLE-INDEX-CHANGE, tag)
+}
+
+fade_inst.on-active-step-change = (tag str) {
+    core.mu-on(.h, ME-ACTIVE-STEP-CHANGE, tag)
+}
+
+fade_inst.on-page-change = (tag str) {
+    core.mu-on(.h, ME-PAGE-CHANGE, tag)
+}
+
+fade_inst.on-rows-per-page-change = (tag str) {
+    core.mu-on(.h, ME-ROWS-PER-PAGE-CHANGE, tag)
+}
+
+fade_inst.on-selection-change = (tag str) {
+    core.mu-on(.h, ME-SELECTION-CHANGE, tag)
+}
+
+fade_inst.on-sort-change = (tag str) {
+    core.mu-on(.h, ME-SORT-CHANGE, tag)
+}
+
+fade_inst.on-tab-change = (tag str) {
+    core.mu-on(.h, ME-TAB-CHANGE, tag)
+}
+
+fade_inst.on-index-change = (tag str) {
+    core.mu-on(.h, ME-INDEX-CHANGE, tag)
+}
+
+fade_inst.on-value-change = (tag str) {
+    core.mu-on(.h, ME-VALUE-CHANGE, tag)
+}
+
+fade_inst.on-rating-change = (tag str) {
+    core.mu-on(.h, ME-RATING-CHANGE, tag)
+}
+
+fade_inst.on-input-change = (tag str) {
+    core.mu-on(.h, ME-INPUT-CHANGE, tag)
+}
+
+fade_inst.on-highlight-change = (tag str) {
+    core.mu-on(.h, ME-HIGHLIGHT-CHANGE, tag)
+}
+
+fade_inst.on-autocomplete-change = (tag str) {
+    core.mu-on(.h, ME-AUTOCOMPLETE-CHANGE, tag)
+}
+
+fade_inst.on-date-change = (tag str) {
+    core.mu-on(.h, ME-DATE-CHANGE, tag)
+}
+
+fade_inst.on-accept = (tag str) {
+    core.mu-on(.h, ME-ACCEPT, tag)
+}
+
+fade_inst.on-dismiss = (tag str) {
+    core.mu-on(.h, ME-DISMISS, tag)
+}
+
+fade_inst.on-row-click = (tag str) {
+    core.mu-on(.h, ME-ROW-CLICK, tag)
+}
+
+fade_inst.on-cell-click = (tag str) {
+    core.mu-on(.h, ME-CELL-CLICK, tag)
+}
+
+fade_inst.on-mouse-capture = (tag str) {
+    core.mu-on(.h, ME-MOUSE-CAPTURE, tag)
+}
+
+fade_inst.on-got-focus = (tag str) {
+    core.mu-on(.h, ME-GOT-FOCUS, tag)
+}
+
+fade_inst.on-lost-focus = (tag str) {
+    core.mu-on(.h, ME-LOST-FOCUS, tag)
+}
+
+; ---------- 命令方法 / ref methods（生成）----------
+; 所有方法委托 core.mu-call* / core.mu-get-*；调用后真实改变渲染槽位。
+
+fade_inst.invoke = (name str) {
+    core.mu-call(.h, name)
+}
+
+fade_inst.invoke-i = (name str, v i64) {
+    core.mu-call-i(.h, name, v)
+}
+
+fade_inst.invoke-s = (name str, s str) {
+    core.mu-call-s(.h, name, s)
+}
+
+fade_inst.invoke-b = (name str, on bool) {
+    core.mu-call-b(.h, name, on)
+}
+
+fade_inst.do-show = () {
+    core.mu-call(.h, MN-SHOW)
+}
+
+fade_inst.do-hide = () {
+    core.mu-call(.h, MN-HIDE)
+}
+
+fade_inst.do-toggle-visible = () {
+    core.mu-call(.h, MN-TOGGLE-VISIBLE)
+}
+
+fade_inst.do-enable = () {
+    core.mu-call(.h, MN-ENABLE)
+}
+
+fade_inst.do-disable = () {
+    core.mu-call(.h, MN-DISABLE)
+}
+
+fade_inst.do-reset = () {
+    core.mu-call(.h, MN-RESET)
+}
+
+fade_inst.do-press = () {
+    core.mu-call(.h, MN-PRESS)
+}
+
+fade_inst.do-release = () {
+    core.mu-call(.h, MN-RELEASE)
+}
+
+fade_inst.do-click = () {
+    core.mu-call(.h, MN-CLICK)
+}
+
+fade_inst.do-focus = () {
+    core.mu-call(.h, MN-FOCUS)
+}
+
+fade_inst.do-blur = () {
+    core.mu-call(.h, MN-BLUR)
+}
+
+fade_inst.do-select = () {
+    core.mu-call(.h, MN-SELECT)
+}
+
+fade_inst.do-unselect = () {
+    core.mu-call(.h, MN-UNSELECT)
+}
+
+fade_inst.do-select-all = () {
+    core.mu-call(.h, MN-SELECT-ALL)
+}
+
+fade_inst.do-check = () {
+    core.mu-call(.h, MN-CHECK)
+}
+
+fade_inst.do-uncheck = () {
+    core.mu-call(.h, MN-UNCHECK)
+}
+
+fade_inst.do-toggle-check = () {
+    core.mu-call(.h, MN-TOGGLE-CHECK)
+}
+
+fade_inst.do-open = () {
+    core.mu-call(.h, MN-OPEN)
+}
+
+fade_inst.do-close = () {
+    core.mu-call(.h, MN-CLOSE)
+}
+
+fade_inst.do-toggle-open = () {
+    core.mu-call(.h, MN-TOGGLE-OPEN)
+}
+
+fade_inst.do-expand = () {
+    core.mu-call(.h, MN-EXPAND)
+}
+
+fade_inst.do-collapse = () {
+    core.mu-call(.h, MN-COLLAPSE)
+}
+
+fade_inst.do-next = () {
+    core.mu-call(.h, MN-NEXT)
+}
+
+fade_inst.do-previous = () {
+    core.mu-call(.h, MN-PREVIOUS)
+}
+
+fade_inst.do-go-to = (v i64) {
+    core.mu-call-i(.h, MN-GO-TO, v)
+}
+
+fade_inst.do-set-value = (v i64) {
+    core.mu-call-i(.h, MN-SET-VALUE, v)
+}
+
+fade_inst.do-increase = () {
+    core.mu-call(.h, MN-INCREASE)
+}
+
+fade_inst.do-decrease = () {
+    core.mu-call(.h, MN-DECREASE)
+}
+
+fade_inst.do-set-text = (s str) {
+    core.mu-call-s(.h, MN-SET-TEXT, s)
+}
+
+fade_inst.do-clear = () {
+    core.mu-call(.h, MN-CLEAR)
+}
+
+fade_inst.do-scroll-to = (v i64) {
+    core.mu-call-i(.h, MN-SCROLL-TO, v)
+}
+
+fade_inst.do-sort-by = (v i64) {
+    core.mu-call-i(.h, MN-SORT-BY, v)
+}
+
+fade_inst.do-submit = () {
+    core.mu-call(.h, MN-SUBMIT)
+}
+
+fade_inst.do-validate = () {
+    core.mu-call(.h, MN-VALIDATE)
+}
+
+fade_inst.do-enter = () {
+    core.mu-call(.h, MN-ENTER)
+}
+
+fade_inst.do-exit = () {
+    core.mu-call(.h, MN-EXIT)
+}
+
+fade_inst.do-start = () {
+    core.mu-call(.h, MN-START)
+}
+
+fade_inst.do-stop = () {
+    core.mu-call(.h, MN-STOP)
+}
+
+fade_inst.do-pause = () {
+    core.mu-call(.h, MN-PAUSE)
+}
+
+fade_inst.do-resume = () {
+    core.mu-call(.h, MN-RESUME)
+}
+
+fade_inst.method-count = () (n i64) {
+    n = core.mu-method-count-h(.h)
+}
+
+fade_inst.get-value = () (v i64) {
+    v = core.mu-get-i(.h, 'value')
+}
+
+fade_inst.get-phase = () (v i64) {
+    v = core.mu-get-i(.h, 'phase')
+}
+
+fade_inst.get-variant = () (v i64) {
+    v = core.mu-get-i(.h, 'variant')
+}
+
+fade_inst.get-color = () (v i64) {
+    v = core.mu-get-i(.h, 'color')
+}
+
+fade_inst.get-size = () (v i64) {
+    v = core.mu-get-i(.h, 'size')
+}
+
+fade_inst.get-elevation = () (v i64) {
+    v = core.mu-get-i(.h, 'elevation')
+}
+
+fade_inst.get-kind = () (v i64) {
+    v = core.mu-get-i(.h, 'kind')
+}
+
+fade_inst.get-x = () (v i64) {
+    v = core.mu-get-i(.h, 'x')
+}
+
+fade_inst.get-y = () (v i64) {
+    v = core.mu-get-i(.h, 'y')
+}
+
+fade_inst.get-width = () (v i64) {
+    v = core.mu-get-i(.h, 'width')
+}
+
+fade_inst.get-height = () (v i64) {
+    v = core.mu-get-i(.h, 'height')
+}
+
+fade_inst.get-text = () (s str) {
+    s = core.mu-get-s(.h, 'text')
+}
+
+fade_inst.get-text2 = () (s str) {
+    s = core.mu-get-s(.h, 'text2')
+}
+
+fade_inst.is-disabled = () (on bool) {
+    on = core.mu-get-b(.h, 'disabled')
+}
+
+fade_inst.is-hovered = () (on bool) {
+    on = core.mu-get-b(.h, 'hovered')
+}
+
+fade_inst.is-focused = () (on bool) {
+    on = core.mu-get-b(.h, 'focused')
+}
+
+fade_inst.is-active = () (on bool) {
+    on = core.mu-get-b(.h, 'active')
+}
+
+fade_inst.is-selected = () (on bool) {
+    on = core.mu-get-b(.h, 'selected')
+}
+
+fade_inst.is-checked = () (on bool) {
+    on = core.mu-get-b(.h, 'checked')
+}
+
+fade_inst.is-open = () (on bool) {
+    on = core.mu-get-b(.h, 'open')
+}
+
+fade_inst.is-error = () (on bool) {
+    on = core.mu-get-b(.h, 'error')
+}
+
+fade_inst.is-visible = () (on bool) {
+    on = core.mu-get-b(.h, 'visible')
+}
+
+fade_inst.is-hidden = () (on bool) {
+    on = core.mu-get-b(.h, 'hidden')
+}
+
+fade_inst.is-loading = () (on bool) {
+    on = core.mu-get-b(.h, 'loading')
+}
+
+fade_inst.is-started = () (on bool) {
+    on = core.mu-get-b(.h, 'started')
+}
+
+fade_inst.is-paused = () (on bool) {
+    on = core.mu-get-b(.h, 'paused')
+}
+
+fade_inst.is-full-width = () (on bool) {
+    on = core.mu-get-b(.h, 'fullWidth')
+}
+
+fade_inst.get-prop-s = (key str) (s str) {
+    s = core.mu-prop-s(.h, key, '')
+}
+
+fade_inst.get-prop-i = (key str) (v i64) {
+    v = core.mu-prop-i(.h, key, 0)
+}
+
+fade_inst.get-prop-b = (key str) (on bool) {
+    on = core.mu-prop-b(.h, key, false)
+}

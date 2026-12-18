@@ -1,0 +1,15 @@
+; mui / Grid v2 —— 单组件 noml 声明（方言见 mui.noml）
+; 语义：<Grid v2>
+{
+  mui: [
+    {
+      kind: 'grid-v2'
+      text: 'Grid v2'
+      text2: ''
+      x: 24
+      y: 24
+      w: 240
+      ht: 64
+    }
+  ]
+}

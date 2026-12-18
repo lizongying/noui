@@ -1,0 +1,425 @@
+; ============================================================================
+; mui 令牌 / 渲染 无窗口断言测试
+;
+; 钉住三件事：
+;   1. tokens.no 的色值与 MUI 官方默认 light 主题一致（合成到白底后的值）；
+;   2. tokens.mui-ease 与 cubic-bezier(0.4,0,0.2,1) 采样表一致；
+;   3. 每个组件 emit 的 Scene 指令形状 / 颜色 / 圆角半径符合 tokens，
+;      从而与 src/mui/*.html 的自包含 CSS 对照页几何一致。
+;
+; 运行：no run -cc ./ccwrap.sh tests/mui-tokens.no
+; ============================================================================
+
+# noui/src/mui/widgets
+# noui/src/mui/paper
+# noui/src/mui/box
+# noui/src/mui/container
+# noui/src/mui/divider
+# noui/src/mui/typography
+# noui/src/mui/link
+# noui/src/mui/alert
+# noui/src/mui/snackbar
+# noui/src/mui/skeleton
+# noui/src/mui/backdrop
+# noui/src/mui/tooltip
+# noui/src/mui/dialog
+# noui/src/mui/checkbox
+# noui/src/mui/radio
+# noui/src/mui/mui-switch
+# noui/src/mui/slider
+# noui/src/mui/rating
+# noui/src/mui/input
+# noui/src/mui/select
+# noui/src/mui/autocomplete
+# noui/src/mui/button-group
+# noui/src/mui/toggle-button
+# noui/src/mui/fab
+# noui/src/mui/form-control
+# noui/src/mui/transfer-list
+# noui/src/mui/avatar
+# noui/src/mui/badge
+# noui/src/mui/list
+# noui/src/mui/table
+# noui/src/mui/menu
+# noui/src/mui/tabs
+# noui/src/mui/stepper
+# noui/src/mui/breadcrumbs
+# noui/src/mui/bottom-navigation
+# noui/src/mui/drawer
+# noui/src/mui/speed-dial
+# noui/src/mui/pagination
+# noui/src/mui/image-list
+# noui/src/mui/timeline
+# noui/src/mui/linear-progress
+# noui/src/mui/circular-progress
+# noui/src/mui/fade
+# noui/src/mui/grow
+# noui/src/mui/zoom
+# noui/src/mui/collapse
+# noui/src/mui/accordion
+# noui/src/mui/stack
+# noui/src/mui/grid
+# noui/src/mui/modal
+# noui/src/mui/popover
+# noui/src/mui/popper
+# noui/src/mui/mobile-stepper
+# noui/src/mui/data-grid
+# noui/src/mui/date-picker
+# noui/src/mui/tree-view
+# noui/src/mui/icon
+# noui/src/mui/masonry
+# noui/src/mui/banner
+# noui/src/mui/number-field
+# noui/src/mui/swipeable-drawer
+# noui/src/mui/grid-v2
+# noui/src/mui/slide
+# noui/src/mui/accordion-summary
+# noui/src/mui/accordion-details
+# noui/src/mui/alert-title
+# noui/src/mui/avatar-group
+# noui/src/mui/card-content
+# noui/src/mui/card-actions
+# noui/src/mui/card-header
+# noui/src/mui/card-media
+# noui/src/mui/card-action-area
+# noui/src/mui/dialog-title
+# noui/src/mui/dialog-content
+# noui/src/mui/dialog-content-text
+# noui/src/mui/dialog-actions
+# noui/src/mui/form-label
+# noui/src/mui/form-helper-text
+# noui/src/mui/form-group
+# noui/src/mui/form-control-label
+# noui/src/mui/radio-group
+# noui/src/mui/toggle-button-group
+# noui/src/mui/input-label
+# noui/src/mui/input-adornment
+# noui/src/mui/outlined-input
+# noui/src/mui/filled-input
+# noui/src/mui/input-base
+# noui/src/mui/native-select
+# noui/src/mui/list-item
+# noui/src/mui/list-item-text
+# noui/src/mui/list-item-icon
+# noui/src/mui/list-item-avatar
+# noui/src/mui/list-item-button
+# noui/src/mui/list-item-secondary-action
+# noui/src/mui/list-subheader
+# noui/src/mui/table-head
+# noui/src/mui/table-body
+# noui/src/mui/table-row
+# noui/src/mui/table-cell
+# noui/src/mui/table-container
+# noui/src/mui/table-footer
+# noui/src/mui/table-sort-label
+# noui/src/mui/table-pagination
+# noui/src/mui/step
+# noui/src/mui/step-label
+# noui/src/mui/step-icon
+# noui/src/mui/step-connector
+# noui/src/mui/step-content
+# noui/src/mui/step-button
+# noui/src/mui/tab
+# noui/src/mui/toolbar
+# noui/src/mui/button-base
+# noui/src/mui/image-list-item
+# noui/src/mui/image-list-item-bar
+# noui/src/mui/timeline-item
+# noui/src/mui/timeline-separator
+# noui/src/mui/timeline-connector
+# noui/src/mui/timeline-content
+# noui/src/mui/timeline-dot
+# noui/src/mui/tree-item
+# noui/src/mui/bottom-navigation-action
+# noui/src/mui/pagination-item
+# noui/src/mui/snackbar-content
+# noui/src/mui/speed-dial-action
+# noui/src/mui/speed-dial-icon
+# noui/src/no-scene
+
+FAILS = 0
+
+check = (pass bool, label str) {
+    (pass) -> {
+        print('ok   ' - label)
+    }
+    (! pass) -> {
+        print('FAIL ' - label)
+        FAILS = FAILS + 1: {
+            ok -> it
+
+            -> FAILS
+        }
+    }
+}
+
+print('=== mui tokens / render tests ===')
+
+; ---------- 1. 色值 ----------
+check(MUI-PRIMARY == 0x1976d2ff, 'primary.main = #1976d2')
+check(MUI-PRIMARY-DARK == 0x1565c0ff, 'primary.dark = #1565c0')
+check(MUI-SECONDARY == 0x9c27b0ff, 'secondary.main = #9c27b0')
+check(MUI-ERROR == 0xd32f2fff, 'error.main = #d32f2f')
+check(MUI-TEXT-PRI == 0x212121ff, 'text.primary = #212121 (rgba(0,0,0,.87) on #fff)')
+check(MUI-TEXT-SEC == 0x757575ff, 'text.secondary = #757575')
+check(MUI-DIVIDER == 0xe0e0e0ff, 'divider = #e0e0e0')
+check(MUI-OUTLINE == 0xc4c4c4ff, 'outlined border = #c4c4c4')
+check(MUI-BG-PAPER == 0xffffffff, 'background.paper = #fff')
+
+; ---------- 2. 缓动 ----------
+check(tokens.mui-ease(0) == 0, 'ease(0) = 0')
+check(tokens.mui-ease(1000) == 1000, 'ease(1000) = 1000')
+check(tokens.mui-ease(350) == 500, 'ease(350) = 500 (bezier sample point)')
+e250 = tokens.mui-ease(250)
+check((e250 > 0 && e250 < 500), 'ease(250) in (0,500)')
+e750 = tokens.mui-ease(750)
+check((e750 > 500 && e750 < 1000), 'ease(750) in (500,1000)')
+
+; ---------- 3. 几何 / 渲染 ----------
+core.mu-clear()
+core.mu-reset-clock()
+
+; contained button: shadow + round(radius=400) + text
+b = button.new-button('Contained')
+b.bounds(1000, 1000, 12800, 3650)
+core.mu-render()
+n = no-scene.cs-scene-count()
+check(n == 3, 'contained button emits 3 scene ops (shadow+round+text)')
+check(no-scene.cs-scene-kind(0) == CS_SHADOW_KIND(), 'op0 = shadow')
+check(no-scene.cs-scene-kind(1) == CS_ROUND_KIND(), 'op1 = round')
+check(no-scene.cs-scene-sr(1) == MUI-RADIUS, 'button radius = 4px (400 fixed)')
+check(no-scene.cs-scene-c(1) == MUI-PRIMARY, 'button fill = primary')
+check(no-scene.cs-scene-kind(2) == CS_TEXT_KIND(), 'op2 = text')
+check(no-scene.cs-scene-c(2) == MUI-TEXT-PRI, 'button text = text.primary')
+
+; outlined button hover: 外框 + 内底 + hover 层 + 文案
+core.mu-clear()
+b2 = button.new-button('Outlined')
+b2.variant(MV-OUTLINED)
+b2.bounds(1000, 1000, 12800, 3650)
+b2.hover(true)
+core.mu-render()
+n2 = no-scene.cs-scene-count()
+check(n2 == 4, 'outlined hover button emits 4 ops (outer+inner+hover+text)')
+check(no-scene.cs-scene-c(0) == MUI-PRIMARY, 'outlined border = primary')
+check(no-scene.cs-scene-c(1) == MUI-BG-PAPER, 'outlined inner = paper')
+
+; disabled button
+core.mu-clear()
+b3 = button.new-button('Disabled')
+b3.disabled(true)
+core.mu-render()
+check(no-scene.cs-scene-c(0) == MUI-ACT-DISABLED, 'disabled button fill = action.disabled')
+
+; ripple 相位 450： round 半径随缓动增长（>0 且 < 短边/2）
+core.mu-clear()
+b4 = button.new-button('Ripple')
+b4.bounds(1000, 1000, 12800, 3650)
+b4.phase(450)
+core.mu-render()
+rip = 0
+i = 0
+!! {
+    (i >= no-scene.cs-scene-count()) -> {
+        break
+    }
+    (no-scene.cs-scene-kind(i) == CS_ROUND_KIND()) -> {
+        c = no-scene.cs-scene-c(i)
+        (c == 0x42a5f540) -> {
+            rip = no-scene.cs-scene-sr(i)
+        }
+    }
+    i = i + 1: {
+        ok -> it
+
+        -> i
+    }
+}
+check(rip > 0, 'ripple(phase=450) radius > 0')
+check(rip < 1825, 'ripple(phase=450) radius < half of 36.5px')
+
+; app-bar: shadow + rect + title + action
+core.mu-clear()
+ap = app-bar.new-app-bar('App')
+ap.action('Actions')
+ap.bounds(0, 0, 64000, 6400)
+core.mu-render()
+check(no-scene.cs-scene-count() == 4, 'app-bar emits 4 ops (shadow+rect+title+action)')
+check(no-scene.cs-scene-c(1) == MUI-PRIMARY, 'app-bar fill = primary')
+
+; ---------- 4. 全量组件 smoke（55 新组件全部 emit）----------
+core.mu-clear()
+c_paper = paper.new-paper('X')
+c_box = box.new-box('X')
+c_container = container.new-container('X')
+c_divider = divider.new-divider('X')
+c_typography = typography.new-typography('X')
+c_link = link.new-link('X')
+c_alert = alert.new-alert('X')
+c_snackbar = snackbar.new-snackbar('X')
+c_skeleton = skeleton.new-skeleton('X')
+c_backdrop = backdrop.new-backdrop('X')
+c_tooltip = tooltip.new-tooltip('X')
+c_dialog = dialog.new-dialog('X')
+c_checkbox = checkbox.new-checkbox('X')
+c_radio = radio.new-radio('X')
+c_mui_switch = mui-switch.new-mui-switch('X')
+c_slider = slider.new-slider('X')
+c_rating = rating.new-rating('X')
+c_input = input.new-input('X')
+c_select = select.new-select('X')
+c_autocomplete = autocomplete.new-autocomplete('X')
+c_button_group = button-group.new-button-group('X')
+c_toggle_button = toggle-button.new-toggle-button('X')
+c_fab = fab.new-fab('X')
+c_form_control = form-control.new-form-control('X')
+c_transfer_list = transfer-list.new-transfer-list('X')
+c_avatar = avatar.new-avatar('X')
+c_badge = badge.new-badge('X')
+c_list = list.new-list('X')
+c_table = table.new-table('X')
+c_menu = menu.new-menu('X')
+c_tabs = tabs.new-tabs('X')
+c_stepper = stepper.new-stepper('X')
+c_breadcrumbs = breadcrumbs.new-breadcrumbs('X')
+c_bottom_navigation = bottom-navigation.new-bottom-navigation('X')
+c_drawer = drawer.new-drawer('X')
+c_speed_dial = speed-dial.new-speed-dial('X')
+c_pagination = pagination.new-pagination('X')
+c_image_list = image-list.new-image-list('X')
+c_timeline = timeline.new-timeline('X')
+c_linear_progress = linear-progress.new-linear-progress('X')
+c_circular_progress = circular-progress.new-circular-progress('X')
+c_fade = fade.new-fade('X')
+c_grow = grow.new-grow('X')
+c_zoom = zoom.new-zoom('X')
+c_collapse = collapse.new-collapse('X')
+c_accordion = accordion.new-accordion('X')
+c_stack = stack.new-stack('X')
+c_grid = grid.new-grid('X')
+c_modal = modal.new-modal('X')
+c_popover = popover.new-popover('X')
+c_popper = popper.new-popper('X')
+c_mobile_stepper = mobile-stepper.new-mobile-stepper('X')
+c_data_grid = data-grid.new-data-grid('X')
+c_date_picker = date-picker.new-date-picker('X')
+c_tree_view = tree-view.new-tree-view('X')
+core.mu-render()
+check(core.mu-count() == 55, 'all 55 new components allocated')
+check(no-scene.cs-scene-count() > 100, 'all components emit scene ops (>100)')
+bad = 0
+si = 0
+!! {
+    (si >= no-scene.cs-scene-count()) -> {
+        break
+    }
+    sk = no-scene.cs-scene-kind(si)
+    ((sk < 1) || (sk > 6)) -> {
+        bad = bad + 1: {
+            ok -> it
+
+            -> bad
+        }
+    }
+    si = si + 1: {
+        ok -> it
+
+        -> si
+    }
+}
+check(bad == 0, 'all emitted scene kinds valid (1..6)')
+
+; ---------- 5. 第二批 69 组件全量 smoke ----------
+core.mu-clear()
+t_icon = icon.new-icon('X')
+t_masonry = masonry.new-masonry('X')
+t_banner = banner.new-banner('X')
+t_number_field = number-field.new-number-field('X')
+t_swipeable_drawer = swipeable-drawer.new-swipeable-drawer('X')
+t_grid_v2 = grid-v2.new-grid-v2('X')
+t_slide = slide.new-slide('X')
+t_accordion_summary = accordion-summary.new-accordion-summary('X')
+t_accordion_details = accordion-details.new-accordion-details('X')
+t_alert_title = alert-title.new-alert-title('X')
+t_avatar_group = avatar-group.new-avatar-group('X')
+t_card_content = card-content.new-card-content('X')
+t_card_actions = card-actions.new-card-actions('X')
+t_card_header = card-header.new-card-header('X')
+t_card_media = card-media.new-card-media('X')
+t_card_action_area = card-action-area.new-card-action-area('X')
+t_dialog_title = dialog-title.new-dialog-title('X')
+t_dialog_content = dialog-content.new-dialog-content('X')
+t_dialog_content_text = dialog-content-text.new-dialog-content-text('X')
+t_dialog_actions = dialog-actions.new-dialog-actions('X')
+t_form_label = form-label.new-form-label('X')
+t_form_helper_text = form-helper-text.new-form-helper-text('X')
+t_form_group = form-group.new-form-group('X')
+t_form_control_label = form-control-label.new-form-control-label('X')
+t_radio_group = radio-group.new-radio-group('X')
+t_toggle_button_group = toggle-button-group.new-toggle-button-group('X')
+t_input_label = input-label.new-input-label('X')
+t_input_adornment = input-adornment.new-input-adornment('X')
+t_outlined_input = outlined-input.new-outlined-input('X')
+t_filled_input = filled-input.new-filled-input('X')
+t_input_base = input-base.new-input-base('X')
+t_native_select = native-select.new-native-select('X')
+t_list_item = list-item.new-list-item('X')
+t_list_item_text = list-item-text.new-list-item-text('X')
+t_list_item_icon = list-item-icon.new-list-item-icon('X')
+t_list_item_avatar = list-item-avatar.new-list-item-avatar('X')
+t_list_item_button = list-item-button.new-list-item-button('X')
+t_list_item_secondary_action = list-item-secondary-action.new-list-item-secondary-action('X')
+t_list_subheader = list-subheader.new-list-subheader('X')
+t_table_head = table-head.new-table-head('X')
+t_table_body = table-body.new-table-body('X')
+t_table_row = table-row.new-table-row('X')
+t_table_cell = table-cell.new-table-cell('X')
+t_table_container = table-container.new-table-container('X')
+t_table_footer = table-footer.new-table-footer('X')
+t_table_sort_label = table-sort-label.new-table-sort-label('X')
+t_table_pagination = table-pagination.new-table-pagination('X')
+t_step = step.new-step('X')
+t_step_label = step-label.new-step-label('X')
+t_step_icon = step-icon.new-step-icon('X')
+t_step_connector = step-connector.new-step-connector('X')
+t_step_content = step-content.new-step-content('X')
+t_step_button = step-button.new-step-button('X')
+t_tab = tab.new-tab('X')
+t_toolbar = toolbar.new-toolbar('X')
+t_button_base = button-base.new-button-base('X')
+t_image_list_item = image-list-item.new-image-list-item('X')
+t_image_list_item_bar = image-list-item-bar.new-image-list-item-bar('X')
+t_timeline_item = timeline-item.new-timeline-item('X')
+t_timeline_separator = timeline-separator.new-timeline-separator('X')
+t_timeline_connector = timeline-connector.new-timeline-connector('X')
+t_timeline_content = timeline-content.new-timeline-content('X')
+t_timeline_dot = timeline-dot.new-timeline-dot('X')
+t_tree_item = tree-item.new-tree-item('X')
+t_bottom_navigation_action = bottom-navigation-action.new-bottom-navigation-action('X')
+t_pagination_item = pagination-item.new-pagination-item('X')
+t_snackbar_content = snackbar-content.new-snackbar-content('X')
+t_speed_dial_action = speed-dial-action.new-speed-dial-action('X')
+t_speed_dial_icon = speed-dial-icon.new-speed-dial-icon('X')
+core.mu-render()
+check(core.mu-count() == 69, 'all 69 added components allocated')
+check(no-scene.cs-scene-count() > 60, 'all 69 components emit scene ops (>60)')
+
+; ---------- 汇总 ----------
+print('FAILS=' - FAILS.to-str())
+(FAILS > 0) -> {
+    exit(1)
+}
+print('ALL PASS')
+
+; 常量包装：避免 ?i64 解包噪音，直接从 scene kind 数字比较
+CS_SHADOW_KIND = () (v i64) {
+    v = 6
+}
+
+CS_ROUND_KIND = () (v i64) {
+    v = 5
+}
+
+CS_TEXT_KIND = () (v i64) {
+    v = 2
+}

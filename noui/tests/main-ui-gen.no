@@ -1,0 +1,34 @@
+; ============================================================================
+; noui 窗口 demo：渲染 ui.noml → codegen 出的 ui-gen 视图树
+;
+; 目的：与 noml2html 生成的 ui.html 做「视觉效果是否一致」的对照。
+; 视图完全来自 src/ui-gen.no 的 ui-build()（即 ui.noml 的编译产物），
+; 本文件只提供 dv-app 契约的三个空回调：视图照搬、无状态归约、无点击副作用。
+;
+; 运行（noui/ 下）：no run -cc ./ccwrap.sh tests/main-ui-gen.no
+; 退出：ESC / q / 帧数上限（900）。
+; ============================================================================
+# noui/src/app
+# noui/src/dv-app
+# noui/src/ui-gen
+
+RT-MAX-FRAMES = 100000
+
+; 状态池：ui-gen 里 bind(slot 1)、toggle(slot 2) 会按槽读，给足索引。
+STATE []i64 = with-len(8)
+
+; dva-run 契约回调（按名调用）
+dv-app-view = () (page i64) {
+    page = ui-gen.ui-build()
+}
+
+dv-app-reduce = (S []i64, k i64) (nw i64) {
+    nw = 0
+}
+
+dv-app-click = (S []i64, k i64, act i64, pay i64, nw i64) () {
+}
+
+dv-app.dva-run(STATE, 'noui / noml ui tree', RT-MAX-FRAMES)
+
+print('bye frames=' - dv-app.dva-frames().to-str())

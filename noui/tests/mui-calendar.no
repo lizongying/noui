@@ -1,0 +1,189 @@
+; ============================================================================
+; mui-calendar.no —— native Calendar（照 calendar.html）验证
+;   1) 初始状态与 6x7 日期数学（周一起始 / 跨月补位）
+;   2) scene 指令结构：卡片阴影+圆角 / 标题 / 星期 / 42 格 / 页脚
+;   3) today 环 / selected 填充 / 跨月灰 / 周末主色 / focus ring
+;   4) 上/下月 / goTo / setValue / reset / open 面板 / 方法事件
+;   5) 指针命中：标题 / 上/下月 / 日期格 / 12 月面板
+; ============================================================================
+
+# noui/src/mui/core
+# noui/src/mui/calendar
+# noui/src/no-scene
+
+FAILS = 0
+
+check = (ok bool, msg str) {
+    (ok) -> {
+        print('PASS ' - msg)
+    }
+    (! ok) -> {
+        print('FAIL ' - msg)
+        FAILS = FAILS + 1: {
+            ok -> it
+
+            -> FAILS
+        }
+    }
+}
+
+scene-has-text = (t str) (yes bool) {
+    yes = false
+    n = no-scene.cs-scene-count()
+    i = 0
+    !! {
+        (i >= n) -> {
+            break
+        }
+        (no-scene.cs-scene-t(i) == t) -> {
+            yes = true
+            break
+        }
+        i = i + 1: {
+            ok -> it
+
+            -> i
+        }
+    }
+}
+
+scene-count-color = (c i64) (n i64) {
+    n = 0
+    total = no-scene.cs-scene-count()
+    i = 0
+    !! {
+        (i >= total) -> {
+            break
+        }
+        (no-scene.cs-scene-c(i) == c) -> {
+            n = n + 1: {
+                ok -> it
+
+                -> n
+            }
+        }
+        i = i + 1: {
+            ok -> it
+
+            -> i
+        }
+    }
+}
+
+; ---------- 1. 日期数学 ----------
+check(core.cal-leap(2024), 'leap year 2024')
+check(! core.cal-leap(2026), 'not leap 2026')
+check(core.cal-dim(2026, 12) == 31, 'December has 31 days')
+check(core.cal-dim(2024, 2) == 29, 'leap February has 29')
+check(core.cal-wd(2026, 12, 1) == 1, '2026-12-01 is Tuesday (Mon=0 -> 1)')
+check(core.cal-wd(2026, 12, 18) == 4, '2026-12-18 is Friday (Mon=0 -> 4)')
+check(core.cal-pad2(9) == '09', 'pad2 zero-prefix')
+
+; ---------- 2. 初始状态 ----------
+core.mu-clear()
+cal = calendar.new-calendar()
+check(cal.get-view-y() == 2026, 'default view year 2026')
+check(cal.get-view-m() == 12, 'default view month 12')
+check(cal.get-sel-y() == 2026, 'default selected year 2026')
+check(cal.get-sel-m() == 12, 'default selected month 12')
+check(cal.get-sel-d() == 18, 'default selected day 18')
+
+; ---------- 3. scene 结构 ----------
+core.mu-render()
+base = no-scene.cs-scene-count()
+check(base > 70, 'calendar emits > 70 scene ops')
+check(scene-has-text('2026年 12月'), 'title text present')
+check(scene-has-text('一'), 'weekday 一 present')
+check(scene-has-text('六'), 'weekend 六 present')
+check(scene-has-text('日'), 'weekend 日 present')
+check(scene-has-text('28'), 'cross-month leading day 28 present')
+check(scene-has-text('选中日期：'), 'footer selected label present')
+check(scene-has-text('2026-12-18'), 'footer selected date present')
+check(scene-has-text('do-previous()'), 'method chip do-previous present')
+check(scene-has-text('do-reset()'), 'method chip do-reset present')
+shadow-n = scene-count-color(0x0000001f)
+check(shadow-n >= 1, 'card shadow emitted')
+round-n = scene-count-color(MUI-BG-PAPER)
+check(round-n >= 1, 'card paper round emitted')
+primary-n = scene-count-color(MUI-PRIMARY)
+check(primary-n >= 1, 'selected/day primary emitted')
+
+; ---------- 4. focus ring ----------
+core.mu-clear()
+cal2 = calendar.new-calendar()
+cal2.focus(true)
+core.mu-render()
+fpri = scene-count-color(MUI-PRIMARY)
+check(fpri >= 1, 'focus ring emits primary')
+
+; ---------- 5. 命令方法联动 ----------
+core.mu-clear()
+c3 = calendar.new-calendar()
+c3.on-date-change('on-cal-date')
+core.mu-event-clear()
+core.mu-method-clear()
+c3.do-previous()
+check(c3.get-view-y() == 2026 && c3.get-view-m() == 11, 'do-previous -> Nov 2026')
+c3.do-next()
+check(c3.get-view-m() == 12, 'do-next -> Dec 2026')
+c3.do-go-to(21)
+check(c3.get-sel-d() == 21, 'do-go-to sets selected day 21')
+c3.do-set-value(25)
+check(c3.get-sel-d() == 25, 'do-set-value sets selected day 25')
+check(core.mu-method-count() == 4, 'four method calls logged')
+dc = core.mu-event-count()
+check(dc >= 4, 'date-change events fired')
+
+; 跨年边界
+c3.view(2026, 1)
+c3.do-previous()
+check(c3.get-view-y() == 2025 && c3.get-view-m() == 12, 'previous from Jan wraps to Dec prev year')
+c3.view(2026, 12)
+c3.do-next()
+check(c3.get-view-y() == 2027 && c3.get-view-m() == 1, 'next from Dec wraps to Jan next year')
+
+; reset
+c3.do-reset()
+check(c3.get-view-y() == 2026 && c3.get-view-m() == 12 && c3.get-sel-d() == 18, 'reset restores today')
+check(! c3.is-focused(), 'reset clears focus')
+
+; ---------- 6. 12 月面板 ----------
+core.mu-clear()
+c4 = calendar.new-calendar()
+c4.do-open()
+check(c4.is-open(), 'do-open sets picker open')
+core.mu-render()
+openops = no-scene.cs-scene-count()
+check(scene-has-text('1月'), 'picker month 1月 present')
+check(scene-has-text('12月'), 'picker month 12月 present')
+check(openops > base, 'picker adds scene ops')
+c4.do-close()
+check(! c4.is-open(), 'do-close clears picker')
+
+; ---------- 7. 指针命中 ----------
+core.mu-clear()
+c5 = calendar.new-calendar()
+
+; 标题区域：bounds 2400,9000,37200,68400；pad=2000 -> title x=4400 y=11000
+core.mu-dispatch(2, 8000, 13000, 0, '')
+check(c5.is-open(), 'click title toggles picker open')
+
+; 上/下月圆钮：navX = x+w-pad-2*4000-400 = 30800
+core.mu-dispatch(2, 32800, 13000, 0, '')
+check(c5.get-view-m() == 11, 'click prev button -> Nov')
+core.mu-dispatch(2, 37200, 13000, 0, '')
+check(c5.get-view-m() == 12, 'click next button -> Dec')
+
+; 日期格：2026-12-18 位于 row2 col4
+dayx = 4400 + 4 * 4742 + 2100
+dayy = 20100 + 2 * 4400 + 2100
+core.mu-dispatch(6, dayx, dayy, 0, '')
+check(c5.get-sel-d() == 18, 'click day cell selects 18')
+
+; ---------- 汇总 ----------
+(FAILS == 0) -> {
+    print('ALL PASS')
+}
+(FAILS > 0) -> {
+    print('FAILS=' - FAILS.to-str())
+}

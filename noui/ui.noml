@@ -1,0 +1,124 @@
+; ============================================================================
+; ui.noml —— 用 noml 描述 noui 声明式 UI tree
+;
+; 编译：no run scripts/gen-ui.no            -> src/ui-gen.no
+; 用法：每帧 v = ui-gen.ui-build() ; dv.dv-render(app.app-root(), v)
+;
+; 结构：单根 root，children 嵌套表达层级；parent 由生成器自动推导。
+; key 必须唯一且跨帧稳定（调和按 (key, kind) 复用组件对象）。
+;
+; 节点字段：
+;   kind    必填，见 gen-ui.no 的 kind-const 表（label/button/input/form/...）
+;   key     必填，稳定整数
+;   text / text2 / color / value / value2   可选标量
+;   flags   on(默认) | sel | act | open | chk | disabled | off | overlay | tip
+;   lay     { bits: h|grow|end|center|h-grow|h-end|grow-end |整数  gap: N  pad: N }
+;   size    { w: N  h: N }
+;   align   left | center | right
+;   variant primary | secondary | ghost | danger
+;   act     { id: click|submit|set|toggle|... |整数  payload: N }
+;   bind    { slot: N  max: N }   ; 字符串状态槽下标 + 最大字符数
+;   hover   { slot: N } 或直接整数
+;   children 子节点数组
+; 约定：对象字段的每个属性独立成行，即使只有一个属性也不写紧凑单行。
+; ============================================================================
+{
+  root: {
+    kind: 'form'
+    key: 1
+    lay: {
+      bits: h
+      pad: 12
+    }
+    children: [
+      {
+        kind: 'label'
+        key: 2
+        text: '待办'
+        lay: {
+          bits: grow
+        }
+      }
+      {
+        kind: 'button'
+        key: 3
+        text: '新增'
+        variant: 'primary'
+        act: {
+          id: click
+          payload: 100
+        }
+      }
+      {
+        kind: 'separator'
+        key: 4
+      }
+      {
+        kind: 'form'
+        key: 10
+        lay: {
+          bits: h-grow
+          gap: 8
+        }
+        children: [
+          {
+            kind: 'input'
+            key: 11
+            text2: '输入后回车'
+            lay: {
+              bits: grow
+            }
+            bind: {
+              slot: 1
+              max: 64
+            }
+            act: {
+              id: submit
+              payload: 1
+            }
+          }
+          {
+            kind: 'button'
+            key: 12
+            text: '提交'
+            variant: 'danger'
+            act: {
+              id: submit
+              payload: 1
+            }
+          }
+          {
+            kind: 'button'
+            key: 13
+            text: '清空'
+            flags: 'disabled'
+            act: {
+              id: set
+              payload: 1
+            }
+          }
+        ]
+      }
+      {
+        kind: 'checkbox'
+        key: 20
+        text: '已完成'
+        flags: 'chk'
+        act: {
+          id: toggle
+          payload: 2
+        }
+      }
+      {
+        kind: 'label'
+        key: 21
+        text: '状态'
+        align: 'right'
+        size: {
+          w: 160
+          h: 40
+        }
+      }
+    ]
+  }
+}

@@ -1,0 +1,15 @@
+; mui /  Image List Item Bar —— 单组件 noml 声明（方言见 mui.noml）
+; 语义：< Image List Item Bar>
+{
+  mui: [
+    {
+      kind: 'image-list-item-bar'
+      text: ' Image List Item Bar'
+      text2: ''
+      x: 24
+      y: 24
+      w: 240
+      ht: 64
+    }
+  ]
+}

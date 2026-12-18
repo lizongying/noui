@@ -1,0 +1,584 @@
+; ============================================================================
+; calendar / paint —— 照根目录 calendar.html 逐像素还原
+;
+; 所有几何来自 theme.no（= HTML 的 px*100）；颜色来自 :root CSS 变量。
+; 由 mc-paint 一次画出：背景 -> 卡片阴影/圆角 -> 左栏（toolbar/weekdays/42格）
+; -> 右栏（side-date/subtitle/event-list/add-form）。绘制顺序即 z 序。
+; hover/press 用 HTML 同款反馈（hover 底色、active 缩放近似、selected 填充）。
+; ============================================================================
+
+# calendar/src/theme
+# calendar/src/dt
+# calendar/src/evstore
+# calendar/src/state
+# calendar/src/weather
+# noui/src/no-scene
+
+mc-add = (a i64, b i64) (r i64) {
+    r = no-scene.cs-add(a, b)
+}
+
+mc-sub = (a i64, b i64) (r i64) {
+    r = no-scene.cs-sub(a, b)
+}
+
+mc-mul = (a i64, b i64) (r i64) {
+    r = no-scene.cs-mul(a, b)
+}
+
+mc-div = (a i64, b i64) (r i64) {
+    r = no-scene.cs-div(a, b)
+}
+
+; ---------- UTF-8 感知的文本宽度与居中 ----------
+; no-scene.cs-text-w 按「字节数 * CS-CHAR-W(800)」估算，中文 UTF-8 每字 3 字节，
+; 会把「今天」算成 4800、「+ 添加日程」算成 11200，而实测（Arial+中文 fallback，
+; 逻辑 16px 字体）分别只有 3200 / 8000 定点，导致按钮文字明显偏左。
+; 实测规律：ASCII ≈ 800/字符、CJK ≈ 1600/字符（= 2 个 ASCII 宽）。
+; 令 cp = 码点数、by = 字节数：width = 400*(cp + by)。
+;   例：'<' -> 400*(1+1)=800；'今天' -> 400*(2+6)=3200；
+;   '+ 添加日程' -> 400*(6+14)=8000。实测分别 900/3200/7800 定点，误差 <=1px。
+; 仅用于本包按钮文字居中，不改共享 no-scene，避免影响其它组件。
+mc-text-w = (t str) (w i64) {
+    by = t.len-bytes()
+    cp = t.len()
+    w = mc-mul(mc-add(cp, by), 400)
+}
+
+mc-emit-text-center-utf8 = (x i64, y i64, w i64, ht i64, t str, color i64) {
+    tw = mc-text-w(t)
+    tx = mc-add(x, mc-div(mc-sub(w, tw), 2))
+    ty = mc-add(y, mc-div(mc-sub(ht, no-scene.CS-LINE-H), 2))
+    no-scene.cs-emit-text(tx, ty, color, t)
+}
+
+; ---------- 卡片几何（相对窗口，居中）----------
+mc-card-x = () (v i64) {
+    v = mc-div(mc-sub(theme.CT-WIN-W, theme.CT-CARD-W), 2)
+}
+
+mc-card-y = () (v i64) {
+    v = mc-div(mc-sub(theme.CT-WIN-H, theme.CT-CARD-H), 2)
+}
+
+mc-side-x = () (v i64) {
+    v = mc-add(mc-card-x(), theme.CT-SIDE-X)
+}
+
+; ---------- 日期格几何 ----------
+; 左栏内容宽 = MAIN-W - 2*pad
+mc-content-x = () (v i64) {
+    v = mc-add(mc-card-x(), theme.CT-MAIN-PAD)
+}
+
+mc-content-w = () (v i64) {
+    v = mc-sub(theme.CT-MAIN-W, mc-mul(theme.CT-MAIN-PAD, 2))
+}
+
+mc-colw = () (v i64) {
+    v = mc-div(mc-content-w(), 7)
+}
+
+; 42 格起点 y
+mc-grid-y = () (v i64) {
+    y = mc-add(mc-card-y(), theme.CT-SIDE-PADY)
+    y = mc-add(y, theme.CT-TOOLBAR-H)
+    y = mc-add(y, theme.CT-TOOLBAR-MB)
+    y = mc-add(y, theme.CT-WEEK-H)
+    y = mc-add(y, theme.CT-WEEK-MB)
+    v = y
+}
+
+; 每格行高 = CELL + ROW-GAP
+mc-rowh = () (v i64) {
+    v = mc-add(theme.CT-CELL, theme.CT-ROW-GAP)
+}
+
+; 单元格左上角（col 0..6, row 0..5），圆心在格中心
+mc-cell-box = (col i64, row i64) (x i64, y i64, w i64, ht i64) {
+    w = theme.CT-CELL
+    ht = theme.CT-CELL
+    cx = mc-add(mc-content-x(), mc-mul(col, mc-colw()))
+    x = mc-add(cx, mc-div(mc-sub(mc-colw(), w), 2))
+    y = mc-add(mc-grid-y(), mc-mul(row, mc-rowh()))
+}
+
+; ---------- 单格日期数值 ----------
+; i=0..41 -> (y,m,d,inMonth)
+mc-cell-date = (i i64) (y i64, m i64, d i64, inMonth i64) {
+    off = dt.dt-start-offset(state.VY, state.VM)
+    daynum = mc-add(mc-sub(i, off), 1)
+    inMonth = 1
+    y = state.VY
+    m = state.VM
+    d = daynum
+    dim = dt.dt-dim(state.VY, state.VM)
+    (daynum < 1) -> {
+
+        ; 跨到上月：从上月 1 号往前数
+        py, pm, pd = dt.dt-prevday(state.VY, state.VM, 1)
+        k = mc-sub(1, daynum)
+        j = 0
+        (j < mc-sub(k, 1)) {
+            py, pm, pd = dt.dt-prevday(py, pm, pd)
+            j = mc-add(j, 1)
+        }
+        y = py
+        m = pm
+        d = pd
+        inMonth = 0
+    }
+    (daynum > dim) -> {
+        ny, nm, nd = dt.dt-nextday(state.VY, state.VM, dim)
+        k2 = mc-sub(daynum, dim)
+        j2 = 0
+        (j2 < mc-sub(k2, 1)) {
+            ny, nm, nd = dt.dt-nextday(ny, nm, nd)
+            j2 = mc-add(j2, 1)
+        }
+        y = ny
+        m = nm
+        d = nd
+        inMonth = 0
+    }
+}
+
+; 事件圆点 y：HTML `.event-dots { bottom:5px }` —— 以格心为基准向下推到
+; 格底上方 5px，日期数字（line-height 24px，居中）占据 y+8..y+32，圆点落在 y+35。
+mc-dot-y = (cy i64) (y i64) {
+    y = mc-add(cy, mc-sub(mc-div(theme.CT-CELL, 2), mc-add(theme.CT-DOT-BOTTOM, theme.CT-DOT)))
+}
+
+; ---------- 事件圆点：某天 events 的前3个颜色 ----------
+mc-dots = (y i64, m i64, d i64, cx i64, cy i64) {
+    key = dt.dt-key(y, m, d)
+    n = evstore.ev-count(key)
+    (n > 3) -> {
+        n = 3
+    }
+    (n > 0) -> {
+
+        ; 圆点整体宽 = n*DOT + (n-1)*gap，底部居中
+        gap = 200
+        total = mc-add(mc-mul(n, theme.CT-DOT), mc-mul(mc-sub(n, 1), gap))
+        x0 = mc-sub(cx, mc-div(total, 2))
+        dy = mc-dot-y(cy)
+        k = 0
+        (k < n) {
+            idx = evstore.ev-index-of(key, k)
+            col = theme.CT-PRIMARY
+            (idx >= 0) -> {
+                col = evstore.ev-color-at(idx)
+            }
+            dx = mc-add(x0, mc-mul(k, mc-add(theme.CT-DOT, gap)))
+            no-scene.cs-emit-round(dx, dy, theme.CT-DOT, theme.CT-DOT, mc-div(theme.CT-DOT, 2), col)
+            k = mc-add(k, 1)
+        }
+    }
+}
+
+; ---------- 左栏：toolbar ----------
+mc-toolbar = () {
+    cx = mc-content-x()
+    cy = mc-add(mc-card-y(), theme.CT-SIDE-PADY)
+
+    ; 标题 "2026年 12月"
+    vy = state.VY
+    vm = state.VM
+    title = vy.to-str() - '年 ' - vm.to-str() - '月'
+    no-scene.cs-emit-text(cx, cy, theme.CT-TEXT-PRI, title)
+
+    ; 右侧：prev / next / today —— 从内容右边缘倒推
+    right = mc-add(cx, mc-content-w())
+    todayW = mc-add(mc-mul(theme.CT-TODAY-PADX, 2), mc-mul(14, 130))
+    navGap = 400
+    todayX = mc-sub(right, todayW)
+    nextX = mc-sub(mc-sub(todayX, navGap), theme.CT-NAV-SZ)
+    prevX = mc-sub(mc-sub(nextX, navGap), theme.CT-NAV-SZ)
+
+    ; prev 圆钮（hover/press 反馈，底色与日期格 hover 同款）
+    pc = theme.CT-TEXT-SEC
+    ((state.HOVER == 1) || (state.PRESS == 1)) -> {
+        pc = theme.CT-TEXT-PRI
+    }
+    ((state.HOVER == 1) && (state.PRESS != 1)) -> {
+        no-scene.cs-emit-round(prevX, cy, theme.CT-NAV-SZ, theme.CT-NAV-SZ, mc-div(theme.CT-NAV-SZ, 2), theme.CT-HOVER)
+    }
+    ((state.PRESS == 1)) -> {
+        no-scene.cs-emit-round(prevX, cy, theme.CT-NAV-SZ, theme.CT-NAV-SZ, mc-div(theme.CT-NAV-SZ, 2), theme.CT-PRIMARY-012)
+    }
+    no-scene.cs-emit-text-center(prevX, cy, theme.CT-NAV-SZ, theme.CT-NAV-SZ, '<', pc)
+
+    ; next
+    nc = theme.CT-TEXT-SEC
+    ((state.HOVER == 2) || (state.PRESS == 2)) -> {
+        nc = theme.CT-TEXT-PRI
+    }
+    ((state.HOVER == 2) && (state.PRESS != 2)) -> {
+        no-scene.cs-emit-round(nextX, cy, theme.CT-NAV-SZ, theme.CT-NAV-SZ, mc-div(theme.CT-NAV-SZ, 2), theme.CT-HOVER)
+    }
+    ((state.PRESS == 2)) -> {
+        no-scene.cs-emit-round(nextX, cy, theme.CT-NAV-SZ, theme.CT-NAV-SZ, mc-div(theme.CT-NAV-SZ, 2), theme.CT-PRIMARY-012)
+    }
+    no-scene.cs-emit-text-center(nextX, cy, theme.CT-NAV-SZ, theme.CT-NAV-SZ, '>', nc)
+
+    ; today 按钮（border + radius 8）
+    tc = theme.CT-PAPER
+    tb = theme.CT-DIVIDER
+    ((state.HOVER == 3) || (state.PRESS == 3)) -> {
+        tc = theme.CT-HOVER
+        tb = theme.CT-TEXT-SEC
+    }
+    no-scene.cs-emit-round(todayX, mc-add(cy, 200), todayW, mc-sub(theme.CT-TODAY-H, 400), 800, tb)
+    no-scene.cs-emit-round(mc-add(todayX, 100), mc-add(cy, 300), mc-sub(todayW, 200), mc-sub(theme.CT-TODAY-H, 600), 700, tc)
+    mc-emit-text-center-utf8(todayX, mc-add(cy, 200), todayW, mc-sub(theme.CT-TODAY-H, 400), '今天', theme.CT-TEXT-PRI)
+}
+
+; ---------- 右上角：主题切换圆钮 ----------
+mc-theme-x = () (v i64) {
+    v = mc-sub(mc-sub(theme.CT-WIN-W, theme.CT-SIDE-PADX), theme.CT-NAV-SZ)
+}
+
+mc-theme-y = () (v i64) {
+    v = mc-add(mc-card-y(), theme.CT-SIDE-PADY)
+}
+
+mc-theme-btn = () {
+    tx = mc-theme-x()
+    ty = mc-theme-y()
+    rad = mc-div(theme.CT-NAV-SZ, 2)
+    reg = 63
+    bg = theme.CT-HOVER
+    ((state.HOVER == reg) || (state.PRESS == reg)) -> {
+        bg = theme.CT-PRIMARY-012
+    }
+    no-scene.cs-emit-round(tx, ty, theme.CT-NAV-SZ, theme.CT-NAV-SZ, rad, bg)
+
+    ; 深色时显示「亮」（点此回浅色），浅色时显示「暗」。
+    lab = '暗'
+    ((state.DARK == 1)) -> {
+        lab = '亮'
+    }
+    mc-emit-text-center-utf8(tx, ty, theme.CT-NAV-SZ, theme.CT-NAV-SZ, lab, theme.CT-TEXT-PRI)
+}
+
+; ---------- 左栏：weekdays 表头 ----------
+mc-weekdays = () {
+    y = mc-add(mc-card-y(), theme.CT-SIDE-PADY)
+    y = mc-add(y, theme.CT-TOOLBAR-H)
+    y = mc-add(y, theme.CT-TOOLBAR-MB)
+    i = 0
+    (i < 7) {
+        lab = dt.dt-week-short(i)
+        col = theme.CT-TEXT-SEC
+        ((i == 5) || (i == 6)) -> {
+            col = theme.CT-SECONDARY
+        }
+        x = mc-add(mc-content-x(), mc-mul(i, mc-colw()))
+        no-scene.cs-emit-text-center(x, y, mc-colw(), theme.CT-WEEK-H, lab, col)
+        i = mc-add(i, 1)
+    }
+}
+
+; ---------- 左栏：42 格日期 ----------
+mc-days = () {
+    i = 0
+    (i < 42) {
+        col = dt.dt-mod(i, 7)
+        row = mc-div(i, 7)
+        x, y, w, ht = mc-cell-box(col, row)
+        dyy, dmm, ddd, inMonth = mc-cell-date(i)
+        isToday = dt.dt-same(dyy, dmm, ddd, state.TY, state.TM, state.TD)
+        isSel = dt.dt-same(dyy, dmm, ddd, state.SY, state.SM, state.SD)
+        wd = dt.dt-wd(dyy, dmm, ddd)
+        isWeekend = ((wd == 5) || (wd == 6))
+        reg = mc-add(4, i)
+        hovered = (state.HOVER == reg)
+        pressed = (state.PRESS == reg)
+
+        ; 圆心与半径
+        cxx = mc-add(x, mc-div(w, 2))
+        cyy = mc-add(y, mc-div(ht, 2))
+        rad = mc-div(w, 2)
+        key = dt.dt-key(dyy, dmm, ddd)
+        hasEvent = (evstore.ev-count(key) > 0)
+
+        ; selected 填充（含 shadow）
+        ; CSS: box-shadow 0 2px 8px rgba(25,118,210,.4)。y 不再预偏移，
+        ; dy=200 由 shim 统一施加，避免旧版 4px 双重偏移 + 不透明色块的硬边。
+        (isSel) -> {
+            no-scene.cs-emit-shadow(x, y, w, ht, rad, 200, theme.CT-PRIMARY-SHADOW)
+            no-scene.cs-emit-round(x, y, w, ht, rad, theme.CT-PRIMARY)
+        }
+
+        ; hover 底色（非 selected）
+        ((hovered) && (! isSel)) -> {
+            no-scene.cs-emit-round(x, y, w, ht, rad, theme.CT-HOVER)
+        }
+
+        ; press 近似 transform scale(.9)：缩小圆 + 主色淡底
+        ((pressed) && (! isSel)) -> {
+            sw = mc-div(w, 10)
+            no-scene.cs-emit-round(mc-add(x, sw), mc-add(y, sw), mc-sub(w, mc-mul(sw, 2)), mc-sub(ht, mc-mul(sw, 2)), mc-div(w, 3), theme.CT-PRIMARY-012)
+        }
+
+        ; today ring（非 selected）：inset 3px 圆描边，用两个同心圆近似
+        ((isToday) && (! isSel)) -> {
+            no-scene.cs-emit-round(mc-add(x, theme.CT-RING-IN), mc-add(y, theme.CT-RING-IN), mc-sub(w, mc-mul(theme.CT-RING-IN, 2)), mc-sub(ht, mc-mul(theme.CT-RING-IN, 2)), mc-div(w, 2), theme.CT-PRIMARY-50)
+            no-scene.cs-emit-round(mc-add(x, mc-add(theme.CT-RING-IN, 100)), mc-add(y, mc-add(theme.CT-RING-IN, 100)), mc-sub(w, mc-add(mc-mul(theme.CT-RING-IN, 2), 200)), mc-sub(ht, mc-add(mc-mul(theme.CT-RING-IN, 2), 200)), mc-div(w, 2), theme.CT-PAPER)
+        }
+
+        ; 日期数字颜色
+        dcol = theme.CT-TEXT-PRI
+        ((! inMonth)) -> {
+            dcol = theme.CT-TEXT-DIS
+        }
+        ((isWeekend) && (! isSel) && (inMonth)) -> {
+            dcol = theme.CT-SECONDARY
+        }
+        ((isWeekend) && (! inMonth)) -> {
+            dcol = theme.CT-SECONDARY-40
+        }
+        ((isToday) && (! isSel)) -> {
+            dcol = theme.CT-PRIMARY
+        }
+        (isSel) -> {
+            dcol = theme.CT-PAPER
+        }
+        dtxt = ddd.to-str()
+        no-scene.cs-emit-text-center(x, mc-sub(y, 200), w, ht, dtxt, dcol)
+
+        ; 事件圆点（selected 时白色覆盖）
+        (hasEvent) -> {
+            en = evstore.ev-count(key)
+            (en > 3) -> {
+                en = 3
+            }
+            gap = 200
+            total = mc-add(mc-mul(en, theme.CT-DOT), mc-mul(mc-sub(en, 1), gap))
+            x0 = mc-sub(cxx, mc-div(total, 2))
+            dy = mc-dot-y(cyy)
+            k = 0
+            (k < en) {
+                idx = evstore.ev-index-of(key, k)
+                pcol = theme.CT-PRIMARY
+                (idx >= 0) -> {
+                    pcol = evstore.ev-color-at(idx)
+                }
+                (isSel) -> {
+                    pcol = theme.CT-PAPER
+                }
+                dx = mc-add(x0, mc-mul(k, mc-add(theme.CT-DOT, gap)))
+                no-scene.cs-emit-round(dx, dy, theme.CT-DOT, theme.CT-DOT, mc-div(theme.CT-DOT, 2), pcol)
+                k = mc-add(k, 1)
+            }
+        }
+        i = mc-add(i, 1)
+    }
+}
+
+; ---------- 右栏表单几何（paint / hit / 天气对齐共用同一套公式） ----------
+mc-form-y = () (v i64) {
+    v = mc-sub(mc-add(mc-card-y(), theme.CT-CARD-H), mc-add(15200, theme.CT-SIDE-PADY))
+}
+
+mc-row-y = () (v i64) {
+    v = mc-add(mc-form-y(), mc-add(theme.CT-INPUT-H, theme.CT-ADD-GAP))
+}
+
+mc-add-btn-y = () (v i64) {
+    v = mc-add(mc-row-y(), mc-add(theme.CT-INPUT-H, theme.CT-ADD-GAP))
+}
+
+mc-add-btn-bottom = () (v i64) {
+    v = mc-add(mc-add-btn-y(), theme.CT-ADD-BTN-H)
+}
+
+; ---------- 左栏底部：选中日期天气 ----------
+; 卡片底边与右栏「添加日程」按钮底边齐平；去掉边框，只保留极浅的底色。
+mc-weather = () {
+    wx = mc-content-x()
+    ww = mc-content-w()
+    wh = theme.CT-WEATHER-H
+    wy = mc-sub(mc-add-btn-bottom(), wh)
+
+    no-scene.cs-emit-round(wx, wy, ww, wh, theme.CT-WEATHER-R, theme.CT-SIDE-BG)
+
+    ; 跨模块全局先落局部变量，避免链式 codegen 坑。
+    wCity = weather.W-CITY
+    wDate = weather.W-DATE
+    wCond = weather.W-COND
+    wTemp = weather.W-TEMP
+    wMin = weather.W-MIN
+    wFeels = weather.W-FEELS
+    wHumid = weather.W-HUMID
+    wWind = weather.W-WIND
+    wMain = wDate - ' · ' - wCity - ' · ' - wCond - '  ' - wTemp
+    wSub = '最低 ' - wMin - '  体感 ' - wFeels - '  湿度 ' - wHumid - '  风 ' - wWind
+    tx = mc-add(wx, theme.CT-WEATHER-PAD)
+    no-scene.cs-emit-text(tx, mc-add(wy, 2200), theme.CT-TEXT-PRI, wMain)
+    no-scene.cs-emit-text(tx, mc-add(wy, 6200), theme.CT-TEXT-SEC, wSub)
+}
+
+; ---------- 右栏：side-date / subtitle / event-list / add-form ----------
+mc-side = () {
+    sx = mc-side-x()
+    px = mc-add(sx, theme.CT-SIDE-PADX)
+    pw = mc-sub(theme.CT-SIDE-W, mc-mul(theme.CT-SIDE-PADX, 2))
+    py = mc-add(mc-card-y(), theme.CT-SIDE-PADY)
+
+    ; .side-date .d : 44px selected day
+    sd = state.SD
+    dnum = sd.to-str()
+    no-scene.cs-emit-text(px, py, theme.CT-PRIMARY, dnum)
+
+    ; .side-date .md : "12月 · 星期五 · 2026"
+    gd = dt.dt-getday(state.SY, state.SM, state.SD)
+    wcn = dt.dt-week-cn(gd)
+    sm = state.SM
+    sy = state.SY
+    md = sm.to-str() - '月 · ' - wcn - ' · ' - sy.to-str()
+    no-scene.cs-emit-text(px, mc-add(py, 4800), theme.CT-TEXT-SEC, md)
+
+    ; .side-subtitle "日程安排"
+    subY = mc-add(py, 8200)
+    no-scene.cs-emit-text(px, subY, theme.CT-TEXT-SEC, '日程安排')
+
+    ; event-list：selected 当天事件
+    listY = mc-add(subY, 3000)
+    key = dt.dt-key(state.SY, state.SM, state.SD)
+    n = evstore.ev-count(key)
+    (n == 0) -> {
+        no-scene.cs-emit-text(px, mc-add(listY, 2000), theme.CT-TEXT-DIS, '这一天还没有日程')
+        no-scene.cs-emit-text(px, mc-add(listY, 3600), theme.CT-TEXT-DIS, '在下方添加一个吧')
+    }
+    (n > 0) -> {
+        k = 0
+        (k < n) {
+            idx = evstore.ev-index-of(key, k)
+            iy = mc-add(listY, mc-mul(k, mc-add(theme.CT-EVENT-H, theme.CT-EVENT-GAP)))
+
+            ; 卡片底 + 细边（round 近似）
+            no-scene.cs-emit-round(px, iy, pw, theme.CT-EVENT-H, 1000, theme.CT-DIVIDER)
+            no-scene.cs-emit-round(mc-add(px, 100), mc-add(iy, 100), mc-sub(pw, 200), mc-sub(theme.CT-EVENT-H, 200), 900, theme.CT-PAPER)
+
+            ; 色条
+            pcol = theme.CT-PRIMARY
+            (idx >= 0) -> {
+                pcol = evstore.ev-color-at(idx)
+            }
+            no-scene.cs-emit-round(mc-add(px, 200), mc-add(iy, 800), theme.CT-EVENT-BAR, mc-sub(theme.CT-EVENT-H, 1600), 200, pcol)
+
+            ; 标题 / 时间
+            t = evstore.ev-title-at(idx)
+            tm = evstore.ev-time-label(idx)
+            tx = mc-add(px, 1200)
+            no-scene.cs-emit-text(tx, mc-add(iy, 900), theme.CT-TEXT-PRI, t)
+            no-scene.cs-emit-text(tx, mc-add(iy, 2800), theme.CT-TEXT-SEC, tm)
+
+            ; 删除钮 ×
+            delX = mc-sub(mc-add(px, pw), mc-add(theme.CT-DEL-SZ, 800))
+            dc = theme.CT-TEXT-DIS
+            dreg = mc-add(70, k)
+            (((state.HOVER == dreg) || (state.PRESS == dreg))) -> {
+                dc = theme.CT-ERROR
+                no-scene.cs-emit-round(delX, mc-add(iy, 1200), theme.CT-DEL-SZ, theme.CT-DEL-SZ, mc-div(theme.CT-DEL-SZ, 2), theme.CT-DEL-HOVER)
+            }
+            no-scene.cs-emit-text-center(delX, mc-add(iy, 1200), theme.CT-DEL-SZ, theme.CT-DEL-SZ, 'x', dc)
+            k = mc-add(k, 1)
+        }
+    }
+
+    ; add-form：从固定底部区排布（避免事件数变化时跳动过大）
+    formY = mc-form-y()
+
+    ; 分隔线
+    no-scene.cs-emit-rect(px, mc-add(formY, mc-sub(0, 800)), pw, 100, theme.CT-DIVIDER)
+
+    ; 标题输入
+    ib = theme.CT-DIVIDER
+    ((state.INPUT-FOCUS == 60)) -> {
+        ib = theme.CT-PRIMARY
+    }
+    no-scene.cs-emit-round(px, formY, pw, theme.CT-INPUT-H, 800, ib)
+    no-scene.cs-emit-round(mc-add(px, 100), mc-add(formY, 100), mc-sub(pw, 200), mc-sub(theme.CT-INPUT-H, 200), 700, theme.CT-PAPER)
+    ttl = state.st-input-title()
+    ((ttl == '')) -> {
+        ttl = '添加新日程…'
+    }
+
+    ; overflow:hidden：文字超出输入框内区即裁剪隐藏
+    no-scene.cs-clip-on(mc-add(px, 100), mc-add(formY, 100), mc-sub(pw, 200), mc-sub(theme.CT-INPUT-H, 200))
+    no-scene.cs-emit-text-left(mc-add(px, 1200), formY, mc-sub(pw, 2400), theme.CT-INPUT-H, ttl, theme.CT-TEXT-DIS)
+    no-scene.cs-clip-off()
+
+    ; row：时间输入 + 颜色选择
+    rowY = mc-row-y()
+    timeW = mc-sub(pw, mc-add(mc-mul(5, theme.CT-SWATCH), mc-add(mc-mul(4, 600), 1000)))
+    tb = theme.CT-DIVIDER
+    ((state.INPUT-FOCUS == 61)) -> {
+        tb = theme.CT-PRIMARY
+    }
+    no-scene.cs-emit-round(px, rowY, timeW, theme.CT-INPUT-H, 800, tb)
+    no-scene.cs-emit-round(mc-add(px, 100), mc-add(rowY, 100), mc-sub(timeW, 200), mc-sub(theme.CT-INPUT-H, 200), 700, theme.CT-PAPER)
+    tim = state.st-input-time()
+    ((tim == '')) -> {
+        tim = '09:00'
+    }
+
+    ; overflow:hidden：文字超出时间框内区即裁剪隐藏
+    no-scene.cs-clip-on(mc-add(px, 100), mc-add(rowY, 100), mc-sub(timeW, 200), mc-sub(theme.CT-INPUT-H, 200))
+    no-scene.cs-emit-text-left(mc-add(px, 1200), rowY, mc-sub(timeW, 2400), theme.CT-INPUT-H, tim, theme.CT-TEXT-PRI)
+    no-scene.cs-clip-off()
+
+    ; 颜色圆点 5 个
+    cbx = mc-add(mc-add(px, timeW), 1000)
+    ci = 0
+    (ci < 5) {
+        col = theme.ev-color(ci)
+        rx = mc-add(cbx, mc-mul(ci, mc-add(theme.CT-SWATCH, 600)))
+        ry = mc-add(rowY, mc-div(mc-sub(theme.CT-INPUT-H, theme.CT-SWATCH), 2))
+
+        ; active 外圈（selected 色）
+        (state.PICKED == ci) -> {
+            no-scene.cs-emit-round(mc-sub(rx, 200), mc-sub(ry, 200), mc-add(theme.CT-SWATCH, 400), mc-add(theme.CT-SWATCH, 400), mc-div(theme.CT-SWATCH, 2), theme.CT-TEXT-PRI)
+        }
+        no-scene.cs-emit-round(rx, ry, theme.CT-SWATCH, theme.CT-SWATCH, mc-div(theme.CT-SWATCH, 2), col)
+        ci = mc-add(ci, 1)
+    }
+
+    ; 添加按钮
+    addY = mc-add-btn-y()
+    ab = theme.CT-PRIMARY
+    ((state.PRESS == 62)) -> {
+        ab = theme.CT-PRIMARY-DARK
+    }
+    ((state.HOVER == 62)) -> {
+        ab = theme.CT-PRIMARY-DARK
+    }
+    no-scene.cs-emit-round(px, addY, pw, theme.CT-ADD-BTN-H, 800, ab)
+    mc-emit-text-center-utf8(px, addY, pw, theme.CT-ADD-BTN-H, '+ 添加日程', theme.CT-PAPER)
+}
+
+; ---------- 顶层绘制 ----------
+; 不用大背景板：整个窗口就是内容。白底铺满窗口，无居中卡片 / 阴影 / 圆角。
+mc-paint = () {
+    no-scene.cs-clear()
+
+    ; 整窗白底（= 原来的卡片底，直接铺满窗口）
+    no-scene.cs-emit-rect(0, 0, theme.CT-WIN-W, theme.CT-WIN-H, theme.CT-PAPER)
+
+    ; 右栏浅灰背景（从 side-x 到右边缘，铺满整窗高度）
+    sx = mc-side-x()
+    no-scene.cs-emit-rect(sx, 0, mc-sub(theme.CT-WIN-W, theme.CT-SIDE-X), theme.CT-WIN-H, theme.CT-SIDE-BG)
+
+    ; 分隔线
+    no-scene.cs-emit-rect(sx, 0, 100, theme.CT-WIN-H, theme.CT-DIVIDER)
+
+    mc-toolbar()
+    mc-theme-btn()
+    mc-weekdays()
+    mc-days()
+    mc-weather()
+    mc-side()
+}
