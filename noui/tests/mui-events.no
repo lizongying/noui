@@ -10,7 +10,8 @@
 ; 运行：no run -cc ./ccwrap.sh tests/mui-events.no
 ; ============================================================================
 
-# noui/src/mui/widgets
+; 按需引入：只列正文实际用到的模块，不引入 widgets 聚合 facade（它会拖编译整棵 133 组件树）。
+
 # noui/src/mui/core
 # noui/src/mui/button
 # noui/src/mui/checkbox

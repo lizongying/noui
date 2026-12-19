@@ -1,5 +1,9 @@
 # noui Release History
 
+## v0.1.18
+
+- test(mui): replace the `mui/widgets` aggregate facade import with on-demand module imports in mui-events/methods/props/tokens, cutting per-test compile time from ~78s to ~21-26s so the headless suite no longer hits the 180s wall-clock timeout on 3-core CI runners
+
 ## v0.1.17
 
 - fix(release): guard POSIX-only `fork/waitpid/execl` async-HTTP code with `#ifndef _WIN32` so Windows cross-build no longer fails on missing `sys/wait.h`; Windows weather falls back to default data (state=3 → `w-fallback`)

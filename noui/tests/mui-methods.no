@@ -6,8 +6,9 @@
 ;   4) invoke* 通用调用与事件投递
 ; ============================================================================
 
+; 按需引入：只列正文实际用到的模块，不引入 widgets 聚合 facade（它会拖编译整棵 133 组件树）。
+
 # noui/src/mui/core
-# noui/src/mui/widgets
 # noui/src/mui/button
 # noui/src/mui/checkbox
 # noui/src/mui/menu

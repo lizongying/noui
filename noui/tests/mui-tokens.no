@@ -10,7 +10,13 @@
 ; 运行：no run -cc ./ccwrap.sh tests/mui-tokens.no
 ; ============================================================================
 
-# noui/src/mui/widgets
+; 本档是全量 smoke：126 个组件 import 均被正文实例化，不可裁剪。
+; 不引入 widgets 聚合 facade；正文用到的 app-bar/button/core/tokens 显式列出。
+
+# noui/src/mui/app-bar
+# noui/src/mui/button
+# noui/src/mui/core
+# noui/src/mui/tokens
 # noui/src/mui/paper
 # noui/src/mui/box
 # noui/src/mui/container
