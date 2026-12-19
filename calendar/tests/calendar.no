@@ -340,6 +340,16 @@ check(weather.w-code-cn(61) == '雨', 'weather code 61')
 check(weather.w-code-cn(95) == '雷阵雨', 'weather code 95')
 check(weather.w-code-cn(-1) == '晴', 'weather code fallback')
 
+; 异步取数（C shim 后台线程）：URL 带选中日期；空闲 poll 立即返回 0；
+; CSV 解析与同步路径共用 weather-apply，保证两条路径展示一致。
+asyncUrl = weather.w-url(2026, 12, 18)
+check(asyncUrl.contains('start_date=2026-12-18'), 'async url carries selected date')
+check(weather.weather-poll() == 0, 'idle poll is non-blocking')
+sampleCsv = 'time,weather_code,temperature_2m_max,temperature_2m_min,apparent_temperature_max,relative_humidity_2m_mean,wind_speed_10m_max' - '\n' - '2026-12-18,3,0.4,-7.9,-4.8,38,13.1'
+weather.weather-apply(sampleCsv, 'Beijing', '2026-12-18', '12月18日')
+check(weather.W-COND == '阴', 'async body parses weather code')
+check(weather.W-DATE == '12月18日', 'async body keeps selected date')
+
 ; 天气卡片：底边与「添加日程」按钮底边齐平，且无边框（只有一层底色）
 wantWeatherY = no-scene.cs-sub(paint.mc-add-btn-bottom(), theme.CT-WEATHER-H)
 check(scene-box-y(paint.mc-content-w(), theme.CT-WEATHER-H) == wantWeatherY, 'weather bottom aligns with add button')

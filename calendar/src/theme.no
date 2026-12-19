@@ -177,7 +177,7 @@ CT-WEEK-MB = 600; margin-bottom 6px
 
 ; days grid
 CT-CELL = 4400; .day 44x44
-CT-ROW-GAP = 200; row-gap 2px
+CT-ROW-GAP = 1600; row-gap 16px（主体日期行上下留白；同时吃掉网格与底部天气卡片的空白）
 CT-RING-IN = 300; today::before inset 3px
 
 ; ---- 右栏 side-panel ----

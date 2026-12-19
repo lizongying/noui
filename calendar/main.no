@@ -46,29 +46,37 @@ MAX-FRAMES = frame-limit()
 frames = 0
 quit = false
 last-focus = -1
-last-sel-key = ''
+LAST-SEL-KEY = ''
 
 WEATHER-CITY = env.get-with-default('NOUI_WEATHER_CITY', 'Beijing')
 WEATHER-SKIP = env.get-with-default('NOUI_WEATHER', '0')
 
 ; NOUI_WEATHER=1 时跳过网络请求（离线 / 无头）。
+; 用 co 协程派生取数任务：start 只把请求交给 C 后台线程，立即返回；
+; async-yield() 让出一次调度点。真正的阻塞 I/O 不在协程里跑（协作式
+; 调度遇到 http.get 这种无挂起点的调用仍会卡住整条事件循环）。
 refresh-weather = () {
     (WEATHER-SKIP == '1') -> {
         return
     }
-    weather.weather-load-date(state.SY, state.SM, state.SD, WEATHER-CITY)
+    awy {
+        co {
+            weather.weather-load-date-async(state.SY, state.SM, state.SD, WEATHER-CITY)
+            async-yield()
+        }
+    }
 }
 
 ; 选中日期变化时：窗口标题换成选中日期，天气面板换成该日预报。
 ; 字符串拼接用局部变量，避免模块全局链式 .to-str() 的 codegen 坑。
 sync-selection = () {
     selKey = dt.dt-key(state.SY, state.SM, state.SD)
-    (selKey != last-sel-key) -> {
+    (selKey != LAST-SEL-KEY) -> {
 
         ; 拼接放在 hit.ht-title-text 的纯函数里（用长变量名，避开短名撞全局的坑）。
         titleText = hit.ht-title-text(state.SY, state.SM, state.SD)
         _noui-window-set-title(titleText)
-        last-sel-key = selKey
+        LAST-SEL-KEY = selKey
         refresh-weather()
     }
 }
@@ -84,7 +92,7 @@ state.st-select(2026, 12, 18)
 
 ; 左栏底部天气：默认拉取选中日期（今天）的预报；NOUI_WEATHER=1 可跳过（离线/无头）。
 refresh-weather()
-last-sel-key = dt.dt-key(state.SY, state.SM, state.SD)
+LAST-SEL-KEY = dt.dt-key(state.SY, state.SM, state.SD)
 
 !! {
     t, ex, ey = app.app-poll()
@@ -145,6 +153,8 @@ last-sel-key = dt.dt-key(state.SY, state.SM, state.SD)
     }
     sync-selection()
 
+    ; 非阻塞：后台线程取完才在某一帧更新天气，主循环不等待网络。
+    weather.weather-poll()
     paint.mc-paint()
     app.app-frame()
     app.app-delay(16)

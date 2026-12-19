@@ -123,4 +123,12 @@ void  noui_dialog_open_folder(const char *default_location);
 const char *noui_dialog_take(void);
 long long noui_dialog_ready(void);
 
+/* 后台 HTTP GET：start 立即返回，工作线程在后台 fetch；主线程每帧用
+ * state/body 查询（非阻塞），取完结果后 reset。state: 0 idle/1 running/
+ * 2 ok/3 err。body 返回稳定静态缓冲，调用方应立即拷贝。 */
+void  noui_http_async_start(const char *url);
+int   noui_http_async_state(void);
+const char *noui_http_async_body(void);
+void  noui_http_async_reset(void);
+
 #endif

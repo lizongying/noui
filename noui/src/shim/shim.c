@@ -11,6 +11,9 @@
 #include <math.h>
 #include <stdatomic.h>
 #include <signal.h>
+#include <pthread.h>
+#include <unistd.h>
+#include <sys/wait.h>
 #include "shim.h"
 #include "img_png.h"
 
@@ -1309,4 +1312,160 @@ const char *noui_dialog_take(void) {
     memcpy(out, g_dialog_path, sizeof(out));
     g_dialog_path[0] = '\0';
     return out;
+}
+
+/* ==========================================================================
+ * 后台 HTTP GET：Nolang 侧 co 协程无法打断阻塞式 http.get（协作式调度，
+ * 阻塞调用里没有挂起点），所以真正的网络 I/O 放到 detached pthread 里：
+ * 线程 fork+execv(/usr/bin/curl) 并把 stdout 收进堆缓冲；主线程每帧只做
+ * 一次 mutex 保护的 state 查询，绝不阻塞。state: 0 idle / 1 running /
+ * 2 ok / 3 err。body() 返回稳定静态缓冲，调用方（Nolang FFI str）立即拷贝。
+ * ========================================================================== */
+#define NOUI_AHTTP_MAX 65536
+
+typedef struct {
+    pthread_mutex_t mu;
+    int running;
+    int state;
+    char *body;
+    int body_len;
+    char *next_url;           /* 在飞期间又选了新日期：取完后立刻续跑最新的 */
+} noui_ahttp_t;
+
+static noui_ahttp_t g_ahttp = { PTHREAD_MUTEX_INITIALIZER, 0, 0, NULL, 0, NULL };
+static char g_ahttp_out[NOUI_AHTTP_MAX + 1];
+
+static void *noui_ahttp_worker(void *arg) {
+    char *url = (char *)arg;
+    for (;;) {
+        int fds[2];
+        pid_t pid = -1;
+        int status = 0;
+        int total = 0;
+        char *buf = (char *)malloc(NOUI_AHTTP_MAX + 1);
+        int ok = 0;
+
+        if (buf) {
+            if (pipe(fds) == 0) {
+                pid = fork();
+                if (pid == 0) {
+                    close(fds[0]);
+                    dup2(fds[1], STDOUT_FILENO);
+                    close(fds[1]);
+                    /* execv(栈上 argv 数组) 在本机沙箱下返回 EFAULT(14)，
+                     * 同一参数序列改用 execl 正常。 */
+                    execl("/usr/bin/curl", "curl", "-sS", "--max-time", "10", url, (char *)NULL);
+                    _exit(127);
+                }
+                close(fds[1]);
+                if (pid > 0) {
+                    while (total < NOUI_AHTTP_MAX) {
+                        ssize_t k = read(fds[0], buf + total, (size_t)(NOUI_AHTTP_MAX - total));
+                        if (k <= 0) break;
+                        total += (int)k;
+                    }
+                    waitpid(pid, &status, 0);
+                }
+                close(fds[0]);
+                ok = (pid > 0 && WIFEXITED(status) && WEXITSTATUS(status) == 0 && total > 0);
+            }
+        }
+
+        pthread_mutex_lock(&g_ahttp.mu);
+        if (g_ahttp.next_url) {
+            /* 用户又选了别的日期：丢弃这次结果，继续取最新 URL。 */
+            char *next = g_ahttp.next_url;
+            g_ahttp.next_url = NULL;
+            g_ahttp.state = 1;
+            pthread_mutex_unlock(&g_ahttp.mu);
+            free(url);
+            url = next;
+            free(buf);
+            continue;
+        }
+        if (buf) {
+            buf[total] = '\0';
+            free(g_ahttp.body);
+            g_ahttp.body = buf;
+            g_ahttp.body_len = total;
+        }
+        g_ahttp.state = ok ? 2 : 3;
+        g_ahttp.running = 0;
+        pthread_mutex_unlock(&g_ahttp.mu);
+        break;
+    }
+    free(url);
+    return NULL;
+}
+
+void noui_http_async_start(const char *url) {
+    char *copy;
+    pthread_t th;
+    if (!url || !url[0]) return;
+
+    pthread_mutex_lock(&g_ahttp.mu);
+    if (g_ahttp.running) {
+        /* 不另起线程：记下最新 URL，工作线程取完当前请求后自动续跑，
+         * 保证 poll 看到的 body 永远对应最后一次选中的日期。 */
+        free(g_ahttp.next_url);
+        g_ahttp.next_url = strdup(url);
+        g_ahttp.state = 1;
+        pthread_mutex_unlock(&g_ahttp.mu);
+        return;
+    }
+    free(g_ahttp.body);
+    g_ahttp.body = NULL;
+    g_ahttp.body_len = 0;
+    g_ahttp.state = 1;
+    g_ahttp.running = 1;
+    pthread_mutex_unlock(&g_ahttp.mu);
+
+    copy = strdup(url);
+    if (!copy) {
+        pthread_mutex_lock(&g_ahttp.mu);
+        g_ahttp.running = 0;
+        g_ahttp.state = 3;
+        pthread_mutex_unlock(&g_ahttp.mu);
+        return;
+    }
+    if (pthread_create(&th, NULL, noui_ahttp_worker, copy) != 0) {
+        free(copy);
+        pthread_mutex_lock(&g_ahttp.mu);
+        g_ahttp.running = 0;
+        g_ahttp.state = 3;
+        pthread_mutex_unlock(&g_ahttp.mu);
+        return;
+    }
+    pthread_detach(th);
+}
+
+int noui_http_async_state(void) {
+    int s;
+    pthread_mutex_lock(&g_ahttp.mu);
+    s = g_ahttp.state;
+    pthread_mutex_unlock(&g_ahttp.mu);
+    return s;
+}
+
+const char *noui_http_async_body(void) {
+    pthread_mutex_lock(&g_ahttp.mu);
+    if (g_ahttp.state == 2 && g_ahttp.body) {
+        int n = g_ahttp.body_len;
+        if (n > NOUI_AHTTP_MAX) n = NOUI_AHTTP_MAX;
+        memcpy(g_ahttp_out, g_ahttp.body, (size_t)n);
+        g_ahttp_out[n] = '\0';
+    } else {
+        g_ahttp_out[0] = '\0';
+    }
+    pthread_mutex_unlock(&g_ahttp.mu);
+    return g_ahttp_out;
+}
+
+void noui_http_async_reset(void) {
+    pthread_mutex_lock(&g_ahttp.mu);
+    free(g_ahttp.body);
+    g_ahttp.body = NULL;
+    g_ahttp.body_len = 0;
+    g_ahttp.state = 0;
+    pthread_mutex_unlock(&g_ahttp.mu);
 }

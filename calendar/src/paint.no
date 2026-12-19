@@ -539,9 +539,14 @@ mc-side = () {
         rx = mc-add(cbx, mc-mul(ci, mc-add(theme.CT-SWATCH, 600)))
         ry = mc-add(rowY, mc-div(mc-sub(theme.CT-INPUT-H, theme.CT-SWATCH), 2))
 
-        ; active 外圈（selected 色）
+        ; active 细边框：先画外圈深色圆，再画内圈色点盖住中间，只露出一圈边。
+        ; 关键：外圈 radius 必须 = 外圈盒半宽（正圆）。旧版盒 26px 却传 radius 11px，
+        ; shim 会当圆角矩形画，上下各留 4px 平段，看起来边框上下被削平/显示不全。
         (state.PICKED == ci) -> {
-            no-scene.cs-emit-round(mc-sub(rx, 200), mc-sub(ry, 200), mc-add(theme.CT-SWATCH, 400), mc-add(theme.CT-SWATCH, 400), mc-div(theme.CT-SWATCH, 2), theme.CT-TEXT-PRI)
+
+            ; 边框每边 1px：外圈盒 = 22+2 = 24px，radius = 12px（=盒半宽，正圆）
+            ow = mc-add(theme.CT-SWATCH, 200)
+            no-scene.cs-emit-round(mc-sub(rx, 100), mc-sub(ry, 100), ow, ow, mc-div(ow, 2), theme.CT-TEXT-PRI)
         }
         no-scene.cs-emit-round(rx, ry, theme.CT-SWATCH, theme.CT-SWATCH, mc-div(theme.CT-SWATCH, 2), col)
         ci = mc-add(ci, 1)
