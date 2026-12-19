@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>MUI 日历</title>
+<title>日曆</title>
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap" rel="stylesheet" />
@@ -155,11 +155,9 @@
     background: #fcfcfc;
     display: flex; flex-direction: column;
   }
-  .side-date { margin-bottom: 4px; }
-  .side-date .d {
-    font-size: 44px; font-weight: 300; line-height: 1; color: var(--primary);
-  }
-  .side-date .md { font-size: 14px; color: var(--text-secondary); margin-top: 6px; }
+  /* padding-top 保留原大号数字(44px)+6px 间距，日期行不上移 */
+  .side-date { margin-bottom: 4px; padding-top: 50px; }
+  .side-date .md { font-size: 20px; color: var(--primary); }
 
   .side-subtitle {
     font-size: 11px; font-weight: 700; letter-spacing: 1.2px;
@@ -258,8 +256,7 @@
     <!-- 右侧：选中日期详情 -->
     <aside class="side-panel">
       <div class="side-date">
-        <div class="d" id="sideDay">18</div>
-        <div class="md" id="sideMonth">12月 · 星期五</div>
+        <div class="md" id="sideMonth">2026年12月18日 星期五</div>
       </div>
 
       <div class="side-subtitle">日程安排</div>
@@ -397,9 +394,10 @@
   function renderSidePanel() {
     renderWeather();
     const w = ["星期日", "星期一", "星期二", "星期三", "星期四", "星期五", "星期六"][selected.getDay()];
-    document.getElementById("sideDay").textContent = selected.getDate();
+    const mm = String(selected.getMonth() + 1).padStart(2, "0");
+    const dd = String(selected.getDate()).padStart(2, "0");
     document.getElementById("sideMonth").textContent =
-      (selected.getMonth() + 1) + "月 · " + w + " · " + selected.getFullYear();
+      selected.getFullYear() + "年" + mm + "月" + dd + "日 " + w;
 
     const list = document.getElementById("eventList");
     list.innerHTML = "";

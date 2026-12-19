@@ -67,13 +67,10 @@ refresh-weather = () {
     }
 }
 
-; 选中日期变化时：窗口标题换成选中日期，天气面板换成该日预报。
-; 字符串拼接用局部变量，避免模块全局链式 .to-str() 的 codegen 坑。
+; 选中日期变化时：刷新天气面板；窗口标题固定为「日曆」。
 sync-selection = () {
     selKey = dt.dt-key(state.SY, state.SM, state.SD)
     (selKey != LAST-SEL-KEY) -> {
-
-        ; 拼接放在 hit.ht-title-text 的纯函数里（用长变量名，避开短名撞全局的坑）。
         titleText = hit.ht-title-text(state.SY, state.SM, state.SD)
         _noui-window-set-title(titleText)
         LAST-SEL-KEY = selKey
@@ -81,7 +78,7 @@ sync-selection = () {
     }
 }
 
-app.app-init('calendar · native')
+app.app-init('日曆')
 _noui-window-set-size(1000, 640)
 app.app-set-bg(theme.CT-BACKGROUND)
 

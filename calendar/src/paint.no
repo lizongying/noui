@@ -427,18 +427,14 @@ mc-side = () {
     pw = mc-sub(theme.CT-SIDE-W, mc-mul(theme.CT-SIDE-PADX, 2))
     py = mc-add(mc-card-y(), theme.CT-SIDE-PADY)
 
-    ; .side-date .d : 44px selected day
-    sd = state.SD
-    dnum = sd.to-str()
-    no-scene.cs-emit-text(px, py, theme.CT-PRIMARY, dnum)
-
-    ; .side-date .md : "12月 · 星期五 · 2026"
+    ; .side-date : "2026年12月18日 星期五"（大号数字已移除，日期行仍留在原 md 位置 py+4800）
     gd = dt.dt-getday(state.SY, state.SM, state.SD)
     wcn = dt.dt-week-cn(gd)
-    sm = state.SM
     sy = state.SY
-    md = sm.to-str() - '月 · ' - wcn - ' · ' - sy.to-str()
-    no-scene.cs-emit-text(px, mc-add(py, 4800), theme.CT-TEXT-SEC, md)
+    sm = state.SM
+    sd = state.SD
+    md = sy.to-str() - '年' - dt.dt-pad2(sm) - '月' - dt.dt-pad2(sd) - '日 ' - wcn
+    no-scene.cs-emit-text(px, mc-add(py, 4800), theme.CT-TEXT-PRI, md)
 
     ; .side-subtitle "日程安排"
     subY = mc-add(py, 8200)

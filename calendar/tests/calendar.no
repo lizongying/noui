@@ -322,6 +322,7 @@ paint.mc-paint()
 NOPS = no-scene.cs-scene-count()
 check(NOPS > 80, 'scene has full layout ops')
 check(scene-has-text('2026年 12月'), 'scene title')
+check(scene-has-text('2026年12月18日 星期五'), 'scene side date reformatted')
 check(scene-has-text('今天'), 'scene today button')
 check(scene-has-text('日程安排'), 'scene subtitle')
 check(scene-has-text('团队周会'), 'scene event title')
@@ -457,8 +458,8 @@ check(tix == px0 && tiy == rowY && tiw == expTimeW && tih == theme.CT-INPUT-H, '
 ; 两个焦点的 y 不同（标题框与时间框上下排列）
 check(tay != tiy, 'input area title/time y differ')
 
-; 窗口标题文字 = 选中日期（短变量名 d/m 会撞全局导致 18 显示成 1，故钉住此断言）。
-check(hit.ht-title-text(2026, 12, 18) == 'calendar · 2026年12月18日', 'title text shows selected date')
+; 窗口标题文字固定为中文「日曆」。
+check(hit.ht-title-text(2026, 12, 18) == '日曆', 'title text is Chinese calendar label')
 
 ; ---------- 6. 主题切换 ----------
 ; 右上角圆钮命中区域 63。

@@ -1,5 +1,10 @@
 # noui Release History
 
+## v0.1.17
+
+- fix(release): guard POSIX-only `fork/waitpid/execl` async-HTTP code with `#ifndef _WIN32` so Windows cross-build no longer fails on missing `sys/wait.h`; Windows weather falls back to default data (state=3 → `w-fallback`)
+- feat(calendar): title bar shows 日曆, remove oversized right-side day number, reformat selected date to `YYYY年MM月DD日 星期` (native implementation + HTML spec kept in sync)
+
 ## v0.1.15
 
 - chore(deps): bump the pinned Nolang compiler to v0.4.70 in package.noml and CI test/release workflows

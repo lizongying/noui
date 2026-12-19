@@ -74,9 +74,9 @@ ht-theme-y = () (v i64) {
     v = paint.mc-theme-y()
 }
 
-; 窗口标题文字：选中日期。用长变量名，短名 d/m 会撞导入模块同名全局。
+; 窗口标题文字：固定中文「日曆」（保留日期参数以兼容调用方）。
 ht-title-text = (yVal i64, mVal i64, dVal i64) (s str) {
-    s = 'calendar · ' - yVal.to-str() - '年' - mVal.to-str() - '月' - dVal.to-str() - '日'
+    s = '日曆'
 }
 
 ; 当前焦点输入框的定点矩形（供输入法候选窗定位，和 paint.mc-side 一致）

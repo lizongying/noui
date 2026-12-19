@@ -13,7 +13,9 @@
 #include <signal.h>
 #include <pthread.h>
 #include <unistd.h>
-#include <sys/wait.h>
+#ifndef _WIN32
+#include <sys/wait.h>   /* fork/waitpid：POSIX 专属，MinGW/Windows 无此头 */
+#endif
 #include "shim.h"
 #include "img_png.h"
 
@@ -1338,13 +1340,15 @@ static char g_ahttp_out[NOUI_AHTTP_MAX + 1];
 static void *noui_ahttp_worker(void *arg) {
     char *url = (char *)arg;
     for (;;) {
+        int total = 0;
+        char *buf = NULL;
+        int ok = 0;
+#ifndef _WIN32
         int fds[2];
         pid_t pid = -1;
         int status = 0;
-        int total = 0;
-        char *buf = (char *)malloc(NOUI_AHTTP_MAX + 1);
-        int ok = 0;
 
+        buf = (char *)malloc(NOUI_AHTTP_MAX + 1);
         if (buf) {
             if (pipe(fds) == 0) {
                 pid = fork();
@@ -1370,6 +1374,10 @@ static void *noui_ahttp_worker(void *arg) {
                 ok = (pid > 0 && WIFEXITED(status) && WEXITSTATUS(status) == 0 && total > 0);
             }
         }
+#else
+        /* Windows 无 fork/exec/curl：线程直接报 err(3)，上层走 w-fallback 默认天气。 */
+        (void)url;
+#endif
 
         pthread_mutex_lock(&g_ahttp.mu);
         if (g_ahttp.next_url) {
