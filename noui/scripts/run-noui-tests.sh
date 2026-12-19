@@ -46,7 +46,11 @@ export SDL_AUDIODRIVER=dummy
 # 窗口 demo 的帧闸：>0 时第 N 帧置 g_quit（src/shim/shim.c）。0 = 不限。
 export NOUI_MAX_FRAMES="${NOUI_MAX_FRAMES:-120}"
 
-RUN_TIMEOUT="${RUN_TIMEOUT:-180}"   # 单个测试的墙钟上限（秒）
+RUN_TIMEOUT="${RUN_TIMEOUT:-180}"       # 单个测试的墙钟上限（秒）
+# mui-tokens.no 是全量组件 smoke（129 import 全被正文使用，不可按需裁剪），本地编译
+# 91-114s，CI macos-latest 3 核下约 2x 会撞 180s（v0.1.18 Test run 50486013941）。
+# 仅对它放宽墙钟；其余测试仍用 RUN_TIMEOUT，job 45min 硬上限继续兜底。
+TOKENS_TIMEOUT="${TOKENS_TIMEOUT:-360}"
 # -k 10：TERM 后 10 秒仍未退出就 KILL。编译器/子进程可能不响应 TERM，
 # 没有 -k 时 timeout 自己会一直等，表现为「整个 suite 静默挂住」。
 if [ "$(uname -s)" = "Darwin" ]; then
@@ -58,7 +62,7 @@ if [ "$(uname -s)" = "Darwin" ]; then
 else
   TIMEOUT_CMD="timeout -k 10"
 fi
-export RUN_TIMEOUT TIMEOUT_CMD
+export RUN_TIMEOUT TOKENS_TIMEOUT TIMEOUT_CMD
 
 if [ $# -gt 0 ]; then
   TESTS="$*"
@@ -105,9 +109,13 @@ name=${t##*/}
 log="$OUTDIR/$name.log"
 res="$OUTDIR/$name.result"
 start=$(date +%s)
+# 单个测试墙钟上限：默认 RUN_TIMEOUT；全量 smoke 的 mui-tokens.no 需加载 129 个
+# 组件模块（本地编译 91-114s），CI macos-latest 3 核下 ~2x 会撞 180s，单独放宽。
+test_timeout="$RUN_TIMEOUT"
+[ "$name" = "mui-tokens.no" ] && test_timeout="$TOKENS_TIMEOUT"
 if [ -n "$TIMEOUT_CMD" ]; then
   # TIMEOUT_CMD 故意不引号：形如 "gtimeout -k 10"，需要按词拆开。
-  $TIMEOUT_CMD "$RUN_TIMEOUT" "$NO" run -cc "$CCWRAP" "$t" >"$log" 2>&1
+  $TIMEOUT_CMD "$test_timeout" "$NO" run -cc "$CCWRAP" "$t" >"$log" 2>&1
 else
   "$NO" run -cc "$CCWRAP" "$t" >"$log" 2>&1
 fi

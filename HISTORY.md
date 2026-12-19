@@ -1,5 +1,9 @@
 # noui Release History
 
+## v0.1.19
+
+- test(ci): give the full-sweep `mui-tokens.no` smoke test its own 360s wall-clock budget (all other tests stay at 180s), fixing the last Test CI timeout on 3-core macOS runners
+
 ## v0.1.18
 
 - test(mui): replace the `mui/widgets` aggregate facade import with on-demand module imports in mui-events/methods/props/tokens, cutting per-test compile time from ~78s to ~21-26s so the headless suite no longer hits the 180s wall-clock timeout on 3-core CI runners
