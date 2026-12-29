@@ -7,7 +7,7 @@
  *   - 结构体按值 / 指针传参且无法在 Nolang 侧安全构造的 SDL 调用
  *     （SDL_FRect / SDL_Rect / SDL_Color / float 形参 / float* 出参）；
  *   - TTF_RenderText_Blended（SDL_Color 按值）与 surface 字段访问；
- *   - 回调（文件对话框）与线程（后台 HTTP）跳板；
+ *   - 回调（文件对话框）跳板；
  *   - 信号处理（signal handler 只能是 C 函数）。
  * 窗口注册表 / 事件解码与打包 / 字体候选与回退 / 文字纹理 LRU / 图片注册表 /
  * 圆角与投影几何 / 事件注入队列等全部逻辑都在 noui/src/plat/sdl.no。
@@ -67,11 +67,5 @@ void noui_dialog_open_file(long long win, const char *default_location);
 void noui_dialog_open_folder(long long win, const char *default_location);
 long long noui_dialog_ready(void);
 const char *noui_dialog_take(void);
-
-/* --- 后台 HTTP GET（工作线程跳板）--- */
-void noui_http_async_start(const char *url);
-int noui_http_async_state(void);
-const char *noui_http_async_body(void);
-void noui_http_async_reset(void);
 
 #endif

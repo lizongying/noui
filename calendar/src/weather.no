@@ -1,31 +1,25 @@
 ; ============================================================================
 ; calendar / weather —— 左栏底部天气状况（选中日期）
 ;
-; 数据源：Open-Meteo 每日预报，CSV 格式（HTTP，无 key）。std/http 不支持 HTTPS，
-; 这里用 http://；CSV 只有几行，避开 json.parse 在大数据上的崩溃。
+; 数据源：Open-Meteo 每日预报，CSV 格式（HTTPS，无 key）。CSV 只有几行，
+; 避开 json.parse 在大数据上的崩溃。
 ;   ?daily=weather_code,temperature_2m_max,temperature_2m_min,
 ;          apparent_temperature_max,relative_humidity_2m_mean,wind_speed_10m_max
 ;   &start_date=YYYY-MM-DD&end_date=YYYY-MM-DD&format=csv
 ;
-; 阻塞问题：co 协程是协作式单线程调度，http.get 内部没有挂起点，awy 组尾
-; 仍会等它跑完，UI 会卡。真正的取数放到 C shim 的后台线程（detached
-; pthread + curl），Nolang 侧只做「发起 + 每帧非阻塞 poll」。
+; 后台取数：启动时 fork 一个独立后台进程（Nolang 自身代码），经 std/ipc 的
+; socketpair 接收 URL；子进程直接调用 std/http 的 http.get（Nolang 自动推断
+; 协程染色，单处调用无需显式 awy { co }），把 CSV 回传。主进程每帧只做一次
+; ipc.recv(..., 0) 非阻塞轮询，不碰 C shim 网络代码。
+; 退出时 weather-shutdown 关闭端点并回收子进程。
 ; 跨模块读全局有效、写全局无效，因此所有写入统一走本模块的 setter。
 ; ============================================================================
 
 # std/http
-
-#{c}
-_noui-http-async-start = (url str)
-
-#{c}
-_noui-http-async-state = () (s i64)
-
-#{c}
-_noui-http-async-body = () (s str)
-
-#{c}
-_noui-http-async-reset = ()
+# std/ipc
+# std/process
+# std/str
+# std/time
 
 W-CITY = '北京'
 W-DATE = ''
@@ -42,7 +36,11 @@ W-PENDING-CITY = 'Beijing'
 W-PENDING-DATE = ''
 W-PENDING-KEY = ''
 
-OM-BASE = 'http://api.open-meteo.com/v1/forecast?latitude=39.9042&longitude=116.4074&daily=weather_code,temperature_2m_max,temperature_2m_min,apparent_temperature_max,relative_humidity_2m_mean,wind_speed_10m_max&timezone=Asia%2FShanghai&format=csv'
+OM-BASE = 'https://api.open-meteo.com/v1/forecast?latitude=39.9042&longitude=116.4074&daily=weather_code,temperature_2m_max,temperature_2m_min,apparent_temperature_max,relative_humidity_2m_mean,wind_speed_10m_max&timezone=Asia%2FShanghai&format=csv'
+
+; 后台取数进程状态（只在 weather 模块内写）
+W-EP ipc.ep
+W-PID = 0
 
 w-set = (city str, date str, cond str, temp str, tmin str, feels str, humid str, wind str, ok i64) {
     W-CITY = city
@@ -201,51 +199,127 @@ weather-apply = (raw str, city str, dateStr str, dateLabel str) {
     }
 }
 
-; 同步版本：测试 / 离线回退仍可用；交互路径不要调用它。
-weather-load-date = (y i64, m i64, d i64, city str) {
-    mo = w-pad2(m)
-    da = w-pad2(d)
-    dateStr = y.to-str() - '-' - mo - '-' - da
-    dateLabel = w-date-label(m, d)
-    url = w-url(y, m, d)
-    resp = http.get(url)
-    resp: {
-        ok -> {
-            weather-apply(it.body, city, dateStr, dateLabel)
+; 后台取数进程主体：从 socketpair 收 URL，用 std/http 取 CSV 并回传。
+; 回包前缀：'OK:' + CSV 正文，或 'ERR'。在飞期间又选了新日期时丢弃过期请求。
+weather-worker = (ep ipc.ep) {
+    done = false
+    (! done) {
+        body, st = ipc.recv(ep, 100)
+        (st == ipc.CLOSED) -> {
+            done = true
         }
-
-        err(e) -> {
-            w-fallback(city, dateLabel)
-        }
-
-        -> {
-            w-fallback(city, dateLabel)
+        (st == ipc.OK) -> {
+            url = str.from-bytes(body)
+            more = true
+            (more) {
+                nb, ns = ipc.recv(ep, 0)
+                (ns == ipc.OK) -> {
+                    url = str.from-bytes(nb)
+                }
+                (ns != ipc.OK) -> {
+                    more = false
+                }
+            }
+            resp = http.get(url)
+            resp: {
+                ok -> ipc.send(ep, 'OK:' - it.body)
+                -> ipc.send(ep, 'ERR')
+            }
         }
     }
 }
 
-; 异步版本：记下日期上下文，让 C 后台线程开始取数，立即返回。
+; 首次请求时派生后台取数进程；NOUI_WEATHER=1 时不调用，保持纯离线。
+weather-init = () {
+    (W-PID > 0) -> return
+    a, b = ipc.pair()
+    pid = process.process-fork()
+    (pid == 0) -> {
+        ipc.child-reset([a])
+        weather-worker(a)
+        exit(0)
+    }
+    ipc.parent-drop([a])
+    (pid > 0) -> {
+        W-EP = b
+        W-PID = pid
+    }
+    (pid <= 0) -> {
+        b.close()
+    }
+}
+
+; 退出时关闭端点，让后台进程自行结束；若网络 I/O 卡住则超时后终止并回收。
+weather-shutdown = () {
+    (W-PID <= 0) -> return
+    W-EP.close()
+    i = 0
+    (i < 100) {
+        code = process.process-waitpid-nohang(W-PID)
+        (code >= 0) -> i = 100
+        (code < 0) -> time.sleep-ms(10)
+        ni = i + 1
+        ni: {
+            ok -> i = it
+
+            -> i = i
+        }
+    }
+    left = process.process-waitpid-nohang(W-PID)
+    (left < 0) -> {
+        process.kill(W-PID, process.SIG-TERM)
+        process.process-waitpid(W-PID, 0)
+    }
+    W-PID = 0
+}
+
+; 异步版本：记下日期上下文，向后台进程发 URL，立即返回。
 weather-load-date-async = (y i64, m i64, d i64, city str) {
     mo = w-pad2(m)
     da = w-pad2(d)
     dateStr = y.to-str() - '-' - mo - '-' - da
-    w-pending-set(city, dateStr, w-date-label(m, d))
-    _noui-http-async-start(w-url(y, m, d))
+    dateLabel = w-date-label(m, d)
+    w-pending-set(city, dateStr, dateLabel)
+    weather-init()
+    (W-PID <= 0) -> {
+        w-fallback(city, dateLabel)
+        return
+    }
+    sent = ipc.send(W-EP, w-url(y, m, d))
+    (sent == false) -> {
+        w-fallback(city, dateLabel)
+    }
 }
 
 ; 每帧调用：非阻塞。返回 1 表示本帧刚完成一次取数。
 weather-poll = () (done i64) {
     done = 0
-    st = _noui-http-async-state()
-    ((st == 2)) -> {
-        body = _noui-http-async-body()
-        weather-apply(body, W-PENDING-CITY, W-PENDING-DATE, W-PENDING-KEY)
-        _noui-http-async-reset()
+    (W-PID <= 0) -> return
+    raw []byte = []
+    raw, st = ipc.recv(W-EP, 0)
+    (st == ipc.OK) -> {
+        msg = str.from-bytes(raw)
+        (msg.starts-with('OK:')) -> {
+            body = ''
+            tail = msg.slice(3, msg.len-bytes())
+            tail: {
+                ok -> body = it
+
+                -> body = ''
+            }
+            weather-apply(body, W-PENDING-CITY, W-PENDING-DATE, W-PENDING-KEY)
+        }
+        (msg.starts-with('OK:') == false) -> {
+            w-fallback(W-PENDING-CITY, W-PENDING-KEY)
+        }
         done = 1
     }
-    ((st == 3)) -> {
+    (st == ipc.CLOSED) -> {
         w-fallback(W-PENDING-CITY, W-PENDING-KEY)
-        _noui-http-async-reset()
+        done = 1
+    }
+    (st == ipc.ERR) -> {
+        w-fallback(W-PENDING-CITY, W-PENDING-KEY)
         done = 1
     }
 }

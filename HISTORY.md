@@ -1,5 +1,11 @@
 # noui Release History
 
+## v0.1.24
+
+- feat(calendar): fetch weather in a dedicated Nolang background process via `std/process` + `std/ipc` socketpair, calling `http.get` directly (implicit coroutine coloring, no explicit `awy { co }`) and polling results non-blockingly on the UI thread
+- refactor(shim): remove the C background HTTP worker (`noui_http_async_*`, detached pthread + curl) and its FFI declarations from `noui/src/shim`
+- fix(calendar): use `noui/src/plat/sdl` for window/cursor/title calls instead of missing C FFI symbols, align `calendar/package.noml` to compiler v0.4.90, and reap the background process on exit
+
 ## v0.1.23
 
 - chore(config): local `.workspace.noml` (gitignored) overrides the committed `workspace.noml` for personal source checkouts, while `noui/package.noml` declares `noimg@github.com/lizongying/notools` as an unversioned prebuilt-AST dependency for CI

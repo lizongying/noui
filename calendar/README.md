@@ -40,6 +40,7 @@ ccwrap 用 `noui/ccwrap.sh`（`-I newui/src/shim -L noui/dist`）。
 | `src/state.no` | 全局状态：view/sel/today/pickedColor/hover/press/输入 token 栈。 |
 | `src/paint.no` | 绘制：卡片双层阴影 + 圆角、toolbar、周一起始星期行、6×7 日期格、右侧日程面板、添加表单。 |
 | `src/hit.no` | 命中测试 + 交互：切月/今天/选日/选色/输入/添加/删除；键盘 ESC/q/退格/回车。 |
+| `src/weather.no` | 天气：独立后台进程用 Nolang `std/http` 拉 Open-Meteo CSV，经 `std/ipc` socketpair 回传，主循环非阻塞轮询；不依赖 C shim 网络代码。 |
 | `tests/calendar.no` | 回归测试：日期数学、日程、状态、scene 结构、命中区域。 |
 | `calendar.html` | 视觉规格稿副本（源自工作区根 `calendar.html`）。 |
 

@@ -17,18 +17,10 @@
 # calendar/src/hit
 # noui/src/app
 # noui/src/no-scene
-
-#{c}
-_noui-window-set-size = (w i32, h i32)
-
-#{c}
-_noui-set-cursor = (pointer i32)
+# noui/src/plat/sdl
 
 #{c}
 _noui-set-text-input-area = (x i64, y i64, w i64, h i64)
-
-#{c}
-_noui-window-set-title = (t str)
 
 ; NOUI_MAX_FRAMES > 0 作为自计数帧上限（0 = 不限时）。
 ; 放在函数里读，避免模块级链式调用 codegen 失败。
@@ -52,19 +44,13 @@ WEATHER-CITY = env.get-with-default('NOUI_WEATHER_CITY', 'Beijing')
 WEATHER-SKIP = env.get-with-default('NOUI_WEATHER', '0')
 
 ; NOUI_WEATHER=1 时跳过网络请求（离线 / 无头）。
-; 用 co 协程派生取数任务：start 只把请求交给 C 后台线程，立即返回；
-; async-yield() 让出一次调度点。真正的阻塞 I/O 不在协程里跑（协作式
-; 调度遇到 http.get 这种无挂起点的调用仍会卡住整条事件循环）。
+; 首次取数时 Nolang 派生独立后台进程（std/process + std/ipc），子进程内用
+; std/http 取 Open-Meteo CSV；主循环每帧非阻塞 weather-poll 收结果。
 refresh-weather = () {
     (WEATHER-SKIP == '1') -> {
         return
     }
-    awy {
-        co {
-            weather.weather-load-date-async(state.SY, state.SM, state.SD, WEATHER-CITY)
-            async-yield()
-        }
-    }
+    weather.weather-load-date-async(state.SY, state.SM, state.SD, WEATHER-CITY)
 }
 
 ; 选中日期变化时：刷新天气面板；窗口标题固定为「日曆」。
@@ -72,14 +58,19 @@ sync-selection = () {
     selKey = dt.dt-key(state.SY, state.SM, state.SD)
     (selKey != LAST-SEL-KEY) -> {
         titleText = hit.ht-title-text(state.SY, state.SM, state.SD)
-        _noui-window-set-title(titleText)
+        sdl.noui-window-set-title(titleText)
         LAST-SEL-KEY = selKey
         refresh-weather()
     }
 }
 
+; 在 SDL 初始化前 fork 后台取数进程，避免子进程继承 SDL/渲染线程状态。
+(WEATHER-SKIP != '1') -> {
+    weather.weather-init()
+}
+
 app.app-init('日曆')
-_noui-window-set-size(1000, 640)
+sdl.noui-window-set-size(1000, 640)
 app.app-set-bg(theme.CT-BACKGROUND)
 
 ; 照 HTML：today = 2026-12-18（示例固定，保证对照可复现）
@@ -124,7 +115,7 @@ LAST-SEL-KEY = dt.dt-key(state.SY, state.SM, state.SD)
         (r != 0) -> {
             cp = 1
         }
-        _noui-set-cursor(cp)
+        sdl.noui-set-cursor(cp)
     }
     (t == 2) -> {
         px = app.fx(ex)
@@ -165,5 +156,6 @@ LAST-SEL-KEY = dt.dt-key(state.SY, state.SM, state.SD)
     }
 }
 
+weather.weather-shutdown()
 app.app-quit()
 print('bye frames=' - frames.to-str())
