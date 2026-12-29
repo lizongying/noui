@@ -1,5 +1,13 @@
 # noui Release History
 
+## v0.1.22
+
+- fix(release): isolate the temporary no-GPU `package.noml` with its own `workspace.noml` so `no build` no longer picks up `noui-gpu-shim` from the parent workspace (darwin/amd64, Linux and Windows cross-builds)
+- chore(deps): bump the pinned Nolang compiler to v0.4.89 (`package.noml`, CI test/release workflows, install docs)
+- refactor(core): replace optional value handlers with inline `??` / `?=` coalescing across app, dv-app, core, mui and no-scene modules, and remove trivial zero-arg global-pool getter wrappers
+- refactor(shim): simplify GPU shim build and migrate PNG decoding to the `noimg` module
+- fix(ci): check out the `../notools/noimg` workspace dependency and expose LLVM tools on PATH for the pure-Go compiler fallback (supersedes v0.1.20/v0.1.21, whose release jobs failed)
+
 ## v0.1.21
 
 - chore(deps): bump the pinned Nolang compiler to v0.4.89 (`package.noml`, CI test/release workflows, install docs)

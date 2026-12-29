@@ -167,12 +167,20 @@ EOF
 # 临时 package.noml：去掉 GPU shim 链接（GPU 仅 darwin/arm64 可用）
 make_pkg_no_gpu() {
     local src="$1" dst="$2"
+    # 临时包需自带 workspace.noml：否则 no build 沿源档回溯到上层工作区的
+    # 原始 noui/package.noml，把已移除的 noui-gpu-shim 重新加回 link-libs。
+    local noimg
+    noimg="$(cd "$src/../.." && pwd)/notools/noimg"
     rm -rf "$dst"; cp -R "$src" "$dst"
-    python3 - "$dst/package.noml" <<'PY'
+    python3 - "$dst/package.noml" "$noimg" <<'PY'
 import sys
-p=sys.argv[1]; s=open(p).read()
-s=s.replace("'noui-gpu-shim', ", "")
-open(p,'w').write(s)
+p, noimg = sys.argv[1], sys.argv[2]
+s = open(p).read()
+s = s.replace("'noui-gpu-shim', ", "")
+open(p, 'w').write(s)
+open(p.rsplit('/', 1)[0] + '/workspace.noml', 'w').write(
+    "{\n  noui: '/'\n  noimg: '%s'\n}\n" % noimg
+)
 PY
 }
 
