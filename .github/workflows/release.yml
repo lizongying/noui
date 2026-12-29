@@ -39,6 +39,11 @@ jobs:
         with:
           ref: ${{ inputs.tag || github.ref_name }}
 
+      # workspace.noml 将 noimg 指向相邻仓库 '../notools/noimg'；
+      # CI 需检出该仓库，否则 build-cross.sh 报 invalid workspace entry。
+      - name: Checkout noimg workspace dependency
+        run: git clone --depth 1 https://github.com/lizongying/notools.git ../notools
+
       # 与 test.yml / package.noml 固定同一个编译器版本：发布产物必须可复现，
       # latest 会让同一 tag 在不同时间重跑得到不同二进制。
       - uses: ./.github/actions/setup-nolang
