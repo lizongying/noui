@@ -14,10 +14,10 @@
 FAILS = 0
 
 check = (ok bool, msg str) {
-    (ok) -> {
+    ok -> {
         print('PASS ' - msg)
     }
-    (! ok) -> {
+    ! ok -> {
         print('FAIL ' - msg)
         FAILS = FAILS + 1: {
             ok -> it
@@ -32,10 +32,10 @@ scene-has-text = (t str) (yes bool) {
     n = no-scene.cs-scene-count()
     i = 0
     !! {
-        (i >= n) -> {
+        i >= n -> {
             break
         }
-        (no-scene.cs-scene-t(i) == t) -> {
+        no-scene.cs-scene-t(i) == t -> {
             yes = true
             break
         }
@@ -52,10 +52,10 @@ scene-count-color = (c i64) (n i64) {
     total = no-scene.cs-scene-count()
     i = 0
     !! {
-        (i >= total) -> {
+        i >= total -> {
             break
         }
-        (no-scene.cs-scene-c(i) == c) -> {
+        no-scene.cs-scene-c(i) == c -> {
             n = n + 1: {
                 ok -> it
 
@@ -181,9 +181,9 @@ core.mu-dispatch(6, dayx, dayy, 0, '')
 check(c5.get-sel-d() == 18, 'click day cell selects 18')
 
 ; ---------- 汇总 ----------
-(FAILS == 0) -> {
+FAILS == 0 -> {
     print('ALL PASS')
 }
-(FAILS > 0) -> {
+FAILS > 0 -> {
     print('FAILS=' - FAILS.to-str())
 }

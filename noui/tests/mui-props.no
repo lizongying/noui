@@ -30,10 +30,10 @@ add = (a i64, b i64) (r i64) {
 }
 
 check = (pass bool, label str) {
-    (pass) -> {
+    pass -> {
         print('ok   ' - label)
     }
-    (! pass) -> {
+    ! pass -> {
         print('FAIL ' - label)
         FAILS = FAILS + 1: {
             ok -> it
@@ -48,10 +48,10 @@ count-color = (c i64) (n i64) {
     n = 0
     i = 0
     !! {
-        (i >= no-scene.cs-scene-count()) -> {
+        i >= no-scene.cs-scene-count() -> {
             break
         }
-        (no-scene.cs-scene-c(i) == c) -> {
+        no-scene.cs-scene-c(i) == c -> {
             n = n + 1: {
                 ok -> it
 
@@ -71,10 +71,10 @@ count-kind = (k i64) (n i64) {
     n = 0
     i = 0
     !! {
-        (i >= no-scene.cs-scene-count()) -> {
+        i >= no-scene.cs-scene-count() -> {
             break
         }
-        (no-scene.cs-scene-kind(i) == k) -> {
+        no-scene.cs-scene-kind(i) == k -> {
             n = n + 1: {
                 ok -> it
 
@@ -179,15 +179,15 @@ found-s = false
 found-e = false
 ix = 0
 !! {
-    (ix >= no-scene.cs-scene-count()) -> {
+    ix >= no-scene.cs-scene-count() -> {
         break
     }
-    (no-scene.cs-scene-kind(ix) == 2) -> {
+    no-scene.cs-scene-kind(ix) == 2 -> {
         txt = no-scene.cs-scene-t(ix)
-        (txt == 'S') -> {
+        txt == 'S' -> {
             found-s = true
         }
-        (txt == 'E') -> {
+        txt == 'E' -> {
             found-e = true
         }
     }
@@ -329,7 +329,7 @@ check(core.mu-prop-i(xh, 'activeStep', 0) == 2, 'all-props: activeStep value cor
 check(core.mu-prop-b(xh, 'keepMounted', false), 'all-props: keepMounted bool correct')
 
 print('FAILS=' - FAILS.to-str())
-(FAILS > 0) -> {
+FAILS > 0 -> {
     exit(1)
 }
 print('ALL PASS')

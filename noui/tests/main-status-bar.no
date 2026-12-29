@@ -10,6 +10,7 @@
 ; 退出：ESC / q / 帧数上限（RT-MAX-FRAMES）。
 ; 运行：../bin/no run -cc ./ccwrap.sh tests/main-status-bar.no
 ; ============================================================================
+
 # noui/src/app
 
 RT-MAX-FRAMES = 900
@@ -21,18 +22,32 @@ rt-clicks = 0
 ; ---- 候选段文案（a 轮取）----
 sb-cand = (i i64) (s str) {
     s = 'ready'
-    (i == 1) -> { s = 'utf-8' }
-    (i == 2) -> { s = 'ln 12' }
-    (i == 3) -> { s = 'ok' }
-    (i == 4) -> { s = 'done' }
-    (i == 5) -> { s = 'stage 63' }
-    (i == 6) -> { s = 'error' }
-    (i == 0) -> { s = 'idle' }
+    i == 1 -> {
+        s = 'utf-8'
+    }
+    i == 2 -> {
+        s = 'ln 12'
+    }
+    i == 3 -> {
+        s = 'ok'
+    }
+    i == 4 -> {
+        s = 'done'
+    }
+    i == 5 -> {
+        s = 'stage 63'
+    }
+    i == 6 -> {
+        s = 'error'
+    }
+    i == 0 -> {
+        s = 'idle'
+    }
     s = s
 }
 
 ; ---- 重建默认（收尾自检也用它）----
-sb-build-default = (h i64) () {
+sb-build-default = (h i64) {
     core.sb-clear(h)
     core.sb-add(h, 'ready')
     core.sb-add(h, 'utf-8')
@@ -45,8 +60,12 @@ find-text = (t str, x i64, y i64) (yes i64) {
     n = no-scene.cs-scene-count()
     i = 0
     !! {
-        (i >= n) -> { ** }
-        ((no-scene.cs-scene-kind(i) == CS-TEXT) && (no-scene.cs-scene-t(i) == t) && (no-scene.cs-scene-x(i) == x) && (no-scene.cs-scene-y(i) == y)) -> { yes = 1 }
+        i >= n -> {
+            break
+        }
+        no-scene.cs-scene-kind(i) == CS-TEXT && no-scene.cs-scene-t(i) == t && no-scene.cs-scene-x(i) == x && no-scene.cs-scene-y(i) == y -> {
+            yes = 1
+        }
         i = no-scene.cs-inc(i)
     }
     yes = yes
@@ -57,9 +76,15 @@ find-text-color = (t str, x i64, y i64) (c i64) {
     n = no-scene.cs-scene-count()
     i = 0
     !! {
-        (i >= n) -> { ** }
-        (c >= 0) -> { ** }
-        ((no-scene.cs-scene-kind(i) == CS-TEXT) && (no-scene.cs-scene-t(i) == t) && (no-scene.cs-scene-x(i) == x) && (no-scene.cs-scene-y(i) == y)) -> { c = no-scene.cs-scene-c(i) }
+        i >= n -> {
+            break
+        }
+        c >= 0 -> {
+            break
+        }
+        no-scene.cs-scene-kind(i) == CS-TEXT && no-scene.cs-scene-t(i) == t && no-scene.cs-scene-x(i) == x && no-scene.cs-scene-y(i) == y -> {
+            c = no-scene.cs-scene-c(i)
+        }
         i = no-scene.cs-inc(i)
     }
     c = c
@@ -70,9 +95,15 @@ find-rect-color = (x i64, y i64, w i64, ht i64) (c i64) {
     n = no-scene.cs-scene-count()
     i = 0
     !! {
-        (i >= n) -> { ** }
-        (c >= 0) -> { ** }
-        ((no-scene.cs-scene-kind(i) == CS-RECT) && (no-scene.cs-scene-x(i) == x) && (no-scene.cs-scene-y(i) == y) && (no-scene.cs-scene-w(i) == w) && (no-scene.cs-scene-h(i) == ht)) -> { c = no-scene.cs-scene-c(i) }
+        i >= n -> {
+            break
+        }
+        c >= 0 -> {
+            break
+        }
+        no-scene.cs-scene-kind(i) == CS-RECT && no-scene.cs-scene-x(i) == x && no-scene.cs-scene-y(i) == y && no-scene.cs-scene-w(i) == w && no-scene.cs-scene-h(i) == ht -> {
+            c = no-scene.cs-scene-c(i)
+        }
         i = no-scene.cs-inc(i)
     }
     c = c
@@ -83,8 +114,12 @@ cs-text-count = () (n i64) {
     m = no-scene.cs-scene-count()
     i = 0
     !! {
-        (i >= m) -> { ** }
-        (no-scene.cs-scene-kind(i) == CS-TEXT) -> { n = no-scene.cs-inc(n) }
+        i >= m -> {
+            break
+        }
+        no-scene.cs-scene-kind(i) == CS-TEXT -> {
+            n = no-scene.cs-inc(n)
+        }
         i = no-scene.cs-inc(i)
     }
     n = n
@@ -94,190 +129,226 @@ cs-text-count = () (n i64) {
 ; 初始化
 ; ============================================================================
 ok = app.app-init('noui status-bar')
-(ok == 0) -> {
+ok == 0 -> {
+    root = app.app-root()
 
-root = app.app-root()
+    title = label.new-label('noui 阶段63: status-bar')
+    hint = label.new-label('a=add t=change c=clear r=rebuild d=disable q quit')
+    stat = label.new-label('')
+    stat2 = label.new-label('')
 
-title = label.new-label('noui 阶段63: status-bar')
-hint = label.new-label('a=add t=change c=clear r=rebuild d=disable q quit')
-stat = label.new-label('')
-stat2 = label.new-label('')
+    sb = status-bar.new-status-bar()
+    sb-build-default(sb.h)
 
-sb = status-bar.new-status-bar()
-sb-build-default(sb.h)
+    core.no-add-child(root, title.h)
+    core.no-add-child(root, sb.h)
+    core.no-add-child(root, stat.h)
+    core.no-add-child(root, stat2.h)
+    core.no-add-child(root, hint.h)
 
-core.no-add-child(root, title.h)
-core.no-add-child(root, sb.h)
-core.no-add-child(root, stat.h)
-core.no-add-child(root, stat2.h)
-core.no-add-child(root, hint.h)
+    ; ============================================================================
+    ; 主循环
+    ; ============================================================================
+    sc = 0
+    !! {
+        t, mx, my = app.app-poll()
 
-; ============================================================================
-; 主循环
-; ============================================================================
-!! {
-    t, mx, my = app.app-poll()
-
-    (t == 3) -> { app.app-hover(root, app.fx(mx), app.fx(my)) }
-
-    ; ---- 左键：状态条是展示件，只计数 ----
-    (t == 2) -> { rt-clicks = no-scene.cs-inc(rt-clicks) }
-
-    ; ---- 键盘 ----
-    (t == 4) -> {
-        k = mx.to-i64()
-
-        (k == 27) -> { APP-QUIT[0] = 1 }
-        (k == 113) -> { APP-QUIT[0] = 1 }
-
-        ; a：追加一段
-        (k == 97) -> {
-            n = core.sb-count(sb.h)
-            j = core.ct-rem(n, 8)
-            core.sb-add(sb.h, sb-cand(j))
+        t == 3 -> {
+            app.app-hover(root, app.fx(mx), app.fx(my))
         }
-        ; t：改第 0 段文案（宽度变化会带动后面所有段位移）
-        (k == 116) -> {
-            n = core.sb-count(sb.h)
-            (n > 0) -> { core.sb-set-seg(sb.h, 0, sb-cand(core.ct-rem(n, 8))) }
+
+        ; ---- 左键：状态条是展示件，只计数 ----
+        t == 2 -> {
+            rt-clicks = no-scene.cs-inc(rt-clicks)
         }
-        ; c：清空
-        (k == 99) -> { core.sb-clear(sb.h) }
-        ; r：重建默认
-        (k == 114) -> { sb-build-default(sb.h) }
-        ; d：切换 disabled（写操作应变空操作）
-        (k == 100) -> {
-            v = core.no-has(sb.h, F-DISABLED)
-            (v != 0) -> { sb.flag-clear(F-DISABLED) }
-            (v == 0) -> { sb.flag-set(F-DISABLED) }
+
+        ; ---- 键盘 ----
+        t == 4 -> {
+            k = mx.to-i64()
+
+            k == 27 -> {
+                APP-QUIT[0] = 1
+            }
+            k == 113 -> {
+                APP-QUIT[0] = 1
+            }
+
+            ; a：追加一段
+            k == 97 -> {
+                n = core.sb-count(sb.h)
+                j = core.ct-rem(n, 8)
+                core.sb-add(sb.h, sb-cand(j))
+            }
+
+            ; t：改第 0 段文案（宽度变化会带动后面所有段位移）
+            k == 116 -> {
+                n = core.sb-count(sb.h)
+                n > 0 -> {
+                    core.sb-set-seg(sb.h, 0, sb-cand(core.ct-rem(n, 8)))
+                }
+            }
+
+            ; c：清空
+            k == 99 -> {
+                core.sb-clear(sb.h)
+            }
+
+            ; r：重建默认
+            k == 114 -> {
+                sb-build-default(sb.h)
+            }
+
+            ; d：切换 disabled（写操作应变空操作）
+            k == 100 -> {
+                v = core.no-has(sb.h, F-DISABLED)
+                v != 0 -> {
+                    sb.flag-clear(F-DISABLED)
+                }
+                v == 0 -> {
+                    sb.flag-set(F-DISABLED)
+                }
+            }
+            rt-keys = no-scene.cs-inc(rt-keys)
         }
-        rt-keys = no-scene.cs-inc(rt-keys)
+
+        app.app-quit() -> {
+            break
+        }
+        app.app-should-quit() -> {
+            break
+        }
+
+        ; ---- 状态 -> 标签 ----
+        cn = core.sb-count(sb.h)
+        dis = core.no-has(sb.h, F-DISABLED)
+        stat.set-text('n={cn} disabled={dis}')
+        cn > 0 -> {
+            li = no-scene.cs-sub(cn, 1)
+            stat2.set-text('last={core.sb-seg(sb, li)}')
+        }
+        cn <= 0 -> {
+            stat2.set-text('no segments')
+        }
+
+        ; ---- 布局 -> 摊平 -> 上屏 ----
+        no-scene.cs-layout(root, 0, 0, app.app-win-wf(), app.app-win-hf())
+        no-scene.cs-clear()
+        no-scene.cs-paint(root)
+        sc = no-scene.cs-scene-count()
+
+        app.app-frame()
+        app.app-delay(16)
+
+        rt-frames = no-scene.cs-inc(rt-frames)
+        RT-MAX-FRAMES > 0 -> {
+            rt-frames >= RT-MAX-FRAMES -> {
+                break
+            }
+        }
     }
 
-    (app.app-quit()) -> { ** }
-    (app.app-should-quit()) -> { ** }
+    ; ============================================================================
+    ; 收尾自检：重建默认三段，按实测矩形推导坐标逐项核对
+    ;   内边距 1200 / 段间距竖条宽 100 / 细条高 CS-BTN-H = 4000
+    ;   文字垂直居中：文字 y = by + (4000-2400)/2 = by + 800
+    ;   段 0 'ready'(4000) @bx+1200；竖条 (bx+5200,by,100,4000)
+    ;   段 1 'utf-8'(4000) @bx+5300；竖条 (bx+9300,by,100,4000)
+    ;   段 2 'ln 12'(4000) @bx+9400
+    ;   场景里还有 title / hint / stat / stat2 四条标签文本
+    ; ============================================================================
+    sb.flag-clear(F-DISABLED)
+    sb-build-default(sb.h)
 
-    ; ---- 状态 -> 标签 ----
-    cn = core.sb-count(sb.h)
-    dis = core.no-has(sb.h, F-DISABLED)
-    stat.set-text('n={cn} disabled={dis}')
-    (cn > 0) -> {
-        li = no-scene.cs-sub(cn, 1)
-        stat2.set-text('last={core.sb-seg(sb, li)}')
-    }
-    (cn <= 0) -> { stat2.set-text('no segments') }
-
-    ; ---- 布局 -> 摊平 -> 上屏 ----
     no-scene.cs-layout(root, 0, 0, app.app-win-wf(), app.app-win-hf())
     no-scene.cs-clear()
     no-scene.cs-paint(root)
-    sc = no-scene.cs-scene-count()
 
-    app.app-frame()
-    app.app-delay(16)
+    p0 = 1200
+    dw = 100
+    ty0 = 800
 
-    rt-frames = no-scene.cs-inc(rt-frames)
-    (RT-MAX-FRAMES > 0) -> {
-        (rt-frames >= RT-MAX-FRAMES) -> { ** }
+    bx, by, bw, bh = no-scene.cs-rect(sb.h)
+    y0 = no-scene.cs-add(by, ty0)
+    x0 = no-scene.cs-add(bx, p0); 段 0 起点
+    d0 = no-scene.cs-add(x0, 4000); 竖条 0
+    x1 = no-scene.cs-add(d0, dw); 段 1 起点
+    d1 = no-scene.cs-add(x1, 4000); 竖条 1
+    x2 = no-scene.cs-add(d1, dw); 段 2 起点
+
+    c1 = core.sb-count(sb.h) == 3
+    c2 = core.sb-seg(sb.h, 0) == 'ready'
+    c3 = core.sb-seg(sb.h, 1) == 'utf-8'
+    c4 = core.sb-seg(sb.h, 2) == 'ln 12'
+    c5 = find-rect-color(bx, by, bw, bh) == no-scene.cs-theme(CS-TH-FIELD)
+    c6 = find-text('ready', x0, y0) == 1
+    c7 = find-text-color('ready', x0, y0) == no-scene.cs-theme(CS-TH-FG)
+    c8 = find-rect-color(d0, by, dw, bh) == no-scene.cs-theme(CS-TH-TRACK)
+    c9 = find-text('utf-8', x1, y0) == 1
+    c10 = find-text-color('utf-8', x1, y0) == no-scene.cs-theme(CS-TH-FG)
+    c11 = find-rect-color(d1, by, dw, bh) == no-scene.cs-theme(CS-TH-TRACK)
+    c12 = find-text('ln 12', x2, y0) == 1
+    c13 = find-text-color('ln 12', x2, y0) == no-scene.cs-theme(CS-TH-FG)
+    c14 = cs-text-count() == 7
+
+    ; 改第 0 段为 'longer'(4800)：其后所有段与竖条整体右移 800
+    core.sb-set-seg(sb.h, 0, 'longer')
+    no-scene.cs-clear()
+    no-scene.cs-layout(root, 0, 0, app.app-win-wf(), app.app-win-hf())
+    no-scene.cs-paint(root)
+    g0 = no-scene.cs-add(bx, p0); 段 0 起点（不变）
+    gd0 = no-scene.cs-add(g0, 4800); 竖条 0（右移 800）
+    g1 = no-scene.cs-add(gd0, dw); 段 1 起点（右移 800）
+    c15 = find-text('longer', g0, y0) == 1
+    c16 = find-rect-color(gd0, by, dw, bh) == no-scene.cs-theme(CS-TH-TRACK)
+    c17 = find-text('utf-8', g1, y0) == 1
+
+    ; 追加一段 'ok'(1600)：接在段 2（4000）+ 竖条之后
+    core.sb-add(sb.h, 'ok')
+    no-scene.cs-clear()
+    no-scene.cs-layout(root, 0, 0, app.app-win-wf(), app.app-win-hf())
+    no-scene.cs-paint(root)
+    g2 = no-scene.cs-add(no-scene.cs-add(g1, 4000), dw); 段 2 起点
+    g3 = no-scene.cs-add(no-scene.cs-add(g2, 4000), dw); 新段 'ok' 起点
+    c18 = core.sb-count(sb.h) == 4
+    c19 = find-text('ok', g3, y0) == 1
+
+    ; disabled：写操作空操作
+    sb.flag-set(F-DISABLED)
+    core.sb-add(sb.h, 'no')
+    core.sb-set-seg(sb.h, 0, 'no')
+    core.sb-clear(sb.h)
+    c20 = core.sb-count(sb.h) == 4
+    c21 = core.sb-seg(sb.h, 0) == 'longer'
+
+    ; 清空：只剩四条标签文本
+    sb.flag-clear(F-DISABLED)
+    core.sb-clear(sb.h)
+    no-scene.cs-clear()
+    no-scene.cs-layout(root, 0, 0, app.app-win-wf(), app.app-win-hf())
+    no-scene.cs-paint(root)
+    c22 = core.sb-count(sb.h) == 0
+    c23 = cs-text-count() == 4
+
+    fr = rt-frames
+    kk = rt-keys
+    ck = rt-clicks
+    n0 = core.sb-count(sb.h)
+    print('bye frames={fr} keys={kk} clicks={ck} segments={n0} w={bw} h={bh}')
+    c1 && c2 && c3 && c4 && c5 && c6 && c7 && c8 && c9 && c10 && c11 && c12 && c13 && c14 && c15 && c16 && c17 && c18 && c19 && c20 && c21 && c22 && c23 -> {
+        print('status-bar render OK')
     }
+    ! (c1 && c2 && c3 && c4 && c5 && c6 && c7 && c8 && c9 && c10 && c11 && c12 && c13 && c14 && c15 && c16 && c17 && c18 && c19 && c20 && c21 && c22 && c23) -> {
+        print('FAIL: status-bar render mismatch')
+    }
+    sc > 0 -> {
+        print('scene OK')
+    }
+    sc <= 0 -> {
+        print('FAIL: empty scene')
+    }
+
+    app.app-shutdown()
 }
-
-; ============================================================================
-; 收尾自检：重建默认三段，按实测矩形推导坐标逐项核对
-;   内边距 1200 / 段间距竖条宽 100 / 细条高 CS-BTN-H = 4000
-;   文字垂直居中：文字 y = by + (4000-2400)/2 = by + 800
-;   段 0 'ready'(4000) @bx+1200；竖条 (bx+5200,by,100,4000)
-;   段 1 'utf-8'(4000) @bx+5300；竖条 (bx+9300,by,100,4000)
-;   段 2 'ln 12'(4000) @bx+9400
-;   场景里还有 title / hint / stat / stat2 四条标签文本
-; ============================================================================
-sb.flag-clear(F-DISABLED)
-sb-build-default(sb.h)
-
-no-scene.cs-layout(root, 0, 0, app.app-win-wf(), app.app-win-hf())
-no-scene.cs-clear()
-no-scene.cs-paint(root)
-
-p0 = 1200
-dw = 100
-ty0 = 800
-
-bx, by, bw, bh = no-scene.cs-rect(sb.h)
-y0 = no-scene.cs-add(by, ty0)
-x0 = no-scene.cs-add(bx, p0)          ; 段 0 起点
-d0 = no-scene.cs-add(x0, 4000)        ; 竖条 0
-x1 = no-scene.cs-add(d0, dw)          ; 段 1 起点
-d1 = no-scene.cs-add(x1, 4000)        ; 竖条 1
-x2 = no-scene.cs-add(d1, dw)          ; 段 2 起点
-
-c1 = core.sb-count(sb.h) == 3
-c2 = core.sb-seg(sb.h, 0) == 'ready'
-c3 = core.sb-seg(sb.h, 1) == 'utf-8'
-c4 = core.sb-seg(sb.h, 2) == 'ln 12'
-c5 = find-rect-color(bx, by, bw, bh) == no-scene.cs-theme(CS-TH-FIELD)
-c6 = find-text('ready', x0, y0) == 1
-c7 = find-text-color('ready', x0, y0) == no-scene.cs-theme(CS-TH-FG)
-c8 = find-rect-color(d0, by, dw, bh) == no-scene.cs-theme(CS-TH-TRACK)
-c9 = find-text('utf-8', x1, y0) == 1
-c10 = find-text-color('utf-8', x1, y0) == no-scene.cs-theme(CS-TH-FG)
-c11 = find-rect-color(d1, by, dw, bh) == no-scene.cs-theme(CS-TH-TRACK)
-c12 = find-text('ln 12', x2, y0) == 1
-c13 = find-text-color('ln 12', x2, y0) == no-scene.cs-theme(CS-TH-FG)
-c14 = cs-text-count() == 7
-
-; 改第 0 段为 'longer'(4800)：其后所有段与竖条整体右移 800
-core.sb-set-seg(sb.h, 0, 'longer')
-no-scene.cs-clear()
-no-scene.cs-layout(root, 0, 0, app.app-win-wf(), app.app-win-hf())
-no-scene.cs-paint(root)
-g0 = no-scene.cs-add(bx, p0)          ; 段 0 起点（不变）
-gd0 = no-scene.cs-add(g0, 4800)       ; 竖条 0（右移 800）
-g1 = no-scene.cs-add(gd0, dw)         ; 段 1 起点（右移 800）
-c15 = find-text('longer', g0, y0) == 1
-c16 = find-rect-color(gd0, by, dw, bh) == no-scene.cs-theme(CS-TH-TRACK)
-c17 = find-text('utf-8', g1, y0) == 1
-
-; 追加一段 'ok'(1600)：接在段 2（4000）+ 竖条之后
-core.sb-add(sb.h, 'ok')
-no-scene.cs-clear()
-no-scene.cs-layout(root, 0, 0, app.app-win-wf(), app.app-win-hf())
-no-scene.cs-paint(root)
-g2 = no-scene.cs-add(no-scene.cs-add(g1, 4000), dw)   ; 段 2 起点
-g3 = no-scene.cs-add(no-scene.cs-add(g2, 4000), dw)   ; 新段 'ok' 起点
-c18 = core.sb-count(sb.h) == 4
-c19 = find-text('ok', g3, y0) == 1
-
-; disabled：写操作空操作
-sb.flag-set(F-DISABLED)
-core.sb-add(sb.h, 'no')
-core.sb-set-seg(sb.h, 0, 'no')
-core.sb-clear(sb.h)
-c20 = core.sb-count(sb.h) == 4
-c21 = core.sb-seg(sb.h, 0) == 'longer'
-
-; 清空：只剩四条标签文本
-sb.flag-clear(F-DISABLED)
-core.sb-clear(sb.h)
-no-scene.cs-clear()
-no-scene.cs-layout(root, 0, 0, app.app-win-wf(), app.app-win-hf())
-no-scene.cs-paint(root)
-c22 = core.sb-count(sb.h) == 0
-c23 = cs-text-count() == 4
-
-fr = rt-frames
-kk = rt-keys
-ck = rt-clicks
-n0 = core.sb-count(sb.h)
-print('bye frames={fr} keys={kk} clicks={ck} segments={n0} w={bw} h={bh}')
-(c1 && c2 && c3 && c4 && c5 && c6 && c7 && c8 && c9 && c10 && c11 && c12 && c13 && c14 && c15 && c16 && c17 && c18 && c19 && c20 && c21 && c22 && c23) -> {
-    print('status-bar render OK')
+ok != 0 -> {
+    print('app-init failed: {ok}')
 }
-(!(c1 && c2 && c3 && c4 && c5 && c6 && c7 && c8 && c9 && c10 && c11 && c12 && c13 && c14 && c15 && c16 && c17 && c18 && c19 && c20 && c21 && c22 && c23)) -> {
-    print('FAIL: status-bar render mismatch')
-}
-(sc > 0) -> { print('scene OK') }
-(sc <= 0) -> { print('FAIL: empty scene') }
-
-app.app-shutdown()
-}
-(ok != 0) -> { print('app-init failed: {ok}') }

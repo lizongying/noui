@@ -3,6 +3,7 @@
 ;         拼接 / 末项下标 / disabled 空操作 / 测算 intrinsic / 渲染几何
 ;         （祖先 muted、当前页前景色、分隔符 TRACK）
 ; ============================================================================
+
 # noui/src/no-scene
 # noui/src/components/root
 
@@ -14,9 +15,15 @@ cs-rect-color-at = (x i64, y i64, w i64, ht i64) (c i64) {
     n = no-scene.cs-scene-count()
     i = 0
     !! {
-        (i >= n) -> { ** }
-        (c >= 0) -> { ** }
-        ((no-scene.cs-scene-kind(i) == CS-RECT) && (no-scene.cs-scene-x(i) == x) && (no-scene.cs-scene-y(i) == y) && (no-scene.cs-scene-w(i) == w) && (no-scene.cs-scene-h(i) == ht)) -> { c = no-scene.cs-scene-c(i) }
+        i >= n -> {
+            break
+        }
+        c >= 0 -> {
+            break
+        }
+        no-scene.cs-scene-kind(i) == CS-RECT && no-scene.cs-scene-x(i) == x && no-scene.cs-scene-y(i) == y && no-scene.cs-scene-w(i) == w && no-scene.cs-scene-h(i) == ht -> {
+            c = no-scene.cs-scene-c(i)
+        }
         i = no-scene.cs-inc(i)
     }
     c = c
@@ -27,9 +34,15 @@ cs-text-color-at = (t str, x i64, y i64) (c i64) {
     n = no-scene.cs-scene-count()
     i = 0
     !! {
-        (i >= n) -> { ** }
-        (c >= 0) -> { ** }
-        ((no-scene.cs-scene-kind(i) == CS-TEXT) && (no-scene.cs-scene-t(i) == t) && (no-scene.cs-scene-x(i) == x) && (no-scene.cs-scene-y(i) == y)) -> { c = no-scene.cs-scene-c(i) }
+        i >= n -> {
+            break
+        }
+        c >= 0 -> {
+            break
+        }
+        no-scene.cs-scene-kind(i) == CS-TEXT && no-scene.cs-scene-t(i) == t && no-scene.cs-scene-x(i) == x && no-scene.cs-scene-y(i) == y -> {
+            c = no-scene.cs-scene-c(i)
+        }
         i = no-scene.cs-inc(i)
     }
     c = c
@@ -40,8 +53,12 @@ cs-text-count = () (n i64) {
     m = no-scene.cs-scene-count()
     i = 0
     !! {
-        (i >= m) -> { ** }
-        (no-scene.cs-scene-kind(i) == CS-TEXT) -> { n = no-scene.cs-inc(n) }
+        i >= m -> {
+            break
+        }
+        no-scene.cs-scene-kind(i) == CS-TEXT -> {
+            n = no-scene.cs-inc(n)
+        }
         i = no-scene.cs-inc(i)
     }
     n = n
@@ -208,6 +225,7 @@ t55 = cs-text-color-at('docs', 8000, 2000) == no-scene.cs-theme(CS-TH-MUTED)
 t56 = cs-text-color-at('noui', 13600, 2000) == no-scene.cs-theme(CS-TH-FG)
 t57 = cs-text-color-at(' / ', 5600, 2000) == no-scene.cs-theme(CS-TH-TRACK)
 t58 = cs-text-color-at(' / ', 11200, 2000) == no-scene.cs-theme(CS-TH-TRACK)
+
 ; 只有最后一项是前景色，中间项不再是前景色
 t59 = cs-text-color-at('docs', 8000, 2000) != no-scene.cs-theme(CS-TH-FG)
 
@@ -232,10 +250,10 @@ ok = ok & t33 & t34 & t35 & t36 & t37 & t38 & t39
 ok = ok & t40 & t41 & t42 & t43 & t44 & t45 & t46 & t47 & t48 & t49
 ok = ok & t50 & t51 & t52 & t53 & t54 & t55 & t56 & t57 & t58 & t59 & t60
 
-(ok == 1) -> {
+ok == 1 -> {
     print('ALL BREADCRUMB TESTS PASSED')
 }
-(ok == 0) -> {
+ok == 0 -> {
     print('SOME BREADCRUMB TESTS FAILED')
     exit(1)
 }

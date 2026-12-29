@@ -11,6 +11,7 @@
 ;
 ; 运行：../bin/no run -cc ./ccwrap.sh tests/dva-overlay.no
 ; ============================================================================
+
 # noui/src/dv-app
 # noui/src/components/root
 
@@ -18,10 +19,12 @@
 dv-app-view = () (page i64) {
     page = dv.dv-form(1, -1)
 }
+
 dv-app-reduce = (S []i64, k i64) (nw i64) {
     nw = dv.dv-apply(S, k)
 }
-dv-app-click = (S []i64, k i64, act i64, pay i64, nw i64) () {
+
+dv-app-click = (S []i64, k i64, act i64, pay i64, nw i64) {
 }
 
 print('=== dva-overlay tests ===')
@@ -32,10 +35,12 @@ first-c = (c i64) (idx i64) {
     n = no-scene.cs-scene-count()
     i = 0
     !! {
-        (i >= n) -> { ** }
-        (no-scene.cs-scene-c(i) == c) -> {
+        i >= n -> {
+            break
+        }
+        no-scene.cs-scene-c(i) == c -> {
             idx = i
-            **
+            break
         }
         i = dv.dv-inc(i)
     }
@@ -53,8 +58,9 @@ dv.dv-overlay(du)
 
 fu = dv.dv-flags(du)
 fn = dv.dv-flags(nu)
-r1 = (fu & 64) != 0
-r2 = (fn & 64) == 0
+r1 = fu & 64 != 0
+r2 = fn & 64 == 0
+
 ; 声明式写法一次给全：可见 + 可用 + 展开 + 叠加层
 r3 = dv.dv-on-overlay() == 99
 
@@ -63,7 +69,7 @@ lu = dv.dv-live-deep(root-u.h, 40)
 lun = dv.dv-live-deep(root-u.h, 41)
 r4 = ops-u == 2 && lu >= 0 && lun >= 0
 r5 = core.no-has(lu, F-OVERLAY) && core.no-has(lu, F-OPEN)
-r6 = (!core.no-has(lun, F-OVERLAY))
+r6 = ! core.no-has(lun, F-OVERLAY)
 
 ; ============================================================================
 ; 场景 V：测量 —— 叠加层不参与父级流布局
@@ -94,6 +100,7 @@ lov2 = dv.dv-live-deep(root-v2.h, 5)
 wb, hb = no-scene.cs-measure(lb2)
 
 r7 = wa == wb && ha == hb && lov2 >= 0
+
 ; 流视图里根本看不到叠加层（第 3 个流子节点不存在）
 r8 = no-scene.cs-child-flow(lb2, 0) >= 0 && no-scene.cs-child-flow(lb2, 1) >= 0 && no-scene.cs-child-flow(lb2, 2) == -1
 
@@ -111,6 +118,7 @@ ax3, ay3, aw3, ah3 = no-scene.cs-rect(l3a)
 bx3, by3, bw3, bh3 = no-scene.cs-rect(l3b)
 ax4, ay4, aw4, ah4 = no-scene.cs-rect(l4a)
 bx4, by4, bw4, bh4 = no-scene.cs-rect(l4b)
+
 ; 流子节点位置逐位相同 —— 叠加层的存在没有挤占流布局
 r9 = ax3 == bx3 && ay3 == by3 && aw3 == bw3 && ah3 == bh3
 r10 = ax4 == bx4 && ay4 == by4 && aw4 == bw4 && ah4 == bh4
@@ -125,12 +133,16 @@ r11 = ox == bx + no-scene.cs-div(no-scene.cs-sub(bw, ow), 2) && oy == by + no-sc
 ; ============================================================================
 l6 = dv.dv-live-deep(root-v2.h, 6)
 lx, ly, lw, lh = no-scene.cs-rect(l6)
+
 ; 弹层内部（label 中心）-> 命中该 label
 r12 = no-scene.cs-hit(root-v2.h, lx + 1, ly + 1) == l6
+
 ; 弹层面板本身（标题行）-> 命中弹层
 r13 = no-scene.cs-hit(root-v2.h, ox + 1, oy + 1) == lov2
+
 ; 弹层外、盒子内（第一个 label）-> 模态不穿透：返回 -2（被挡住），而不是流内容
 r14 = no-scene.cs-hit(root-v2.h, ax3 + 1, ay3 + 1) == -2
+
 ; 对照：没有弹层时同一个点照常命中 label
 r15 = no-scene.cs-hit(root-v1.h, ax3 + 1, ay3 + 1) == l3a
 
@@ -144,6 +156,7 @@ no-scene.cs-paint(root-v2.h)
 ib = first-c(0x11223344)
 id = first-c(0x55667788)
 r16 = ib >= 0 && id >= 0 && id > ib
+
 ; 弹层关闭（视图里不建这个节点）后，活树里也没有它
 dv.dv-clear()
 p3 = dv.dv-form(1, -1)
@@ -158,10 +171,10 @@ print('X hit={r12}{r13}{r14}{r15}')
 print('Y paint={r16}{r17}')
 all-ok = r1 && r2 && r3 && r4 && r5 && r6 && r7 && r8 && r9 && r10 && r11 && r12 && r13 && r14 && r15 && r16 && r17
 print('all-ok={all-ok}')
-(all-ok) -> {
+all-ok -> {
     print('ALL DVA-OVERLAY TESTS PASSED')
 }
-(!all-ok) -> {
+! all-ok -> {
     print('DVA-OVERLAY TESTS FAILED')
     exit(1)
 }

@@ -7,6 +7,7 @@
 ;
 ; 运行：../bin/no run -cc ./ccwrap.sh tests/dva-default-submit.no
 ; ============================================================================
+
 # noui/src/dv-app
 # noui/src/components/root
 
@@ -16,10 +17,12 @@ S []i64 = with-len(8)
 dv-app-view = () (page i64) {
     page = dv.dv-form(1, -1)
 }
+
 dv-app-reduce = (S []i64, k i64) (nw i64) {
     nw = dv.dv-apply(S, k)
 }
-dv-app-click = (S []i64, k i64, act i64, pay i64, nw i64) () {
+
+dv-app-click = (S []i64, k i64, act i64, pay i64, nw i64) {
     CLICKS[0] = dv.dv-inc(CLICKS[0])
 }
 
@@ -68,5 +71,9 @@ r5 = CLICKS[0] == 3
 all-ok = r1 && r2 && r3 && r4 && r5
 print('none={r1} input={r2} button={r3} repeat={r4} blur={r5}')
 print('all-ok={all-ok}')
-(all-ok) -> { print('ALL DVA-DEFAULT-SUBMIT TESTS PASSED') }
-(!all-ok) -> { print('DVA-DEFAULT-SUBMIT TESTS FAILED'); exit(1) }
+all-ok -> {
+    print('ALL DVA-DEFAULT-SUBMIT TESTS PASSED')
+}
+! all-ok -> {
+    print('DVA-DEFAULT-SUBMIT TESTS FAILED'); exit(1) }
+}

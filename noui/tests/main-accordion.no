@@ -13,6 +13,7 @@
 ; 退出：ESC / q / 帧数上限（RT-MAX-FRAMES）。
 ; 运行：../bin/no run -cc ./ccwrap.sh tests/main-accordion.no
 ; ============================================================================
+
 # noui/src/app
 
 RT-MAX-FRAMES = 900
@@ -24,17 +25,29 @@ rt-clicks = 0
 ; ---- 候选组标题（a / o 轮取）----
 ac-cand = (i i64) (s str) {
     s = 'alpha'
-    (i == 1) -> { s = 'beta' }
-    (i == 2) -> { s = 'gamma' }
-    (i == 3) -> { s = 'delta' }
-    (i == 4) -> { s = 'epsilon' }
-    (i == 5) -> { s = 'zeta' }
-    (i == 0) -> { s = 'eta' }
+    i == 1 -> {
+        s = 'beta'
+    }
+    i == 2 -> {
+        s = 'gamma'
+    }
+    i == 3 -> {
+        s = 'delta'
+    }
+    i == 4 -> {
+        s = 'epsilon'
+    }
+    i == 5 -> {
+        s = 'zeta'
+    }
+    i == 0 -> {
+        s = 'eta'
+    }
     s = s
 }
 
 ; ---- 重建默认三组（收尾自检也用它）----
-ac-build-default = (h i64) () {
+ac-build-default = (h i64) {
     core.ac-clear(h)
     core.ac-add(h, 'alpha')
     core.ac-add-open(h, 'beta')
@@ -49,8 +62,12 @@ find-text = (t str, x i64, y i64) (yes i64) {
     n = no-scene.cs-scene-count()
     i = 0
     !! {
-        (i >= n) -> { ** }
-        ((no-scene.cs-scene-kind(i) == CS-TEXT) && (no-scene.cs-scene-t(i) == t) && (no-scene.cs-scene-x(i) == x) && (no-scene.cs-scene-y(i) == y)) -> { yes = 1 }
+        i >= n -> {
+            break
+        }
+        no-scene.cs-scene-kind(i) == CS-TEXT && no-scene.cs-scene-t(i) == t && no-scene.cs-scene-x(i) == x && no-scene.cs-scene-y(i) == y -> {
+            yes = 1
+        }
         i = no-scene.cs-inc(i)
     }
     yes = yes
@@ -61,9 +78,15 @@ find-text-color = (t str, x i64, y i64) (c i64) {
     n = no-scene.cs-scene-count()
     i = 0
     !! {
-        (i >= n) -> { ** }
-        (c >= 0) -> { ** }
-        ((no-scene.cs-scene-kind(i) == CS-TEXT) && (no-scene.cs-scene-t(i) == t) && (no-scene.cs-scene-x(i) == x) && (no-scene.cs-scene-y(i) == y)) -> { c = no-scene.cs-scene-c(i) }
+        i >= n -> {
+            break
+        }
+        c >= 0 -> {
+            break
+        }
+        no-scene.cs-scene-kind(i) == CS-TEXT && no-scene.cs-scene-t(i) == t && no-scene.cs-scene-x(i) == x && no-scene.cs-scene-y(i) == y -> {
+            c = no-scene.cs-scene-c(i)
+        }
         i = no-scene.cs-inc(i)
     }
     c = c
@@ -73,167 +96,203 @@ find-text-color = (t str, x i64, y i64) (c i64) {
 ; 初始化
 ; ============================================================================
 ok = app.app-init('noui accordion')
-(ok == 0) -> {
+ok == 0 -> {
+    root = app.app-root()
 
-root = app.app-root()
+    title = label.new-label('noui 阶段56: accordion')
+    hint = label.new-label('a=add o=add-open b=body t=toggle0 n=toggle-next r=rebuild d=disable q quit')
+    stat = label.new-label('')
+    stat2 = label.new-label('')
 
-title = label.new-label('noui 阶段56: accordion')
-hint = label.new-label('a=add o=add-open b=body t=toggle0 n=toggle-next r=rebuild d=disable q quit')
-stat = label.new-label('')
-stat2 = label.new-label('')
+    ac = accordion.new-accordion()
+    ac-build-default(ac.h)
 
-ac = accordion.new-accordion()
-ac-build-default(ac.h)
+    core.no-add-child(root, title.h)
+    core.no-add-child(root, ac.h)
+    core.no-add-child(root, stat.h)
+    core.no-add-child(root, stat2.h)
+    core.no-add-child(root, hint.h)
 
-core.no-add-child(root, title.h)
-core.no-add-child(root, ac.h)
-core.no-add-child(root, stat.h)
-core.no-add-child(root, stat2.h)
-core.no-add-child(root, hint.h)
+    ; ============================================================================
+    ; 主循环
+    ; ============================================================================
+    sc = 0
+    !! {
+        t, mx, my = app.app-poll()
 
-; ============================================================================
-; 主循环
-; ============================================================================
-!! {
-    t, mx, my = app.app-poll()
-
-    (t == 3) -> { app.app-hover(root, app.fx(mx), app.fx(my)) }
-
-    ; ---- 左键：手风琴是展示件，只计数 ----
-    (t == 2) -> { rt-clicks = no-scene.cs-inc(rt-clicks) }
-
-    ; ---- 键盘 ----
-    (t == 4) -> {
-        k = mx.to-i64()
-
-        (k == 27) -> { APP-QUIT[0] = 1 }
-        (k == 113) -> { APP-QUIT[0] = 1 }
-
-        ; a：追加一个收起组
-        (k == 97) -> {
-            n = core.ac-count(ac.h)
-            core.ac-add(ac.h, ac-cand(core.ct-rem(n, 7)))
+        t == 3 -> {
+            app.app-hover(root, app.fx(mx), app.fx(my))
         }
-        ; o：追加一个展开组
-        (k == 111) -> {
-            n = core.ac-count(ac.h)
-            core.ac-add-open(ac.h, ac-cand(core.ct-rem(no-scene.cs-add(n, 3), 7)))
+
+        ; ---- 左键：手风琴是展示件，只计数 ----
+        t == 2 -> {
+            rt-clicks = no-scene.cs-inc(rt-clicks)
         }
-        ; b：给末组加一行正文
-        (k == 98) -> {
-            n = core.ac-count(ac.h)
-            (n > 0) -> { core.ac-add-body(ac.h, no-scene.cs-sub(n, 1), 'extra line') }
+
+        ; ---- 键盘 ----
+        t == 4 -> {
+            k = mx.to-i64()
+
+            k == 27 -> {
+                APP-QUIT[0] = 1
+            }
+            k == 113 -> {
+                APP-QUIT[0] = 1
+            }
+
+            ; a：追加一个收起组
+            k == 97 -> {
+                n = core.ac-count(ac.h)
+                core.ac-add(ac.h, ac-cand(core.ct-rem(n, 7)))
+            }
+
+            ; o：追加一个展开组
+            k == 111 -> {
+                n = core.ac-count(ac.h)
+                core.ac-add-open(ac.h, ac-cand(core.ct-rem(no-scene.cs-add(n, 3), 7)))
+            }
+
+            ; b：给末组加一行正文
+            k == 98 -> {
+                n = core.ac-count(ac.h)
+                n > 0 -> {
+                    core.ac-add-body(ac.h, no-scene.cs-sub(n, 1), 'extra line')
+                }
+            }
+
+            ; t：切换第 0 组
+            k == 116 -> {
+                core.ac-count(ac.h) > 0 -> {
+                    core.ac-toggle(ac.h, 0)
+                }
+            }
+
+            ; n：切换下一组（在组数内轮转）
+            k == 110 -> {
+                n = core.ac-count(ac.h)
+                n > 0 -> {
+                    i = core.ct-rem(rt-keys, n)
+                    core.ac-toggle(ac.h, i)
+                }
+            }
+
+            ; r：重建默认三组
+            k == 114 -> {
+                ac-build-default(ac.h)
+            }
+
+            ; d：切换 disabled（写操作应变空操作）
+            k == 100 -> {
+                v = core.no-has(ac.h, F-DISABLED)
+                v != 0 -> {
+                    ac.flag-clear(F-DISABLED)
+                }
+                v == 0 -> {
+                    ac.flag-set(F-DISABLED)
+                }
+            }
+            rt-keys = no-scene.cs-inc(rt-keys)
         }
-        ; t：切换第 0 组
-        (k == 116) -> {
-            (core.ac-count(ac.h) > 0) -> { core.ac-toggle(ac.h, 0) }
+
+        app.app-quit() -> {
+            break
         }
-        ; n：切换下一组（在组数内轮转）
-        (k == 110) -> {
-            n = core.ac-count(ac.h)
-            (n > 0) -> {
-                i = core.ct-rem(rt-keys, n)
-                core.ac-toggle(ac.h, i)
+        app.app-should-quit() -> {
+            break
+        }
+
+        ; ---- 状态 -> 标签 ----
+        cn = core.ac-count(ac.h)
+        op = core.ac-open-count(ac.h)
+        dis = core.no-has(ac.h, F-DISABLED)
+        stat.set-text('n={cn} open={op} disabled={dis}')
+        stat2.set-text('title[0]={core.ac-title(ac, 0)} expanded[0]={core.ac-expanded(ac, 0)} body0={core.ac-body-count(ac, 0)}')
+
+        ; ---- 布局 -> 摊平 -> 上屏 ----
+        no-scene.cs-layout(root, 0, 0, app.app-win-wf(), app.app-win-hf())
+        no-scene.cs-clear()
+        no-scene.cs-paint(root)
+        sc = no-scene.cs-scene-count()
+
+        app.app-frame()
+        app.app-delay(16)
+
+        rt-frames = no-scene.cs-inc(rt-frames)
+        RT-MAX-FRAMES > 0 -> {
+            rt-frames >= RT-MAX-FRAMES -> {
+                break
             }
         }
-        ; r：重建默认三组
-        (k == 114) -> { ac-build-default(ac.h) }
-        ; d：切换 disabled（写操作应变空操作）
-        (k == 100) -> {
-            v = core.no-has(ac.h, F-DISABLED)
-            (v != 0) -> { ac.flag-clear(F-DISABLED) }
-            (v == 0) -> { ac.flag-set(F-DISABLED) }
-        }
-        rt-keys = no-scene.cs-inc(rt-keys)
     }
 
-    (app.app-quit()) -> { ** }
-    (app.app-should-quit()) -> { ** }
+    ; ============================================================================
+    ; 收尾自检：重建默认三组，按面板实测矩形推导坐标逐组核对
+    ;   内边距 1200 / 展开符宽 800 / 符后间隙 800 / 组头高 4000 / 行高 2400 /
+    ;   分隔线 100；文字垂直居中（组头文字 y = 组头顶 + 800）
+    ; ============================================================================
+    ac.flag-clear(F-DISABLED)
+    ac-build-default(ac.h)
 
-    ; ---- 状态 -> 标签 ----
-    cn = core.ac-count(ac.h)
-    op = core.ac-open-count(ac.h)
-    dis = core.no-has(ac.h, F-DISABLED)
-    stat.set-text('n={cn} open={op} disabled={dis}')
-    stat2.set-text('title[0]={core.ac-title(ac, 0)} expanded[0]={core.ac-expanded(ac, 0)} body0={core.ac-body-count(ac, 0)}')
-
-    ; ---- 布局 -> 摊平 -> 上屏 ----
     no-scene.cs-layout(root, 0, 0, app.app-win-wf(), app.app-win-hf())
     no-scene.cs-clear()
     no-scene.cs-paint(root)
-    sc = no-scene.cs-scene-count()
 
-    app.app-frame()
-    app.app-delay(16)
+    p0 = 1200
+    gw0 = 800
+    gg0 = 800
+    hh0 = 4000
+    lh0 = 2400
+    sp0 = 100
 
-    rt-frames = no-scene.cs-inc(rt-frames)
-    (RT-MAX-FRAMES > 0) -> {
-        (rt-frames >= RT-MAX-FRAMES) -> { ** }
+    bx, by, bw, bh = no-scene.cs-rect(ac.h)
+    gx = no-scene.cs-add(bx, p0)
+    tx = no-scene.cs-add(no-scene.cs-add(bx, p0), no-scene.cs-add(gw0, gg0))
+    top0 = no-scene.cs-add(by, p0)
+    top1 = no-scene.cs-add(no-scene.cs-add(top0, hh0), sp0)
+    top2 = no-scene.cs-add(no-scene.cs-add(no-scene.cs-add(top1, hh0), lh0), sp0)
+    hy0 = no-scene.cs-add(top0, 800)
+    hy1 = no-scene.cs-add(top1, 800)
+    hy2 = no-scene.cs-add(top2, 800)
+    byy1 = no-scene.cs-add(top1, hh0)
+
+    c1 = core.ac-count(ac.h) == 3
+    c2 = core.ac-title(ac.h, 0) == 'alpha'
+    c3 = core.ac-expanded(ac.h, 1) == 1
+    c4 = core.ac-body-line(ac.h, 1, 0) == 'beta line one'
+    c5 = core.ac-body-line(ac.h, 2, 0) == 'gamma hidden'
+    c6 = find-text('>', gx, hy0) == 1
+    c7 = find-text('alpha', tx, hy0) == 1
+    c8 = find-text('-', gx, hy1) == 1
+    c9 = find-text('beta', tx, hy1) == 1
+    c10 = find-text('beta line one', tx, byy1) == 1
+    c11 = find-text('>', gx, hy2) == 1
+    c12 = find-text('gamma', tx, hy2) == 1
+    c13 = find-text-color('>', gx, hy0) == no-scene.cs-theme(CS-TH-ACCENT)
+    c14 = find-text-color('alpha', tx, hy0) == no-scene.cs-theme(CS-TH-FG)
+    c15 = find-text-color('beta line one', tx, byy1) == no-scene.cs-theme(CS-TH-MUTED)
+    c16 = find-text-color('gamma', tx, hy2) == no-scene.cs-theme(CS-TH-FG)
+
+    fr = rt-frames
+    kk = rt-keys
+    ck = rt-clicks
+    n0 = core.ac-count(ac.h)
+    op0 = core.ac-open-count(ac.h)
+    print('bye frames={fr} keys={kk} clicks={ck} sections={n0} open={op0} w={bw} h={bh}')
+    c1 && c2 && c3 && c4 && c5 && c6 && c7 && c8 && c9 && c10 && c11 && c12 && c13 && c14 && c15 && c16 -> {
+        print('accordion render OK')
     }
+    ! (c1 && c2 && c3 && c4 && c5 && c6 && c7 && c8 && c9 && c10 && c11 && c12 && c13 && c14 && c15 && c16) -> {
+        print('FAIL: accordion render mismatch')
+    }
+    sc > 0 -> {
+        print('scene OK')
+    }
+    sc <= 0 -> {
+        print('FAIL: empty scene')
+    }
+
+    app.app-shutdown()
 }
-
-; ============================================================================
-; 收尾自检：重建默认三组，按面板实测矩形推导坐标逐组核对
-;   内边距 1200 / 展开符宽 800 / 符后间隙 800 / 组头高 4000 / 行高 2400 /
-;   分隔线 100；文字垂直居中（组头文字 y = 组头顶 + 800）
-; ============================================================================
-ac.flag-clear(F-DISABLED)
-ac-build-default(ac.h)
-
-no-scene.cs-layout(root, 0, 0, app.app-win-wf(), app.app-win-hf())
-no-scene.cs-clear()
-no-scene.cs-paint(root)
-
-p0 = 1200
-gw0 = 800
-gg0 = 800
-hh0 = 4000
-lh0 = 2400
-sp0 = 100
-
-bx, by, bw, bh = no-scene.cs-rect(ac.h)
-gx = no-scene.cs-add(bx, p0)
-tx = no-scene.cs-add(no-scene.cs-add(bx, p0), no-scene.cs-add(gw0, gg0))
-top0 = no-scene.cs-add(by, p0)
-top1 = no-scene.cs-add(no-scene.cs-add(top0, hh0), sp0)
-top2 = no-scene.cs-add(no-scene.cs-add(no-scene.cs-add(top1, hh0), lh0), sp0)
-hy0 = no-scene.cs-add(top0, 800)
-hy1 = no-scene.cs-add(top1, 800)
-hy2 = no-scene.cs-add(top2, 800)
-byy1 = no-scene.cs-add(top1, hh0)
-
-c1 = core.ac-count(ac.h) == 3
-c2 = core.ac-title(ac.h, 0) == 'alpha'
-c3 = core.ac-expanded(ac.h, 1) == 1
-c4 = core.ac-body-line(ac.h, 1, 0) == 'beta line one'
-c5 = core.ac-body-line(ac.h, 2, 0) == 'gamma hidden'
-c6 = find-text('>', gx, hy0) == 1
-c7 = find-text('alpha', tx, hy0) == 1
-c8 = find-text('-', gx, hy1) == 1
-c9 = find-text('beta', tx, hy1) == 1
-c10 = find-text('beta line one', tx, byy1) == 1
-c11 = find-text('>', gx, hy2) == 1
-c12 = find-text('gamma', tx, hy2) == 1
-c13 = find-text-color('>', gx, hy0) == no-scene.cs-theme(CS-TH-ACCENT)
-c14 = find-text-color('alpha', tx, hy0) == no-scene.cs-theme(CS-TH-FG)
-c15 = find-text-color('beta line one', tx, byy1) == no-scene.cs-theme(CS-TH-MUTED)
-c16 = find-text-color('gamma', tx, hy2) == no-scene.cs-theme(CS-TH-FG)
-
-fr = rt-frames
-kk = rt-keys
-ck = rt-clicks
-n0 = core.ac-count(ac.h)
-op0 = core.ac-open-count(ac.h)
-print('bye frames={fr} keys={kk} clicks={ck} sections={n0} open={op0} w={bw} h={bh}')
-(c1 && c2 && c3 && c4 && c5 && c6 && c7 && c8 && c9 && c10 && c11 && c12 && c13 && c14 && c15 && c16) -> {
-    print('accordion render OK')
+ok != 0 -> {
+    print('app-init failed: {ok}')
 }
-(!(c1 && c2 && c3 && c4 && c5 && c6 && c7 && c8 && c9 && c10 && c11 && c12 && c13 && c14 && c15 && c16)) -> {
-    print('FAIL: accordion render mismatch')
-}
-(sc > 0) -> { print('scene OK') }
-(sc <= 0) -> { print('FAIL: empty scene') }
-
-app.app-shutdown()
-}
-(ok != 0) -> { print('app-init failed: {ok}') }

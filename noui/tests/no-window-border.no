@@ -8,6 +8,7 @@
 ;     cd noui && ../bin/no build -cc ./ccwrap.sh -o dist/_t tests/no-window-border.no
 ;     DYLD_LIBRARY_PATH=... SDL_VIDEODRIVER=dummy ... ./dist/_t
 ; ============================================================================
+
 # noui/src/app
 # noui/src/components/root
 
@@ -25,31 +26,47 @@ cs-rect-color-at = (x i64, y i64, w i64, ht i64) (c i64) {
     n = no-scene.cs-scene-count()
     i = 0
     !! {
-        (i >= n) -> { ** }
-        (c >= 0) -> { ** }
-        ((no-scene.cs-scene-kind(i) == CS-RECT) && (no-scene.cs-scene-x(i) == x) && (no-scene.cs-scene-y(i) == y) && (no-scene.cs-scene-w(i) == w) && (no-scene.cs-scene-h(i) == ht)) -> { c = no-scene.cs-scene-c(i) }
+        i >= n -> {
+            break
+        }
+        c >= 0 -> {
+            break
+        }
+        no-scene.cs-scene-kind(i) == CS-RECT && no-scene.cs-scene-x(i) == x && no-scene.cs-scene-y(i) == y && no-scene.cs-scene-w(i) == w && no-scene.cs-scene-h(i) == ht -> {
+            c = no-scene.cs-scene-c(i)
+        }
         i = no-scene.cs-inc(i)
     }
     c = c
 }
+
 cs-rect-count-color = (c i64) (n i64) {
     n = 0
     m = no-scene.cs-scene-count()
     i = 0
     !! {
-        (i >= m) -> { ** }
-        ((no-scene.cs-scene-kind(i) == CS-RECT) && (no-scene.cs-scene-c(i) == c)) -> { n = no-scene.cs-inc(n) }
+        i >= m -> {
+            break
+        }
+        no-scene.cs-scene-kind(i) == CS-RECT && no-scene.cs-scene-c(i) == c -> {
+            n = no-scene.cs-inc(n)
+        }
         i = no-scene.cs-inc(i)
     }
     n = n
 }
+
 cs-text-count = () (n i64) {
     n = 0
     m = no-scene.cs-scene-count()
     i = 0
     !! {
-        (i >= m) -> { ** }
-        (no-scene.cs-scene-kind(i) == CS-TEXT) -> { n = no-scene.cs-inc(n) }
+        i >= m -> {
+            break
+        }
+        no-scene.cs-scene-kind(i) == CS-TEXT -> {
+            n = no-scene.cs-inc(n)
+        }
         i = no-scene.cs-inc(i)
     }
     n = n
@@ -133,11 +150,11 @@ u24 = by == 1200
 u25 = bw == 15600
 u26 = bh == 4800
 u27 = cs-rect-color-at(bx, by, bw, bh) == no-scene.cs-theme(CS-TH-FIELD)
-u28 = cs-rect-count-color(0x3A3A4AFF) == 4
-u29 = cs-rect-color-at(1200, 1200, 15600, 400) == 0x3A3A4AFF
-u30 = cs-rect-color-at(1200, 5600, 15600, 400) == 0x3A3A4AFF
-u31 = cs-rect-color-at(1200, 1200, 400, 4800) == 0x3A3A4AFF
-u32 = cs-rect-color-at(16400, 1200, 400, 4800) == 0x3A3A4AFF
+u28 = cs-rect-count-color(0x3a3a4aff) == 4
+u29 = cs-rect-color-at(1200, 1200, 15600, 400) == 0x3a3a4aff
+u30 = cs-rect-color-at(1200, 5600, 15600, 400) == 0x3a3a4aff
+u31 = cs-rect-color-at(1200, 1200, 400, 4800) == 0x3a3a4aff
+u32 = cs-rect-color-at(16400, 1200, 400, 4800) == 0x3a3a4aff
 u33 = cs-text-count() == 2
 
 ; ============================================================================
@@ -147,11 +164,11 @@ core.wb-set-radius(wb.h, 800)
 no-scene.cs-clear()
 no-scene.cs-layout(root-box.h, 0, 0, 18000, 20000)
 no-scene.cs-paint(root-box.h)
-u34 = cs-rect-count-color(0x3A3A4AFF) == 4
-u35 = cs-rect-color-at(2000, 1200, 14000, 400) == 0x3A3A4AFF
-u36 = cs-rect-color-at(2000, 5600, 14000, 400) == 0x3A3A4AFF
-u37 = cs-rect-color-at(1200, 2000, 400, 3200) == 0x3A3A4AFF
-u38 = cs-rect-color-at(16400, 2000, 400, 3200) == 0x3A3A4AFF
+u34 = cs-rect-count-color(0x3a3a4aff) == 4
+u35 = cs-rect-color-at(2000, 1200, 14000, 400) == 0x3a3a4aff
+u36 = cs-rect-color-at(2000, 5600, 14000, 400) == 0x3a3a4aff
+u37 = cs-rect-color-at(1200, 2000, 400, 3200) == 0x3a3a4aff
+u38 = cs-rect-color-at(16400, 2000, 400, 3200) == 0x3a3a4aff
 
 ; ============================================================================
 ; 9. 渲染：半径超过半宽时夹紧，仍画出四条边
@@ -160,7 +177,7 @@ core.wb-set-radius(wb.h, 999999)
 no-scene.cs-clear()
 no-scene.cs-layout(root-box.h, 0, 0, 18000, 20000)
 no-scene.cs-paint(root-box.h)
-u39 = cs-rect-count-color(0x3A3A4AFF) == 4
+u39 = cs-rect-count-color(0x3a3a4aff) == 4
 core.wb-set-radius(wb.h, 0)
 
 ; ============================================================================
@@ -170,7 +187,7 @@ core.wb-set-width(wb.h, 0)
 no-scene.cs-clear()
 no-scene.cs-layout(root-box.h, 0, 0, 18000, 20000)
 no-scene.cs-paint(root-box.h)
-u40 = cs-rect-count-color(0x3A3A4AFF) == 0
+u40 = cs-rect-count-color(0x3a3a4aff) == 0
 u41 = cs-rect-color-at(bx, by, bw, bh) == no-scene.cs-theme(CS-TH-FIELD)
 u42 = cs-text-count() == 2
 
@@ -188,14 +205,18 @@ ex, ey, ew, eh = no-scene.cs-rect(wbe2.h)
 u43 = ew == 15600
 u44 = eh == 4000
 u45 = cs-rect-color-at(ex, ey, ew, eh) == no-scene.cs-theme(CS-TH-FIELD)
-u46 = cs-rect-count-color(0x3A3A4AFF) == 4
-u47 = cs-rect-color-at(ex, ey, ew, 300) == 0x3A3A4AFF
-u48 = cs-rect-color-at(no-scene.cs-add(ex, no-scene.cs-sub(ew, 300)), ey, 300, eh) == 0x3A3A4AFF
+u46 = cs-rect-count-color(0x3a3a4aff) == 4
+u47 = cs-rect-color-at(ex, ey, ew, 300) == 0x3a3a4aff
+u48 = cs-rect-color-at(no-scene.cs-add(ex, no-scene.cs-sub(ew, 300)), ey, 300, eh) == 0x3a3a4aff
 u49 = cs-text-count() == 0
 
 ; ============================================================================
 ; 汇总
 ; ============================================================================
 all = u1 & u2 & u3 & u4 & u5 & u6 & u7 & u8 & u9 & u10 & u11 & u12 & u13 & u14 & u15 & u16 & u17 & u18 & u19 & u20 & u21 & u22 & u23 & u24 & u25 & u26 & u27 & u28 & u29 & u30 & u31 & u32 & u33 & u34 & u35 & u36 & u37 & u38 & u39 & u40 & u41 & u42 & u43 & u44 & u45 & u46 & u47 & u48 & u49
-(all) -> { print('ALL WINDOW-BORDER TESTS PASSED') }
-(!(all)) -> { print('FAIL: window-border mismatch') }
+all -> {
+    print('ALL WINDOW-BORDER TESTS PASSED')
+}
+! all -> {
+    print('FAIL: window-border mismatch')
+}

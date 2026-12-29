@@ -2,6 +2,7 @@
 ; 纯逻辑：默认关闭 / 开合与锚定边 / 标题与正文行池 / 多句柄隔离 /
 ;          disabled 空操作 / 测算 intrinsic（含关闭态塌成最小叶片）/ 渲染几何
 ; ============================================================================
+
 # noui/src/no-scene
 # noui/src/components/root
 
@@ -13,9 +14,15 @@ cs-rect-color-at = (x i64, y i64, w i64, ht i64) (c i64) {
     n = no-scene.cs-scene-count()
     i = 0
     !! {
-        (i >= n) -> { ** }
-        (c >= 0) -> { ** }
-        ((no-scene.cs-scene-kind(i) == CS-RECT) && (no-scene.cs-scene-x(i) == x) && (no-scene.cs-scene-y(i) == y) && (no-scene.cs-scene-w(i) == w) && (no-scene.cs-scene-h(i) == ht)) -> { c = no-scene.cs-scene-c(i) }
+        i >= n -> {
+            break
+        }
+        c >= 0 -> {
+            break
+        }
+        no-scene.cs-scene-kind(i) == CS-RECT && no-scene.cs-scene-x(i) == x && no-scene.cs-scene-y(i) == y && no-scene.cs-scene-w(i) == w && no-scene.cs-scene-h(i) == ht -> {
+            c = no-scene.cs-scene-c(i)
+        }
         i = no-scene.cs-inc(i)
     }
     c = c
@@ -26,9 +33,15 @@ cs-text-color-at = (t str, x i64, y i64) (c i64) {
     n = no-scene.cs-scene-count()
     i = 0
     !! {
-        (i >= n) -> { ** }
-        (c >= 0) -> { ** }
-        ((no-scene.cs-scene-kind(i) == CS-TEXT) && (no-scene.cs-scene-t(i) == t) && (no-scene.cs-scene-x(i) == x) && (no-scene.cs-scene-y(i) == y)) -> { c = no-scene.cs-scene-c(i) }
+        i >= n -> {
+            break
+        }
+        c >= 0 -> {
+            break
+        }
+        no-scene.cs-scene-kind(i) == CS-TEXT && no-scene.cs-scene-t(i) == t && no-scene.cs-scene-x(i) == x && no-scene.cs-scene-y(i) == y -> {
+            c = no-scene.cs-scene-c(i)
+        }
         i = no-scene.cs-inc(i)
     }
     c = c
@@ -39,8 +52,12 @@ cs-text-count = () (n i64) {
     m = no-scene.cs-scene-count()
     i = 0
     !! {
-        (i >= m) -> { ** }
-        (no-scene.cs-scene-kind(i) == CS-TEXT) -> { n = no-scene.cs-inc(n) }
+        i >= m -> {
+            break
+        }
+        no-scene.cs-scene-kind(i) == CS-TEXT -> {
+            n = no-scene.cs-inc(n)
+        }
         i = no-scene.cs-inc(i)
     }
     n = n
@@ -51,8 +68,12 @@ cs-text-n = (t str) (n i64) {
     m = no-scene.cs-scene-count()
     i = 0
     !! {
-        (i >= m) -> { ** }
-        ((no-scene.cs-scene-kind(i) == CS-TEXT) && (no-scene.cs-scene-t(i) == t)) -> { n = no-scene.cs-inc(n) }
+        i >= m -> {
+            break
+        }
+        no-scene.cs-scene-kind(i) == CS-TEXT && no-scene.cs-scene-t(i) == t -> {
+            n = no-scene.cs-inc(n)
+        }
         i = no-scene.cs-inc(i)
     }
     n = n
@@ -286,10 +307,10 @@ ok = ok & t32 & t33 & t34 & t35 & t36
 ok = ok & t37 & t38 & t39 & t40 & t41 & t42 & t43 & t44 & t45 & t46 & t47 & t48
 ok = ok & t49 & t50 & t51 & t52 & t53 & t54 & t55
 ok = ok & t56 & t57 & t58 & t59 & t60 & t61 & t62
-(ok == 1) -> {
+ok == 1 -> {
     print('ALL POPOVER TESTS PASSED')
 }
-(ok == 0) -> {
+ok == 0 -> {
     print('SOME POPOVER TESTS FAILED')
     exit(1)
 }

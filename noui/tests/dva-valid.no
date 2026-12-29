@@ -26,16 +26,19 @@
 ;
 ; 运行：../bin/no run -cc ./ccwrap.sh tests/dva-valid.no
 ; ============================================================================
+
 # noui/src/dv-app
 # noui/src/components/root
 
 dv-app-view = () (page i64) {
     page = -1
 }
+
 dv-app-reduce = (S []i64, k i64) (nw i64) {
     nw = dv.dv-apply(S, k)
 }
-dv-app-click = (S []i64, k i64, act i64, pay i64, nw i64) () {
+
+dv-app-click = (S []i64, k i64, act i64, pay i64, nw i64) {
 }
 
 print('=== dva-valid tests ===')
@@ -46,8 +49,8 @@ print('=== dva-valid tests ===')
 ;   1 age    槽1  必填 + 18..99            base 2 n 3
 ;   2 code   槽2  必填 + 含 'X'            base 5 n 2
 ;   3 confirm 槽3  必须等于槽 0            base 7 n 1
-D-SHOW = 0         ; 揭示槽：1 = 显示错误行（提交失败时应用层写 1）
-D-SUB = 1          ; 提交计数（合法时 DELTA +1）
+D-SHOW = 0; 揭示槽：1 = 显示错误行（提交失败时应用层写 1）
+D-SUB = 1; 提交计数（合法时 DELTA +1）
 
 V-NF = 4
 V-SLOTS []i64 = with-len(4)
@@ -130,10 +133,13 @@ mk-page = () (p i64) {
     dv.dv-field(V-K1, V-E1, 1, 'age', '18-99', show, V-SPARS, V-KINDS, V-PARS, 2, 3, V-MSGS, p)
     dv.dv-field(V-K2, V-E2, 2, 'code', 'has X', show, V-SPARS, V-KINDS, V-PARS, 5, 2, V-MSGS, p)
     dv.dv-field(V-K3, V-E3, 3, 'confirm', 'repeat name', show, V-SPARS, V-KINDS, V-PARS, 7, 1, V-MSGS, p)
+
     ; 提交按钮的可用性 = 「坏了几项」的函数（禁用态也是派生，不是手写 if）
     bad = dv.dv-form-bad(V-SLOTS, V-BASES, V-NS, V-SPARS, V-KINDS, V-PARS, V-NF)
     fs = dv.dv-on()
-    (bad > 0) -> { fs = dv.dv-disabled() }
+    bad > 0 -> {
+        fs = dv.dv-disabled()
+    }
     sb = dv.dv-node(C-BUTTON, V-SUBMIT, 'submit', '', 0, 1, 0, fs, p)
     dv.dv-act(sb, DV-A-DELTA, D-SUB)
     p = p
@@ -143,7 +149,9 @@ count-kids = (h i64) (n i64) {
     n = 0
     !! {
         c = no-scene.cs-child-flow(h, n)
-        (c < 0) -> { ** }
+        c < 0 -> {
+            break
+        }
         n = dv.dv-inc(n)
     }
 }
@@ -153,17 +161,19 @@ find-text = (t str) (idx i64) {
     n = no-scene.cs-scene-count()
     i = 0
     !! {
-        (i >= n) -> { ** }
-        (no-scene.cs-scene-t(i) == t) -> {
+        i >= n -> {
+            break
+        }
+        no-scene.cs-scene-t(i) == t -> {
             idx = i
-            **
+            break
         }
         i = dv.dv-inc(i)
     }
 }
 
 ; 合法的整表单
-fill-ok = () () {
+fill-ok = () {
     dv.dv-bound-set(0, 'ada')
     dv.dv-bound-set(1, '42')
     dv.dv-bound-set(2, 'X-1')
@@ -186,6 +196,7 @@ dv.dv-bound-set(0, 'ab')
 v4 = dv.dv-rule-check(dv.dv-bound(0), V-SPARS, V-KINDS, V-PARS, 0, 2) == 0
 dv.dv-bound-set(0, 'a')
 v5 = dv.dv-rule-check(dv.dv-bound(0), V-SPARS, V-KINDS, V-PARS, 0, 2) == 2
+
 ; 前导 / 后导空白先 trim 再量长度
 dv.dv-bound-set(0, '  a  ')
 v6 = dv.dv-rule-check(dv.dv-bound(0), V-SPARS, V-KINDS, V-PARS, 0, 2) == 2
@@ -210,6 +221,7 @@ dv.dv-bound-set(1, '17')
 v11 = dv.dv-rule-check(dv.dv-bound(1), V-SPARS, V-KINDS, V-PARS, 2, 3) == 4
 dv.dv-bound-set(1, '100')
 v12 = dv.dv-rule-check(dv.dv-bound(1), V-SPARS, V-KINDS, V-PARS, 2, 3) == 5
+
 ; 不可解析算违反（最小值那条先撞上）
 dv.dv-bound-set(1, 'abc')
 v13 = dv.dv-rule-check(dv.dv-bound(1), V-SPARS, V-KINDS, V-PARS, 2, 3) == 4
@@ -289,9 +301,10 @@ pl = mk-page()
 dv.dv-render(root-l.h, pl)
 no-scene.cs-layout(root-l.h, 0, 0, 40000, 30000)
 l1 = dv.dv-live-deep(root-l.h, V-E1) == -1
+
 ; 但提交按钮仍然是禁用的 —— 「不可提交」不需要等揭示
 sb1 = dv.dv-live-deep(root-l.h, V-SUBMIT)
-l2 = (core.no-flags(sb1) & F-ENABLED) == 0 && (core.no-flags(sb1) & F-DISABLED) != 0
+l2 = core.no-flags(sb1) & F-ENABLED == 0 && core.no-flags(sb1) & F-DISABLED != 0
 
 ; 揭示后：错误行出现，文案 = 该字段第一条违反规则的文案，且带危险变体
 ST[D-SHOW] = 1
@@ -300,6 +313,7 @@ dv.dv-render(root-l.h, pl2)
 no-scene.cs-layout(root-l.h, 0, 0, 40000, 30000)
 e1 = dv.dv-live-deep(root-l.h, V-E1)
 l3 = e1 >= 0 && core.no-text(e1) == 'age required' && core.no-var(e1) == dv.dv-var-danger()
+
 ; 其它合法字段仍然没有错误行
 l4 = dv.dv-live-deep(root-l.h, V-E0) == -1 && dv.dv-live-deep(root-l.h, V-E3) == -1
 
@@ -310,9 +324,9 @@ pl3 = mk-page()
 dv.dv-render(root-l.h, pl3)
 no-scene.cs-layout(root-l.h, 0, 0, 40000, 30000)
 l5 = dv.dv-live-deep(root-l.h, V-E0) == -1 && dv.dv-live-deep(root-l.h, V-E1) == -1 &&
-     dv.dv-live-deep(root-l.h, V-E2) == -1 && dv.dv-live-deep(root-l.h, V-E3) == -1
+dv.dv-live-deep(root-l.h, V-E2) == -1 && dv.dv-live-deep(root-l.h, V-E3) == -1
 sb3 = dv.dv-live-deep(root-l.h, V-SUBMIT)
-l6 = (core.no-flags(sb3) & F-ENABLED) != 0 && (core.no-flags(sb3) & F-DISABLED) == 0
+l6 = core.no-flags(sb3) & F-ENABLED != 0 && core.no-flags(sb3) & F-DISABLED == 0
 
 ; 输入确实绑到了字符串槽：dv-bind-of(视图节点) 返回**槽号**（0 = 没绑）。
 ; 视图节点用 dv-node-by-key 反查（活组件池是另一套下标，不能拿句柄去问视图池）。
@@ -393,10 +407,10 @@ h4 = am2 == DV-A-DELTA && py2 == D-SUB
 ; 汇总
 ; ============================================================================
 ok = v1 && v2 && v3 && v4 && v5 && v6 && v7 && v8 && v9 && v10 && v11 && v12 &&
-     v13 && v14 && v15 && v16 && v17 && v18 && v19 && v20 && v21 && v22 && v23 &&
-     f1 && f2 && f3 && f4 && f5 && f6 && f7 &&
-     l1 && l2 && l3 && l4 && l5 && l6 && l7 && l8 && l9 && l10 &&
-     p1 && p2 && h1 && h2 && h3 && h4
+v13 && v14 && v15 && v16 && v17 && v18 && v19 && v20 && v21 && v22 && v23 &&
+f1 && f2 && f3 && f4 && f5 && f6 && f7 &&
+l1 && l2 && l3 && l4 && l5 && l6 && l7 && l8 && l9 && l10 &&
+p1 && p2 && h1 && h2 && h3 && h4
 
 print('V rule={v1}{v2}{v3}{v4}{v5}{v6}{v7}{v8}{v9}{v10}{v11}{v12}{v13}{v14}{v15}{v16}{v17}{v18}{v19}{v20}{v21}{v22}{v23}')
 print('F form={f1}{f2}{f3}{f4}{f5}{f6}{f7}')
@@ -404,6 +418,6 @@ print('L view={l1}{l2}{l3}{l4}{l5}{l6}{l7}{l8}{l9}{l10}')
 print('P paint={p1}{p2}')
 print('H hit={h1}{h2}{h3}{h4}')
 print('all-ok={ok}')
-(ok) -> {
+ok -> {
     print('ALL DVA-VALID TESTS PASSED')
 }

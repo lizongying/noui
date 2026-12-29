@@ -1,0 +1,1416 @@
+; ============================================================================
+; noui/src/plat/gpu.no —— SDL_GPU (Metal/Vulkan/DX12) 后端（纯 Nolang 实现）
+;
+; 旧版 gpu_shim.c 中除「Nolang 绕不过的 SDL_GPU 结构体桥」（src/shim/gpu_shim.c）
+; 以外的全部逻辑都在这里用 Nolang 实现：
+;   - 设备 / 窗口 / 管线与采样器生命周期
+;   - 纹理注册表（256 槽）与文字 LRU 缓存（128 条）
+;   - 延迟释放队列（帧末统一回收）
+;   - 帧内 op 队列、顶点生成（f32 小端字节流）、裁剪快照
+;   - 圆角矩形 / 投影 / 旋转纹理几何
+;   - 字体候选与 CJK 回退挂载、DPI 重开
+;
+; PNG 解码复用 noimg 包（noimg/src/png + noimg/src/image.add-alpha）。
+; 数值语义：i64 的 + - * / % 与切片索引返回 option，统一用 ?= 上抛（函数体
+; 包在块 match `{ ... }: { -> _ }` 里）；f64 算术与位运算直接返回普通值。
+; ============================================================================
+
+# noimg/src/png
+# noimg/src/image
+
+; ---------- C 桥（src/shim/gpu_shim.h）：SDL_GPU 结构体调用 ----------
+#{c}
+_noui-gpu-device-create = () (dev i64)
+
+#{c}
+_noui-gpu-device-destroy = (dev i64)
+
+#{c}
+_noui-gpu-claim-window = (dev i64, win i64) (ok i32)
+
+#{c}
+_noui-gpu-release-window = (dev i64, win i64)
+
+#{c}
+_noui-gpu-cb-acquire = (dev i64) (cb i64)
+
+#{c}
+_noui-gpu-cb-submit = (cb i64) (ok i32)
+
+#{c}
+_noui-gpu-pass-end = (pass i64)
+
+#{c}
+_noui-gpu-draw = (pass i64, first i32, num i32)
+
+#{c}
+_noui-gpu-buffer-release = (dev i64, buf i64)
+
+#{c}
+_noui-gpu-tex-release = (dev i64, tex i64)
+
+#{c}
+_noui-gpu-pipeline-release = (dev i64, pipe i64)
+
+#{c}
+_noui-gpu-sampler-release = (dev i64, smp i64)
+
+#{c}
+_noui-gpu-pipelines-create = (dev i64, win i64, vsq str, fsq str, vst str, fst str) (ok i32)
+
+#{c}
+_noui-gpu-pipe-quad = () (p i64)
+
+#{c}
+_noui-gpu-pipe-tex = () (p i64)
+
+#{c}
+_noui-gpu-sampler = () (s i64)
+
+#{c}
+_noui-gpu-swap-acquire = (cb i64, win i64) (swap i64)
+
+#{c}
+_noui-gpu-pass-begin = (cb i64, swap i64, r i32, g i32, b i32, a i32) (pass i64)
+
+#{c}
+_noui-gpu-pass-bind-quad = (pass i64, pipe i64, qbuf i64)
+
+#{c}
+_noui-gpu-pass-bind-tex = (pass i64, pipe i64, tbuf i64, tex i64, smp i64)
+
+#{c}
+_noui-gpu-scissor = (pass i64, con i32, x i32, y i32, w i32, h i32)
+
+#{c}
+_noui-gpu-upload-verts = (dev i64, cb i64, data *byte, bytes i64) (buf i64)
+
+#{c}
+_noui-gpu-tex-create = (dev i64, rgba *byte, w i32, h i32) (tex i64)
+
+#{c}
+_noui-gpu-tex-from-surface = (dev i64, sf i64) (tex i64)
+
+; ---------- C 桥（src/shim/shim.h）：TTF / surface ----------
+#{c}
+_noui-ttf-open-font = (path str, ptsize f64) (f i64)
+
+#{c}
+_noui-ttf-render-text = (font i64, text str, r i32, g i32, b i32, a i32) (sf i64)
+
+#{c}
+_noui-surf-w = (sf i64) (w i32)
+
+#{c}
+_noui-surf-h = (sf i64) (h i32)
+
+; ---------- 直接 SDL / TTF FFI（标量签名） ----------
+#{c}
+_SDL-Init = (flags i32) (ok i32)
+
+#{c}
+_SDL-Quit = ()
+
+#{c}
+_SDL-Delay = (ms i32)
+
+#{c}
+_SDL-CreateWindow = (title str, w i32, h i32, flags i32) (win i64)
+
+#{c}
+_SDL-DestroyWindow = (win i64)
+
+#{c}
+_SDL-SetWindowTitle = (win i64, title str) (ok i64)
+
+#{c}
+_SDL-SetWindowResizable = (win i64, yes i32) (ok i64)
+
+#{c}
+_SDL-SetWindowMinimumSize = (win i64, w i32, h i32) (ok i64)
+
+#{c}
+_SDL-SetWindowMaximumSize = (win i64, w i32, h i32) (ok i64)
+
+#{c}
+_SDL-SetWindowFullscreen = (win i64, yes i32) (ok i64)
+
+#{c}
+_SDL-MaximizeWindow = (win i64) (ok i64)
+
+#{c}
+_SDL-RestoreWindow = (win i64) (ok i64)
+
+#{c}
+_SDL-SetWindowAlwaysOnTop = (win i64, yes i32) (ok i64)
+
+#{c}
+_SDL-SetWindowBordered = (win i64, yes i32) (ok i64)
+
+#{c}
+_SDL-SetWindowOpacity = (win i64, o f64) (ok i64)
+
+#{c}
+_SDL-SetWindowSize = (win i64, w i32, h i32) (ok i64)
+
+#{c}
+_SDL-GetWindowSize = (win i64, w *byte, h *byte) (ok i32)
+
+#{c}
+_SDL-GetWindowSizeInPixels = (win i64, w *byte, h *byte) (ok i32)
+
+#{c}
+_SDL-GetWindowFlags = (win i64) (flags i64)
+
+#{c}
+_SDL-GetWindowTitle = (win i64) (title str)
+
+#{c}
+_SDL-GetWindowDisplayScale = (win i64) (s f64)
+
+#{c}
+_TTF-Init = () (ok i32)
+
+#{c}
+_TTF-Quit = ()
+
+#{c}
+_TTF-CloseFont = (f i64)
+
+#{c}
+_TTF-AddFallbackFont = (f i64, fb i64) (ok i64)
+
+#{c}
+_TTF-ClearFallbackFonts = (f i64)
+
+#{c}
+_TTF-GetFontHeight = (f i64) (h i64)
+
+; ---------- MSL 着色器源码 ----------
+VS-QUAD = '#include <metal_stdlib>\nusing namespace metal;\nstruct VSIn {\n    float2 pos [[attribute(0)]]; float2 uv [[attribute(1)]];\n    float4 color [[attribute(2)]]; float3 aux [[attribute(3)]];\n};\nstruct VSOut { float4 pos [[position]]; float2 uv; float4 color; float3 aux; };\nvertex VSOut vs_quad(VSIn in [[stage_in]]) {\n    VSOut o; o.pos = float4(in.pos, 0.0, 1.0); o.uv = in.uv;\n    o.color = in.color; o.aux = in.aux; return o;\n}\n'
+
+FRAG-QUAD = '#include <metal_stdlib>\nusing namespace metal;\nstruct VSOut { float4 pos [[position]]; float2 uv; float4 color; float3 aux; };\nfragment float4 fs_quad(VSOut in [[stage_in]]) {\n    float2 size = in.aux.xy;\n    float rad = max(in.aux.z, 0.0);\n    float2 p = in.uv * size - size * 0.5;\n    float2 q = abs(p) - (size * 0.5 - rad);\n    float dist = min(max(q.x, q.y), 0.0) + length(max(q, 0.0)) - rad;\n    float aa = fwidth(dist);\n    float cov = 1.0 - smoothstep(-aa, aa, dist);\n    return float4(in.color.rgb, in.color.a * cov);\n}\n'
+
+VS-TEX = '#include <metal_stdlib>\nusing namespace metal;\nstruct VSIn {\n    float2 pos [[attribute(0)]]; float2 uv [[attribute(1)]];\n    float4 color [[attribute(2)]];\n};\nstruct VSOut { float4 pos [[position]]; float2 uv; float4 color; };\nvertex VSOut vs_tex(VSIn in [[stage_in]]) {\n    VSOut o; o.pos = float4(in.pos, 0.0, 1.0); o.uv = in.uv;\n    o.color = in.color; return o;\n}\n'
+
+FRAG-TEX = '#include <metal_stdlib>\nusing namespace metal;\nstruct VSOut { float4 pos [[position]]; float2 uv; float4 color; };\nfragment float4 fs_tex(VSOut in [[stage_in]], texture2d<float> tex [[texture(0)]],\n                       sampler smp [[sampler(0)]]) {\n    float4 c = tex.sample(smp, in.uv);\n    return float4(c.rgb * in.color.rgb, c.a * in.color.a);\n}\n'
+
+; ---------- 全局状态（模块级可变状态一律用全局切片） ----------
+DEV []i64 = with-len(1)
+WIN []i64 = with-len(1)
+PIPEQ []i64 = with-len(1)
+PIPET []i64 = with-len(1)
+SMP []i64 = with-len(1)
+
+CLEAR []i64 = with-len(4)
+CLIP []i64 = with-len(5)
+VIEW []i64 = with-len(2)
+WHW []i32 = with-len(1)
+WHH []i32 = with-len(1)
+VWP []i32 = with-len(1)
+VHP []i32 = with-len(1)
+
+QV []byte = with-len(0)
+TV []byte = with-len(0)
+QN []i64 = with-len(1)
+TN []i64 = with-len(1)
+
+OPS-KIND []i64 = with-len(0)
+OPS-START []i64 = with-len(0)
+OPS-TEX []i64 = with-len(0)
+OPS-CON []i64 = with-len(0)
+OPS-CX []i64 = with-len(0)
+OPS-CY []i64 = with-len(0)
+OPS-CW []i64 = with-len(0)
+OPS-CH []i64 = with-len(0)
+
+TEX []i64 = with-len(256)
+TEXW []i64 = with-len(256)
+TEXH []i64 = with-len(256)
+TEXSRC []i64 = with-len(256)
+TKEY []str = with-len(128)
+TID []i64 = with-len(128)
+TTICK []i64 = with-len(128)
+GTICK []i64 = with-len(1)
+DROP []i64 = with-len(256)
+DROPN []i64 = with-len(1)
+
+FONT []i64 = with-len(1)
+FONTPATH []str = with-len(1)
+FONTPTS []f64 = with-len(1)
+GBASEPTS []f64 = with-len(1)
+CANDS []str = with-len(0)
+FALLBACKS []i64 = with-len(16)
+NFALLBACK []i64 = with-len(1)
+
+; ============================================================================
+; 内部小工具
+; ============================================================================
+
+; f64 -> f32 IEEE bits（截断+简单舍入；UI 坐标/颜色均为常规有限值）
+gpu-f32bits = (x f64) (out i64) {
+    {
+        d = x.to-bits()
+        sign = d >> 63 & 1
+        exp = d >> 52 & 0x7ff
+        frac = d & 0xfffffffffffff
+        exp == 0x7ff -> {
+            out = sign << 31 | 0xff << 23 | frac >> 29 & 0x7fffff
+            return
+        }
+        e ?= exp - 1023 + 127
+        e <= 0 -> {
+            out = sign << 31
+            return
+        }
+        e >= 255 -> {
+            out = sign << 31 | 0xff << 23
+            return
+        }
+        out = sign << 31 | e << 23 | frac >> 29 & 0x7fffff
+    }: {
+        -> _
+    }
+}
+
+; 小端 f32 写入字节流
+gpu-put-f32 = (b []byte, v f64) {
+    bits = gpu-f32bits(v)
+    b.push(bits & 255)
+    b.push(bits >> 8 & 255)
+    b.push(bits >> 16 & 255)
+    b.push(bits >> 24 & 255)
+}
+
+; 当前窗口显示缩放（无窗口 / 非法值回退 1.0）
+gpu-render-scale = () (s f64) {
+    s = 1.0
+    {
+        w ?= WIN[0]
+        w != 0 -> {
+            ds = _SDL-GetWindowDisplayScale(w)
+            ds > 0.0 -> s = ds
+        }
+    }: {
+        -> _
+    }
+}
+
+; 逻辑视图尺寸（默认 200x150，与旧实现一致）
+gpu-get-view = () {
+    vw = 200
+    vh = 150
+    {
+        w ?= WIN[0]
+        w != 0 -> {
+            _ = _SDL-GetWindowSize(w, WHW as *byte, WHH as *byte)
+            ww ?= WHW[0]
+            hh ?= WHH[0]
+            ww > 0 -> vw = ww
+            hh > 0 -> vh = hh
+        }
+    }: {
+        -> _
+    }
+    vw64 = vw
+    vh64 = vh
+    VIEW[0] = vw64
+    VIEW[1] = vh64
+}
+
+; ---------- 字体候选 / 回退 ----------
+gpu-fb-at = (i i64) (p str) {
+    i == 0 -> {
+        p = '/System/Library/Fonts/Hiragino Sans GB.ttc'
+    }
+    i == 1 -> {
+        p = '/System/Library/Fonts/ヒラギノ角ゴシック W4.ttc'
+    }
+    i == 2 -> {
+        p = '/System/Library/Fonts/AppleSDGothicNeo.ttc'
+    }
+    i == 3 -> {
+        p = '/System/Library/Fonts/Supplemental/Songti.ttc'
+    }
+    i == 4 -> {
+        p = '/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc'
+    }
+    i == 5 -> {
+        p = '/usr/share/fonts/opentype/noto/NotoSansCJKjp-Regular.otf'
+    }
+    i == 6 -> {
+        p = '/usr/share/fonts/truetype/noto/NotoSansCJK-Regular.ttc'
+    }
+    i == 7 -> {
+        p = 'C:\\Windows\\Fonts\\msyh.ttc'
+    }
+    i == 8 -> {
+        p = 'C:\\Windows\\Fonts\\YuGothM.ttc'
+    }
+    i == 9 -> {
+        p = 'C:\\Windows\\Fonts\\malgun.ttf'
+    }
+}
+
+gpu-fb-clear-all = () {
+    {
+        f ?= FONT[0]
+        f != 0 -> _TTF-ClearFallbackFonts(f)
+        n ?= NFALLBACK[0]
+        i <- [0..n): {
+            h ?= FALLBACKS[i]
+            h != 0 -> _TTF-CloseFont(h)
+            FALLBACKS[i] = 0
+        }
+        NFALLBACK[0] = 0
+    }: {
+        -> _
+    }
+}
+
+gpu-fb-attach-one = (font i64, ptsize f64, p str, mainpath str) {
+    p == '' -> return
+    {
+        nfb ?= NFALLBACK[0]
+        nfb >= 16 -> return
+        mainpath != '' -> {
+            p == mainpath -> return
+        }
+        fb = _noui-ttf-open-font(p, ptsize)
+        fb == 0 -> return
+        added = _TTF-AddFallbackFont(font, fb)
+        added != 0 -> {
+            FALLBACKS[nfb] = fb
+            n1 ?= nfb + 1
+            NFALLBACK[0] = n1
+        }
+        added == 0 -> _TTF-CloseFont(fb)
+    }: {
+        -> _
+    }
+}
+
+gpu-fb-attach-all = (font i64, ptsize f64) {
+    {
+        ndef = 10
+        nc = CANDS.len()
+        total ?= ndef + nc
+        path ?= FONTPATH[0]
+        i <- [0..total): {
+            i < ndef -> {
+                p = gpu-fb-at(i)
+                gpu-fb-attach-one(font, ptsize, p, path)
+            }
+            i >= ndef -> {
+                k ?= i - ndef
+                p2 ?= CANDS[k]
+                gpu-fb-attach-one(font, ptsize, p2, path)
+            }
+        }
+    }: {
+        -> _
+    }
+}
+
+; ---------- 纹理注册表 / 延迟释放 / 文字 LRU ----------
+gpu-drop-texture-at = (i i64) {
+    i < 0 -> return
+    i >= 256 -> return
+    {
+        tex ?= TEX[i]
+        tex == 0 -> return
+        dev ?= DEV[0]
+        dev != 0 -> _noui-gpu-tex-release(dev, tex)
+        TEX[i] = 0
+        TEXW[i] = 0
+        TEXH[i] = 0
+        TEXSRC[i] = 0
+    }: {
+        -> _
+    }
+}
+
+gpu-drop-texture-deferred = (i i64) {
+    i < 0 -> return
+    i >= 256 -> return
+    {
+        tex ?= TEX[i]
+        tex == 0 -> return
+        n ?= DROPN[0]
+        n < 256 -> {
+            DROP[n] = i
+            n1 ?= n + 1
+            DROPN[0] = n1
+            return
+        }
+        gpu-drop-texture-at(i)
+    }: {
+        -> _
+    }
+}
+
+gpu-flush-pending-drops = () {
+    {
+        n ?= DROPN[0]
+        k <- [0..n): {
+            slot ?= DROP[k]
+            gpu-drop-texture-at(slot)
+        }
+        DROPN[0] = 0
+    }: {
+        -> _
+    }
+}
+
+gpu-reg-texture = (tex i64, w i64, h i64, is-text i64) (id i64) {
+    tex == 0 -> return
+    {
+        i <- [0..256): {
+            t ?= TEX[i]
+            t == 0 -> {
+                TEX[i] = tex
+                TEXW[i] = w
+                TEXH[i] = h
+                TEXSRC[i] = is-text
+                n ?= i + 1
+                id = n
+                return
+            }
+        }
+    }: {
+        -> _
+    }
+}
+
+gpu-text-cache-put = (text str, id i64) {
+    {
+        victim = -1
+        i <- [0..128): {
+            k ?= TKEY[i]
+            k == '' -> {
+                victim = i
+                break
+            }
+            victim < 0 -> victim = i
+            victim >= 0 -> {
+                tv ?= TTICK[i]
+                tvv ?= TTICK[victim]
+                tv < tvv -> victim = i
+            }
+        }
+        victim < 0 -> return
+        oldk ?= TKEY[victim]
+        oldk != '' -> {
+            oldid ?= TID[victim]
+            TKEY[victim] = ''
+            TID[victim] = 0
+            TTICK[victim] = 0
+            oi ?= oldid - 1
+            gpu-drop-texture-deferred(oi)
+        }
+        TKEY[victim] = text
+        TID[victim] = id
+        tk ?= GTICK[0]
+        ntk ?= tk + 1
+        GTICK[0] = ntk
+        TTICK[victim] = ntk
+    }: {
+        -> _
+    }
+}
+
+; ---------- op 入队 ----------
+gpu-ops-push = (kind i64, start i64, tex i64) {
+    {
+        con ?= CLIP[0]
+        cx ?= CLIP[1]
+        cy ?= CLIP[2]
+        cw ?= CLIP[3]
+        ch ?= CLIP[4]
+        OPS-KIND.push(kind)
+        OPS-START.push(start)
+        OPS-TEX.push(tex)
+        OPS-CON.push(con)
+        OPS-CX.push(cx)
+        OPS-CY.push(cy)
+        OPS-CW.push(cw)
+        OPS-CH.push(ch)
+    }: {
+        -> _
+    }
+}
+
+gpu-reset-queues = () {
+    QV.clear()
+    TV.clear()
+    QN[0] = 0
+    TN[0] = 0
+    OPS-KIND.clear()
+    OPS-START.clear()
+    OPS-TEX.clear()
+    OPS-CON.clear()
+    OPS-CX.clear()
+    OPS-CY.clear()
+    OPS-CW.clear()
+    OPS-CH.clear()
+}
+
+; ============================================================================
+; 设备 / 窗口 / 生命周期
+; ============================================================================
+noui-gpu-init = () (ok i32) {
+    {
+        iok = _SDL-Init(32)
+        iok == 0 -> return
+        tok = _TTF-Init()
+        tok == 0 -> return
+        dev = _noui-gpu-device-create()
+        dev == 0 -> return
+        DEV[0] = dev
+        ok = 1
+    }: {
+        -> _
+    }
+}
+
+noui-gpu-active = () (yes i32) {
+    {
+        dev ?= DEV[0]
+        dev != 0 -> yes = 1
+    }: {
+        -> _
+    }
+}
+
+noui-gpu-set-clear = (r i32, g i32, b i32, a i32) {
+    r64 i64 = r
+    g64 i64 = g
+    b64 i64 = b
+    a64 i64 = a
+    CLEAR[0] = r64
+    CLEAR[1] = g64
+    CLEAR[2] = b64
+    CLEAR[3] = a64
+}
+
+noui-gpu-window-create = (title str, w i32, h i32) (handle i64) {
+    {
+        dev ?= DEV[0]
+        dev == 0 -> return
+        win = _SDL-CreateWindow(title, w, h, 8192)
+        win == 0 -> return
+        cok = _noui-gpu-claim-window(dev, win)
+        cok == 0 -> {
+            _SDL-DestroyWindow(win)
+            return
+        }
+        pok = _noui-gpu-pipelines-create(dev, win, VS-QUAD, FRAG-QUAD, VS-TEX, FRAG-TEX)
+        pok == 0 -> return
+        WIN[0] = win
+        PIPEQ[0] = _noui-gpu-pipe-quad()
+        PIPET[0] = _noui-gpu-pipe-tex()
+        SMP[0] = _noui-gpu-sampler()
+        handle = win
+    }: {
+        -> _
+    }
+}
+
+noui-gpu-window-get-size = () (wh i64) {
+    {
+        w ?= WIN[0]
+        w == 0 -> return
+        _ = _SDL-GetWindowSize(w, WHW as *byte, WHH as *byte)
+        ww ?= WHW[0]
+        hh ?= WHH[0]
+        w64 i64 = ww
+        h64 i64 = hh
+        wh = w64 << 32 | h64
+    }: {
+        -> _
+    }
+}
+
+noui-gpu-window-set-title = (t str) {
+    {
+        w ?= WIN[0]
+        w != 0 -> _ = _SDL-SetWindowTitle(w, t)
+    }: {
+        -> _
+    }
+}
+
+noui-gpu-window-set-resizable = (yes i32) {
+    {
+        w ?= WIN[0]
+        w != 0 -> _ = _SDL-SetWindowResizable(w, yes)
+    }: {
+        -> _
+    }
+}
+
+noui-gpu-window-set-min-size = (w i32, h i32) {
+    {
+        win ?= WIN[0]
+        win != 0 -> _ = _SDL-SetWindowMinimumSize(win, w, h)
+    }: {
+        -> _
+    }
+}
+
+noui-gpu-window-set-max-size = (w i32, h i32) {
+    {
+        win ?= WIN[0]
+        win != 0 -> _ = _SDL-SetWindowMaximumSize(win, w, h)
+    }: {
+        -> _
+    }
+}
+
+noui-gpu-window-set-fullscreen = (yes i32) {
+    {
+        w ?= WIN[0]
+        w != 0 -> _ = _SDL-SetWindowFullscreen(w, yes)
+    }: {
+        -> _
+    }
+}
+
+noui-gpu-window-set-maximized = (yes i32) {
+    {
+        w ?= WIN[0]
+        w == 0 -> return
+        yes != 0 -> _ = _SDL-MaximizeWindow(w)
+        yes == 0 -> _ = _SDL-RestoreWindow(w)
+    }: {
+        -> _
+    }
+}
+
+noui-gpu-window-set-always-on-top = (yes i32) {
+    {
+        w ?= WIN[0]
+        w != 0 -> _ = _SDL-SetWindowAlwaysOnTop(w, yes)
+    }: {
+        -> _
+    }
+}
+
+noui-gpu-window-set-bordered = (yes i32) {
+    {
+        w ?= WIN[0]
+        w != 0 -> _ = _SDL-SetWindowBordered(w, yes)
+    }: {
+        -> _
+    }
+}
+
+noui-gpu-window-set-opacity = (o f64) {
+    {
+        w ?= WIN[0]
+        w == 0 -> return
+        oo = o
+        oo < 0.0 -> oo = 0.0
+        oo > 1.0 -> oo = 1.0
+        _ = _SDL-SetWindowOpacity(w, oo)
+    }: {
+        -> _
+    }
+}
+
+noui-gpu-window-set-size = (w i32, h i32) {
+    {
+        win ?= WIN[0]
+        win != 0 -> _ = _SDL-SetWindowSize(win, w, h)
+    }: {
+        -> _
+    }
+}
+
+noui-gpu-window-get-flags = () (f i64) {
+    {
+        w ?= WIN[0]
+        w != 0 -> f = _SDL-GetWindowFlags(w)
+    }: {
+        -> _
+    }
+}
+
+noui-gpu-window-get-title = () (t str) {
+    {
+        w ?= WIN[0]
+        w == 0 -> return
+        tt = _SDL-GetWindowTitle(w)
+        tt != '' -> t = tt
+    }: {
+        -> _
+    }
+}
+
+noui-gpu-display-scale1000 = () (v i64) {
+    v = 1000
+    {
+        w ?= WIN[0]
+        w == 0 -> return
+        s = _SDL-GetWindowDisplayScale(w)
+        s > 0.0 -> {
+            v = (s * 1000.0 + 0.5).to-i64()
+        }
+    }: {
+        -> _
+    }
+}
+
+; ============================================================================
+; 字体
+; ============================================================================
+noui-gpu-font-init = (path str, ptsize f64) (ok i32) {
+    {
+        dpi = gpu-render-scale()
+        base = ptsize / dpi
+        old ?= FONT[0]
+        old != 0 -> {
+            f = _noui-ttf-open-font(path, ptsize)
+            f == 0 -> return
+            i <- [0..256): {
+                src ?= TEXSRC[i]
+                src != 0 -> gpu-drop-texture-at(i)
+            }
+            k <- [0..128): {
+                TKEY[k] = ''
+                TID[k] = 0
+                TTICK[k] = 0
+            }
+            gpu-fb-clear-all()
+            _TTF-CloseFont(old)
+            FONT[0] = f
+            FONTPATH[0] = path
+            FONTPTS[0] = ptsize
+            GBASEPTS[0] = base
+            gpu-fb-attach-all(f, ptsize)
+            ok = 1
+            return
+        }
+        f2 = _noui-ttf-open-font(path, ptsize)
+        f2 == 0 -> return
+        FONT[0] = f2
+        FONTPATH[0] = path
+        FONTPTS[0] = ptsize
+        GBASEPTS[0] = base
+        gpu-fb-attach-all(f2, ptsize)
+        ok = 1
+    }: {
+        -> _
+    }
+}
+
+noui-gpu-font-path = () (p str) {
+    {
+        p ?= FONTPATH[0]
+    }: {
+        -> _
+    }
+}
+
+noui-gpu-font-size = () (s f64) {
+    {
+        s ?= FONTPTS[0]
+    }: {
+        -> _
+    }
+}
+
+noui-gpu-font-line-h100 = () (h i64) {
+    {
+        f ?= FONT[0]
+        f == 0 -> return
+        s = gpu-render-scale()
+        s <= 0.0 -> s = 1.0
+        ph = _TTF-GetFontHeight(f)
+        x = ph.to-f64() * 100.0 / s + 0.5
+        h = x.to-i64()
+    }: {
+        -> _
+    }
+}
+
+noui-gpu-font-active = () (yes i32) {
+    {
+        f ?= FONT[0]
+        f != 0 -> yes = 1
+    }: {
+        -> _
+    }
+}
+
+noui-gpu-font-cands-clear = () {
+    CANDS.clear()
+}
+
+noui-gpu-font-cands-add = (path str) (ok i32) {
+    path == '' -> return
+    CANDS.push(path)
+    ok = 1
+}
+
+noui-gpu-font-cands-count = () (n i64) {
+    n = CANDS.len()
+}
+
+noui-gpu-font-cands-at = (i i64) (p str) {
+    {
+        i < 0 -> return
+        n = CANDS.len()
+        i >= n -> return
+        p ?= CANDS[i]
+    }: {
+        -> _
+    }
+}
+
+noui-gpu-font-defaults-count = () (n i64) {
+    n = 5
+}
+
+noui-gpu-font-defaults-at = (i i64) (p str) {
+    i == 0 -> {
+        p = '/System/Library/Fonts/Supplemental/Arial.ttf'
+    }
+    i == 1 -> {
+        p = '/System/Library/Fonts/Helvetica.ttc'
+    }
+    i == 2 -> {
+        p = '/System/Library/Fonts/Hiragino Sans GB.ttc'
+    }
+    i == 3 -> {
+        p = '/Library/Fonts/Arial.ttf'
+    }
+    i == 4 -> {
+        p = '/System/Library/Fonts/Menlo.ttc'
+    }
+}
+
+noui-gpu-font-reopen = (scale1000 f64) (ok i32) {
+    {
+        path ?= FONTPATH[0]
+        path == '' -> return
+        sc = scale1000 / 1000.0
+        sc < 1.0 -> sc = 1.0
+        base ?= GBASEPTS[0]
+        base <= 0.0 -> {
+            pts ?= FONTPTS[0]
+            base = pts
+        }
+        base <= 0.0 -> base = 16.0
+        ok = noui-gpu-font-init(path, base * sc)
+    }: {
+        -> _
+    }
+}
+
+; ============================================================================
+; 纹理 / 图片 / 文字
+; ============================================================================
+noui-gpu-img-load = (path str) (id i64) {
+    {
+        dev ?= DEV[0]
+        dev == 0 -> return
+        im ?= png.load(path)
+        rgba = image.add-alpha(im)
+        iw = im.width
+        ih = im.height
+        d = rgba.data
+        tex = _noui-gpu-tex-create(dev, d as *byte, iw, ih)
+        tex == 0 -> return
+        tid = gpu-reg-texture(tex, iw, ih, 0)
+        tid == 0 -> {
+            _noui-gpu-tex-release(dev, tex)
+            return
+        }
+        id = tid
+    }: {
+        -> _
+    }
+}
+
+noui-gpu-img-release = (id i64) (ok i32) {
+    {
+        i ?= id - 1
+        i < 0 -> return
+        i >= 256 -> return
+        tex ?= TEX[i]
+        tex == 0 -> return
+        k <- [0..128): {
+            kk ?= TKEY[k]
+            kk != '' -> {
+                tid ?= TID[k]
+                tid == id -> {
+                    TKEY[k] = ''
+                    TID[k] = 0
+                    TTICK[k] = 0
+                }
+            }
+        }
+        gpu-drop-texture-deferred(i)
+        ok = 1
+    }: {
+        -> _
+    }
+}
+
+noui-gpu-text-load = (text str) (id i64) {
+    {
+        text == '' -> return
+        f ?= FONT[0]
+        f == 0 -> return
+        dev ?= DEV[0]
+        dev == 0 -> return
+        hit = 0
+        i <- [0..128): {
+            k ?= TKEY[i]
+            k == text -> {
+                cid ?= TID[i]
+                cid <= 0 -> {
+                    TKEY[i] = ''
+                    TID[i] = 0
+                    break
+                }
+                cid > 256 -> {
+                    TKEY[i] = ''
+                    TID[i] = 0
+                    break
+                }
+                ci ?= cid - 1
+                ctex ?= TEX[ci]
+                ctex == 0 -> {
+                    TKEY[i] = ''
+                    TID[i] = 0
+                    break
+                }
+                tk ?= GTICK[0]
+                ntk ?= tk + 1
+                GTICK[0] = ntk
+                TTICK[i] = ntk
+                hit = cid
+                break
+            }
+        }
+        hit != 0 -> {
+            id = hit
+            return
+        }
+        sf = _noui-ttf-render-text(f, text, 255, 255, 255, 255)
+        sf == 0 -> return
+        sw = _noui-surf-w(sf)
+        sh = _noui-surf-h(sf)
+        tex = _noui-gpu-tex-from-surface(dev, sf)
+        tex == 0 -> return
+        w64 i64 = sw
+        h64 i64 = sh
+        tid = gpu-reg-texture(tex, w64, h64, 1)
+        tid == 0 -> {
+            _noui-gpu-tex-release(dev, tex)
+            return
+        }
+        gpu-text-cache-put(text, tid)
+        id = tid
+    }: {
+        -> _
+    }
+}
+
+noui-gpu-tex-size = (id i64) (wh i64) {
+    {
+        i ?= id - 1
+        i < 0 -> return
+        i >= 256 -> return
+        tex ?= TEX[i]
+        tex == 0 -> return
+        w ?= TEXW[i]
+        h ?= TEXH[i]
+        wh = w << 32 | h
+    }: {
+        -> _
+    }
+}
+
+; ============================================================================
+; 绘制入队
+; ============================================================================
+gpu-quad-push = (x f64, y f64, w f64, h f64, rad f64, r i32, g i32, b i32, a i32) {
+    {
+        gpu-get-view()
+        vw ?= VIEW[0]
+        vh ?= VIEW[1]
+        vwf = vw.to-f64()
+        vhf = vh.to-f64()
+        r64 i64 = r
+        g64 i64 = g
+        b64 i64 = b
+        a64 i64 = a
+        cr = r64.to-f64() / 255.0
+        cg = g64.to-f64() / 255.0
+        cb = b64.to-f64() / 255.0
+        ca = a64.to-f64() / 255.0
+        st ?= QN[0]
+        k <- [0..6): {
+            mx = x
+            my = y
+            u = 0.0
+            v = 0.0
+            k == 1 || k == 3 || k == 4 -> mx = x + w
+            k == 2 || k == 4 || k == 5 -> my = y + h
+            k == 1 || k == 3 || k == 4 -> u = 1.0
+            k == 2 || k == 4 || k == 5 -> v = 1.0
+            vx = mx / vwf * 2.0 - 1.0
+            vy = 1.0 - my / vhf * 2.0
+            gpu-put-f32(QV, vx)
+            gpu-put-f32(QV, vy)
+            gpu-put-f32(QV, u)
+            gpu-put-f32(QV, v)
+            gpu-put-f32(QV, cr)
+            gpu-put-f32(QV, cg)
+            gpu-put-f32(QV, cb)
+            gpu-put-f32(QV, ca)
+            gpu-put-f32(QV, w)
+            gpu-put-f32(QV, h)
+            gpu-put-f32(QV, rad)
+        }
+        n ?= st + 6
+        QN[0] = n
+        gpu-ops-push(0, st, 0)
+    }: {
+        -> _
+    }
+}
+
+gpu-tex-push = (id i64, x f64, y f64, w f64, h f64, angle f64, flip i32, r i32, g i32, b i32, a i32) {
+    {
+        i ?= id - 1
+        i < 0 -> return
+        i >= 256 -> return
+        tex ?= TEX[i]
+        tex == 0 -> return
+        gpu-get-view()
+        vw ?= VIEW[0]
+        vh ?= VIEW[1]
+        vwf = vw.to-f64()
+        vhf = vh.to-f64()
+        cx = x + w * 0.5
+        cy = y + h * 0.5
+        rad = angle * 3.14159265358979323846 / 180.0
+        cs = rad.cos()
+        sn = rad.sin()
+        r64 i64 = r
+        g64 i64 = g
+        b64 i64 = b
+        a64 i64 = a
+        cr = r64.to-f64() / 255.0
+        cg = g64.to-f64() / 255.0
+        cb = b64.to-f64() / 255.0
+        ca = a64.to-f64() / 255.0
+        fl = flip
+        st ?= TN[0]
+        k <- [0..6): {
+            mx = x
+            my = y
+            u = 0.0
+            v = 0.0
+            k == 1 || k == 3 || k == 4 -> mx = x + w
+            k == 2 || k == 4 || k == 5 -> my = y + h
+            k == 1 || k == 3 || k == 4 -> u = 1.0
+            k == 2 || k == 4 || k == 5 -> v = 1.0
+            fl & 1 != 0 -> u = 1.0 - u
+            fl & 2 != 0 -> v = 1.0 - v
+            dx = mx - cx
+            dy = my - cy
+            rx = cx + dx * cs - dy * sn
+            ry = cy + dx * sn + dy * cs
+            vx = rx / vwf * 2.0 - 1.0
+            vy = 1.0 - ry / vhf * 2.0
+            gpu-put-f32(TV, vx)
+            gpu-put-f32(TV, vy)
+            gpu-put-f32(TV, u)
+            gpu-put-f32(TV, v)
+            gpu-put-f32(TV, cr)
+            gpu-put-f32(TV, cg)
+            gpu-put-f32(TV, cb)
+            gpu-put-f32(TV, ca)
+        }
+        n ?= st + 6
+        TN[0] = n
+        gpu-ops-push(1, st, id)
+    }: {
+        -> _
+    }
+}
+
+noui-gpu-draw-rect = (x f64, y f64, w f64, h f64, r i32, g i32, b i32, a i32) {
+    gpu-quad-push(x, y, w, h, 0.0, r, g, b, a)
+}
+
+noui-gpu-draw-round = (x f64, y f64, w f64, h f64, rad f64, r i32, g i32, b i32, a i32) {
+    gpu-quad-push(x, y, w, h, rad, r, g, b, a)
+}
+
+noui-gpu-draw-tex = (x f64, y f64, w f64, h f64, id i64, r i32, g i32, b i32, a i32) {
+    gpu-tex-push(id, x, y, w, h, 0.0, 0, r, g, b, a)
+}
+
+noui-gpu-draw-tex-rot = (x f64, y f64, w f64, h f64, id i64, angle f64, flip i32) {
+    gpu-tex-push(id, x, y, w, h, angle, flip, 255, 255, 255, 255)
+}
+
+noui-gpu-draw-shadow = (x f64, y f64, w f64, h f64, rad f64, dy f64, r i32, g i32, b i32, a i32) {
+    {
+        a64 i64 = a
+        af = a64.to-f64()
+        k <- [0..12): {
+            layer ?= 11 - k
+            lf = layer.to-f64()
+            t = lf / 11.0
+            grow = 1.0 + t * 11.0
+            la = (af * (1.0 - t) * 0.16).to-i64()
+            la > 0 -> {
+                la32 i32 = la
+                noui-gpu-draw-round(x - grow, y - grow + dy, w + 2.0 * grow, h + 2.0 * grow, rad + grow, r, g, b, la32)
+            }
+        }
+    }: {
+        -> _
+    }
+}
+
+noui-gpu-clip = (clear i32, x i32, y i32, w i32, h i32) {
+    {
+        clear != 0 -> {
+            CLIP[0] = 0
+            return
+        }
+        w <= 0 -> {
+            CLIP[0] = 0
+            return
+        }
+        h <= 0 -> {
+            CLIP[0] = 0
+            return
+        }
+        s = gpu-render-scale()
+        x64 i64 = x
+        y64 i64 = y
+        w64 i64 = w
+        h64 i64 = h
+        px = (x64.to-f64() * s + 0.5).floor().to-i64()
+        py = (y64.to-f64() * s + 0.5).floor().to-i64()
+        pw = (w64.to-f64() * s + 0.5).floor().to-i64()
+        ph = (h64.to-f64() * s + 0.5).floor().to-i64()
+        vpw = 0
+        vph = 0
+        win ?= WIN[0]
+        win != 0 -> {
+            _ = _SDL-GetWindowSizeInPixels(win, VWP as *byte, VHP as *byte)
+            vpw ?= VWP[0]
+            vph ?= VHP[0]
+        }
+        vpw > 0 -> {
+            vph > 0 -> {
+                px < 0 -> {
+                    pw = pw + px
+                    px = 0
+                }
+                py < 0 -> {
+                    ph = ph + py
+                    py = 0
+                }
+                px > vpw -> px = vpw
+                py > vph -> py = vph
+                pw > vpw - px -> pw = vpw - px
+                ph > vph - py -> ph = vph - py
+            }
+        }
+        pw > 0 -> {
+            ph > 0 -> {
+                CLIP[0] = 1
+                CLIP[1] = px
+                CLIP[2] = py
+                CLIP[3] = pw
+                CLIP[4] = ph
+                return
+            }
+        }
+        CLIP[0] = 0
+    }: {
+        -> _
+    }
+}
+
+; ============================================================================
+; 帧绘制
+; ============================================================================
+noui-gpu-frame = () {
+    {
+        dev ?= DEV[0]
+        dev == 0 -> return
+        win ?= WIN[0]
+        win == 0 -> return
+        cb = _noui-gpu-cb-acquire(dev)
+        cb == 0 -> {
+            gpu-reset-queues()
+            gpu-flush-pending-drops()
+            return
+        }
+        swap = _noui-gpu-swap-acquire(cb, win)
+        swap == 0 -> {
+            _ = _noui-gpu-cb-submit(cb)
+            gpu-reset-queues()
+            gpu-flush-pending-drops()
+            return
+        }
+        qn ?= QN[0]
+        tn ?= TN[0]
+        qbuf = 0
+        tbuf = 0
+        qn > 0 -> {
+            qb = _noui-gpu-upload-verts(dev, cb, QV as *byte, QV.len())
+            qbuf = qb
+        }
+        tn > 0 -> {
+            tb = _noui-gpu-upload-verts(dev, cb, TV as *byte, TV.len())
+            tbuf = tb
+        }
+        cr ?= CLEAR[0]
+        cg ?= CLEAR[1]
+        cb2 ?= CLEAR[2]
+        ca ?= CLEAR[3]
+        cr32 i32 = cr
+        cg32 i32 = cg
+        cb32 i32 = cb2
+        ca32 i32 = ca
+        pass = _noui-gpu-pass-begin(cb, swap, cr32, cg32, cb32, ca32)
+        pass != 0 -> {
+            pq ?= PIPEQ[0]
+            pt ?= PIPET[0]
+            smp ?= SMP[0]
+            nops = OPS-KIND.len()
+            i = 0
+            (i < nops) {
+                kind ?= OPS-KIND[i]
+                st ?= OPS-START[i]
+                con ?= OPS-CON[i]
+                cx ?= OPS-CX[i]
+                cy ?= OPS-CY[i]
+                cw ?= OPS-CW[i]
+                ch ?= OPS-CH[i]
+                con32 i32 = con
+                cx32 i32 = cx
+                cy32 i32 = cy
+                cw32 i32 = cw
+                ch32 i32 = ch
+                kind == 0 -> {
+                    qbuf != 0 -> {
+                        _noui-gpu-scissor(pass, con32, cx32, cy32, cw32, ch32)
+                        _noui-gpu-pass-bind-quad(pass, pq, qbuf)
+                        st32 i32 = st
+                        _noui-gpu-draw(pass, st32, 6)
+                    }
+                }
+                kind == 1 -> {
+                    tid ?= OPS-TEX[i]
+                    ti ?= tid - 1
+                    tbuf != 0 -> {
+                        ti >= 0 -> {
+                            ti < 256 -> {
+                                tex ?= TEX[ti]
+                                tex != 0 -> {
+                                    _noui-gpu-scissor(pass, con32, cx32, cy32, cw32, ch32)
+                                    _noui-gpu-pass-bind-tex(pass, pt, tbuf, tex, smp)
+                                    st32 i32 = st
+                                    _noui-gpu-draw(pass, st32, 6)
+                                }
+                            }
+                        }
+                    }
+                }
+                i1 ?= i + 1
+                i = i1
+            }
+            _noui-gpu-pass-end(pass)
+        }
+        _ = _noui-gpu-cb-submit(cb)
+        qbuf != 0 -> _noui-gpu-buffer-release(dev, qbuf)
+        tbuf != 0 -> _noui-gpu-buffer-release(dev, tbuf)
+        gpu-reset-queues()
+        gpu-flush-pending-drops()
+    }: {
+        -> _
+    }
+}
+
+noui-gpu-delay = (ms i32) {
+    m = ms
+    m < 0 -> m = 0
+    _SDL-Delay(m)
+}
+
+noui-gpu-quit = () {
+    {
+        dev ?= DEV[0]
+        DROPN[0] = 0
+        k <- [0..128): {
+            TKEY[k] = ''
+            TID[k] = 0
+            TTICK[k] = 0
+        }
+        dev != 0 -> {
+            i <- [0..256): {
+                tex ?= TEX[i]
+                tex != 0 -> {
+                    _noui-gpu-tex-release(dev, tex)
+                    TEX[i] = 0
+                }
+                TEXW[i] = 0
+                TEXH[i] = 0
+                TEXSRC[i] = 0
+            }
+        }
+        CANDS.clear()
+        gpu-reset-queues()
+        gpu-fb-clear-all()
+        f ?= FONT[0]
+        f != 0 -> {
+            _TTF-CloseFont(f)
+            FONT[0] = 0
+        }
+        smp ?= SMP[0]
+        dev != 0 -> {
+            smp != 0 -> _noui-gpu-sampler-release(dev, smp)
+        }
+        SMP[0] = 0
+        pq ?= PIPEQ[0]
+        dev != 0 -> {
+            pq != 0 -> _noui-gpu-pipeline-release(dev, pq)
+        }
+        PIPEQ[0] = 0
+        pt ?= PIPET[0]
+        dev != 0 -> {
+            pt != 0 -> _noui-gpu-pipeline-release(dev, pt)
+        }
+        PIPET[0] = 0
+        win ?= WIN[0]
+        dev != 0 -> {
+            win != 0 -> _noui-gpu-release-window(dev, win)
+        }
+        win != 0 -> {
+            _SDL-DestroyWindow(win)
+            WIN[0] = 0
+        }
+        dev != 0 -> {
+            _noui-gpu-device-destroy(dev)
+            DEV[0] = 0
+        }
+        _TTF-Quit()
+        _SDL-Quit()
+    }: {
+        -> _
+    }
+}

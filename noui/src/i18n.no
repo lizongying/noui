@@ -15,13 +15,14 @@
 ;   i18n-locale('ja')
 ;   print(i18n-t('title'))
 ; ============================================================================
+
 # noui/src/app
 
-L-OF []str = with-len(0)      ; 语言代码（zh / ja / ko / en ...）
-L-K []str = with-len(0)       ; key
-L-V []str = with-len(0)       ; 译文
-L-CUR []str = with-len(1)     ; 当前 locale
-L-DEF []str = with-len(1)     ; 回退 locale
+L-OF []str = with-len(0); 语言代码（zh / ja / ko / en ...）
+L-K []str = with-len(0); key
+L-V []str = with-len(0); 译文
+L-CUR []str = with-len(1); 当前 locale
+L-DEF []str = with-len(1); 回退 locale
 
 ; 注册一条翻译。同 (语言, key) 重复注册时，最后一条生效。
 i18n-set = (lang str, key str, value str) {
@@ -39,6 +40,7 @@ i18n-locale = (lang str) {
 i18n-current = () (lang str) {
     got = L-CUR[0]: {
         ok -> it
+
         -> ''
     }
     lang = got
@@ -47,9 +49,12 @@ i18n-current = () (lang str) {
 ; 设置回退语言（默认空串 = 不回退）
 i18n-default = (lang str) {
     L-DEF[0] = lang
+
     ; 首次设置时同时作为当前语言，应用不必再显式 i18n-locale 一次
     cur = L-CUR[0]
-    (cur == '') -> { L-CUR[0] = lang }
+    cur == '' -> {
+        L-CUR[0] = lang
+    }
 }
 
 ; 查询译文：当前 locale -> 回退 locale -> key 本身。
@@ -58,23 +63,29 @@ i18n-t = (key str) (out str) {
     n = L-K.len()
     i = 0
     !! {
-        (i >= n) -> { ** }
-        ((L-K[i] == key) && (L-OF[i] == L-CUR[0])) -> {
+        i >= n -> {
+            break
+        }
+        L-K[i] == key && L-OF[i] == L-CUR[0] -> {
             got = L-V[i]: {
                 ok -> it
+
                 -> key
             }
             out = got
         }
         i = no-scene.cs-inc(i)
     }
-    ((out == key) && (L-DEF[0] != L-CUR[0])) -> {
+    out == key && L-DEF[0] != L-CUR[0] -> {
         i = 0
         !! {
-            (i >= n) -> { ** }
-            ((L-K[i] == key) && (L-OF[i] == L-DEF[0])) -> {
+            i >= n -> {
+                break
+            }
+            L-K[i] == key && L-OF[i] == L-DEF[0] -> {
                 got = L-V[i]: {
                     ok -> it
+
                     -> key
                 }
                 out = got
@@ -92,10 +103,12 @@ i18n-index = (cands []str) (idx i64) {
     n = cands.len()
     i = 0
     !! {
-        (i >= n) -> { ** }
-        (cands[i] == cur) -> {
+        i >= n -> {
+            break
+        }
+        cands[i] == cur -> {
             idx = i
-            **
+            break
         }
         i = no-scene.cs-inc(i)
     }

@@ -16,6 +16,7 @@
 ; 运行：cd noui && ../bin/no build -cc ./ccwrap.sh -o dist/no-diff tests/no-diff.no
 ;       ./dist/no-diff
 ; ============================================================================
+
 # noui/src/no-scene
 # noui/src/components/root
 
@@ -26,9 +27,15 @@ cs-has-text = (t str) (yes bool) {
     n = no-scene.cs-scene-count()
     i = 0
     !! {
-        (i >= n) -> { ** }
-        (yes) -> { ** }
-        (no-scene.cs-scene-t(i) == t) -> { yes = true }
+        i >= n -> {
+            break
+        }
+        yes -> {
+            break
+        }
+        no-scene.cs-scene-t(i) == t -> {
+            yes = true
+        }
         i = no-scene.cs-inc(i)
     }
     yes = yes
@@ -39,9 +46,15 @@ cs-text-color-at = (t str, x i64, y i64) (c i64) {
     n = no-scene.cs-scene-count()
     i = 0
     !! {
-        (i >= n) -> { ** }
-        (c >= 0) -> { ** }
-        ((no-scene.cs-scene-kind(i) == CS-TEXT) && (no-scene.cs-scene-t(i) == t) && (no-scene.cs-scene-x(i) == x) && (no-scene.cs-scene-y(i) == y)) -> { c = no-scene.cs-scene-c(i) }
+        i >= n -> {
+            break
+        }
+        c >= 0 -> {
+            break
+        }
+        no-scene.cs-scene-kind(i) == CS-TEXT && no-scene.cs-scene-t(i) == t && no-scene.cs-scene-x(i) == x && no-scene.cs-scene-y(i) == y -> {
+            c = no-scene.cs-scene-c(i)
+        }
         i = no-scene.cs-inc(i)
     }
     c = c
@@ -52,9 +65,15 @@ cs-rect-color-at = (x i64, y i64, w i64, ht i64) (c i64) {
     n = no-scene.cs-scene-count()
     i = 0
     !! {
-        (i >= n) -> { ** }
-        (c >= 0) -> { ** }
-        ((no-scene.cs-scene-kind(i) == CS-RECT) && (no-scene.cs-scene-x(i) == x) && (no-scene.cs-scene-y(i) == y) && (no-scene.cs-scene-w(i) == w) && (no-scene.cs-scene-h(i) == ht)) -> { c = no-scene.cs-scene-c(i) }
+        i >= n -> {
+            break
+        }
+        c >= 0 -> {
+            break
+        }
+        no-scene.cs-scene-kind(i) == CS-RECT && no-scene.cs-scene-x(i) == x && no-scene.cs-scene-y(i) == y && no-scene.cs-scene-w(i) == w && no-scene.cs-scene-h(i) == ht -> {
+            c = no-scene.cs-scene-c(i)
+        }
         i = no-scene.cs-inc(i)
     }
     c = c
@@ -177,18 +196,22 @@ t56 = dx == 1200 && dy == 1200
 no-scene.cs-clear()
 no-scene.cs-paint(root-box.h)
 t57 = cs-rect-color-at(dx, dy, dw, dh) == no-scene.cs-theme(CS-TH-FIELD)
+
 ; 第 0 行（上下文 a）：行号 1 / 1（muted），glyph 空格，文本 a（FG）
 t58 = cs-text-color-at('1', no-scene.cs-add(dx, 4400), no-scene.cs-add(dy, 1200)) == no-scene.cs-theme(CS-TH-MUTED)
 t59 = cs-text-color-at('1', no-scene.cs-add(dx, 5200), no-scene.cs-add(dy, 1200)) == no-scene.cs-theme(CS-TH-MUTED)
 t60 = cs-text-color-at('a', no-scene.cs-add(dx, 6800), no-scene.cs-add(dy, 1200)) == no-scene.cs-theme(CS-TH-FG)
+
 ; 第 1 行（删除 b）：glyph '-' DANGER，文本 b DANGER，旧号 2，新号空
 t61 = cs-text-color-at('-', no-scene.cs-add(dx, 6000), no-scene.cs-add(dy, 3600)) == no-scene.cs-theme(CS-TH-DANGER)
 t62 = cs-text-color-at('b', no-scene.cs-add(dx, 6800), no-scene.cs-add(dy, 3600)) == no-scene.cs-theme(CS-TH-DANGER)
 t63 = cs-text-color-at('2', no-scene.cs-add(dx, 4400), no-scene.cs-add(dy, 3600)) == no-scene.cs-theme(CS-TH-MUTED)
+
 ; 第 2 行（新增 x）：glyph '+' OK，文本 x OK，旧号空，新号 2
 t64 = cs-text-color-at('+', no-scene.cs-add(dx, 6000), no-scene.cs-add(dy, 6000)) == no-scene.cs-theme(CS-TH-OK)
 t65 = cs-text-color-at('x', no-scene.cs-add(dx, 6800), no-scene.cs-add(dy, 6000)) == no-scene.cs-theme(CS-TH-OK)
 t66 = cs-text-color-at('2', no-scene.cs-add(dx, 5200), no-scene.cs-add(dy, 6000)) == no-scene.cs-theme(CS-TH-MUTED)
+
 ; 第 3 行（上下文 c）：文本 c FG
 t67 = cs-text-color-at('c', no-scene.cs-add(dx, 6800), no-scene.cs-add(dy, 8400)) == no-scene.cs-theme(CS-TH-FG)
 
@@ -196,5 +219,9 @@ t67 = cs-text-color-at('c', no-scene.cs-add(dx, 6800), no-scene.cs-add(dy, 8400)
 ; 汇总
 ; ============================================================================
 ok = t1 && t2 && t3 && t4 && t5 && t6 && t7 && t8 && t9 && t10 && t11 && t12 && t13 && t14 && t15 && t16 && t17 && t18 && t19 && t20 && t21 && t22 && t23 && t24 && t25 && t26 && t27 && t28 && t29 && t30 && t31 && t32 && t33 && t34 && t35 && t36 && t37 && t38 && t39 && t40 && t41 && t42 && t43 && t44 && t45 && t46 && t47 && t48 && t49 && t50 && t51 && t52 && t53 && t54 && t55 && t56 && t57 && t58 && t59 && t60 && t61 && t62 && t63 && t64 && t65 && t66 && t67
-(ok) -> { print('ALL DIFF TESTS PASSED') }
-(!ok) -> { print('SOME TESTS FAILED'); exit(1) }
+ok -> {
+    print('ALL DIFF TESTS PASSED')
+}
+! ok -> {
+    print('SOME TESTS FAILED'); exit(1) }
+}

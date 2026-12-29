@@ -8,6 +8,7 @@
 ;     cd noui && ../bin/no build -cc ./ccwrap.sh -o dist/_t tests/no-sizing.no
 ;     DYLD_LIBRARY_PATH=... SDL_VIDEODRIVER=dummy ... ./dist/_t
 ; ============================================================================
+
 # noui/src/app
 # noui/src/components/root
 
@@ -21,32 +22,50 @@ cs-rect-color-at = (x i64, y i64, w i64, ht i64) (c i64) {
     n = no-scene.cs-scene-count()
     i = 0
     !! {
-        (i >= n) -> { ** }
-        (c >= 0) -> { ** }
-        ((no-scene.cs-scene-kind(i) == CS-RECT) && (no-scene.cs-scene-x(i) == x) && (no-scene.cs-scene-y(i) == y) && (no-scene.cs-scene-w(i) == w) && (no-scene.cs-scene-h(i) == ht)) -> { c = no-scene.cs-scene-c(i) }
+        i >= n -> {
+            break
+        }
+        c >= 0 -> {
+            break
+        }
+        no-scene.cs-scene-kind(i) == CS-RECT && no-scene.cs-scene-x(i) == x && no-scene.cs-scene-y(i) == y && no-scene.cs-scene-w(i) == w && no-scene.cs-scene-h(i) == ht -> {
+            c = no-scene.cs-scene-c(i)
+        }
         i = no-scene.cs-inc(i)
     }
     c = c
 }
+
 cs-text-color-at = (t str, x i64, y i64) (c i64) {
     c = -1
     n = no-scene.cs-scene-count()
     i = 0
     !! {
-        (i >= n) -> { ** }
-        (c >= 0) -> { ** }
-        ((no-scene.cs-scene-kind(i) == CS-TEXT) && (no-scene.cs-scene-t(i) == t) && (no-scene.cs-scene-x(i) == x) && (no-scene.cs-scene-y(i) == y)) -> { c = no-scene.cs-scene-c(i) }
+        i >= n -> {
+            break
+        }
+        c >= 0 -> {
+            break
+        }
+        no-scene.cs-scene-kind(i) == CS-TEXT && no-scene.cs-scene-t(i) == t && no-scene.cs-scene-x(i) == x && no-scene.cs-scene-y(i) == y -> {
+            c = no-scene.cs-scene-c(i)
+        }
         i = no-scene.cs-inc(i)
     }
     c = c
 }
+
 cs-text-count = () (n i64) {
     n = 0
     m = no-scene.cs-scene-count()
     i = 0
     !! {
-        (i >= m) -> { ** }
-        (no-scene.cs-scene-kind(i) == CS-TEXT) -> { n = no-scene.cs-inc(n) }
+        i >= m -> {
+            break
+        }
+        no-scene.cs-scene-kind(i) == CS-TEXT -> {
+            n = no-scene.cs-inc(n)
+        }
         i = no-scene.cs-inc(i)
     }
     n = n
@@ -113,13 +132,13 @@ sz2.flag-clear(F-DISABLED)
 ; 6. szg-clamp 语义（纯函数）
 ;    先下限后上限；0 = 不限；上限比下限小时下限优先。
 ; ============================================================================
-a1, a2 = core.szg-clamp(sz.h, 5000, 3000)         ; 下限 8000/7000 生效
+a1, a2 = core.szg-clamp(sz.h, 5000, 3000); 下限 8000/7000 生效
 u24 = a1 == 8000
 u25 = a2 == 7000
-b1, b2 = core.szg-clamp(sz.h, 20000, 20000)       ; 上限 9000/5000 生效
+b1, b2 = core.szg-clamp(sz.h, 20000, 20000); 上限 9000/5000 生效
 u26 = b1 == 9000
 u27 = b2 == 7000
-c1v, c2v = core.szg-clamp(sz2.h, 50, 50)          ; sz2 下限 10/20、上限 300/400
+c1v, c2v = core.szg-clamp(sz2.h, 50, 50); sz2 下限 10/20、上限 300/400
 u28 = c1v == 50
 u29 = c2v == 50
 d1, d2 = core.szg-clamp(sz2.h, 5000, 5000)
@@ -128,6 +147,7 @@ u31 = d2 == 400
 e1, e2 = core.szg-clamp(sz2.h, 5, 5000)
 u32 = e1 == 10
 u33 = e2 == 400
+
 ; 上限小于下限时下限优先
 core.szg-set-min(sz2.h, 5000, 5000)
 core.szg-set-max(sz2.h, 100, 100)
@@ -208,13 +228,14 @@ no-scene.cs-paint(root2.h)
 bx, by, bw, bh = no-scene.cs-rect(m2.h)
 u52 = bw == 12000
 u53 = bh == 8000
-u54 = cs-rect-color-at(bx, by, bw, bh) == 0x2A2A3AFF
+u54 = cs-rect-color-at(bx, by, bw, bh) == 0x2a2a3aff
 u55 = cs-rect-color-at(bx, by, bw, 100) == no-scene.cs-theme(CS-TH-TRACK)
 u56 = cs-rect-color-at(bx, no-scene.cs-sub(no-scene.cs-add(by, bh), 100), bw, 100) == no-scene.cs-theme(CS-TH-TRACK)
 u57 = cs-rect-color-at(bx, by, 100, bh) == no-scene.cs-theme(CS-TH-TRACK)
 u58 = cs-rect-color-at(no-scene.cs-sub(no-scene.cs-add(bx, bw), 100), by, 100, bh) == no-scene.cs-theme(CS-TH-TRACK)
+
 ; 子标签在内容区左上 (bx+1200, by+1200)，文本色是标签自己的 0xE8E8F0FF
-u59 = cs-text-color-at('hello', no-scene.cs-add(bx, 1200), no-scene.cs-add(by, 1200)) == 0xE8E8F0FF
+u59 = cs-text-color-at('hello', no-scene.cs-add(bx, 1200), no-scene.cs-add(by, 1200)) == 0xe8e8f0ff
 u60 = cs-text-count() == 1
 
 ; 没挂子节点的空盒也画面板 + 四边框（不是 0×0 兜底）
@@ -227,7 +248,7 @@ no-scene.cs-paint(root3.h)
 bx3, by3, bw3, bh3 = no-scene.cs-rect(m3.h)
 u61 = bw3 == 15600
 u62 = bh3 == 4000
-u63 = cs-rect-color-at(bx3, by3, bw3, bh3) == 0x2A2A3AFF
+u63 = cs-rect-color-at(bx3, by3, bw3, bh3) == 0x2a2a3aff
 u64 = cs-text-count() == 0
 
 ; ============================================================================
@@ -242,5 +263,9 @@ ok = ok & u44 & u45 & u46 & u47 & u48 & u49 & u50 & u51
 ok = ok & u52 & u53 & u54 & u55 & u56 & u57 & u58 & u59 & u60
 ok = ok & u61 & u62 & u63 & u64
 
-(ok == 1) -> { print('ALL SIZING TESTS PASSED') }
-(ok == 0) -> { print('SOME SIZING TESTS FAILED'); exit(1) }
+ok == 1 -> {
+    print('ALL SIZING TESTS PASSED')
+}
+ok == 0 -> {
+    print('SOME SIZING TESTS FAILED'); exit(1) }
+}

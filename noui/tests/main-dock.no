@@ -23,6 +23,9 @@
 ;
 ; 运行：../bin/no run -cc ./ccwrap.sh tests/main-dock.no
 ; ============================================================================
+
+# noui/src/plat/sdl
+# noui/src/plat/gpu
 # noui/src/app
 
 ; ---- 颜色（主题槽）----
@@ -32,9 +35,9 @@ ACC = 0
 SELB = 0
 
 ; ---- 分栏参数 ----
-D-MIN = 12000        ; 左屏最小宽 120px
-D-MAX = 60000        ; 左屏最大宽 600px
-D-GAP = 1200         ; 拖杆命中区 12px
+D-MIN = 12000; 左屏最小宽 120px
+D-MAX = 60000; 左屏最大宽 600px
+D-GAP = 1200; 拖杆命中区 12px
 DK-MAX-FRAMES = 900
 DK-N = 12
 
@@ -58,7 +61,20 @@ dk-drag = 0
 dk-sel = -1
 dk-moved = 0
 
-NAMES = ['alpha', 'bravo', 'charlie', 'delta', 'echo', 'foxtrot', 'golf', 'hotel', 'india', 'juliet', 'kilo', 'lima']
+NAMES = [
+    'alpha',
+    'bravo',
+    'charlie',
+    'delta',
+    'echo',
+    'foxtrot',
+    'golf',
+    'hotel',
+    'india',
+    'juliet',
+    'kilo',
+    'lima',
+]
 
 ; ============================================================================
 ; 函数（nolang 要求先定义后调用，所以放在初始化之前）
@@ -67,7 +83,9 @@ NAMES = ['alpha', 'bravo', 'charlie', 'delta', 'echo', 'foxtrot', 'golf', 'hotel
 ; 视口高：窗口高 - root 上下内边距
 dk-viewh = () (v i64) {
     v = no-scene.cs-sub(app.app-win-hf(), no-scene.cs-mul(CS-PAD, 2))
-    (v < 2400) -> { v = 60000 }
+    v < 2400 -> {
+        v = 60000
+    }
 }
 
 ; 命中链上有没有这个容器
@@ -75,9 +93,15 @@ dk-hit-in = (c i64, want i64) (yes i64) {
     yes = 0
     p = c
     !! {
-        (p < 0) -> { ** }
-        (yes != 0) -> { ** }
-        (p == want) -> { yes = 1 }
+        p < 0 -> {
+            break
+        }
+        yes != 0 -> {
+            break
+        }
+        p == want -> {
+            yes = 1
+        }
         p = core.no-parent-of(p)
     }
 }
@@ -86,8 +110,7 @@ dk-hit-in = (c i64, want i64) (yes i64) {
 ; 初始化
 ; ============================================================================
 ok = app.app-init('noui dock')
-(ok == 0) -> {
-
+ok == 0 -> {
     FG = no-scene.cs-theme(CS-TH-FG)
     MUT = no-scene.cs-theme(CS-TH-MUTED)
     ACC = no-scene.cs-theme(CS-TH-ACCENT)
@@ -110,7 +133,9 @@ ok = app.app-init('noui dock')
     core.no-set-lay(af, 0)
     i = 0
     !! {
-        (i >= DK-N) -> { ** }
+        i >= DK-N -> {
+            break
+        }
         lb = label.new-label(NAMES[i])
         A-ROWS.push(lb.h)
         core.no-add-child(af, lb.h)
@@ -141,104 +166,123 @@ ok = app.app-init('noui dock')
 
     sp0 = core.no-dock-split-val(dk)
     print('init-done split={sp0}')
-}
 
-; ============================================================================
-; 主循环
-; ============================================================================
-!! {
-    t, mx, my = app.app-poll()
+    ; ============================================================================
+    ; 主循环
+    ; ============================================================================
+    !! {
+        t, mx, my = app.app-poll()
 
-    ; ---- 鼠标移动：hover；拖着分栏时换算光标 ----
-    (t == 3) -> {
-        app.app-hover(root, app.fx(mx), app.fx(my))
-        (dk-drag == 1) -> {
-            (no-scene.cs-dock-move(app.fx(mx), app.fx(my)) == 1) -> {
-                dk-moved = no-scene.cs-inc(dk-moved)
-            }
-        }
-    }
-
-    ; ---- 左键按下：先试拖杆，抓住了就不走点击路径 ----
-    (t == 2) -> {
-        g = no-scene.cs-dock-down(root, app.fx(mx), app.fx(my))
-        {
-            (g == 1) -> {
-                dk-drag = 1
-                dk-clicks = no-scene.cs-inc(dk-clicks)
-            }
-            -> {
-                hit = no-scene.cs-hit(root, app.fx(mx), app.fx(my))
-                i = 0
-                !! {
-                    (i >= A-ROWS.len()) -> { ** }
-                    (dk-sel >= 0) -> { ** }
-                    (core.ct-get(A-ROWS, i) == hit) -> { dk-sel = i }
-                    i = no-scene.cs-inc(i)
+        ; ---- 鼠标移动：hover；拖着分栏时换算光标 ----
+        t == 3 -> {
+            app.app-hover(root, app.fx(mx), app.fx(my))
+            dk-drag == 1 -> {
+                no-scene.cs-dock-move(app.fx(mx), app.fx(my)) == 1 -> {
+                    dk-moved = no-scene.cs-inc(dk-moved)
                 }
             }
         }
-    }
 
-    ; ---- 左键抬起：松手 ----
-    (t == 6) -> {
-        (dk-drag == 1) -> {
-            core.no-dock-up()
-            dk-drag = 0
+        ; ---- 左键按下：先试拖杆，抓住了就不走点击路径 ----
+        t == 2 -> {
+            g = no-scene.cs-dock-down(root, app.fx(mx), app.fx(my))
+            {
+                g == 1 -> {
+                    dk-drag = 1
+                    dk-clicks = no-scene.cs-inc(dk-clicks)
+                }
+
+                -> {
+                    hit = no-scene.cs-hit(root, app.fx(mx), app.fx(my))
+                    i = 0
+                    !! {
+                        i >= A-ROWS.len() -> {
+                            break
+                        }
+                        dk-sel >= 0 -> {
+                            break
+                        }
+                        core.ct-get(A-ROWS, i) == hit -> {
+                            dk-sel = i
+                        }
+                        i = no-scene.cs-inc(i)
+                    }
+                }
+            }
         }
-    }
 
-    ; ---- 键盘 ----
-    ; 注意：';' 在 nolang 里是行注释，不是语句分隔符。分支体里多句必须换行写。
-    (t == 4) -> {
-        k = mx.to-i64()
-        (k == 27) -> { APP-QUIT[0] = 1 }
-        (k == 113) -> { APP-QUIT[0] = 1 }
-        (k == 114) -> {
-            core.no-dock-set-split(dk, D-MIN)
-            dk-sel = -1
-            dk-keys = no-scene.cs-inc(dk-keys)
+        ; ---- 左键抬起：松手 ----
+        t == 6 -> {
+            dk-drag == 1 -> {
+                core.no-dock-up()
+                dk-drag = 0
+            }
         }
-    }
 
-    ; ---- 退出条件 ----
-    ; 两个退出查询各调一次：_noui-should-quit 第二次调用会返回 true（dummy 驱动下
-    ; 没有真事件，标志被消费掉），调两次会立刻退出循环。
-    (app.app-quit()) -> { ** }
-    (app.app-should-quit()) -> { ** }
-
-    ; ---- 状态 -> 组件：分栏位置同步到左屏宽，信息刷到右屏 ----
-    ; 同步放在主循环顶层：命令式组件树必须在顶层作用域里改，
-    ; 经函数中转会拿到错位的子链（见 ARCHITECTURE.md 阶段 34/35 的踩坑记录）。
-    sp = core.no-dock-split-val(dk)
-    core.no-set-sw(pane-a, sp)
-    core.no-set-text(DLAB1, 'split: {sp}')
-    dr = 'no'
-    (dk-drag == 1) -> { dr = 'yes' }
-    core.no-set-text(DLAB2, 'drag: {dr}')
-    sn = '-'
-    (dk-sel >= 0) -> {
-        q = NAMES[dk-sel]: {
-            ok -> it
-
-            -> '-'
+        ; ---- 键盘 ----
+        ; 注意：';' 在 nolang 里是行注释，不是语句分隔符。分支体里多句必须换行写。
+        t == 4 -> {
+            k = mx.to-i64()
+            k == 27 -> {
+                APP-QUIT[0] = 1
+            }
+            k == 113 -> {
+                APP-QUIT[0] = 1
+            }
+            k == 114 -> {
+                core.no-dock-set-split(dk, D-MIN)
+                dk-sel = -1
+                dk-keys = no-scene.cs-inc(dk-keys)
+            }
         }
-        sn = q
-    }
-    core.no-set-text(DLAB3, 'sel: {sn}')
-    core.no-set-text(DLAB4, 'seam: 12px wide')
-    core.no-set-text(DLAB5, 'keys: {dk-keys} clicks: {dk-clicks} moved: {dk-moved}')
 
-    ; ---- 布局 -> 摊平 -> 上屏 ----
-    no-scene.cs-layout(root, 0, 0, app.app-win-wf(), app.app-win-hf())
-    no-scene.cs-clear()
-    no-scene.cs-paint(root)
-    app.app-frame()
-    app.app-delay(16)
+        ; ---- 退出条件 ----
+        ; 两个退出查询各调一次：sdl.noui-should-quit 第二次调用会返回 true（dummy 驱动下
+        ; 没有真事件，标志被消费掉），调两次会立刻退出循环。
+        app.app-quit() -> {
+            break
+        }
+        app.app-should-quit() -> {
+            break
+        }
 
-    dk-frames = no-scene.cs-inc(dk-frames)
-    (DK-MAX-FRAMES > 0) -> {
-        (dk-frames >= DK-MAX-FRAMES) -> { ** }
+        ; ---- 状态 -> 组件：分栏位置同步到左屏宽，信息刷到右屏 ----
+        ; 同步放在主循环顶层：命令式组件树必须在顶层作用域里改，
+        ; 经函数中转会拿到错位的子链（见 ARCHITECTURE.md 阶段 34/35 的踩坑记录）。
+        sp = core.no-dock-split-val(dk)
+        core.no-set-sw(pane-a, sp)
+        core.no-set-text(DLAB1, 'split: {sp}')
+        dr = 'no'
+        dk-drag == 1 -> {
+            dr = 'yes'
+        }
+        core.no-set-text(DLAB2, 'drag: {dr}')
+        sn = '-'
+        dk-sel >= 0 -> {
+            q = NAMES[dk-sel]: {
+                ok -> it
+
+                -> '-'
+            }
+            sn = q
+        }
+        core.no-set-text(DLAB3, 'sel: {sn}')
+        core.no-set-text(DLAB4, 'seam: 12px wide')
+        core.no-set-text(DLAB5, 'keys: {dk-keys} clicks: {dk-clicks} moved: {dk-moved}')
+
+        ; ---- 布局 -> 摊平 -> 上屏 ----
+        no-scene.cs-layout(root, 0, 0, app.app-win-wf(), app.app-win-hf())
+        no-scene.cs-clear()
+        no-scene.cs-paint(root)
+        app.app-frame()
+        app.app-delay(16)
+
+        dk-frames = no-scene.cs-inc(dk-frames)
+        DK-MAX-FRAMES > 0 -> {
+            dk-frames >= DK-MAX-FRAMES -> {
+                break
+            }
+        }
     }
 }
 
@@ -247,4 +291,6 @@ fr = dk-frames
 sp = core.no-dock-split-val(dk)
 sl = dk-sel
 print('bye frames={fr} split={sp} sel={sl} clicks={dk-clicks} moved={dk-moved}')
-(sp >= D-MIN && sp <= D-MAX) -> { print('dk render OK') }
+sp >= D-MIN && sp <= D-MAX -> {
+    print('dk render OK')
+}

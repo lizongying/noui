@@ -6,17 +6,19 @@
 ;
 ; 运行：../bin/no run -cc ./ccwrap.sh tests/no-scene-prims.no
 ; ============================================================================
+
 # noui/src/no-scene
 
 print('=== no-scene-prims tests ===')
 
 no-scene.cs-clear()
-no-scene.cs-emit-round(100, 200, 300, 400, 500, 0xFF0000FF)
+no-scene.cs-emit-round(100, 200, 300, 400, 500, 0xff0000ff)
 no-scene.cs-emit-shadow(100, 200, 300, 400, 600, 800, 0x00000080)
 no-scene.cs-emit-img-rot(100, 200, 300, 400, 7, 4500, 3)
+
 ; 旧指令混排：附加参数必须恒为 0，且顺序不被破坏
-no-scene.cs-emit-rect(10, 20, 30, 40, 0xFFFFFFFF)
-no-scene.cs-emit-text(10, 20, 0xFFFFFFFF, 'hi')
+no-scene.cs-emit-rect(10, 20, 30, 40, 0xffffffff)
+no-scene.cs-emit-text(10, 20, 0xffffffff, 'hi')
 
 n = no-scene.cs-scene-count()
 r1 = n == 5
@@ -38,5 +40,9 @@ r8 = no-scene.cs-scene-count() == 0 && no-scene.cs-scene-sr(0) == 0
 all-ok = r1 && r2 && r3 && r4 && r5 && r6 && r8
 print('count={r1} kinds={r2} round={r3} shadow={r4} imgrot={r5} legacy={r6} clear={r8}')
 print('all-ok={all-ok}')
-(all-ok) -> { print('ALL NO-SCENE-PRIMS TESTS PASSED') }
-(!all-ok) -> { print('NO-SCENE-PRIMS TESTS FAILED'); exit(1) }
+all-ok -> {
+    print('ALL NO-SCENE-PRIMS TESTS PASSED')
+}
+! all-ok -> {
+    print('NO-SCENE-PRIMS TESTS FAILED'); exit(1) }
+}

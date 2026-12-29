@@ -22,6 +22,7 @@
 ;
 ; 运行：../bin/no run -cc ./ccwrap.sh tests/dva-hover.no
 ; ============================================================================
+
 # noui/src/dv-app
 # noui/src/components/root
 
@@ -29,10 +30,12 @@
 dv-app-view = () (page i64) {
     page = dv.dv-form(1, -1)
 }
+
 dv-app-reduce = (S []i64, k i64) (nw i64) {
     nw = dv.dv-apply(S, k)
 }
-dv-app-click = (S []i64, k i64, act i64, pay i64, nw i64) () {
+
+dv-app-click = (S []i64, k i64, act i64, pay i64, nw i64) {
 }
 
 print('=== dva-hover tests ===')
@@ -43,10 +46,12 @@ first-c = (c i64) (idx i64) {
     n = no-scene.cs-scene-count()
     i = 0
     !! {
-        (i >= n) -> { ** }
-        (no-scene.cs-scene-c(i) == c) -> {
+        i >= n -> {
+            break
+        }
+        no-scene.cs-scene-c(i) == c -> {
             idx = i
-            **
+            break
         }
         i = dv.dv-inc(i)
     }
@@ -61,18 +66,21 @@ nz = dv.dv-node(C-LABEL, 40, 'a', '', 0, 0, 0, dv.dv-on(), pz)
 r1 = dv.dv-hover-of(nz) == -1
 dv.dv-hover(nz, 3)
 r2 = dv.dv-hover-of(nz) == 3
+
 ; dv-hover 只动 hover 池，不动 flags
-r3 = (dv.dv-flags(nz) & 128) == 0
+r3 = dv.dv-flags(nz) & 128 == 0
 dv.dv-pass(nz)
-r4 = (dv.dv-flags(nz) & 128) != 0
+r4 = dv.dv-flags(nz) & 128 != 0
+
 ; dv-on-tip = VIS | EN | PASS | OVL
 ft = dv.dv-on-tip()
-r5 = (ft & 1) != 0 && (ft & 2) != 0 && (ft & 128) != 0 && (ft & 64) != 0
+r5 = ft & 1 != 0 && ft & 2 != 0 && ft & 128 != 0 && ft & 64 != 0
+
 ; dv-clear 之后新节点回到默认（每帧重建视图时不会残留上一帧的 hover / pass）
 dv.dv-clear()
 pz2 = dv.dv-form(1, -1)
 nz2 = dv.dv-node(C-LABEL, 40, 'a', '', 0, 0, 0, dv.dv-on(), pz2)
-r6 = dv.dv-hover-of(nz2) == -1 && (dv.dv-flags(nz2) & 128) == 0
+r6 = dv.dv-hover-of(nz2) == -1 && dv.dv-flags(nz2) & 128 == 0
 
 ; ============================================================================
 ; 场景 Y：调和 —— 活节点带 F-OVERLAY + F-PASS；普通叠加层没有 F-PASS；
@@ -90,7 +98,8 @@ lty = dv.dv-live-deep(root-y.h, 11)
 loy = dv.dv-live-deep(root-y.h, 12)
 r7 = ops-y == 3 && lby >= 0 && lty >= 0 && loy >= 0
 r8 = core.no-has(lty, F-OVERLAY) && core.no-has(lty, F-PASS)
-r9 = core.no-has(loy, F-OVERLAY) && (!core.no-has(loy, F-PASS))
+r9 = core.no-has(loy, F-OVERLAY) && ! core.no-has(loy, F-PASS)
+
 ; 第二帧：同一个 key=11 改成普通叠加层（同 key 同 kind -> 复用，ops 应为 0）
 dv.dv-clear()
 py2 = dv.dv-form(1, -1)
@@ -99,7 +108,7 @@ dv.dv-node(C-LABEL, 11, 'hint', '', 0, 0, 0, dv.dv-on-overlay(), py2)
 dv.dv-node(C-POPOVER, 12, 'pop', '', 0, 0, 0, dv.dv-on-overlay(), py2)
 ops-y2 = dv.dv-render(root-y.h, py2)
 lty2 = dv.dv-live-deep(root-y.h, 11)
-r10 = ops-y2 == 0 && core.no-has(lty2, F-OVERLAY) && (!core.no-has(lty2, F-PASS))
+r10 = ops-y2 == 0 && core.no-has(lty2, F-OVERLAY) && ! core.no-has(lty2, F-PASS)
 
 ; ============================================================================
 ; 场景 S：hover 状态同步 —— dva-sync-hover 按 DVA-HIT 写 1/0
@@ -116,20 +125,25 @@ ls = dv.dv-node(C-LABEL, 22, 'x', '', 0, 0, 0, dv.dv-on(), ps)
 dv.dv-render(root-s.h, ps)
 lb = dv.dv-live-deep(root-s.h, 21)
 ll = dv.dv-live-deep(root-s.h, 22)
+
 ; 命中声明过的节点 -> 写 1
 DVA-HIT[0] = lb
 dv-app.dva-sync-hover(ST)
 r11 = ST[1] == 1
+
 ; 没声明 hover 的槽不受影响
 r12 = ST[2] == 7
+
 ; 命中别的节点 -> 写回 0
 DVA-HIT[0] = ll
 dv-app.dva-sync-hover(ST)
 r13 = ST[1] == 0
+
 ; 无命中（-1）-> 0
 DVA-HIT[0] = -1
 dv-app.dva-sync-hover(ST)
 r14 = ST[1] == 0
+
 ; 被模态层挡住（-2）-> 也算没命中
 DVA-HIT[0] = -2
 dv-app.dva-sync-hover(ST)
@@ -152,14 +166,18 @@ no-scene.cs-layout(root-h.h, 0, 0, 80000, 60000)
 bx, by, bw, bh2 = no-scene.cs-rect(lh)
 tx, ty, tw, th2 = no-scene.cs-rect(lth)
 print('H box={bx},{by},{bw},{bh2} tip={tx},{ty},{tw},{th2}')
+
 ; 非模态浮层自身可命中
 r16 = no-scene.cs-hit(root-h.h, no-scene.cs-add(tx, 1), no-scene.cs-add(ty, 1)) == lth
+
 ; 盒内、浮层外的一点（右下角）
 qx = no-scene.cs-sub(no-scene.cs-add(bx, bw), 1)
 qy = no-scene.cs-sub(no-scene.cs-add(by, bh2), 1)
-out = (qx < tx) || (qx > no-scene.cs-add(tx, tw)) || (qy < ty) || (qy > no-scene.cs-add(ty, th2))
+out = qx < tx || qx > no-scene.cs-add(tx, tw) || qy < ty || qy > no-scene.cs-add(ty, th2)
+
 ; 点穿：命中的是盒子本身
 r17 = out && no-scene.cs-hit(root-h.h, qx, qy) == lh
+
 ; 对照 1：同构但浮层是模态的 -> 同一点被挡住（-2）
 root-h2 = root.new-root()
 dv.dv-clear()
@@ -171,6 +189,7 @@ dv.dv-node(C-LABEL, 11, 'hint', '', 0, 0, 0, dv.dv-on-overlay(), bh3)
 dv.dv-render(root-h2.h, ph2)
 no-scene.cs-layout(root-h2.h, 0, 0, 80000, 60000)
 r18 = no-scene.cs-hit(root-h2.h, qx, qy) == -2
+
 ; 对照 2：同构但没有浮层 -> 同一点命中盒子
 root-h0 = root.new-root()
 dv.dv-clear()
@@ -209,13 +228,14 @@ hv = ST2[0]: {
 
     -> 0
 }
-(hv != 0) -> {
+hv != 0 -> {
     tp = dv.dv-node(C-LABEL, 31, 'hint', '', 0, 0, 0, dv.dv-on-tip(), pt)
     dv.dv-overlay-anchor(tp, 21)
 }
 dv.dv-render(root-t.h, pt)
 lt = dv.dv-live-deep(root-t.h, 31)
 r21 = lt >= 0 && core.no-has(lt, F-PASS) && core.no-has(lt, F-OVERLAY) && core.no-anchor(lt) == 21
+
 ; hover 槽归 0 -> 视图里不再建这个节点
 ST2[0] = 0
 dv.dv-clear()
@@ -227,12 +247,13 @@ hv2 = ST2[0]: {
 
     -> 0
 }
-(hv2 != 0) -> {
+hv2 != 0 -> {
     tp2 = dv.dv-node(C-LABEL, 31, 'hint', '', 0, 0, 0, dv.dv-on-tip(), pt2)
     dv.dv-overlay-anchor(tp2, 21)
 }
 dv.dv-render(root-t.h, pt2)
 r22 = dv.dv-live-deep(root-t.h, 31) == -1
+
 ; 触发节点本身还在（同 key 复用，没被误删）
 r23 = dv.dv-live-deep(root-t.h, 21) >= 0
 
@@ -244,10 +265,10 @@ print('P paint={r20}')
 print('T e2e={r21}{r22}{r23}')
 all-ok = r1 && r2 && r3 && r4 && r5 && r6 && r7 && r8 && r9 && r10 && r11 && r12 && r13 && r14 && r15 && r16 && r17 && r18 && r19 && r20 && r21 && r22 && r23
 print('all-ok={all-ok}')
-(all-ok) -> {
+all-ok -> {
     print('ALL DVA-HOVER TESTS PASSED')
 }
-(!all-ok) -> {
+! all-ok -> {
     print('DVA-HOVER TESTS FAILED')
     exit(1)
 }

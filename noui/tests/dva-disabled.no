@@ -21,6 +21,7 @@
 ;
 ; 运行：../bin/no run -cc ./ccwrap.sh tests/dva-disabled.no
 ; ============================================================================
+
 # noui/src/dv-app
 # noui/src/components/root
 
@@ -28,10 +29,12 @@
 dv-app-view = () (page i64) {
     page = dv.dv-form(1, -1)
 }
+
 dv-app-reduce = (S []i64, k i64) (nw i64) {
     nw = dv.dv-apply(S, k)
 }
-dv-app-click = (S []i64, k i64, act i64, pay i64, nw i64) () {
+
+dv-app-click = (S []i64, k i64, act i64, pay i64, nw i64) {
 }
 
 print('=== dva-disabled tests ===')
@@ -43,12 +46,14 @@ dv.dv-clear()
 pz = dv.dv-form(1, -1)
 nz = dv.dv-node(C-LABEL, 40, 'a', '', 0, 0, 0, dv.dv-on(), pz)
 r1 = dv.dv-disabled() == DV-F-VIS
-r2 = (dv.dv-disabled() & DV-F-EN) == 0
-r3 = dv.dv-enabled() == (DV-F-VIS | DV-F-EN)
+r2 = dv.dv-disabled() & DV-F-EN == 0
+r3 = dv.dv-enabled() == DV-F-VIS | DV-F-EN
 r4 = dv.dv-disabled-of(nz) == 0
+
 ; 同一个节点改成禁用（视图层改写 flags 池）
 dv.dv-arr-set(DV-FLAGS, nz, dv.dv-disabled())
 r5 = dv.dv-disabled-of(nz) == 1
+
 ; dv-clear 之后新节点回到默认可用（每帧重建不残留）
 dv.dv-clear()
 pz2 = dv.dv-form(1, -1)
@@ -67,8 +72,9 @@ dv.dv-render(root-y.h, py)
 lby = dv.dv-live-deep(root-y.h, 10)
 lcy = dv.dv-live-deep(root-y.h, 11)
 r7 = lby >= 0 && lcy >= 0
-r8 = core.no-has(lby, F-DISABLED) && (!core.no-has(lby, F-ENABLED))
-r9 = core.no-has(lcy, F-ENABLED) && (!core.no-has(lcy, F-DISABLED))
+r8 = core.no-has(lby, F-DISABLED) && ! core.no-has(lby, F-ENABLED)
+r9 = core.no-has(lcy, F-ENABLED) && ! core.no-has(lcy, F-DISABLED)
+
 ; 第二帧同一个 key=10 改回启用：F-DISABLED 必须被清掉（同 key 同 kind -> 复用）
 dv.dv-clear()
 py2 = dv.dv-form(1, -1)
@@ -76,7 +82,7 @@ dv.dv-node(C-BUTTON, 10, 'add', '', 0, 0, 0, dv.dv-on(), py2)
 dv.dv-node(C-BUTTON, 11, 'ok', '', 0, 0, 0, dv.dv-on(), py2)
 ops-y2 = dv.dv-render(root-y.h, py2)
 lby2 = dv.dv-live-deep(root-y.h, 10)
-r10 = ops-y2 == 0 && core.no-has(lby2, F-ENABLED) && (!core.no-has(lby2, F-DISABLED))
+r10 = ops-y2 == 0 && core.no-has(lby2, F-ENABLED) && ! core.no-has(lby2, F-DISABLED)
 
 ; ============================================================================
 ; 场景 D：动作派发 —— 禁用节点不出动作
@@ -91,6 +97,7 @@ ad, ap = dv.dv-dispatch(20)
 r11 = ad == 0 && ap == 0
 ad2, ap2 = dv.dv-dispatch(21)
 r12 = ad2 == DV-A-SET && ap2 == 6
+
 ; 本来就没挂动作的节点仍是 0（不受影响）
 ad3, ap3 = dv.dv-dispatch(999)
 r13 = ad3 == 0 && ap3 == 0
@@ -101,12 +108,13 @@ r13 = ad3 == 0 && ap3 == 0
 dv.dv-clear()
 pk = dv.dv-form(1, -1)
 hk1 = dv.dv-node(C-BUTTON, 30, 'a', '', 0, 0, 0, dv.dv-disabled(), pk)
-dv.dv-hotkey(hk1, 114, DV-A-SET, 7)          ; 114 = SDLK_r
+dv.dv-hotkey(hk1, 114, DV-A-SET, 7); 114 = SDLK_r
 hk2 = dv.dv-node(C-BUTTON, 31, 'b', '', 0, 0, 0, dv.dv-on(), pk)
-dv.dv-hotkey(hk2, 115, DV-A-SET, 8)          ; 115 = SDLK_s
+dv.dv-hotkey(hk2, 115, DV-A-SET, 8); 115 = SDLK_s
 ha1, hp1, hv1 = dv.dv-hot-dispatch(114)
 r14 = ha1 == 0 && hp1 == 0
 ha2, hp2, hv2 = dv.dv-hot-dispatch(115)
+
 ; vkey 是声明式 key（dva-run 拿它当动作目标），不是视图句柄
 r15 = ha2 == DV-A-SET && hp2 == 8 && hv2 == dv.dv-key(hk2)
 
@@ -136,6 +144,7 @@ fh = DVA-FOCUS[0]: {
     -> -1
 }
 r17 = fh == liw
+
 ; 交回空白（禁用节点 -> 释放焦点）
 dv-app.dva-focus(liy)
 fh2 = DVA-FOCUS[0]: {
@@ -159,10 +168,12 @@ r19 = no-scene.cs-hit(root-f.h, no-scene.cs-add(hx, 1), no-scene.cs-add(hy, 1)) 
 ; 这里把 demo 的写法单独钉住（局部标量在块内改写在视图函数里必须生效）。
 view-flags = (nl i64) (f i64) {
     f = dv.dv-on()
-    (nl >= 3) -> { f = dv.dv-disabled() }
+    nl >= 3 -> {
+        f = dv.dv-disabled()
+    }
 }
-r20 = view-flags(0) == (DV-F-VIS | DV-F-EN)
-r21 = view-flags(2) == (DV-F-VIS | DV-F-EN)
+r20 = view-flags(0) == DV-F-VIS | DV-F-EN
+r21 = view-flags(2) == DV-F-VIS | DV-F-EN
 r22 = view-flags(3) == DV-F-VIS
 r23 = view-flags(9) == DV-F-VIS
 
@@ -175,10 +186,10 @@ print('H hit={r19}')
 print('V view={r20}{r21}{r22}{r23}')
 all-ok = r1 && r2 && r3 && r4 && r5 && r6 && r7 && r8 && r9 && r10 && r11 && r12 && r13 && r14 && r15 && r16 && r17 && r18 && r19 && r20 && r21 && r22 && r23
 print('all-ok={all-ok}')
-(all-ok) -> {
+all-ok -> {
     print('ALL DVA-DISABLED TESTS PASSED')
 }
-(!all-ok) -> {
+! all-ok -> {
     print('DVA-DISABLED TESTS FAILED')
     exit(1)
 }

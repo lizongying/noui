@@ -12,34 +12,14 @@
 ; ============================================================================
 
 ; ---- 平台 FFI（C shim） ----
-#{c}
-_noui-init = () (ok i32)
-#{c}
-_noui-window-create = (title str, w i32, h i32) (handle i64)
-#{c}
-_noui-quit = () ()
-#{c}
-_noui-begin-frame = (r i32, g i32, b i32, a i32) ()
-#{c}
-_noui-draw-rect = (x f64, y f64, w f64, h f64, r i32, g i32, b i32, a i32) ()
-#{c}
-_noui-set-color = (r i32, g i32, b i32, a i32) ()
-#{c}
-_noui-draw-text = (x f64, y f64, text str) ()
-#{c}
-_noui-end-frame = () ()
-#{c}
-_noui-poll = () (e i64)
-#{c}
-_noui-should-quit = () (yes i32)
-#{c}
-_noui-delay = (ms i32) ()
-#{c}
-_noui-version = () (v str)
 
 ; ============================================================================
 ; L1 Entity registry
 ; ============================================================================
+
+# noui/src/plat/sdl
+# noui/src/plat/gpu
+
 ENT-KIND []i64 = with-len(0)
 ENT-VALUE []i64 = with-len(0)
 ENT-DIRTY []i64 = with-len(0)
@@ -114,7 +94,7 @@ el-button = (txt str, color i64, ent i64) (h i64) {
 
 el-add = (parent i64, child i64) {
     cnt = EL-COUNT[parent]
-    (cnt == 0) -> {
+    cnt == 0 -> {
         EL-HEAD[parent] = CHILD.len()
     }
     CHILD.push(child)
@@ -162,51 +142,67 @@ scene-text = (x f64, y f64, color i64, txt str) {
 
 ; 颜色分量（shim 用 RRGGBBAA 整数，这里拆分量）
 col-r = (c i64) (v i32) {
-    v = (c >> 24) & 0xFF
+    v = c >> 24 & 0xff
 }
+
 col-g = (c i64) (v i32) {
-    v = (c >> 16) & 0xFF
+    v = c >> 16 & 0xff
 }
+
 col-b = (c i64) (v i32) {
-    v = (c >> 8) & 0xFF
+    v = c >> 8 & 0xff
 }
 
 ; 绘制一条 Scene 指令（动态文本 cnt-str 由调用方传入用于覆盖 count 文本）
 scene-paint-one = (i i64, cnt-str str, minus-color i64, plus-color i64) {
-    k = SC-KIND[i]
-    x = SC-X[i]
-    y = SC-Y[i]
-    w = SC-W[i]
-    h = SC-H[i]
-    c = SC-COLOR[i]
-    t = SC-TEXT[i]
-    (k == DRAW-RECT) -> {
-        ; 按钮 rect 用 hover 颜色覆盖
-        bc = c
-        (c == 0x4A90E2FF) -> { bc = minus-color }
-        (c == 0x5AA0F2FF) -> { bc = plus-color }
-        _noui-draw-rect(x, y, w, h, col-r(bc), col-g(bc), col-b(bc), 255)
-    }
-    (k == DRAW-TEXT) -> {
-        txt = t
-        (t == '#COUNT#') -> { txt = cnt-str }
-        _noui-set-color(col-r(c), col-g(c), col-b(c), 255)
-        _noui-draw-text(x, y, txt)
+    {
+        k ?= SC-KIND[i]
+        x ?= SC-X[i]
+        y ?= SC-Y[i]
+        w ?= SC-W[i]
+        h ?= SC-H[i]
+        c ?= SC-COLOR[i]
+        t ?= SC-TEXT[i]
+        k == DRAW-RECT -> {
+
+            ; 按钮 rect 用 hover 颜色覆盖
+            bc = c
+            c == 0x4a90e2ff -> {
+                bc = minus-color
+            }
+            c == 0x5aa0f2ff -> {
+                bc = plus-color
+            }
+            sdl.noui-draw-rect(x, y, w, h, col-r(bc), col-g(bc), col-b(bc), 255)
+        }
+        k == DRAW-TEXT -> {
+            txt = t
+            t == '#COUNT#' -> {
+                txt = cnt-str
+            }
+            sdl.noui-set-color(col-r(c), col-g(c), col-b(c), 255)
+            sdl.noui-draw-text(x, y, txt)
+        }
+    }: {
+        -> _
     }
 }
 
 ; 事件坐标解码
 evt-type = (e i64) (t i64) {
-    t = e & 0xFF
+    t = e & 0xff
 }
+
 evt-x = (e i64) (x f64) {
-    raw = (e >> 8) & 0xFFFFFF
+    raw = e >> 8 & 0xffffff
     x = raw.to-f64()
 }
+
 evt-y = (e i64) (y f64) {
-    raw = (e >> 32) & 0xFFFFFF
+    raw = e >> 32 & 0xffffff
     y = raw.to-f64()
 }
+
 point-in-rect = (px f64, py f64, x f64, y f64, w f64, h f64) (hit bool) {
     hit = px >= x && px <= x + w && py >= y && py <= y + h
 }
@@ -214,13 +210,13 @@ point-in-rect = (px f64, py f64, x f64, y f64, w f64, h f64) (hit bool) {
 ; ============================================================================
 ; 颜色 / 按钮常量
 ; ============================================================================
-C-BG = 0x1E1E28FF
-C-PANEL = 0x2A2A3AFF
-C-BTN = 0x4A90E2FF
-C-BTN-HOVER = 0x5AA0F2FF
-C-BTN-TEXT = 0xFFFFFFFF
-C-TEXT = 0xE8E8F0FF
-C-ACCENT = 0x50C878FF
+C-BG = 0x1e1e28ff
+C-PANEL = 0x2a2a3aff
+C-BTN = 0x4a90e2ff
+C-BTN-HOVER = 0x5aa0f2ff
+C-BTN-TEXT = 0xffffffff
+C-TEXT = 0xe8e8f0ff
+C-ACCENT = 0x50c878ff
 
 BTN-NONE = 0
 BTN-MINUS = 1
@@ -235,17 +231,17 @@ BTN-H = 64.0
 ; ============================================================================
 ; 启动：构建 View 树 + 一次性 paint 成 Scene
 ; ============================================================================
-ver = _noui-version()
+ver = sdl.noui-version()
 print('noui (layered) on SDL {ver}')
-ok = _noui-init()
+ok = sdl.noui-init()
 ok == 0 -> {
     print('SDL init failed')
     return
 }
-handle = _noui-window-create('noui / layered kernel', 480, 320)
-(handle == 0) -> {
+handle = sdl.noui-window-create('noui / layered kernel', 480, 320)
+handle == 0 -> {
     print('window create failed')
-    _noui-quit()
+    sdl.noui-quit()
     return
 }
 print('window handle: {handle}')
@@ -283,20 +279,26 @@ hover = BTN-NONE
 ; ============================================================================
 !! {
     !! {
-        e = _noui-poll()
-        (e == 0) -> { ** }
+        e = sdl.noui-poll()
+        e == 0 -> {
+            break
+        }
         t = evt-type(e)
-        (t == 3) -> {
+        t == 3 -> {
             mx = evt-x(e)
             my = evt-y(e)
             hover = BTN-NONE
-            (point-in-rect(mx, my, BTN1-X, BTN1-Y, BTN-W, BTN-H)) -> { hover = BTN-MINUS }
-            (point-in-rect(mx, my, BTN2-X, BTN2-Y, BTN-W, BTN-H)) -> { hover = BTN-PLUS }
+            point-in-rect(mx, my, BTN1-X, BTN1-Y, BTN-W, BTN-H) -> {
+                hover = BTN-MINUS
+            }
+            point-in-rect(mx, my, BTN2-X, BTN2-Y, BTN-W, BTN-H) -> {
+                hover = BTN-PLUS
+            }
         }
-        (t == 2) -> {
+        t == 2 -> {
             cx = evt-x(e)
             cy = evt-y(e)
-            (point-in-rect(cx, cy, BTN1-X, BTN1-Y, BTN-W, BTN-H)) -> {
+            point-in-rect(cx, cy, BTN1-X, BTN1-Y, BTN-W, BTN-H) -> {
                 nc = count - 1: {
                     ok -> it
 
@@ -305,7 +307,7 @@ hover = BTN-NONE
                 count = nc
                 ent-set(counter, count)
             }
-            (point-in-rect(cx, cy, BTN2-X, BTN2-Y, BTN-W, BTN-H)) -> {
+            point-in-rect(cx, cy, BTN2-X, BTN2-Y, BTN-W, BTN-H) -> {
                 nc = count + 1: {
                     ok -> it
 
@@ -316,23 +318,29 @@ hover = BTN-NONE
             }
         }
     }
-    (1 == _noui-should-quit()) -> { ** }
+    1 == sdl.noui-should-quit() -> {
+        break
+    }
 
-    _noui-begin-frame(col-r(C-BG), col-g(C-BG), col-b(C-BG), 255)
+    sdl.noui-begin-frame(col-r(C-BG), col-g(C-BG), col-b(C-BG), 255)
 
     b1 = C-BTN
-    (hover == BTN-MINUS) -> { b1 = C-BTN-HOVER }
+    hover == BTN-MINUS -> {
+        b1 = C-BTN-HOVER
+    }
     b2 = C-BTN
-    (hover == BTN-PLUS) -> { b2 = C-BTN-HOVER }
+    hover == BTN-PLUS -> {
+        b2 = C-BTN-HOVER
+    }
 
     cnt-str = 'count: {count}'
     i <- [0..sc-n): {
         scene-paint-one(i, cnt-str, b1, b2)
     }
 
-    _noui-end-frame()
-    _noui-delay(16)
+    sdl.noui-end-frame()
+    sdl.noui-delay(16)
 }
 
-_noui-quit()
+sdl.noui-quit()
 print('bye')

@@ -8,6 +8,7 @@
 ; 运行（noui/ 下）：no run -cc ./ccwrap.sh tests/main-ui-gen.no
 ; 退出：ESC / q / 帧数上限（900）。
 ; ============================================================================
+
 # noui/src/app
 # noui/src/dv-app
 # noui/src/ui-gen
@@ -26,7 +27,7 @@ dv-app-reduce = (S []i64, k i64) (nw i64) {
     nw = 0
 }
 
-dv-app-click = (S []i64, k i64, act i64, pay i64, nw i64) () {
+dv-app-click = (S []i64, k i64, act i64, pay i64, nw i64) {
 }
 
 dv-app.dva-run(STATE, 'noui / noml ui tree', RT-MAX-FRAMES)

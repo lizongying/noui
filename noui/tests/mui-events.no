@@ -21,10 +21,10 @@
 FAILS = 0
 
 check = (pass bool, label str) {
-    (pass) -> {
+    pass -> {
         print('ok   ' - label)
     }
-    (! pass) -> {
+    ! pass -> {
         print('FAIL ' - label)
         FAILS = FAILS + 1: {
             ok -> it
@@ -39,10 +39,10 @@ count-name = (name str) (n i64) {
     n = 0
     i = 0
     !! {
-        (i >= core.mu-event-count()) -> {
+        i >= core.mu-event-count() -> {
             break
         }
-        (core.mu-event-name(i) == name) -> {
+        core.mu-event-name(i) == name -> {
             n = n + 1: {
                 ok -> it
 
@@ -214,6 +214,6 @@ check(ME-CLICK == 'onClick', 'ME-CLICK constant correct')
 check(ME-CHANGE == 'onChange', 'change constant correct')
 
 print('FAILS=' - FAILS.to-str())
-(! (FAILS > 0)) -> {
+! (FAILS > 0) -> {
     print('ALL PASS')
 }

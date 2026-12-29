@@ -2,6 +2,7 @@
 ; 纯逻辑：默认（无片段退化成标题 + 组件色）/ 片段池读写 / 越界 /
 ;          多句柄隔离 / disabled / 对齐 / 测算 / 渲染几何与配色
 ; ============================================================================
+
 # noui/src/no-scene
 # noui/src/components/root
 
@@ -13,9 +14,15 @@ cs-rect-color-at = (x i64, y i64, w i64, ht i64) (c i64) {
     n = no-scene.cs-scene-count()
     i = 0
     !! {
-        (i >= n) -> { ** }
-        (c >= 0) -> { ** }
-        ((no-scene.cs-scene-kind(i) == CS-RECT) && (no-scene.cs-scene-x(i) == x) && (no-scene.cs-scene-y(i) == y) && (no-scene.cs-scene-w(i) == w) && (no-scene.cs-scene-h(i) == ht)) -> { c = no-scene.cs-scene-c(i) }
+        i >= n -> {
+            break
+        }
+        c >= 0 -> {
+            break
+        }
+        no-scene.cs-scene-kind(i) == CS-RECT && no-scene.cs-scene-x(i) == x && no-scene.cs-scene-y(i) == y && no-scene.cs-scene-w(i) == w && no-scene.cs-scene-h(i) == ht -> {
+            c = no-scene.cs-scene-c(i)
+        }
         i = no-scene.cs-inc(i)
     }
     c = c
@@ -26,9 +33,15 @@ cs-text-color-at = (t str, x i64, y i64) (c i64) {
     n = no-scene.cs-scene-count()
     i = 0
     !! {
-        (i >= n) -> { ** }
-        (c >= 0) -> { ** }
-        ((no-scene.cs-scene-kind(i) == CS-TEXT) && (no-scene.cs-scene-t(i) == t) && (no-scene.cs-scene-x(i) == x) && (no-scene.cs-scene-y(i) == y)) -> { c = no-scene.cs-scene-c(i) }
+        i >= n -> {
+            break
+        }
+        c >= 0 -> {
+            break
+        }
+        no-scene.cs-scene-kind(i) == CS-TEXT && no-scene.cs-scene-t(i) == t && no-scene.cs-scene-x(i) == x && no-scene.cs-scene-y(i) == y -> {
+            c = no-scene.cs-scene-c(i)
+        }
         i = no-scene.cs-inc(i)
     }
     c = c
@@ -39,9 +52,15 @@ cs-text-color-any = (t str) (c i64) {
     n = no-scene.cs-scene-count()
     i = 0
     !! {
-        (i >= n) -> { ** }
-        (c >= 0) -> { ** }
-        ((no-scene.cs-scene-kind(i) == CS-TEXT) && (no-scene.cs-scene-t(i) == t)) -> { c = no-scene.cs-scene-c(i) }
+        i >= n -> {
+            break
+        }
+        c >= 0 -> {
+            break
+        }
+        no-scene.cs-scene-kind(i) == CS-TEXT && no-scene.cs-scene-t(i) == t -> {
+            c = no-scene.cs-scene-c(i)
+        }
         i = no-scene.cs-inc(i)
     }
     c = c
@@ -52,8 +71,12 @@ cs-text-count = () (n i64) {
     m = no-scene.cs-scene-count()
     i = 0
     !! {
-        (i >= m) -> { ** }
-        (no-scene.cs-scene-kind(i) == CS-TEXT) -> { n = no-scene.cs-inc(n) }
+        i >= m -> {
+            break
+        }
+        no-scene.cs-scene-kind(i) == CS-TEXT -> {
+            n = no-scene.cs-inc(n)
+        }
         i = no-scene.cs-inc(i)
     }
     n = n
@@ -75,9 +98,9 @@ u7 = core.no-has(tx.h, F-DISABLED) == 0
 ; ============================================================================
 ; 2. 片段池读写
 ; ============================================================================
-r0 = core.txn-add(tx.h, 'a', 0xFF0000FF)
+r0 = core.txn-add(tx.h, 'a', 0xff0000ff)
 r1 = core.txn-add(tx.h, 'bb', -1)
-r2 = core.txn-add(tx.h, 'ccc', 0x00FF00FF)
+r2 = core.txn-add(tx.h, 'ccc', 0x00ff00ff)
 u8 = r0 == 0
 u9 = r1 == 1
 u10 = r2 == 2
@@ -85,14 +108,14 @@ u11 = core.txn-count(tx.h) == 3
 u12 = core.txn-run-text(tx.h, 0) == 'a'
 u13 = core.txn-run-text(tx.h, 2) == 'ccc'
 u14 = core.txn-run-text(tx.h, 3) == ''
-u15 = core.txn-run-color(tx.h, 0) == 0xFF0000FF
+u15 = core.txn-run-color(tx.h, 0) == 0xff0000ff
 u16 = core.txn-run-color(tx.h, 1) == -1
-u17 = core.txn-run-color(tx.h, 2) == 0x00FF00FF
+u17 = core.txn-run-color(tx.h, 2) == 0x00ff00ff
 u18 = core.txn-run-color(tx.h, 9) == -1
 
-core.txn-set-run(tx.h, 1, 'BBBB', 0x123456FF)
+core.txn-set-run(tx.h, 1, 'BBBB', 0x123456ff)
 u19 = core.txn-run-text(tx.h, 1) == 'BBBB'
-u20 = core.txn-run-color(tx.h, 1) == 0x123456FF
+u20 = core.txn-run-color(tx.h, 1) == 0x123456ff
 core.txn-set-run(tx.h, 9, 'x', 0)
 core.txn-set-run(tx.h, -1, 'x', 0)
 u21 = core.txn-count(tx.h) == 3
@@ -153,6 +176,7 @@ m4 = text-node.new-text-node('x')
 core.txn-add(m4.h, 'aa', 1)
 core.txn-add(m4.h, 'bbb', 2)
 v4w, v4h = no-scene.cs-measure(m4.h)
+
 ; (2+3)*800 + 2400 = 4000+2400 = 6400
 u40 = v4w == 6400
 
@@ -190,11 +214,11 @@ u47 = bh == lh
 u48 = bw == 15600
 
 ; 换颜色：文本跟着换
-r.set-color(0x112233FF)
+r.set-color(0x112233ff)
 no-scene.cs-clear()
 no-scene.cs-layout(rt.h, 0, 0, 18000, 20000)
 no-scene.cs-paint(rt.h)
-u49 = cs-text-color-at('styled', bx, by) == 0x112233FF
+u49 = cs-text-color-at('styled', bx, by) == 0x112233ff
 
 ; 居中对齐：整块居中
 r.set-align(2)
@@ -202,37 +226,37 @@ no-scene.cs-clear()
 no-scene.cs-layout(rt.h, 0, 0, 18000, 20000)
 no-scene.cs-paint(rt.h)
 tw = no-scene.cs-mul(6, 800)
-u50 = cs-text-color-at('styled', no-scene.cs-add(bx, no-scene.cs-div(no-scene.cs-sub(bw, tw), 2)), by) == 0x112233FF
+u50 = cs-text-color-at('styled', no-scene.cs-add(bx, no-scene.cs-div(no-scene.cs-sub(bw, tw), 2)), by) == 0x112233ff
 
 ; 右对齐
 r.set-align(3)
 no-scene.cs-clear()
 no-scene.cs-layout(rt.h, 0, 0, 18000, 20000)
 no-scene.cs-paint(rt.h)
-u51 = cs-text-color-at('styled', no-scene.cs-sub(no-scene.cs-add(bx, bw), tw), by) == 0x112233FF
+u51 = cs-text-color-at('styled', no-scene.cs-sub(no-scene.cs-add(bx, bw), tw), by) == 0x112233ff
 r.set-align(0)
 
 ; ============================================================================
 ; 7. 渲染：三段（'a' 红 / 'bb' 继承 / 'ccc' 绿）
 ;    从左往右排：x = bx, bx+800, bx+2400
 ; ============================================================================
-core.txn-add(r.h, 'a', 0xFF0000FF)
+core.txn-add(r.h, 'a', 0xff0000ff)
 core.txn-add(r.h, 'bb', -1)
-core.txn-add(r.h, 'ccc', 0x00FF00FF)
+core.txn-add(r.h, 'ccc', 0x00ff00ff)
 no-scene.cs-clear()
 no-scene.cs-layout(rt.h, 0, 0, 18000, 20000)
 no-scene.cs-paint(rt.h)
 u52 = cs-text-count() == 3
-u53 = cs-text-color-at('a', bx, by) == 0xFF0000FF
-u54 = cs-text-color-at('bb', no-scene.cs-add(bx, 800), by) == 0x112233FF
-u55 = cs-text-color-at('ccc', no-scene.cs-add(bx, 2400), by) == 0x00FF00FF
+u53 = cs-text-color-at('a', bx, by) == 0xff0000ff
+u54 = cs-text-color-at('bb', no-scene.cs-add(bx, 800), by) == 0x112233ff
+u55 = cs-text-color-at('ccc', no-scene.cs-add(bx, 2400), by) == 0x00ff00ff
 
 ; 改片段文案 / 颜色
-core.txn-set-run(r.h, 1, 'ZZZ', 0xABCDEF00)
+core.txn-set-run(r.h, 1, 'ZZZ', 0xabcdef00)
 no-scene.cs-clear()
 no-scene.cs-layout(rt.h, 0, 0, 18000, 20000)
 no-scene.cs-paint(rt.h)
-u56 = cs-text-color-at('ZZZ', no-scene.cs-add(bx, 800), by) == 0xABCDEF00
+u56 = cs-text-color-at('ZZZ', no-scene.cs-add(bx, 800), by) == 0xabcdef00
 u57 = cs-text-color-at('bb', no-scene.cs-add(bx, 800), by) == -1
 
 ; 清空片段：退回标题 + 组件色
@@ -242,7 +266,7 @@ no-scene.cs-clear()
 no-scene.cs-layout(rt.h, 0, 0, 18000, 20000)
 no-scene.cs-paint(rt.h)
 u58 = cs-text-count() == 1
-u59 = cs-text-color-at('styled', bx, by) == 0x112233FF
+u59 = cs-text-color-at('styled', bx, by) == 0x112233ff
 
 ; disabled：写片段无效，渲染不变
 r.flag-set(F-DISABLED)
@@ -262,11 +286,10 @@ ok = ok & u32 & u33 & u34 & u35 & u36 & u37 & u39 & u40 & u41
 ok = ok & u42 & u43 & u44 & u45 & u46 & u47 & u48 & u49 & u50 & u51
 ok = ok & u52 & u53 & u54 & u55 & u56 & u57 & u58 & u59 & u60 & u61
 
-(ok == 1) -> {
+ok == 1 -> {
     print('ALL TEXT-NODE TESTS PASSED')
 }
-(ok == 0) -> {
+ok == 0 -> {
     print('SOME TEXT-NODE TESTS FAILED')
     exit(1)
 }
-

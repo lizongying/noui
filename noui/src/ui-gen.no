@@ -1,12 +1,13 @@
 ; 自动生成，勿手改 —— 源：ui.noml ; 生成器：scripts/gen-ui.no
 ; 每帧调用 ui-build()（内部 dv-clear），再把返回值交给 dv-render。
+
 # noui/src/dv
 # noui/src/components/core
 # noui/src/no-scene
 
 ui-build = () (view_root i64) {
     dv.dv-clear()
-    no-scene.cs-set-radius(600)   ; 6px，对应 HTML border-radius:6px
+    no-scene.cs-set-radius(600); 6px，对应 HTML border-radius:6px
     n1 = dv.dv-node(C-FORM, 1, '', '', 0, 0, 0, dv.dv-on(), -1)
     dv.dv-lay(n1, dv.dv-lay-h(), 0, 12)
     n2 = dv.dv-node(C-LABEL, 2, '待办', '', 0, 0, 0, dv.dv-on(), n1)

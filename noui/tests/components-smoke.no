@@ -1,9 +1,11 @@
 ; noui 全目录组件 smoke 测试 —— 逐一构造 gpui-kit 的 83 个组件并断言
 ; 验证全目录 API 都能编译、构造、读回。运行：
 ;   cd noui && ../bin/no run -cc ./ccwrap.sh tests/components-smoke.no
+
 # noui/src/components
 # noui/src/components/toggle
 # noui/src/components/root
+
 ; ---------- A 基础（12）----------
 a1 = label.new-label('label')
 a2 = button.new-button('button')
@@ -110,7 +112,7 @@ r-g = core.no-kind(g1.h) == C-SEARCHABLE-LIST && core.no-kind(g2.h) == C-INDEX-P
 
 ; ---------- 通用 setter/getter ----------
 a1.set-text('changed')
-a1.set-color(0xFF0000FF)
+a1.set-color(0xff0000ff)
 a1.set-value(42)
 a1.set-bounds(100, 200, 300, 400)
 a1.flag-set(F-SELECTED)
@@ -120,5 +122,10 @@ all-ok = r-a && r-b && r-c && r-d && r-e && r-f && r-g && r-set
 total = core.no-count()
 print('A={r-a} B={r-b} C={r-c} D={r-d} E={r-e} F={r-f} G={r-g} set={r-set}')
 print('total components = {total}')
-(all-ok) -> { print('ALL COMPONENT SMOKE TESTS PASSED') }
-(!all-ok) -> { print('SOME TESTS FAILED') exit(1) }
+all-ok -> {
+    print('ALL COMPONENT SMOKE TESTS PASSED')
+}
+! all-ok -> {
+    print('SOME TESTS FAILED')
+    exit(1)
+}

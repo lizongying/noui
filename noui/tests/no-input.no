@@ -16,19 +16,22 @@
 ; 运行：cd noui && ../bin/no build -cc ./ccwrap.sh -o dist/no-input tests/no-input.no
 ;       ./dist/no-input
 ; ============================================================================
+
 # noui/src/no-scene
 # noui/src/components/root
 
 no-scene.cs-theme-init()
 
-FG = 0xE8E8F0FF
+FG = 0xe8e8f0ff
 
 ; 把所有高亮段拼回字符串（验证 token 化无损）
 inp-join = (h i64, n i64) (s str) {
     s = ''
     j = 0
     !! {
-        (j >= n) -> { ** }
+        j >= n -> {
+            break
+        }
         s.push-str(core.input-lex-seg(h, j))
         j = core.ct-inc(j)
     }
@@ -41,9 +44,15 @@ cs-has-col = (c i64) (yes bool) {
     n = no-scene.cs-scene-count()
     i = 0
     !! {
-        (i >= n) -> { ** }
-        (yes) -> { ** }
-        ((no-scene.cs-scene-kind(i) == CS-TEXT) && (no-scene.cs-scene-c(i) == c)) -> { yes = true }
+        i >= n -> {
+            break
+        }
+        yes -> {
+            break
+        }
+        no-scene.cs-scene-kind(i) == CS-TEXT && no-scene.cs-scene-c(i) == c -> {
+            yes = true
+        }
         i = no-scene.cs-inc(i)
     }
     yes = yes
@@ -55,9 +64,15 @@ cs-has-text = (t str) (yes bool) {
     n = no-scene.cs-scene-count()
     i = 0
     !! {
-        (i >= n) -> { ** }
-        (yes) -> { ** }
-        (no-scene.cs-scene-t(i) == t) -> { yes = true }
+        i >= n -> {
+            break
+        }
+        yes -> {
+            break
+        }
+        no-scene.cs-scene-t(i) == t -> {
+            yes = true
+        }
         i = no-scene.cs-inc(i)
     }
     yes = yes
@@ -171,5 +186,10 @@ print('edit={i1}{i2}{i3}{i4}{i5}{i6}{i7}{i8}{i9}{i10}{i11}{i12}{i13}')
 print('lex={i14}{i15}{i16}{i17}{i18}{i19}{i20}{i21}')
 print('paint={i22}{i23}{i24}{i25}{i26} plain={plain-n} lex={lex-n}')
 print('all-ok={all-ok}')
-(all-ok) -> { print('ALL INPUT TESTS PASSED') }
-(!all-ok) -> { print('SOME TESTS FAILED') exit(1) }
+all-ok -> {
+    print('ALL INPUT TESTS PASSED')
+}
+! all-ok -> {
+    print('SOME TESTS FAILED')
+    exit(1)
+}

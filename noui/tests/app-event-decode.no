@@ -9,6 +9,7 @@
 ;
 ; 运行：../bin/no run -cc ./ccwrap.sh tests/app-event-decode.no
 ; ============================================================================
+
 # noui/src/app
 
 B256 = 256
@@ -28,9 +29,9 @@ t2, x2, y2, a2 = app.app-event-decode(e2)
 r2 = t2 == 11 && x2 == 7.0 && y2 == 9.0 && a2 == 4
 
 ; key-down：键码 0x40000052（>24 位），aux=Meta=8
-kc = 1073741906          ; 0x40000052
-lo = kc & 0xFFFFFF       ; 0x52
-hi = (kc >> 24) & 0xFF   ; 0x40
+kc = 1073741906; 0x40000052
+lo = kc & 0xffffff; 0x52
+hi = kc >> 24 & 0xff; 0x40
 e3 = 4 + lo * B256 + hi * B32 + 8 * B56
 t3, x3, y3, a3 = app.app-event-decode(e3)
 r3 = t3 == 4 && x3 == kc.to-f64() && y3 == 0.0 && a3 == 8
@@ -65,5 +66,9 @@ r8 = t8 == 24 && x8 == 641.0 && y8 == 301.0
 all-ok = r1 && r2 && r3 && r4 && r5 && r6 && r7 && r8
 print('rdown={r1} mup={r2} keydown={r3} keyup={r4} finger={r5} penaxis={r6} dropf={r7} dropt={r8}')
 print('all-ok={all-ok}')
-(all-ok) -> { print('ALL APP-EVENT-DECODE TESTS PASSED') }
-(!all-ok) -> { print('APP-EVENT-DECODE TESTS FAILED'); exit(1) }
+all-ok -> {
+    print('ALL APP-EVENT-DECODE TESTS PASSED')
+}
+! all-ok -> {
+    print('APP-EVENT-DECODE TESTS FAILED'); exit(1) }
+}

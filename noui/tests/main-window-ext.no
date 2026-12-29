@@ -16,6 +16,7 @@
 ; 退出：ESC / q / 帧数上限（RT-MAX-FRAMES）。
 ; 运行：../bin/no run -cc ./ccwrap.sh tests/main-window-ext.no
 ; ============================================================================
+
 # noui/src/app
 
 RT-MAX-FRAMES = 900
@@ -28,194 +29,283 @@ rt-applied = 0
 ; 初始化
 ; ============================================================================
 ok = app.app-init('noui window ext')
-(ok == 0) -> {
+ok == 0 -> {
+    root = app.app-root()
 
-root = app.app-root()
+    title = label.new-label('noui 阶段52: window ext')
+    hint = label.new-label('t=title r=resizable f=fullscreen x=maximize a=top b=border o=opacity =/-=size m=on/off q quit')
+    stat = label.new-label('')
+    stat2 = label.new-label('')
+    stat3 = label.new-label('')
 
-title = label.new-label('noui 阶段52: window ext')
-hint = label.new-label('t=title r=resizable f=fullscreen x=maximize a=top b=border o=opacity =/-=size m=on/off q quit')
-stat = label.new-label('')
-stat2 = label.new-label('')
-stat3 = label.new-label('')
+    wext = window-ext.new-window-ext()
+    core.we-set-title(wext.h, 'noui window options')
+    core.we-set-size(wext.h, 720, 520)
+    core.we-set-min-size(wext.h, 320, 240)
+    core.we-set-max-size(wext.h, 1600, 1200)
 
-wext = window-ext.new-window-ext()
-core.we-set-title(wext.h, 'noui window options')
-core.we-set-size(wext.h, 720, 520)
-core.we-set-min-size(wext.h, 320, 240)
-core.we-set-max-size(wext.h, 1600, 1200)
+    core.no-add-child(root, title.h)
+    core.no-add-child(root, wext.h)
+    core.no-add-child(root, stat.h)
+    core.no-add-child(root, stat2.h)
+    core.no-add-child(root, stat3.h)
+    core.no-add-child(root, hint.h)
 
-core.no-add-child(root, title.h)
-core.no-add-child(root, wext.h)
-core.no-add-child(root, stat.h)
-core.no-add-child(root, stat2.h)
-core.no-add-child(root, stat3.h)
-core.no-add-child(root, hint.h)
+    ; ============================================================================
+    ; 主循环
+    ; ============================================================================
+    sc = 0
+    !! {
+        t, mx, my = app.app-poll()
 
-; ============================================================================
-; 主循环
-; ============================================================================
-!! {
-    t, mx, my = app.app-poll()
+        t == 3 -> {
+            app.app-hover(root, app.fx(mx), app.fx(my))
+        }
 
-    (t == 3) -> { app.app-hover(root, app.fx(mx), app.fx(my)) }
+        ; ---- 键盘 ----
+        t == 4 -> {
+            k = mx.to-i64()
 
-    ; ---- 键盘 ----
-    (t == 4) -> {
-        k = mx.to-i64()
+            k == 27 -> {
+                APP-QUIT[0] = 1
+            }
+            k == 113 -> {
+                APP-QUIT[0] = 1
+            }
 
-        (k == 27) -> { APP-QUIT[0] = 1 }
-        (k == 113) -> { APP-QUIT[0] = 1 }
+            ; t：换标题
+            k == 116 -> {
+                n = rt-keys
+                n = core.ct-rem(n, 3)
+                n == 0 -> {
+                    core.we-set-title(wext.h, 'noui window options')
+                }
+                n == 1 -> {
+                    core.we-set-title(wext.h, 'window ext B')
+                }
+                n == 2 -> {
+                    core.we-set-title(wext.h, 'window ext C')
+                }
+            }
 
-        ; t：换标题
-        (k == 116) -> {
-            n = rt-keys
-            n = core.ct-rem(n, 3)
-            (n == 0) -> { core.we-set-title(wext.h, 'noui window options') }
-            (n == 1) -> { core.we-set-title(wext.h, 'window ext B') }
-            (n == 2) -> { core.we-set-title(wext.h, 'window ext C') }
+            ; r：可缩放
+            k == 114 -> {
+                v = core.we-resizable(wext.h)
+                v != 0 -> {
+                    core.we-set-resizable(wext.h, 0)
+                }
+                v == 0 -> {
+                    core.we-set-resizable(wext.h, 1)
+                }
+            }
+
+            ; f：全屏
+            k == 102 -> {
+                v = core.we-fullscreen(wext.h)
+                v != 0 -> {
+                    core.we-set-fullscreen(wext.h, 0)
+                }
+                v == 0 -> {
+                    core.we-set-fullscreen(wext.h, 1)
+                }
+            }
+
+            ; x：最大化（与全屏独立）
+            k == 120 -> {
+                v = core.we-maximized(wext.h)
+                v != 0 -> {
+                    core.we-set-maximized(wext.h, 0)
+                }
+                v == 0 -> {
+                    core.we-set-maximized(wext.h, 1)
+                }
+            }
+
+            ; a：置顶
+            k == 97 -> {
+                v = core.we-always-on-top(wext.h)
+                v != 0 -> {
+                    core.we-set-always-on-top(wext.h, 0)
+                }
+                v == 0 -> {
+                    core.we-set-always-on-top(wext.h, 1)
+                }
+            }
+
+            ; b：边框
+            k == 98 -> {
+                v = core.we-bordered(wext.h)
+                v != 0 -> {
+                    core.we-set-bordered(wext.h, 0)
+                }
+                v == 0 -> {
+                    core.we-set-bordered(wext.h, 1)
+                }
+            }
+
+            ; o：不透明度 100/75/50/25
+            k == 111 -> {
+                v = core.we-opacity(wext.h)
+                v == 100 -> {
+                    core.we-set-opacity(wext.h, 75)
+                }
+                v == 75 -> {
+                    core.we-set-opacity(wext.h, 50)
+                }
+                v == 50 -> {
+                    core.we-set-opacity(wext.h, 25)
+                }
+                v == 25 -> {
+                    core.we-set-opacity(wext.h, 100)
+                }
+            }
+
+            ; = / -：窗口尺寸
+            k == 61 -> {
+                w0 = core.we-w(wext.h)
+                h0 = core.we-h(wext.h)
+                w0 < 1600 -> {
+                    w0 = no-scene.cs-add(w0, 80)
+                }
+                h0 < 1200 -> {
+                    h0 = no-scene.cs-add(h0, 60)
+                }
+                core.we-set-size(wext.h, w0, h0)
+            }
+            k == 45 -> {
+                w0 = core.we-w(wext.h)
+                h0 = core.we-h(wext.h)
+                w0 > 320 -> {
+                    w0 = no-scene.cs-sub(w0, 80)
+                }
+                h0 > 240 -> {
+                    h0 = no-scene.cs-sub(h0, 60)
+                }
+                core.we-set-size(wext.h, w0, h0)
+            }
+
+            ; m：总开关（关掉后面板不再接管真窗口）
+            k == 109 -> {
+                v = core.we-on(wext.h)
+                v != 0 -> {
+                    core.we-set-on(wext.h, 0)
+                }
+                v == 0 -> {
+                    core.we-set-on(wext.h, 1)
+                }
+            }
+            rt-keys = no-scene.cs-inc(rt-keys)
         }
-        ; r：可缩放
-        (k == 114) -> {
-            v = core.we-resizable(wext.h)
-            (v != 0) -> { core.we-set-resizable(wext.h, 0) }
-            (v == 0) -> { core.we-set-resizable(wext.h, 1) }
+
+        app.app-quit() -> {
+            break
         }
-        ; f：全屏
-        (k == 102) -> {
-            v = core.we-fullscreen(wext.h)
-            (v != 0) -> { core.we-set-fullscreen(wext.h, 0) }
-            (v == 0) -> { core.we-set-fullscreen(wext.h, 1) }
+        app.app-should-quit() -> {
+            break
         }
-        ; x：最大化（与全屏独立）
-        (k == 120) -> {
-            v = core.we-maximized(wext.h)
-            (v != 0) -> { core.we-set-maximized(wext.h, 0) }
-            (v == 0) -> { core.we-set-maximized(wext.h, 1) }
+
+        ; ---- 布局 -> 摊平 -> 上屏（app-frame 内部先 apply-all）----
+        no-scene.cs-layout(root, 0, 0, app.app-win-wf(), app.app-win-hf())
+        no-scene.cs-clear()
+        no-scene.cs-paint(root)
+        sc = no-scene.cs-scene-count()
+
+        app.app-frame()
+        app.app-delay(16)
+
+        ; ---- 读回真窗口状态（apply 之后）----
+        lt = app.app-window-title()
+        lw, lh = app.app-window-size()
+        lf = app.app-window-flags()
+        lres = 0
+        lf & APP-WF-RESIZABLE != 0 -> {
+            lres = 1
         }
-        ; a：置顶
-        (k == 97) -> {
-            v = core.we-always-on-top(wext.h)
-            (v != 0) -> { core.we-set-always-on-top(wext.h, 0) }
-            (v == 0) -> { core.we-set-always-on-top(wext.h, 1) }
+        lfs = 0
+        lf & APP-WF-FULLSCREEN != 0 -> {
+            lfs = 1
         }
-        ; b：边框
-        (k == 98) -> {
-            v = core.we-bordered(wext.h)
-            (v != 0) -> { core.we-set-bordered(wext.h, 0) }
-            (v == 0) -> { core.we-set-bordered(wext.h, 1) }
+        lmax = 0
+        lf & APP-WF-MAXIMIZED != 0 -> {
+            lmax = 1
         }
-        ; o：不透明度 100/75/50/25
-        (k == 111) -> {
-            v = core.we-opacity(wext.h)
-            (v == 100) -> { core.we-set-opacity(wext.h, 75) }
-            (v == 75) -> { core.we-set-opacity(wext.h, 50) }
-            (v == 50) -> { core.we-set-opacity(wext.h, 25) }
-            (v == 25) -> { core.we-set-opacity(wext.h, 100) }
+        ltop = 0
+        lf & APP-WF-ALWAYS-ON-TOP != 0 -> {
+            ltop = 1
         }
-        ; = / -：窗口尺寸
-        (k == 61) -> {
-            w0 = core.we-w(wext.h)
-            h0 = core.we-h(wext.h)
-            (w0 < 1600) -> { w0 = no-scene.cs-add(w0, 80) }
-            (h0 < 1200) -> { h0 = no-scene.cs-add(h0, 60) }
-            core.we-set-size(wext.h, w0, h0)
+        lbrd = 1
+        lf & APP-WF-BORDERLESS != 0 -> {
+            lbrd = 0
         }
-        (k == 45) -> {
-            w0 = core.we-w(wext.h)
-            h0 = core.we-h(wext.h)
-            (w0 > 320) -> { w0 = no-scene.cs-sub(w0, 80) }
-            (h0 > 240) -> { h0 = no-scene.cs-sub(h0, 60) }
-            core.we-set-size(wext.h, w0, h0)
+
+        wv = core.we-on(wext.h)
+        wv != 0 -> {
+            rt-applied = no-scene.cs-inc(rt-applied)
         }
-        ; m：总开关（关掉后面板不再接管真窗口）
-        (k == 109) -> {
-            v = core.we-on(wext.h)
-            (v != 0) -> { core.we-set-on(wext.h, 0) }
-            (v == 0) -> { core.we-set-on(wext.h, 1) }
+        pv = core.we-opacity(wext.h)
+        pt = core.we-title(wext.h)
+        pw = core.we-w(wext.h)
+        ph = core.we-h(wext.h)
+
+        stat.set-text('live title={lt} size={lw}x{lh}')
+        stat2.set-text('live flags resizable={lres} fullscreen={lfs} maximized={lmax} top={ltop} bordered={lbrd}')
+        stat3.set-text('panel on={wv} opacity={pv} title={pt} size={pw}x{ph}')
+
+        rt-frames = no-scene.cs-inc(rt-frames)
+        RT-MAX-FRAMES > 0 -> {
+            rt-frames >= RT-MAX-FRAMES -> {
+                break
+            }
         }
-        rt-keys = no-scene.cs-inc(rt-keys)
     }
 
-    (app.app-quit()) -> { ** }
-    (app.app-should-quit()) -> { ** }
+    ; ============================================================================
+    ; 收尾自检：on=1 时真窗口状态必须与面板一致（必须在 app-shutdown 之前，
+    ; 否则 SDL 窗口已销毁，读回无意义）
+    ; ============================================================================
+    core.we-set-on(wext.h, 1)
+    core.we-set-title(wext.h, 'final check')
+    core.we-set-resizable(wext.h, 0)
+    core.we-set-opacity(wext.h, 75)
 
-    ; ---- 布局 -> 摊平 -> 上屏（app-frame 内部先 apply-all）----
-    no-scene.cs-layout(root, 0, 0, app.app-win-wf(), app.app-win-hf())
-    no-scene.cs-clear()
-    no-scene.cs-paint(root)
-    sc = no-scene.cs-scene-count()
+    ; 先退出最大化再定尺寸：最大化状态下 SDL 会忽略 set_size
+    core.we-set-maximized(wext.h, 0)
+    core.we-set-size(wext.h, 800, 600)
+    app.app-window-apply(wext.h)
 
-    app.app-frame()
-    app.app-delay(16)
+    ft = app.app-window-title()
+    fw, fh = app.app-window-size()
+    ff = app.app-window-flags()
 
-    ; ---- 读回真窗口状态（apply 之后）----
-    lt = app.app-window-title()
-    lw, lh = app.app-window-size()
-    lf = app.app-window-flags()
-    lres = 0
-    ((lf & APP-WF-RESIZABLE) != 0) -> { lres = 1 }
-    lfs = 0
-    ((lf & APP-WF-FULLSCREEN) != 0) -> { lfs = 1 }
-    lmax = 0
-    ((lf & APP-WF-MAXIMIZED) != 0) -> { lmax = 1 }
-    ltop = 0
-    ((lf & APP-WF-ALWAYS-ON-TOP) != 0) -> { ltop = 1 }
-    lbrd = 1
-    ((lf & APP-WF-BORDERLESS) != 0) -> { lbrd = 0 }
+    c1 = ft == 'final check'
+    c2 = fw == 800
+    c3 = fh == 600
+    c4 = ff & APP-WF-RESIZABLE == 0
+    c5 = core.we-title(wext.h) == 'final check'
+    c6 = core.we-w(wext.h) == 800
+    c7 = core.we-h(wext.h) == 600
+    c8 = core.we-opacity(wext.h) == 75
+    c9 = ff & APP-WF-MAXIMIZED == 0
 
-    wv = core.we-on(wext.h)
-    (wv != 0) -> { rt-applied = no-scene.cs-inc(rt-applied) }
-    pv = core.we-opacity(wext.h)
-    pt = core.we-title(wext.h)
-    pw = core.we-w(wext.h)
-    ph = core.we-h(wext.h)
-
-    stat.set-text('live title={lt} size={lw}x{lh}')
-    stat2.set-text('live flags resizable={lres} fullscreen={lfs} maximized={lmax} top={ltop} bordered={lbrd}')
-    stat3.set-text('panel on={wv} opacity={pv} title={pt} size={pw}x{ph}')
-
-    rt-frames = no-scene.cs-inc(rt-frames)
-    (RT-MAX-FRAMES > 0) -> {
-        (rt-frames >= RT-MAX-FRAMES) -> { ** }
+    fr = rt-frames
+    kk = rt-keys
+    ap = rt-applied
+    print('bye frames={fr} keys={kk} applied={ap} live={ft} {fw}x{fh} res={c4}')
+    ok == 0 -> {
+        print('win-ext render OK')
     }
+    ok != 0 -> {
+        print('app-init failed: {ok}')
+    }
+    c1 && c2 && c3 && c4 && c5 && c6 && c7 && c8 && c9 -> {
+        print('win-ext live OK')
+    }
+    ! (c1 && c2 && c3 && c4 && c5 && c6 && c7 && c8 && c9) -> {
+        print('FAIL: live mismatch')
+    }
+
+    app.app-shutdown()
 }
-
-; ============================================================================
-; 收尾自检：on=1 时真窗口状态必须与面板一致（必须在 app-shutdown 之前，
-; 否则 SDL 窗口已销毁，读回无意义）
-; ============================================================================
-core.we-set-on(wext.h, 1)
-core.we-set-title(wext.h, 'final check')
-core.we-set-resizable(wext.h, 0)
-core.we-set-opacity(wext.h, 75)
-; 先退出最大化再定尺寸：最大化状态下 SDL 会忽略 set_size
-core.we-set-maximized(wext.h, 0)
-core.we-set-size(wext.h, 800, 600)
-app.app-window-apply(wext.h)
-
-ft = app.app-window-title()
-fw, fh = app.app-window-size()
-ff = app.app-window-flags()
-
-c1 = ft == 'final check'
-c2 = fw == 800
-c3 = fh == 600
-c4 = (ff & APP-WF-RESIZABLE) == 0
-c5 = core.we-title(wext.h) == 'final check'
-c6 = core.we-w(wext.h) == 800
-c7 = core.we-h(wext.h) == 600
-c8 = core.we-opacity(wext.h) == 75
-c9 = (ff & APP-WF-MAXIMIZED) == 0
-
-fr = rt-frames
-kk = rt-keys
-ap = rt-applied
-print('bye frames={fr} keys={kk} applied={ap} live={ft} {fw}x{fh} res={c4}')
-(ok == 0) -> { print('win-ext render OK') }
-(ok != 0) -> { print('app-init failed: {ok}') }
-(c1 && c2 && c3 && c4 && c5 && c6 && c7 && c8 && c9) -> { print('win-ext live OK') }
-(!(c1 && c2 && c3 && c4 && c5 && c6 && c7 && c8 && c9)) -> { print('FAIL: live mismatch') }
-
-app.app-shutdown()
+ok != 0 -> {
+    print('app-init failed: {ok}')
 }
-(ok != 0) -> { print('app-init failed: {ok}') }

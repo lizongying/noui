@@ -3,6 +3,7 @@
 ; 窗口尺寸 / 坐标换算 / 颜色通道 / 底色读写 / 退出标志 / hover 命中，
 ; 无窗口、无 SDL 调用，no run 直接跑。
 ; ============================================================================
+
 # noui/src/app
 # noui/src/components/root
 
@@ -19,17 +20,17 @@ r3 = wf-ok && hf-ok
 r4 = app.fx(0.0) == 0 && app.fx(12.0) == 1200 && app.fx(-3.5) == -350 && app.fx(560.0) == 56000
 
 ; ---- 颜色通道 col-r/g/b ----
-r5 = app.col-r(0x1E1E28FF) == 0x1E && app.col-g(0x1E1E28FF) == 0x1E && app.col-b(0x1E1E28FF) == 0x28
-r6 = app.col-r(0x50C878FF) == 0x50 && app.col-g(0x50C878FF) == 0xC8 && app.col-b(0x50C878FF) == 0x78
+r5 = app.col-r(0x1e1e28ff) == 0x1e && app.col-g(0x1e1e28ff) == 0x1e && app.col-b(0x1e1e28ff) == 0x28
+r6 = app.col-r(0x50c878ff) == 0x50 && app.col-g(0x50c878ff) == 0xc8 && app.col-b(0x50c878ff) == 0x78
 
 ; ---- 底色读写 ----
-app.app-set-bg(0x101018FF)
-r7 = app.app-bg() == 0x101018FF
-app.app-set-bg(0x1E1E28FF)
-r8 = app.app-bg() == 0x1E1E28FF
+app.app-set-bg(0x101018ff)
+r7 = app.app-bg() == 0x101018ff
+app.app-set-bg(0x1e1e28ff)
+r8 = app.app-bg() == 0x1e1e28ff
 
 ; ---- 退出标志初值 ----
-r9 = (!app.app-quit())
+r9 = ! app.app-quit()
 
 ; ---- 装配一棵表单树：label / input / select / slider / button；dialog 作叠加层 ----
 root-box = root.new-root().h
@@ -94,7 +95,7 @@ r23 = no-scene.cs-hit(root-box, sx + 100, sy + 100) == sel.h
 hh = app.app-hover(root-box, bx + 100, by + 100)
 r19 = hh == btn.h && core.no-has(btn.h, F-HOVERED)
 hh2 = app.app-hover(root-box, 50000, 41000)
-r20 = hh2 == root-box && (!core.no-has(btn.h, F-HOVERED))
+r20 = hh2 == root-box && ! core.no-has(btn.h, F-HOVERED)
 hh3 = app.app-hover(root-box, sx + 100, sy + 100)
 r21 = hh3 == sel.h
 
@@ -129,5 +130,9 @@ print('select={r15}{r16}{r17}{r18} hit-open={r22} hit-closed={r23}')
 print('hover={r19}{r20}{r21} slider={r24}{r25}{r26}')
 print('scene root={c-root} dlg-closed={c-closed} dlg-open={c-open} -> {r27}{r28}{r29}')
 print('all-ok={all-ok}')
-(all-ok) -> { print('ALL APP-ASSEMBLE TESTS PASSED') }
-(!all-ok) -> { print('SOME APP-ASSEMBLE TESTS FAILED'); exit(1) }
+all-ok -> {
+    print('ALL APP-ASSEMBLE TESTS PASSED')
+}
+! all-ok -> {
+    print('SOME APP-ASSEMBLE TESTS FAILED'); exit(1) }
+}

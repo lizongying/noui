@@ -26,6 +26,7 @@
 ;
 ; 运行：../bin/no run -cc ./ccwrap.sh tests/dva-scroll.no
 ; ============================================================================
+
 # noui/src/dv-app
 # noui/src/components/root
 
@@ -33,31 +34,33 @@ dv-app-view = () (page i64) {
     t = dv.dv-form(1, -1)
     page = t
 }
+
 dv-app-reduce = (S []i64, k i64) (nw i64) {
     nw = dv.dv-apply(S, k)
 }
-dv-app-click = (S []i64, k i64, act i64, pay i64, nw i64) () {
+
+dv-app-click = (S []i64, k i64, act i64, pay i64, nw i64) {
 }
 
 print('=== dva-scroll tests ===')
 
 ; 共用数据
-D-OFF = 0          ; 滚动偏移槽（真源）
-SC-STEP = 400      ; 滚轮每格 4px
-SC-KEY = 500       ; 滚动容器
-K1 = 501           ; 四行内容
+D-OFF = 0; 滚动偏移槽（真源）
+SC-STEP = 400; 滚轮每格 4px
+SC-KEY = 500; 滚动容器
+K1 = 501; 四行内容
 K2 = 502
 K3 = 503
 K4 = 504
-KOUT = 600         ; 滚动外面的兄弟（「滚不动」的区域）
-VIEW-H = 20000     ; 视口高 200px
-ROW-H = 5000       ; 每行 50px
-X0 = 1200          ; 根表单内边距
-SC-X = 1200        ; 滚动容器左上角
+KOUT = 600; 滚动外面的兄弟（「滚不动」的区域）
+VIEW-H = 20000; 视口高 200px
+ROW-H = 5000; 每行 50px
+X0 = 1200; 根表单内边距
+SC-X = 1200; 滚动容器左上角
 SC-Y = 1200
-SC-W = 37600       ; 40000 - 2*1200
-ROW-Y0 = 2400      ; 第一行顶部（滚动内边距之后）
-MAX-OFF = 4800     ; 内容高 24800 - 视口高 20000
+SC-W = 37600; 40000 - 2*1200
+ROW-Y0 = 2400; 第一行顶部（滚动内边距之后）
+MAX-OFF = 4800; 内容高 24800 - 视口高 20000
 
 ST []i64 = with-len(4)
 
@@ -80,12 +83,13 @@ mk-page = () (p i64) {
 }
 
 ; 把光标放到定点坐标（事件回调里做几何换算用）
-set-cursor = (px i64, py i64) () {
+set-cursor = (px i64, py i64) {
     dv.dv-arr-set(DVA-PX, 0, px)
     dv.dv-arr-set(DVA-PY, 0, py)
 }
+
 ; 冒充一次滚轮事件（shim 侧的增量槽）
-set-wheel = (d i64) () {
+set-wheel = (d i64) {
     dv.dv-arr-set(APP-WHEEL, 0, d)
 }
 
@@ -95,22 +99,29 @@ find-text = (t str) (idx i64) {
     n = no-scene.cs-scene-count()
     i = 0
     !! {
-        (i >= n) -> { ** }
-        (no-scene.cs-scene-t(i) == t) -> {
+        i >= n -> {
+            break
+        }
+        no-scene.cs-scene-t(i) == t -> {
             idx = i
-            **
+            break
         }
         i = dv.dv-inc(i)
     }
 }
+
 ; 场景辅助：某个裁剪标记出现的次数
 count-cf = (f i64) (n i64) {
     n = 0
     m = no-scene.cs-scene-count()
     i = 0
     !! {
-        (i >= m) -> { ** }
-        (no-scene.cs-scene-cf(i) == f) -> { n = dv.dv-inc(n) }
+        i >= m -> {
+            break
+        }
+        no-scene.cs-scene-cf(i) == f -> {
+            n = dv.dv-inc(n)
+        }
         i = dv.dv-inc(i)
     }
 }
@@ -128,7 +139,7 @@ r2 = core.no-value(scm) == 0
 r3 = core.no-value2(scm) == SC-STEP
 a1m, p1m = dv.dv-dispatch(SC-KEY)
 r4 = a1m == DV-A-CHANGE && p1m == D-OFF
-r5 = (dv.dv-flags(scm) & DV-F-VIS) != 0 && (dv.dv-flags(scm) & DV-F-EN) != 0
+r5 = dv.dv-flags(scm) & DV-F-VIS != 0 && dv.dv-flags(scm) & DV-F-EN != 0
 
 ; 改状态 -> 重建 -> value 跟着改（声明式闭环，结构不变）
 ST[D-OFF] = 2500
@@ -207,9 +218,11 @@ no-scene.cs-layout(root-l.h, 0, 0, 40000, 30000)
 l2h = dv.dv-live-deep(root-l.h, K2)
 h1 = no-scene.cs-hit(scl, 5000, 7000)
 r21 = h1 == l2h
+
 ; 视口外（下 / 左）不命中
 r22 = no-scene.cs-hit(scl, 5000, 25000) == -1
 r23 = no-scene.cs-hit(scl, 500, 2000) == -1
+
 ; 从整页根命中也会顺父链走到同一行
 h2 = no-scene.cs-hit(root-l.h, 5000, 7000)
 r24 = h2 == l2h
@@ -290,5 +303,9 @@ print('P paint={r17}{r18}{r19}{r20}')
 print('H hit={r21}{r22}{r23}{r24}{r25}')
 print('W wheel={r26}{r27}{r28}{r29}{r30}{r31}{r32}{r33}{r34}')
 print('all-ok={ok}')
-(ok) -> { print('ALL DVA-SCROLL TESTS PASSED') }
-(!ok) -> { print('DVA-SCROLL FAILURES') }
+ok -> {
+    print('ALL DVA-SCROLL TESTS PASSED')
+}
+! ok -> {
+    print('DVA-SCROLL FAILURES')
+}

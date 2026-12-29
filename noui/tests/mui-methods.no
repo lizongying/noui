@@ -18,10 +18,10 @@
 FAILS = 0
 
 check = (ok bool, msg str) {
-    (ok) -> {
+    ok -> {
         print('PASS ' - msg)
     }
-    (! ok) -> {
+    ! ok -> {
         print('FAIL ' - msg)
         FAILS = FAILS + 1: {
             ok -> it
@@ -183,6 +183,6 @@ core.mu-method-clear()
 check(core.mu-method-count() == 0, 'final method log clear')
 
 print('FAILS=' - FAILS.to-str())
-(! (FAILS > 0)) -> {
+! (FAILS > 0) -> {
     print('ALL PASS')
 }

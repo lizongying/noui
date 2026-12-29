@@ -12,6 +12,7 @@
 ; 退出：ESC / q / 帧数上限（RT-MAX-FRAMES）。
 ; 运行：../bin/no run -cc ./ccwrap.sh tests/main-title-bar.no
 ; ============================================================================
+
 # noui/src/app
 
 RT-MAX-FRAMES = 900
@@ -23,15 +24,23 @@ rt-clicks = 0
 ; ---- 候选按钮标签（a 轮取）----
 tb-cand-label = (i i64) (s str) {
     s = 'ok'
-    (i == 1) -> { s = 'no' }
-    (i == 2) -> { s = 'maybe longer' }
-    (i == 3) -> { s = 'x' }
-    (i == 0) -> { s = 'ok' }
+    i == 1 -> {
+        s = 'no'
+    }
+    i == 2 -> {
+        s = 'maybe longer'
+    }
+    i == 3 -> {
+        s = 'x'
+    }
+    i == 0 -> {
+        s = 'ok'
+    }
     s = s
 }
 
 ; ---- 重建默认（收尾自检也用它）----
-tb-build-default = (h i64) () {
+tb-build-default = (h i64) {
     core.tb-clear(h)
     core.tb-set-title(h, 'title bar')
     core.tb-add(h, 'ok')
@@ -44,8 +53,12 @@ find-text = (t str, x i64, y i64) (yes i64) {
     n = no-scene.cs-scene-count()
     i = 0
     !! {
-        (i >= n) -> { ** }
-        ((no-scene.cs-scene-kind(i) == CS-TEXT) && (no-scene.cs-scene-t(i) == t) && (no-scene.cs-scene-x(i) == x) && (no-scene.cs-scene-y(i) == y)) -> { yes = 1 }
+        i >= n -> {
+            break
+        }
+        no-scene.cs-scene-kind(i) == CS-TEXT && no-scene.cs-scene-t(i) == t && no-scene.cs-scene-x(i) == x && no-scene.cs-scene-y(i) == y -> {
+            yes = 1
+        }
         i = no-scene.cs-inc(i)
     }
     yes = yes
@@ -56,9 +69,15 @@ find-text-color = (t str, x i64, y i64) (c i64) {
     n = no-scene.cs-scene-count()
     i = 0
     !! {
-        (i >= n) -> { ** }
-        (c >= 0) -> { ** }
-        ((no-scene.cs-scene-kind(i) == CS-TEXT) && (no-scene.cs-scene-t(i) == t) && (no-scene.cs-scene-x(i) == x) && (no-scene.cs-scene-y(i) == y)) -> { c = no-scene.cs-scene-c(i) }
+        i >= n -> {
+            break
+        }
+        c >= 0 -> {
+            break
+        }
+        no-scene.cs-scene-kind(i) == CS-TEXT && no-scene.cs-scene-t(i) == t && no-scene.cs-scene-x(i) == x && no-scene.cs-scene-y(i) == y -> {
+            c = no-scene.cs-scene-c(i)
+        }
         i = no-scene.cs-inc(i)
     }
     c = c
@@ -69,9 +88,15 @@ find-rect-color = (x i64, y i64, w i64, ht i64) (c i64) {
     n = no-scene.cs-scene-count()
     i = 0
     !! {
-        (i >= n) -> { ** }
-        (c >= 0) -> { ** }
-        ((no-scene.cs-scene-kind(i) == CS-RECT) && (no-scene.cs-scene-x(i) == x) && (no-scene.cs-scene-y(i) == y) && (no-scene.cs-scene-w(i) == w) && (no-scene.cs-scene-h(i) == ht)) -> { c = no-scene.cs-scene-c(i) }
+        i >= n -> {
+            break
+        }
+        c >= 0 -> {
+            break
+        }
+        no-scene.cs-scene-kind(i) == CS-RECT && no-scene.cs-scene-x(i) == x && no-scene.cs-scene-y(i) == y && no-scene.cs-scene-w(i) == w && no-scene.cs-scene-h(i) == ht -> {
+            c = no-scene.cs-scene-c(i)
+        }
         i = no-scene.cs-inc(i)
     }
     c = c
@@ -82,8 +107,12 @@ cs-text-count = () (n i64) {
     m = no-scene.cs-scene-count()
     i = 0
     !! {
-        (i >= m) -> { ** }
-        (no-scene.cs-scene-kind(i) == CS-TEXT) -> { n = no-scene.cs-inc(n) }
+        i >= m -> {
+            break
+        }
+        no-scene.cs-scene-kind(i) == CS-TEXT -> {
+            n = no-scene.cs-inc(n)
+        }
         i = no-scene.cs-inc(i)
     }
     n = n
@@ -93,257 +122,316 @@ cs-text-count = () (n i64) {
 ; 初始化
 ; ============================================================================
 ok = app.app-init('noui title-bar')
-(ok == 0) -> {
+ok == 0 -> {
+    root = app.app-root()
 
-root = app.app-root()
+    title = label.new-label('noui 阶段67: title-bar')
+    hint = label.new-label('a=add b=button0 t=title c=clear r=rebuild d=disable q quit')
+    stat = label.new-label('')
+    stat2 = label.new-label('')
 
-title = label.new-label('noui 阶段67: title-bar')
-hint = label.new-label('a=add b=button0 t=title c=clear r=rebuild d=disable q quit')
-stat = label.new-label('')
-stat2 = label.new-label('')
+    tb = title-bar.new-title-bar('title bar')
+    tb-build-default(tb.h)
 
-tb = title-bar.new-title-bar('title bar')
-tb-build-default(tb.h)
+    core.no-add-child(root, title.h)
+    core.no-add-child(root, tb.h)
+    core.no-add-child(root, stat.h)
+    core.no-add-child(root, stat2.h)
+    core.no-add-child(root, hint.h)
 
-core.no-add-child(root, title.h)
-core.no-add-child(root, tb.h)
-core.no-add-child(root, stat.h)
-core.no-add-child(root, stat2.h)
-core.no-add-child(root, hint.h)
+    ; ============================================================================
+    ; 主循环
+    ; ============================================================================
+    sc = 0
+    !! {
+        t, mx, my = app.app-poll()
 
-; ============================================================================
-; 主循环
-; ============================================================================
-!! {
-    t, mx, my = app.app-poll()
-
-    (t == 3) -> { app.app-hover(root, app.fx(mx), app.fx(my)) }
-
-    ; ---- 左键：展示件，只计数 ----
-    (t == 2) -> { rt-clicks = no-scene.cs-inc(rt-clicks) }
-
-    ; ---- 键盘 ----
-    (t == 4) -> {
-        k = mx.to-i64()
-
-        (k == 27) -> { APP-QUIT[0] = 1 }
-        (k == 113) -> { APP-QUIT[0] = 1 }
-
-        ; a：追加一个按钮
-        (k == 97) -> {
-            n = core.tb-count(tb.h)
-            j = core.ct-rem(n, 4)
-            core.tb-add(tb.h, tb-cand-label(j))
+        t == 3 -> {
+            app.app-hover(root, app.fx(mx), app.fx(my))
         }
-        ; b：改第 0 个按钮
-        (k == 98) -> {
-            n = core.tb-count(tb.h)
-            (n > 0) -> {
-                cur = core.tb-button(tb.h, 0)
-                (cur == 'renamed') -> { core.tb-set-button(tb.h, 0, 'ok') }
-                (cur != 'renamed') -> { core.tb-set-button(tb.h, 0, 'renamed') }
+
+        ; ---- 左键：展示件，只计数 ----
+        t == 2 -> {
+            rt-clicks = no-scene.cs-inc(rt-clicks)
+        }
+
+        ; ---- 键盘 ----
+        t == 4 -> {
+            k = mx.to-i64()
+
+            k == 27 -> {
+                APP-QUIT[0] = 1
+            }
+            k == 113 -> {
+                APP-QUIT[0] = 1
+            }
+
+            ; a：追加一个按钮
+            k == 97 -> {
+                n = core.tb-count(tb.h)
+                j = core.ct-rem(n, 4)
+                core.tb-add(tb.h, tb-cand-label(j))
+            }
+
+            ; b：改第 0 个按钮
+            k == 98 -> {
+                n = core.tb-count(tb.h)
+                n > 0 -> {
+                    cur = core.tb-button(tb.h, 0)
+                    cur == 'renamed' -> {
+                        core.tb-set-button(tb.h, 0, 'ok')
+                    }
+                    cur != 'renamed' -> {
+                        core.tb-set-button(tb.h, 0, 'renamed')
+                    }
+                }
+            }
+
+            ; t：改标题
+            k == 116 -> {
+                tt = core.tb-title(tb.h)
+                tt == 'title bar' -> {
+                    core.tb-set-title(tb.h, 'renamed')
+                }
+                tt != 'title bar' -> {
+                    core.tb-set-title(tb.h, 'title bar')
+                }
+            }
+
+            ; c：清空按钮（保留标题）
+            k == 99 -> {
+                core.tb-clear(tb.h)
+            }
+
+            ; r：重建默认
+            k == 114 -> {
+                tb-build-default(tb.h)
+            }
+
+            ; d：切换 disabled（写操作应变空操作）
+            k == 100 -> {
+                v = core.no-has(tb.h, F-DISABLED)
+                v != 0 -> {
+                    tb.flag-clear(F-DISABLED)
+                }
+                v == 0 -> {
+                    tb.flag-set(F-DISABLED)
+                }
+            }
+            rt-keys = no-scene.cs-inc(rt-keys)
+        }
+
+        app.app-quit() -> {
+            break
+        }
+        app.app-should-quit() -> {
+            break
+        }
+
+        ; ---- 状态 -> 标签 ----
+        cn = core.tb-count(tb.h)
+        tl = core.tb-title(tb.h)
+        dis = core.no-has(tb.h, F-DISABLED)
+        stat.set-text('count={cn} title={tl} disabled={dis}')
+        cn > 0 -> {
+            li = no-scene.cs-sub(cn, 1)
+            stat2.set-text('last={core.tb-button(tb, li)}')
+        }
+        cn <= 0 -> {
+            stat2.set-text('no buttons')
+        }
+
+        ; ---- 布局 -> 摊平 -> 上屏 ----
+        no-scene.cs-layout(root, 0, 0, app.app-win-wf(), app.app-win-hf())
+        no-scene.cs-clear()
+        no-scene.cs-paint(root)
+        sc = no-scene.cs-scene-count()
+
+        app.app-frame()
+        app.app-delay(16)
+
+        rt-frames = no-scene.cs-inc(rt-frames)
+        RT-MAX-FRAMES > 0 -> {
+            rt-frames >= RT-MAX-FRAMES -> {
+                break
             }
         }
-        ; t：改标题
-        (k == 116) -> {
-            tt = core.tb-title(tb.h)
-            (tt == 'title bar') -> { core.tb-set-title(tb.h, 'renamed') }
-            (tt != 'title bar') -> { core.tb-set-title(tb.h, 'title bar') }
-        }
-        ; c：清空按钮（保留标题）
-        (k == 99) -> { core.tb-clear(tb.h) }
-        ; r：重建默认
-        (k == 114) -> { tb-build-default(tb.h) }
-        ; d：切换 disabled（写操作应变空操作）
-        (k == 100) -> {
-            v = core.no-has(tb.h, F-DISABLED)
-            (v != 0) -> { tb.flag-clear(F-DISABLED) }
-            (v == 0) -> { tb.flag-set(F-DISABLED) }
-        }
-        rt-keys = no-scene.cs-inc(rt-keys)
     }
 
-    (app.app-quit()) -> { ** }
-    (app.app-should-quit()) -> { ** }
+    ; ============================================================================
+    ; 收尾自检：重建默认（标题 'title bar' + 两个按钮 'ok' / 'no'），按 cs-rect(tb)
+    ;   推导坐标。内边距 1200 / 头高 4000 / 按钮内白 800 / 按钮间距 800。
+    ;   槽顶 sy = by+1200；文本垂直居中 → 文本顶 ty = sy + (4000-2400)/2 = sy+800。
+    ;   按钮整排右对齐：总宽 = Σ(文案宽+1600) + (N-1)*800，首钮左缘 = bx+bw-1200-总宽。
+    ;   场景里还有 title / hint / stat / stat2 四条标签文本。
+    ; ============================================================================
+    tb.flag-clear(F-DISABLED)
+    tb-build-default(tb.h)
 
-    ; ---- 状态 -> 标签 ----
-    cn = core.tb-count(tb.h)
-    tl = core.tb-title(tb.h)
-    dis = core.no-has(tb.h, F-DISABLED)
-    stat.set-text('count={cn} title={tl} disabled={dis}')
-    (cn > 0) -> {
-        li = no-scene.cs-sub(cn, 1)
-        stat2.set-text('last={core.tb-button(tb, li)}')
-    }
-    (cn <= 0) -> { stat2.set-text('no buttons') }
-
-    ; ---- 布局 -> 摊平 -> 上屏 ----
     no-scene.cs-layout(root, 0, 0, app.app-win-wf(), app.app-win-hf())
     no-scene.cs-clear()
     no-scene.cs-paint(root)
-    sc = no-scene.cs-scene-count()
 
-    app.app-frame()
-    app.app-delay(16)
+    qpad = 1200
+    hh = 4000
+    bpad = 800
+    bgap = 800
+    toff = 800
 
-    rt-frames = no-scene.cs-inc(rt-frames)
-    (RT-MAX-FRAMES > 0) -> {
-        (rt-frames >= RT-MAX-FRAMES) -> { ** }
+    bx, by, bw, bh = no-scene.cs-rect(tb.h)
+    sy = no-scene.cs-add(by, qpad)
+    ty = no-scene.cs-add(sy, toff)
+    tx = no-scene.cs-add(bx, qpad)
+
+    tot = 0
+    j = 0
+    !! {
+        j >= core.tb-count(tb.h) -> {
+            break
+        }
+        tot = no-scene.cs-add(tot, no-scene.cs-add(no-scene.cs-text-w(core.tb-button(tb.h, j)), no-scene.cs-mul(bpad, 2)))
+        j < no-scene.cs-sub(core.tb-count(tb.h), 1) -> {
+            tot = no-scene.cs-add(tot, bgap)
+        }
+        j = no-scene.cs-inc(j)
     }
+    fbx = no-scene.cs-sub(no-scene.cs-sub(no-scene.cs-add(bx, bw), qpad), tot)
+    b0w = no-scene.cs-add(no-scene.cs-text-w(core.tb-button(tb.h, 0)), no-scene.cs-mul(bpad, 2))
+    b1x = no-scene.cs-add(fbx, no-scene.cs-add(b0w, bgap))
+
+    c1 = core.tb-count(tb.h) == 2
+    c2 = core.tb-title(tb.h) == 'title bar'
+    c3 = core.tb-button(tb.h, 0) == 'ok'
+    c4 = find-rect-color(bx, by, bw, bh) == no-scene.cs-theme(CS-TH-FIELD)
+    c5 = bh == 6400
+    c6 = find-text('title bar', tx, ty) == 1
+    c7 = find-text-color('title bar', tx, ty) == no-scene.cs-theme(CS-TH-FG)
+    c8 = find-rect-color(fbx, sy, b0w, hh) == no-scene.cs-theme(CS-TH-TRACK)
+    c9 = find-text('ok', no-scene.cs-add(fbx, bpad), ty) == 1
+    c10 = find-text-color('ok', no-scene.cs-add(fbx, bpad), ty) == no-scene.cs-theme(CS-TH-FG)
+    c11 = find-rect-color(b1x, sy, b0w, hh) == no-scene.cs-theme(CS-TH-TRACK)
+    c12 = find-text('no', no-scene.cs-add(b1x, bpad), ty) == 1
+    c13 = find-text-color('no', no-scene.cs-add(b1x, bpad), ty) == no-scene.cs-theme(CS-TH-FG)
+    c14 = cs-text-count() == 7
+
+    ; 改第 0 个按钮文案：盒宽跟着变，整排仍贴右端
+    core.tb-set-button(tb.h, 0, 'renamed')
+    no-scene.cs-clear()
+    no-scene.cs-layout(root, 0, 0, app.app-win-wf(), app.app-win-hf())
+    no-scene.cs-paint(root)
+    bx, by, bw, bh = no-scene.cs-rect(tb.h)
+    tot2 = 0
+    j = 0
+    !! {
+        j >= core.tb-count(tb.h) -> {
+            break
+        }
+        tot2 = no-scene.cs-add(tot2, no-scene.cs-add(no-scene.cs-text-w(core.tb-button(tb.h, j)), no-scene.cs-mul(bpad, 2)))
+        j < no-scene.cs-sub(core.tb-count(tb.h), 1) -> {
+            tot2 = no-scene.cs-add(tot2, bgap)
+        }
+        j = no-scene.cs-inc(j)
+    }
+    fbx2 = no-scene.cs-sub(no-scene.cs-sub(no-scene.cs-add(bx, bw), qpad), tot2)
+    rbw = no-scene.cs-add(no-scene.cs-text-w('renamed'), no-scene.cs-mul(bpad, 2))
+    c15 = find-text('ok', no-scene.cs-add(fbx2, bpad), ty) == 0
+    c16 = find-rect-color(fbx2, sy, rbw, hh) == no-scene.cs-theme(CS-TH-TRACK)
+    c17 = find-text('renamed', no-scene.cs-add(fbx2, bpad), ty) == 1
+
+    ; 追加第三个按钮：整排变宽，首钮左缘左移
+    core.tb-add(tb.h, 'extra')
+    no-scene.cs-clear()
+    no-scene.cs-layout(root, 0, 0, app.app-win-wf(), app.app-win-hf())
+    no-scene.cs-paint(root)
+    bx, by, bw, bh = no-scene.cs-rect(tb.h)
+    tot3 = 0
+    j = 0
+    !! {
+        j >= core.tb-count(tb.h) -> {
+            break
+        }
+        tot3 = no-scene.cs-add(tot3, no-scene.cs-add(no-scene.cs-text-w(core.tb-button(tb.h, j)), no-scene.cs-mul(bpad, 2)))
+        j < no-scene.cs-sub(core.tb-count(tb.h), 1) -> {
+            tot3 = no-scene.cs-add(tot3, bgap)
+        }
+        j = no-scene.cs-inc(j)
+    }
+    fbx3 = no-scene.cs-sub(no-scene.cs-sub(no-scene.cs-add(bx, bw), qpad), tot3)
+    c18 = core.tb-count(tb.h) == 3
+    c19 = fbx3 < fbx2
+    c20 = find-rect-color(fbx3, sy, rbw, hh) == no-scene.cs-theme(CS-TH-TRACK)
+    c21 = cs-text-count() == 8
+
+    ; 清空按钮：FIELD 底还在，按钮盒全消失，文本回到 5 条（含空串? 不 -- 标题非空）
+    core.tb-clear(tb.h)
+    no-scene.cs-clear()
+    no-scene.cs-layout(root, 0, 0, app.app-win-wf(), app.app-win-hf())
+    no-scene.cs-paint(root)
+    bx, by, bw, bh = no-scene.cs-rect(tb.h)
+    c22 = find-rect-color(bx, by, bw, bh) == no-scene.cs-theme(CS-TH-FIELD)
+    c23 = cs-text-count() == 5
+    c24 = find-rect-color(fbx3, sy, rbw, hh) == -1
+
+    ; 清空标题：仍发一条空串文本指令
+    core.tb-set-title(tb.h, '')
+    no-scene.cs-clear()
+    no-scene.cs-layout(root, 0, 0, app.app-win-wf(), app.app-win-hf())
+    no-scene.cs-paint(root)
+    c25 = cs-text-count() == 5
+    c26 = find-text('title bar', tx, ty) == 0
+
+    ; disabled：写操作全部空操作
+    tb.flag-set(F-DISABLED)
+    core.tb-add(tb.h, 'no')
+    core.tb-set-button(tb.h, 0, 'no')
+    core.tb-set-title(tb.h, 'no')
+    core.tb-clear(tb.h)
+    c27 = core.tb-count(tb.h) == 0
+    c28 = core.tb-title(tb.h) == ''
+    tb.flag-clear(F-DISABLED)
+
+    ; 重建默认：几何回到最初
+    tb-build-default(tb.h)
+    no-scene.cs-clear()
+    no-scene.cs-layout(root, 0, 0, app.app-win-wf(), app.app-win-hf())
+    no-scene.cs-paint(root)
+    bx, by, bw, bh = no-scene.cs-rect(tb.h)
+    tot4 = 0
+    j = 0
+    !! {
+        j >= core.tb-count(tb.h) -> {
+            break
+        }
+        tot4 = no-scene.cs-add(tot4, no-scene.cs-add(no-scene.cs-text-w(core.tb-button(tb.h, j)), no-scene.cs-mul(bpad, 2)))
+        j < no-scene.cs-sub(core.tb-count(tb.h), 1) -> {
+            tot4 = no-scene.cs-add(tot4, bgap)
+        }
+        j = no-scene.cs-inc(j)
+    }
+    fbx4 = no-scene.cs-sub(no-scene.cs-sub(no-scene.cs-add(bx, bw), qpad), tot4)
+    c29 = fbx4 == fbx
+    c30 = find-text('no', no-scene.cs-add(b1x, bpad), ty) == 1
+
+    fr = rt-frames
+    kk = rt-keys
+    ck = rt-clicks
+    cn5 = core.tb-count(tb.h)
+    print('bye frames={fr} keys={kk} clicks={ck} count={cn5} w={bw} h={bh}')
+    c1 & c2 & c3 & c4 & c5 & c6 & c7 & c8 & c9 & c10 & c11 & c12 & c13 & c14 & c15 & c16 & c17 & c18 & c19 & c20 & c21 & c22 & c23 & c24 & c25 & c26 & c27 & c28 & c29 & c30 -> {
+        print('title-bar render OK')
+    }
+    ! (c1 & c2 & c3 & c4 & c5 & c6 & c7 & c8 & c9 & c10 & c11 & c12 & c13 & c14 & c15 & c16 & c17 & c18 & c19 & c20 & c21 & c22 & c23 & c24 & c25 & c26 & c27 & c28 & c29 & c30) -> {
+        print('FAIL: title-bar render mismatch')
+    }
+    sc > 0 -> {
+        print('scene OK')
+    }
+    sc <= 0 -> {
+        print('FAIL: empty scene')
+    }
+
+    app.app-shutdown()
 }
-
-; ============================================================================
-; 收尾自检：重建默认（标题 'title bar' + 两个按钮 'ok' / 'no'），按 cs-rect(tb)
-;   推导坐标。内边距 1200 / 头高 4000 / 按钮内白 800 / 按钮间距 800。
-;   槽顶 sy = by+1200；文本垂直居中 → 文本顶 ty = sy + (4000-2400)/2 = sy+800。
-;   按钮整排右对齐：总宽 = Σ(文案宽+1600) + (N-1)*800，首钮左缘 = bx+bw-1200-总宽。
-;   场景里还有 title / hint / stat / stat2 四条标签文本。
-; ============================================================================
-tb.flag-clear(F-DISABLED)
-tb-build-default(tb.h)
-
-no-scene.cs-layout(root, 0, 0, app.app-win-wf(), app.app-win-hf())
-no-scene.cs-clear()
-no-scene.cs-paint(root)
-
-qpad = 1200
-hh = 4000
-bpad = 800
-bgap = 800
-toff = 800
-
-bx, by, bw, bh = no-scene.cs-rect(tb.h)
-sy = no-scene.cs-add(by, qpad)
-ty = no-scene.cs-add(sy, toff)
-tx = no-scene.cs-add(bx, qpad)
-
-tot = 0
-j = 0
-!! {
-    (j >= core.tb-count(tb.h)) -> { ** }
-    tot = no-scene.cs-add(tot, no-scene.cs-add(no-scene.cs-text-w(core.tb-button(tb.h, j)), no-scene.cs-mul(bpad, 2)))
-    (j < no-scene.cs-sub(core.tb-count(tb.h), 1)) -> { tot = no-scene.cs-add(tot, bgap) }
-    j = no-scene.cs-inc(j)
+ok != 0 -> {
+    print('app-init failed: {ok}')
 }
-fbx = no-scene.cs-sub(no-scene.cs-sub(no-scene.cs-add(bx, bw), qpad), tot)
-b0w = no-scene.cs-add(no-scene.cs-text-w(core.tb-button(tb.h, 0)), no-scene.cs-mul(bpad, 2))
-b1x = no-scene.cs-add(fbx, no-scene.cs-add(b0w, bgap))
-
-c1 = core.tb-count(tb.h) == 2
-c2 = core.tb-title(tb.h) == 'title bar'
-c3 = core.tb-button(tb.h, 0) == 'ok'
-c4 = find-rect-color(bx, by, bw, bh) == no-scene.cs-theme(CS-TH-FIELD)
-c5 = bh == 6400
-c6 = find-text('title bar', tx, ty) == 1
-c7 = find-text-color('title bar', tx, ty) == no-scene.cs-theme(CS-TH-FG)
-c8 = find-rect-color(fbx, sy, b0w, hh) == no-scene.cs-theme(CS-TH-TRACK)
-c9 = find-text('ok', no-scene.cs-add(fbx, bpad), ty) == 1
-c10 = find-text-color('ok', no-scene.cs-add(fbx, bpad), ty) == no-scene.cs-theme(CS-TH-FG)
-c11 = find-rect-color(b1x, sy, b0w, hh) == no-scene.cs-theme(CS-TH-TRACK)
-c12 = find-text('no', no-scene.cs-add(b1x, bpad), ty) == 1
-c13 = find-text-color('no', no-scene.cs-add(b1x, bpad), ty) == no-scene.cs-theme(CS-TH-FG)
-c14 = cs-text-count() == 7
-
-; 改第 0 个按钮文案：盒宽跟着变，整排仍贴右端
-core.tb-set-button(tb.h, 0, 'renamed')
-no-scene.cs-clear()
-no-scene.cs-layout(root, 0, 0, app.app-win-wf(), app.app-win-hf())
-no-scene.cs-paint(root)
-bx, by, bw, bh = no-scene.cs-rect(tb.h)
-tot2 = 0
-j = 0
-!! {
-    (j >= core.tb-count(tb.h)) -> { ** }
-    tot2 = no-scene.cs-add(tot2, no-scene.cs-add(no-scene.cs-text-w(core.tb-button(tb.h, j)), no-scene.cs-mul(bpad, 2)))
-    (j < no-scene.cs-sub(core.tb-count(tb.h), 1)) -> { tot2 = no-scene.cs-add(tot2, bgap) }
-    j = no-scene.cs-inc(j)
-}
-fbx2 = no-scene.cs-sub(no-scene.cs-sub(no-scene.cs-add(bx, bw), qpad), tot2)
-rbw = no-scene.cs-add(no-scene.cs-text-w('renamed'), no-scene.cs-mul(bpad, 2))
-c15 = find-text('ok', no-scene.cs-add(fbx2, bpad), ty) == 0
-c16 = find-rect-color(fbx2, sy, rbw, hh) == no-scene.cs-theme(CS-TH-TRACK)
-c17 = find-text('renamed', no-scene.cs-add(fbx2, bpad), ty) == 1
-
-; 追加第三个按钮：整排变宽，首钮左缘左移
-core.tb-add(tb.h, 'extra')
-no-scene.cs-clear()
-no-scene.cs-layout(root, 0, 0, app.app-win-wf(), app.app-win-hf())
-no-scene.cs-paint(root)
-bx, by, bw, bh = no-scene.cs-rect(tb.h)
-tot3 = 0
-j = 0
-!! {
-    (j >= core.tb-count(tb.h)) -> { ** }
-    tot3 = no-scene.cs-add(tot3, no-scene.cs-add(no-scene.cs-text-w(core.tb-button(tb.h, j)), no-scene.cs-mul(bpad, 2)))
-    (j < no-scene.cs-sub(core.tb-count(tb.h), 1)) -> { tot3 = no-scene.cs-add(tot3, bgap) }
-    j = no-scene.cs-inc(j)
-}
-fbx3 = no-scene.cs-sub(no-scene.cs-sub(no-scene.cs-add(bx, bw), qpad), tot3)
-c18 = core.tb-count(tb.h) == 3
-c19 = fbx3 < fbx2
-c20 = find-rect-color(fbx3, sy, rbw, hh) == no-scene.cs-theme(CS-TH-TRACK)
-c21 = cs-text-count() == 8
-
-; 清空按钮：FIELD 底还在，按钮盒全消失，文本回到 5 条（含空串? 不 -- 标题非空）
-core.tb-clear(tb.h)
-no-scene.cs-clear()
-no-scene.cs-layout(root, 0, 0, app.app-win-wf(), app.app-win-hf())
-no-scene.cs-paint(root)
-bx, by, bw, bh = no-scene.cs-rect(tb.h)
-c22 = find-rect-color(bx, by, bw, bh) == no-scene.cs-theme(CS-TH-FIELD)
-c23 = cs-text-count() == 5
-c24 = find-rect-color(fbx3, sy, rbw, hh) == -1
-
-; 清空标题：仍发一条空串文本指令
-core.tb-set-title(tb.h, '')
-no-scene.cs-clear()
-no-scene.cs-layout(root, 0, 0, app.app-win-wf(), app.app-win-hf())
-no-scene.cs-paint(root)
-c25 = cs-text-count() == 5
-c26 = find-text('title bar', tx, ty) == 0
-
-; disabled：写操作全部空操作
-tb.flag-set(F-DISABLED)
-core.tb-add(tb.h, 'no')
-core.tb-set-button(tb.h, 0, 'no')
-core.tb-set-title(tb.h, 'no')
-core.tb-clear(tb.h)
-c27 = core.tb-count(tb.h) == 0
-c28 = core.tb-title(tb.h) == ''
-tb.flag-clear(F-DISABLED)
-
-; 重建默认：几何回到最初
-tb-build-default(tb.h)
-no-scene.cs-clear()
-no-scene.cs-layout(root, 0, 0, app.app-win-wf(), app.app-win-hf())
-no-scene.cs-paint(root)
-bx, by, bw, bh = no-scene.cs-rect(tb.h)
-tot4 = 0
-j = 0
-!! {
-    (j >= core.tb-count(tb.h)) -> { ** }
-    tot4 = no-scene.cs-add(tot4, no-scene.cs-add(no-scene.cs-text-w(core.tb-button(tb.h, j)), no-scene.cs-mul(bpad, 2)))
-    (j < no-scene.cs-sub(core.tb-count(tb.h), 1)) -> { tot4 = no-scene.cs-add(tot4, bgap) }
-    j = no-scene.cs-inc(j)
-}
-fbx4 = no-scene.cs-sub(no-scene.cs-sub(no-scene.cs-add(bx, bw), qpad), tot4)
-c29 = fbx4 == fbx
-c30 = find-text('no', no-scene.cs-add(b1x, bpad), ty) == 1
-
-fr = rt-frames
-kk = rt-keys
-ck = rt-clicks
-cn5 = core.tb-count(tb.h)
-print('bye frames={fr} keys={kk} clicks={ck} count={cn5} w={bw} h={bh}')
-(c1 & c2 & c3 & c4 & c5 & c6 & c7 & c8 & c9 & c10 & c11 & c12 & c13 & c14 & c15 & c16 & c17 & c18 & c19 & c20 & c21 & c22 & c23 & c24 & c25 & c26 & c27 & c28 & c29 & c30) -> {
-    print('title-bar render OK')
-}
-(!(c1 & c2 & c3 & c4 & c5 & c6 & c7 & c8 & c9 & c10 & c11 & c12 & c13 & c14 & c15 & c16 & c17 & c18 & c19 & c20 & c21 & c22 & c23 & c24 & c25 & c26 & c27 & c28 & c29 & c30)) -> {
-    print('FAIL: title-bar render mismatch')
-}
-(sc > 0) -> { print('scene OK') }
-(sc <= 0) -> { print('FAIL: empty scene') }
-
-app.app-shutdown()
-}
-(ok != 0) -> { print('app-init failed: {ok}') }

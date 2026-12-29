@@ -7,6 +7,7 @@
 ;
 ; 运行：../bin/no run -cc ./ccwrap.sh tests/dva.no
 ; ============================================================================
+
 # noui/src/dv-app
 # noui/src/components/root
 
@@ -14,10 +15,12 @@
 dv-app-view = () (page i64) {
     page = dv.dv-form(1, -1)
 }
+
 dv-app-reduce = (S []i64, k i64) (nw i64) {
     nw = dv.dv-apply(S, k)
 }
-dv-app-click = (S []i64, k i64, act i64, pay i64, nw i64) () {
+
+dv-app-click = (S []i64, k i64, act i64, pay i64, nw i64) {
 }
 
 print('=== dva tests ===')
@@ -52,37 +55,43 @@ r7 = ops-v == 3
 ; 命中输入框：接管焦点
 dv-app.dva-focus(lin)
 r8 = DVA-FOCUS[0] == lin && core.no-has(lin, F-FOCUSED)
+
 ; 命中普通 label：释放
 dv-app.dva-focus(llb)
-r9 = DVA-FOCUS[0] == -1 && (!core.no-has(lin, F-FOCUSED))
+r9 = DVA-FOCUS[0] == -1 && ! core.no-has(lin, F-FOCUSED)
+
 ; 命中输入框：再次接管（此时旧焦点已空，不应重复操作崩溃）
 dv-app.dva-focus(lin)
 r10 = DVA-FOCUS[0] == lin && core.no-has(lin, F-FOCUSED)
+
 ; 命中 button：释放（button 不是输入类）
 dv-app.dva-focus(lbt)
-r11 = DVA-FOCUS[0] == -1 && (!core.no-has(lin, F-FOCUSED))
+r11 = DVA-FOCUS[0] == -1 && ! core.no-has(lin, F-FOCUSED)
+
 ; 命中输入框后点空白（hit = -1）：释放
 dv-app.dva-focus(lin)
 dv-app.dva-focus(-1)
-r12 = DVA-FOCUS[0] == -1 && (!core.no-has(lin, F-FOCUSED))
+r12 = DVA-FOCUS[0] == -1 && ! core.no-has(lin, F-FOCUSED)
 
 ; ============================================================================
 ; 场景 W：键盘喂给焦点组件（退格 / 空格 / 数字 / 小写字母）
 ; ============================================================================
 dv-app.dva-focus(lin)
-dv-app.dva-keyboard(97)     ; a
-dv-app.dva-keyboard(48)     ; 0
-dv-app.dva-keyboard(32)     ; 空格
+dv-app.dva-keyboard(97); a
+dv-app.dva-keyboard(48); 0
+dv-app.dva-keyboard(32); 空格
 r13 = core.input-value(lin) == 'a0 '
-dv-app.dva-keyboard(8)      ; 退格
+dv-app.dva-keyboard(8); 退格
 r14 = core.input-value(lin) == 'a0'
+
 ; 没有焦点时敲键盘：不该崩、不该改字
 dv-app.dva-focus(-1)
 dv-app.dva-keyboard(98)
 r15 = core.input-value(lin) == 'a0'
+
 ; 非字母数字键被忽略
 dv-app.dva-focus(lin)
-dv-app.dva-keyboard(27)     ; ESC
+dv-app.dva-keyboard(27); ESC
 r16 = core.input-value(lin) == 'a0'
 
 ; ============================================================================
@@ -104,5 +113,9 @@ print('X counters={r17}{r18}')
 
 all-ok = r1 && r2 && r3 && r4 && r5 && r6 && r7 && r8 && r9 && r10 && r11 && r12 && r13 && r14 && r15 && r16 && r17 && r18
 print('all-ok={all-ok}')
-(all-ok) -> { print('ALL DVA TESTS PASSED') }
-(!all-ok) -> { print('DVA TESTS FAILED'); exit(1) }
+all-ok -> {
+    print('ALL DVA TESTS PASSED')
+}
+! all-ok -> {
+    print('DVA TESTS FAILED'); exit(1) }
+}

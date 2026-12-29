@@ -14,6 +14,7 @@
 ; 退出：ESC / q / 帧数上限（RT-MAX-FRAMES）。
 ; 运行：../bin/no run -cc ./ccwrap.sh tests/main-diff.no
 ; ============================================================================
+
 # noui/src/app
 
 RT-MAX-FRAMES = 900
@@ -29,16 +30,16 @@ g-df-w = 0
 g-df-h = 0
 
 ; ---- 三组样例（模块级：循环里按名字调用）----
-df-load = (d i64, i i64) () {
-    (i == 0) -> {
+df-load = (d i64, i i64) {
+    i == 0 -> {
         core.df-set-old(d, 'alpha\nbeta\ngamma')
         core.df-set-new(d, 'alpha\nBETA\ngamma')
     }
-    (i == 1) -> {
+    i == 1 -> {
         core.df-set-old(d, 'one\ntwo\nthree\nfour')
         core.df-set-new(d, 'one\n2\nthree\n4')
     }
-    (i == 2) -> {
+    i == 2 -> {
         core.df-set-old(d, '')
         core.df-set-new(d, 'hello\nworld')
     }
@@ -48,119 +49,138 @@ df-load = (d i64, i i64) () {
 ; 初始化
 ; ============================================================================
 ok = app.app-init('noui diff')
-(ok == 0) -> {
+ok == 0 -> {
+    root = app.app-root()
 
-root = app.app-root()
+    title = label.new-label('noui 阶段49: diff')
+    hint = label.new-label('click diff=sample cycle; 0/1/2=select; r=swap; q quit')
+    stat = label.new-label('')
+    stat2 = label.new-label('')
 
-title = label.new-label('noui 阶段49: diff')
-hint = label.new-label('click diff=sample cycle; 0/1/2=select; r=swap; q quit')
-stat = label.new-label('')
-stat2 = label.new-label('')
+    df = diff.new-diff()
 
-df = diff.new-diff()
+    df-load(df.h, 0)
 
-df-load(df.h, 0)
+    core.no-add-child(root, title.h)
+    core.no-add-child(root, df.h)
+    core.no-add-child(root, stat.h)
+    core.no-add-child(root, stat2.h)
+    core.no-add-child(root, hint.h)
 
-core.no-add-child(root, title.h)
-core.no-add-child(root, df.h)
-core.no-add-child(root, stat.h)
-core.no-add-child(root, stat2.h)
-core.no-add-child(root, hint.h)
+    ; ============================================================================
+    ; 主循环
+    ; ============================================================================
+    sc = 0
+    !! {
+        t, mx, my = app.app-poll()
 
-; ============================================================================
-; 主循环
-; ============================================================================
-!! {
-    t, mx, my = app.app-poll()
-
-    (t == 3) -> { app.app-hover(root, app.fx(mx), app.fx(my)) }
-
-    ; ---- 左键 ----
-    (t == 2) -> {
-        px = app.fx(mx)
-        py = app.fx(my)
-        hit = no-scene.cs-hit(root, px, py)
-
-        (hit == df.h) -> {
-            ns = core.ct-rem(no-scene.cs-inc(rt-sample), 3)
-            rt-sample = ns
-            df-load(df.h, rt-sample)
+        t == 3 -> {
+            app.app-hover(root, app.fx(mx), app.fx(my))
         }
-        rt-clicks = no-scene.cs-inc(rt-clicks)
+
+        ; ---- 左键 ----
+        t == 2 -> {
+            px = app.fx(mx)
+            py = app.fx(my)
+            hit = no-scene.cs-hit(root, px, py)
+
+            hit == df.h -> {
+                ns = core.ct-rem(no-scene.cs-inc(rt-sample), 3)
+                rt-sample = ns
+                df-load(df.h, rt-sample)
+            }
+            rt-clicks = no-scene.cs-inc(rt-clicks)
+        }
+
+        ; ---- 键盘 ----
+        t == 4 -> {
+            k = mx.to-i64()
+
+            k == 27 -> {
+                APP-QUIT[0] = 1
+            }
+            k == 113 -> {
+                APP-QUIT[0] = 1
+            }
+
+            ; 0 / 1 / 2：选样例
+            k == 48 -> {
+                rt-sample = 0
+                df-load(df.h, 0)
+            }
+            k == 49 -> {
+                rt-sample = 1
+                df-load(df.h, 1)
+            }
+            k == 50 -> {
+                rt-sample = 2
+                df-load(df.h, 2)
+            }
+
+            ; r：新旧互换
+            k == 114 -> {
+                oo = core.df-old(df.h)
+                nn = core.df-new(df.h)
+                core.df-set-old(df.h, nn)
+                core.df-set-new(df.h, oo)
+            }
+            rt-keys = no-scene.cs-inc(rt-keys)
+        }
+
+        app.app-quit() -> {
+            break
+        }
+        app.app-should-quit() -> {
+            break
+        }
+
+        ; ---- 状态 -> 组件 ----
+        nr = core.df-rows(df.h)
+        nh = core.df-hunks(df.h)
+        sm = core.df-summary(df.h)
+        ml = core.df-max-len(df.h)
+        stat.set-text('diff rows={nr} hunks={nh} {sm} max={ml}')
+        ob = core.df-old(df.h)
+        nb = core.df-new(df.h)
+        ol = ob.len-bytes()
+        nl = nb.len-bytes()
+        stat2.set-text('sample={rt-sample} old-bytes={ol} new-bytes={nl}')
+
+        ; ---- 布局 -> 摊平 -> 上屏 ----
+        no-scene.cs-layout(root, 0, 0, app.app-win-wf(), app.app-win-hf())
+        no-scene.cs-clear()
+        no-scene.cs-paint(root)
+        sc = no-scene.cs-scene-count()
+
+        g-df-x, g-df-y, g-df-w, g-df-h = no-scene.cs-rect(df.h)
+
+        app.app-frame()
+        app.app-delay(16)
+
+        rt-frames = no-scene.cs-inc(rt-frames)
+        RT-MAX-FRAMES > 0 -> {
+            rt-frames >= RT-MAX-FRAMES -> {
+                break
+            }
+        }
     }
 
-    ; ---- 键盘 ----
-    (t == 4) -> {
-        k = mx.to-i64()
+    app.app-shutdown()
 
-        (k == 27) -> { APP-QUIT[0] = 1 }
-        (k == 113) -> { APP-QUIT[0] = 1 }
-
-        ; 0 / 1 / 2：选样例
-        (k == 48) -> {
-            rt-sample = 0
-            df-load(df.h, 0)
-        }
-        (k == 49) -> {
-            rt-sample = 1
-            df-load(df.h, 1)
-        }
-        (k == 50) -> {
-            rt-sample = 2
-            df-load(df.h, 2)
-        }
-        ; r：新旧互换
-        (k == 114) -> {
-            oo = core.df-old(df.h)
-            nn = core.df-new(df.h)
-            core.df-set-old(df.h, nn)
-            core.df-set-new(df.h, oo)
-        }
-        rt-keys = no-scene.cs-inc(rt-keys)
-    }
-
-    (app.app-quit()) -> { ** }
-    (app.app-should-quit()) -> { ** }
-
-    ; ---- 状态 -> 组件 ----
+    fr = rt-frames
+    kk = rt-keys
+    ck = rt-clicks
     nr = core.df-rows(df.h)
     nh = core.df-hunks(df.h)
     sm = core.df-summary(df.h)
-    ml = core.df-max-len(df.h)
-    stat.set-text('diff rows={nr} hunks={nh} {sm} max={ml}')
-    ob = core.df-old(df.h)
-    nb = core.df-new(df.h)
-    ol = ob.len-bytes()
-    nl = nb.len-bytes()
-    stat2.set-text('sample={rt-sample} old-bytes={ol} new-bytes={nl}')
-
-    ; ---- 布局 -> 摊平 -> 上屏 ----
-    no-scene.cs-layout(root, 0, 0, app.app-win-wf(), app.app-win-hf())
-    no-scene.cs-clear()
-    no-scene.cs-paint(root)
-    sc = no-scene.cs-scene-count()
-
-    g-df-x, g-df-y, g-df-w, g-df-h = no-scene.cs-rect(df.h)
-
-    app.app-frame()
-    app.app-delay(16)
-
-    rt-frames = no-scene.cs-inc(rt-frames)
-    (RT-MAX-FRAMES > 0) -> {
-        (rt-frames >= RT-MAX-FRAMES) -> { ** }
+    print('bye frames={fr} keys={kk} clicks={ck} rows={nr} hunks={nh} {sm}')
+    sc > 0 -> {
+        print('diff render OK')
+    }
+    sc <= 0 -> {
+        print('FAIL: empty scene')
     }
 }
-
-app.app-shutdown()
-
-fr = rt-frames
-kk = rt-keys
-ck = rt-clicks
-nr = core.df-rows(df.h)
-nh = core.df-hunks(df.h)
-sm = core.df-summary(df.h)
-print('bye frames={fr} keys={kk} clicks={ck} rows={nr} hunks={nh} {sm}')
-(sc > 0) -> { print('diff render OK') }
-(sc <= 0) -> { print('FAIL: empty scene') }
+ok != 0 -> {
+    print('app-init failed: {ok}')
 }
-(ok != 0) -> { print('app-init failed: {ok}') }

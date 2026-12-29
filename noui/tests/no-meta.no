@@ -18,6 +18,7 @@
 ; 运行：cd noui && ../bin/no build -cc ./ccwrap.sh -o dist/no-meta tests/no-meta.no
 ;       ./dist/no-meta
 ; ============================================================================
+
 # noui/src/no-scene
 # noui/src/components/root
 
@@ -28,9 +29,15 @@ cs-has-text = (t str) (yes bool) {
     n = no-scene.cs-scene-count()
     i = 0
     !! {
-        (i >= n) -> { ** }
-        (yes) -> { ** }
-        (no-scene.cs-scene-t(i) == t) -> { yes = true }
+        i >= n -> {
+            break
+        }
+        yes -> {
+            break
+        }
+        no-scene.cs-scene-t(i) == t -> {
+            yes = true
+        }
         i = no-scene.cs-inc(i)
     }
     yes = yes
@@ -41,9 +48,15 @@ cs-text-color-at = (t str, x i64, y i64) (c i64) {
     n = no-scene.cs-scene-count()
     i = 0
     !! {
-        (i >= n) -> { ** }
-        (c >= 0) -> { ** }
-        ((no-scene.cs-scene-kind(i) == CS-TEXT) && (no-scene.cs-scene-t(i) == t) && (no-scene.cs-scene-x(i) == x) && (no-scene.cs-scene-y(i) == y)) -> { c = no-scene.cs-scene-c(i) }
+        i >= n -> {
+            break
+        }
+        c >= 0 -> {
+            break
+        }
+        no-scene.cs-scene-kind(i) == CS-TEXT && no-scene.cs-scene-t(i) == t && no-scene.cs-scene-x(i) == x && no-scene.cs-scene-y(i) == y -> {
+            c = no-scene.cs-scene-c(i)
+        }
         i = no-scene.cs-inc(i)
     }
     c = c
@@ -54,9 +67,15 @@ cs-rect-color-at = (x i64, y i64, w i64, ht i64) (c i64) {
     n = no-scene.cs-scene-count()
     i = 0
     !! {
-        (i >= n) -> { ** }
-        (c >= 0) -> { ** }
-        ((no-scene.cs-scene-kind(i) == CS-RECT) && (no-scene.cs-scene-x(i) == x) && (no-scene.cs-scene-y(i) == y) && (no-scene.cs-scene-w(i) == w) && (no-scene.cs-scene-h(i) == ht)) -> { c = no-scene.cs-scene-c(i) }
+        i >= n -> {
+            break
+        }
+        c >= 0 -> {
+            break
+        }
+        no-scene.cs-scene-kind(i) == CS-RECT && no-scene.cs-scene-x(i) == x && no-scene.cs-scene-y(i) == y && no-scene.cs-scene-w(i) == w && no-scene.cs-scene-h(i) == ht -> {
+            c = no-scene.cs-scene-c(i)
+        }
         i = no-scene.cs-inc(i)
     }
     c = c
@@ -121,7 +140,7 @@ no-scene.cs-clear()
 no-scene.cs-layout(root-box.h, 0, 0, 40000, 20000)
 no-scene.cs-paint(root-box.h)
 ax, ay, aw, ah = no-scene.cs-rect(a.h)
-t17 = cs-rect-color-at(no-scene.cs-add(ax, 1200), no-scene.cs-add(ay, 400), 3200, 3200) == 0x9AA0B4FF
+t17 = cs-rect-color-at(no-scene.cs-add(ax, 1200), no-scene.cs-add(ay, 400), 3200, 3200) == 0x9aa0b4ff
 t18 = cs-text-color-at('a.txt', no-scene.cs-add(ax, 5200), no-scene.cs-add(ay, 800)) == no-scene.cs-theme(CS-TH-FG)
 t19 = cs-text-color-at('2 KB', no-scene.cs-sub(no-scene.cs-sub(no-scene.cs-add(ax, aw), 1200), 3200), no-scene.cs-add(ay, 800)) == no-scene.cs-theme(CS-TH-MUTED)
 
@@ -152,7 +171,7 @@ no-scene.cs-layout(root-box.h, 0, 0, 40000, 20000)
 no-scene.cs-paint(root-box.h)
 cx, cy, cw, ch = no-scene.cs-rect(cl.h)
 t28 = cs-rect-color-at(cx, cy, cw, ch) == no-scene.cs-theme(CS-TH-FIELD)
-t29 = cs-rect-color-at(no-scene.cs-sub(no-scene.cs-sub(no-scene.cs-add(cx, cw), 1200), 2400), no-scene.cs-add(cy, 800), 2400, 2400) == 0x9AA0B4FF
+t29 = cs-rect-color-at(no-scene.cs-sub(no-scene.cs-sub(no-scene.cs-add(cx, cw), 1200), 2400), no-scene.cs-add(cy, 800), 2400, 2400) == 0x9aa0b4ff
 t30 = cs-text-color-at('hello', no-scene.cs-add(cx, 1200), no-scene.cs-add(cy, 800)) == no-scene.cs-theme(CS-TH-FG)
 
 ; ============================================================================
@@ -208,11 +227,57 @@ all-ok = all-ok && t20 && t21 && t22 && t23 && t24 && t25 && t26 && t27 && t28 &
 all-ok = all-ok && t31 && t32 && t33 && t34 && t35 && t36 && t37 && t38 && t39 && t40
 all-ok = all-ok && t41 && t42 && t43 && t44 && t45 && t46
 
-print(t1) print(t2) print(t3) print(t4) print(t5) print(t6) print(t7) print(t8) print(t9) print(t10)
-print(t11) print(t12) print(t13) print(t14) print(t15) print(t16) print(t17) print(t18) print(t19) print(t20)
-print(t21) print(t22) print(t23) print(t24) print(t25) print(t26) print(t27) print(t28) print(t29) print(t30)
-print(t31) print(t32) print(t33) print(t34) print(t35) print(t36) print(t37) print(t38) print(t39) print(t40)
-print(t41) print(t42) print(t43) print(t44) print(t45) print(t46)
+print(t1)
+print(t2)
+print(t3)
+print(t4)
+print(t5)
+print(t6)
+print(t7)
+print(t8)
+print(t9)
+print(t10)
+print(t11)
+print(t12)
+print(t13)
+print(t14)
+print(t15)
+print(t16)
+print(t17)
+print(t18)
+print(t19)
+print(t20)
+print(t21)
+print(t22)
+print(t23)
+print(t24)
+print(t25)
+print(t26)
+print(t27)
+print(t28)
+print(t29)
+print(t30)
+print(t31)
+print(t32)
+print(t33)
+print(t34)
+print(t35)
+print(t36)
+print(t37)
+print(t38)
+print(t39)
+print(t40)
+print(t41)
+print(t42)
+print(t43)
+print(t44)
+print(t45)
+print(t46)
 print(all-ok)
-(all-ok) -> { print('ALL META TESTS PASSED') }
-(!all-ok) -> { print('SOME TESTS FAILED') exit(1) }
+all-ok -> {
+    print('ALL META TESTS PASSED')
+}
+! all-ok -> {
+    print('SOME TESTS FAILED')
+    exit(1)
+}

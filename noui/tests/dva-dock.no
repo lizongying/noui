@@ -24,31 +24,32 @@
 ;
 ; 运行：../bin/no run -cc ./ccwrap.sh tests/dva-dock.no
 ; ============================================================================
+
 # noui/src/dv-app
 # noui/src/components/root
 
 print('=== dva-dock tests ===')
 
 ; 共用数据
-DK-SLOT = 2        ; 左屏宽状态槽（真源）
-DK-VSLOT = 3       ; 上屏高状态槽（竖拆）
-DK-KEY = 700       ; 横向 dock
-DK-A = 701         ; 左屏
-DK-B = 702         ; 右屏
-DK-MIN = 8000      ; 左屏最小宽 80px
-DK-MAX = 28000     ; 左屏最大宽 280px
-DK-GAP = 1200      ; 拖杆命中区 12px
-DK-PH = 12000      ; 面板高 120px
-DK-VKEY = 710      ; 竖向 dock
+DK-SLOT = 2; 左屏宽状态槽（真源）
+DK-VSLOT = 3; 上屏高状态槽（竖拆）
+DK-KEY = 700; 横向 dock
+DK-A = 701; 左屏
+DK-B = 702; 右屏
+DK-MIN = 8000; 左屏最小宽 80px
+DK-MAX = 28000; 左屏最大宽 280px
+DK-GAP = 1200; 拖杆命中区 12px
+DK-PH = 12000; 面板高 120px
+DK-VKEY = 710; 竖向 dock
 DK-VA = 711
 DK-VB = 712
-DK-VH = 10000      ; 上屏高 100px
-DK-VDOCK-H = 20000 ; 竖拆 dock 总高 200px
+DK-VH = 10000; 上屏高 100px
+DK-VDOCK-H = 20000; 竖拆 dock 总高 200px
 
-X0 = 1200          ; root 内边距
-DOCK-X = 1200      ; dock 左边（form 通栏，只有 form 自己的内边距）
-DOCK-W = 37600     ; 40000 - 2*1200
-A-X = 2400         ; 左屏左边（再加 dock 内边距）
+X0 = 1200; root 内边距
+DOCK-X = 1200; dock 左边（form 通栏，只有 form 自己的内边距）
+DOCK-W = 37600; 40000 - 2*1200
+A-X = 2400; 左屏左边（再加 dock 内边距）
 
 ST []i64 = with-len(4)
 
@@ -88,13 +89,13 @@ pm = mk-page()
 dv.dv-render(root-m.h, pm)
 dm = dv.dv-live-deep(root-m.h, DK-KEY)
 r1 = dm >= 0 && core.no-kind(dm) == C-DOCK
-r2 = (core.no-lay(dm) & L-H) != 0
+r2 = core.no-lay(dm) & L-H != 0
 r3 = core.no-gap(dm) == DK-GAP
 r4 = core.no-value(dm) == DK-MIN && core.no-value2(dm) == DK-MAX
 am, plm = dv.dv-dispatch(DK-KEY)
 r5 = am == DV-A-CHANGE && plm == DK-SLOT
 vm = dv.dv-node-by-key(DK-KEY)
-r6 = (dv.dv-flags(vm) & DV-F-VIS) != 0 && (dv.dv-flags(vm) & DV-F-EN) != 0
+r6 = dv.dv-flags(vm) & DV-F-VIS != 0 && dv.dv-flags(vm) & DV-F-EN != 0
 
 ; 改状态 -> 重建 -> 夹紧界不动（声明式闭环的另一半：结构不变）
 ST[DK-SLOT] = 15000
@@ -173,6 +174,7 @@ r23 = m4 == 0 && ST[DK-SLOT] == DK-MAX && dv-app.dva-drag-of() == -1
 ; 面板内部不抓（命中的是面板，不是 dock）
 g2 = dv-app.dva-drag-down(ST, root-d.h, no-scene.cs-add(axr, 6000), gy)
 r24 = g2 == 0
+
 ; 容器内边距不抓（命中 dock，但不在间隙里）
 g3 = dv-app.dva-drag-down(ST, root-d.h, no-scene.cs-add(DOCK-X, 600), gy)
 r25 = g3 == 0
@@ -194,6 +196,7 @@ r27 = g4 == 1
 m5 = dv-app.dva-drag-move(ST, no-scene.cs-add(vx, 6000), 20000)
 r28 = m5 == 1 && ST[DK-VSLOT] == 17600
 dv-app.dva-drag-up()
+
 ; 竖拆时按 px 拖不动（换算只认 py）：px 甩到 30000，py 不动 -> 值不变
 g5 = dv-app.dva-drag-down(ST, root-v.h, no-scene.cs-add(vx, 6000), no-scene.cs-add(no-scene.cs-add(vy, vh), 600))
 m6 = dv-app.dva-drag-move(ST, 30000, 20000)
@@ -233,5 +236,9 @@ print('D drag={r19}{r20}{r21}{r22}{r23}{r24}{r25}')
 print('V vertical={r26}{r27}{r28}{r29}')
 print('R rebuild={r30}{r31}')
 print('all-ok={ok}')
-(ok) -> { print('ALL DVA-DOCK TESTS PASSED') }
-(!ok) -> { print('DVA-DOCK FAILURES') }
+ok -> {
+    print('ALL DVA-DOCK TESTS PASSED')
+}
+! ok -> {
+    print('DVA-DOCK FAILURES')
+}

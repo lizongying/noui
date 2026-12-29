@@ -8,6 +8,7 @@
 ;
 ;   ../bin/no run -cc ./ccwrap.sh tests/no-editor-utf8.no
 ; ============================================================================
+
 # noui/src/components
 
 print('=== no-editor utf8 tests ===')
@@ -34,5 +35,9 @@ r4 = n3 == 3 && core.no-editor-lines() == 3 && core.no-editor-line(2) == 'z'
 all-ok = r1 && r2 && r3 && r4
 print('cjk-split={r1} roundtrip={r2} emoji={r3} ascii={r4}')
 print('all-ok={all-ok}')
-(all-ok) -> { print('ALL NO-EDITOR UTF8 TESTS PASSED') }
-(!all-ok) -> { print('NO-EDITOR UTF8 TESTS FAILED'); exit(1) }
+all-ok -> {
+    print('ALL NO-EDITOR UTF8 TESTS PASSED')
+}
+! all-ok -> {
+    print('NO-EDITOR UTF8 TESTS FAILED'); exit(1) }
+}

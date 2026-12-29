@@ -20,6 +20,7 @@
 ;
 ; 运行：../bin/no run -cc ./ccwrap.sh tests/main-tree.no
 ; ============================================================================
+
 # noui/src/app
 
 ; ---- 颜色（主题槽，阶段 12 的九槽色板）----
@@ -47,10 +48,10 @@ tree-clicks = 0
 ; ============================================================================
 
 ; 状态 -> 组件：按当前展开态重建行，再把选中节点的信息刷到右栏
-tree-refresh = () () {
+tree-refresh = () {
     core.no-tree-sync(TREE, SELB, FG, MUT, ACC)
     nd = core.no-tree-selected(TREE)
-    (nd >= 0) -> {
+    nd >= 0 -> {
         t = core.no-text(nd)
         d = core.no-tree-depth(TREE, nd)
         k = core.no-tree-kids(TREE, nd)
@@ -60,7 +61,7 @@ tree-refresh = () () {
         core.no-set-text(DLAB3, 'kids: {k}')
         core.no-set-text(DLAB4, 'open: {o}')
     }
-    (nd < 0) -> {
+    nd < 0 -> {
         core.no-set-text(DLAB1, 'node: (none)')
         core.no-set-text(DLAB2, 'depth: -')
         core.no-set-text(DLAB3, 'kids: -')
@@ -72,16 +73,22 @@ tree-refresh = () () {
 }
 
 ; 选中移到第 dir 个可见行（dir = +1 / -1）
-tree-move = (dir i64) () {
+tree-move = (dir i64) {
     n = core.no-children(TREE)
-    (n <= 0) -> return
+    n <= 0 -> return
     cur = -1
     j = 0
     !! {
-        (j >= n) -> { ** }
-        (cur >= 0) -> { ** }
+        j >= n -> {
+            break
+        }
+        cur >= 0 -> {
+            break
+        }
         r = core.no-child(TREE, j)
-        (core.no-tree-node-of(TREE, r) == core.no-tree-selected(TREE)) -> { cur = j }
+        core.no-tree-node-of(TREE, r) == core.no-tree-selected(TREE) -> {
+            cur = j
+        }
         j = no-scene.cs-inc(j)
     }
     t = cur + dir: {
@@ -89,14 +96,20 @@ tree-move = (dir i64) () {
 
         -> cur
     }
-    (t < 0) -> { t = 0 }
+    t < 0 -> {
+        t = 0
+    }
     hi = n - 1: {
         ok -> it
 
         -> 0
     }
-    (t > hi) -> { t = hi }
-    (t < 0) -> { t = 0 }
+    t > hi -> {
+        t = hi
+    }
+    t < 0 -> {
+        t = 0
+    }
     r = core.no-child(TREE, t)
     core.no-tree-select(TREE, core.no-tree-node-of(TREE, r))
     tree-refresh()
@@ -107,9 +120,15 @@ hit-in = (c i64, want i64) (yes i64) {
     yes = 0
     p = c
     !! {
-        (p < 0) -> { ** }
-        (yes != 0) -> { ** }
-        (p == want) -> { yes = 1 }
+        p < 0 -> {
+            break
+        }
+        yes != 0 -> {
+            break
+        }
+        p == want -> {
+            yes = 1
+        }
         p = core.no-parent-of(p)
     }
 }
@@ -118,8 +137,7 @@ hit-in = (c i64, want i64) (yes i64) {
 ; 初始化
 ; ============================================================================
 ok = app.app-init('noui tree')
-(ok == 0) -> {
-
+ok == 0 -> {
     SELB = no-scene.cs-theme(CS-TH-TRACK)
     FG = no-scene.cs-theme(CS-TH-FG)
     MUT = no-scene.cs-theme(CS-TH-MUTED)
@@ -132,6 +150,7 @@ ok = app.app-init('noui tree')
     ; ---- 左：滚动容器包着树 ----
     SC = scroll.new-scroll().h
     core.no-set-sw(SC, 220000)
+
     ; 窗口 42000 高 - root 上下 padding 2400 = 39600
     core.no-set-sh(SC, 39600)
     core.no-set-value2(SC, 3200)
@@ -187,125 +206,143 @@ ok = app.app-init('noui tree')
     core.no-add-child(root, detail.h)
 
     tree-refresh()
-}
 
-; ============================================================================
-; 主循环
-; ============================================================================
-!! {
-    t, mx, my = app.app-poll()
+    ; ============================================================================
+    ; 主循环
+    ; ============================================================================
+    !! {
+        t, mx, my = app.app-poll()
 
-    ; ---- 鼠标移动：hover 高亮 ----
-    (t == 3) -> {
-        mxf = app.fx(mx)
-        myf = app.fx(my)
-        app.app-hover(root, mxf, myf)
-    }
-
-    ; ---- 左键按下 ----
-    (t == 2) -> {
-        cxf = app.fx(mx)
-        cyf = app.fx(my)
-        hit = no-scene.cs-hit(root, cxf, cyf)
-        row = core.no-tree-row-of(TREE, hit)
-        (row >= 0) -> {
-            node = core.no-tree-node-of(TREE, row)
-            ar = core.no-tree-arrow-of(TREE, row)
-            ((hit == ar) && (core.no-tree-has-kids(TREE, node) == 1)) -> {
-                core.no-tree-toggle(TREE, node)
-                tree-clicks = no-scene.cs-inc(tree-clicks)
-                tree-refresh()
-            }
-            ((hit != ar) || (core.no-tree-has-kids(TREE, node) == 0)) -> {
-                core.no-tree-select(TREE, node)
-                tree-clicks = no-scene.cs-inc(tree-clicks)
-                tree-refresh()
-            }
+        ; ---- 鼠标移动：hover 高亮 ----
+        t == 3 -> {
+            mxf = app.fx(mx)
+            myf = app.fx(my)
+            app.app-hover(root, mxf, myf)
         }
-    }
 
-    ; ---- 滚轮 ----
-    (t == 5) -> {
-        dy = app.app-wheel()
-        (dy != 0) -> {
-            hit = no-scene.cs-hit(root, app.fx(mx), app.fx(my))
-            (hit-in(hit, SC) == 1) -> {
-                lim = core.no-scroll-max(SC)
-                cur = core.no-value(SC)
-                nv = cur + dy * 3200: {
-                    ok -> it
-
-                    -> cur
+        ; ---- 左键按下 ----
+        t == 2 -> {
+            cxf = app.fx(mx)
+            cyf = app.fx(my)
+            hit = no-scene.cs-hit(root, cxf, cyf)
+            row = core.no-tree-row-of(TREE, hit)
+            row >= 0 -> {
+                node = core.no-tree-node-of(TREE, row)
+                ar = core.no-tree-arrow-of(TREE, row)
+                hit == ar && core.no-tree-has-kids(TREE, node) == 1 -> {
+                    core.no-tree-toggle(TREE, node)
+                    tree-clicks = no-scene.cs-inc(tree-clicks)
+                    tree-refresh()
                 }
-                (nv < 0) -> { nv = 0 }
-                (nv > lim) -> { nv = lim }
-                core.no-set-value(SC, nv)
-            }
-        }
-    }
-
-    ; ---- 键盘 ----
-    (t == 4) -> {
-        k = mx.to-i64()
-        (k == 27) -> { APP-QUIT[0] = 1 }
-        (k == 113) -> { APP-QUIT[0] = 1 }
-        (k == 1073741906) -> { tree-move(-1) }
-        (k == 1073741905) -> { tree-move(1) }
-        (k == 1073741904) -> {
-            nd = core.no-tree-selected(TREE)
-            (nd >= 0) -> {
-                (core.no-tree-open-of(TREE, nd) != 0) -> {
-                    core.no-tree-set-open(TREE, nd, 0)
+                hit != ar || core.no-tree-has-kids(TREE, node) == 0 -> {
+                    core.no-tree-select(TREE, node)
+                    tree-clicks = no-scene.cs-inc(tree-clicks)
                     tree-refresh()
                 }
             }
         }
-        (k == 1073741903) -> {
-            nd = core.no-tree-selected(TREE)
-            (nd >= 0) -> {
-                (core.no-tree-has-kids(TREE, nd) == 1) -> {
-                    core.no-tree-set-open(TREE, nd, 1)
-                    tree-refresh()
+
+        ; ---- 滚轮 ----
+        t == 5 -> {
+            dy = app.app-wheel()
+            dy != 0 -> {
+                hit = no-scene.cs-hit(root, app.fx(mx), app.fx(my))
+                hit-in(hit, SC) == 1 -> {
+                    lim = core.no-scroll-max(SC)
+                    cur = core.no-value(SC)
+                    nv = cur + dy * 3200: {
+                        ok -> it
+
+                        -> cur
+                    }
+                    nv < 0 -> {
+                        nv = 0
+                    }
+                    nv > lim -> {
+                        nv = lim
+                    }
+                    core.no-set-value(SC, nv)
                 }
             }
         }
-        (k == 13) -> {
-            nd = core.no-tree-selected(TREE)
-            (nd >= 0) -> {
-                core.no-tree-toggle(TREE, nd)
+
+        ; ---- 键盘 ----
+        t == 4 -> {
+            k = mx.to-i64()
+            k == 27 -> {
+                APP-QUIT[0] = 1
+            }
+            k == 113 -> {
+                APP-QUIT[0] = 1
+            }
+            k == 1073741906 -> {
+                tree-move(-1)
+            }
+            k == 1073741905 -> {
+                tree-move(1)
+            }
+            k == 1073741904 -> {
+                nd = core.no-tree-selected(TREE)
+                nd >= 0 -> {
+                    core.no-tree-open-of(TREE, nd) != 0 -> {
+                        core.no-tree-set-open(TREE, nd, 0)
+                        tree-refresh()
+                    }
+                }
+            }
+            k == 1073741903 -> {
+                nd = core.no-tree-selected(TREE)
+                nd >= 0 -> {
+                    core.no-tree-has-kids(TREE, nd) == 1 -> {
+                        core.no-tree-set-open(TREE, nd, 1)
+                        tree-refresh()
+                    }
+                }
+            }
+            k == 13 -> {
+                nd = core.no-tree-selected(TREE)
+                nd >= 0 -> {
+                    core.no-tree-toggle(TREE, nd)
+                    tree-refresh()
+                }
+            }
+            k == 101 -> {
+                core.no-tree-open-all(TREE, 1)
+                tree-refresh()
+            }
+            k == 99 -> {
+                core.no-tree-open-all(TREE, 0)
+                tree-refresh()
+            }
+            k == 114 -> {
+                core.no-tree-open-all(TREE, 0)
+                core.no-tree-select(TREE, -1)
+                core.no-set-value(SC, 0)
                 tree-refresh()
             }
         }
-        (k == 101) -> {
-            core.no-tree-open-all(TREE, 1)
-            tree-refresh()
-        }
-        (k == 99) -> {
-            core.no-tree-open-all(TREE, 0)
-            tree-refresh()
-        }
-        (k == 114) -> {
-            core.no-tree-open-all(TREE, 0)
-            core.no-tree-select(TREE, -1)
-            core.no-set-value(SC, 0)
-            tree-refresh()
-        }
-    }
 
-    ; ---- 退出条件 ----
-    (app.app-quit()) -> { ** }
-    (app.app-should-quit()) -> { ** }
+        ; ---- 退出条件 ----
+        app.app-quit() -> {
+            break
+        }
+        app.app-should-quit() -> {
+            break
+        }
 
-    ; ---- 布局 -> 摊平 -> 上屏 ----
-    no-scene.cs-layout(root, 0, 0, app.app-win-wf(), app.app-win-hf())
-    no-scene.cs-clear()
-    no-scene.cs-paint(root)
-    app.app-frame()
-    app.app-delay(16)
+        ; ---- 布局 -> 摊平 -> 上屏 ----
+        no-scene.cs-layout(root, 0, 0, app.app-win-wf(), app.app-win-hf())
+        no-scene.cs-clear()
+        no-scene.cs-paint(root)
+        app.app-frame()
+        app.app-delay(16)
 
-    tree-frames = no-scene.cs-inc(tree-frames)
-    (TREE-MAX-FRAMES > 0) -> {
-        (tree-frames >= TREE-MAX-FRAMES) -> { ** }
+        tree-frames = no-scene.cs-inc(tree-frames)
+        TREE-MAX-FRAMES > 0 -> {
+            tree-frames >= TREE-MAX-FRAMES -> {
+                break
+            }
+        }
     }
 }
 

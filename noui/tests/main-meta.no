@@ -16,6 +16,7 @@
 ; 退出：ESC / q / 帧数上限（RT-MAX-FRAMES）。
 ; 运行：../bin/no run -cc ./ccwrap.sh tests/main-meta.no
 ; ============================================================================
+
 # noui/src/app
 
 RT-MAX-FRAMES = 900
@@ -41,136 +42,185 @@ g-ip-h = 0
 ; 初始化
 ; ============================================================================
 ok = app.app-init('noui meta')
-(ok == 0) -> {
+ok == 0 -> {
+    root = app.app-root()
 
-root = app.app-root()
+    title = label.new-label('noui 阶段46: attachment / clipboard / index-path')
+    hint = label.new-label('click attachment=size, clipboard=content, index-path=add/clear; a/c/i/x; q quit')
+    stat = label.new-label('')
+    stat2 = label.new-label('')
 
-title = label.new-label('noui 阶段46: attachment / clipboard / index-path')
-hint = label.new-label('click attachment=size, clipboard=content, index-path=add/clear; a/c/i/x; q quit')
-stat = label.new-label('')
-stat2 = label.new-label('')
+    at = attachment.new-attachment('report.pdf')
+    core.att-set-size(at.h, 2048)
+    cl = clipboard.new-clipboard()
+    core.clip-set-content(cl.h, 'hello from clipboard')
+    ip = index-path.new-index-path()
+    core.ip-add-seg(ip.h, 'home')
+    core.ip-add-seg(ip.h, 'user')
+    core.ip-add-seg(ip.h, 'docs')
 
-at = attachment.new-attachment('report.pdf')
-core.att-set-size(at.h, 2048)
-cl = clipboard.new-clipboard()
-core.clip-set-content(cl.h, 'hello from clipboard')
-ip = index-path.new-index-path()
-core.ip-add-seg(ip.h, 'home')
-core.ip-add-seg(ip.h, 'user')
-core.ip-add-seg(ip.h, 'docs')
+    core.no-add-child(root, title.h)
+    core.no-add-child(root, at.h)
+    core.no-add-child(root, cl.h)
+    core.no-add-child(root, ip.h)
+    core.no-add-child(root, stat.h)
+    core.no-add-child(root, hint.h)
 
-core.no-add-child(root, title.h)
-core.no-add-child(root, at.h)
-core.no-add-child(root, cl.h)
-core.no-add-child(root, ip.h)
-core.no-add-child(root, stat.h)
-core.no-add-child(root, hint.h)
+    ; ============================================================================
+    ; 主循环
+    ; ============================================================================
+    sc = 0
+    !! {
+        t, mx, my = app.app-poll()
 
-; ============================================================================
-; 主循环
-; ============================================================================
-!! {
-    t, mx, my = app.app-poll()
-
-    (t == 3) -> { app.app-hover(root, app.fx(mx), app.fx(my)) }
-
-    ; ---- 左键 ----
-    (t == 2) -> {
-        px = app.fx(mx)
-        py = app.fx(my)
-        hit = no-scene.cs-hit(root, px, py)
-
-        (hit == at.h) -> {
-            n = core.att-size(at.h)
-            (n == 12) -> { core.att-set-size(at.h, 2048) }
-            (n == 2048) -> { core.att-set-size(at.h, 1048576) }
-            (n == 1048576) -> { core.att-set-size(at.h, 12) }
+        t == 3 -> {
+            app.app-hover(root, app.fx(mx), app.fx(my))
         }
-        (hit == cl.h) -> {
-            s = core.clip-content(cl.h)
-            (s.len() > 0) -> { core.clip-set-content(cl.h, '') }
-            (s.len() == 0) -> { core.clip-set-content(cl.h, 'hello from clipboard') }
+
+        ; ---- 左键 ----
+        t == 2 -> {
+            px = app.fx(mx)
+            py = app.fx(my)
+            hit = no-scene.cs-hit(root, px, py)
+
+            hit == at.h -> {
+                n = core.att-size(at.h)
+                n == 12 -> {
+                    core.att-set-size(at.h, 2048)
+                }
+                n == 2048 -> {
+                    core.att-set-size(at.h, 1048576)
+                }
+                n == 1048576 -> {
+                    core.att-set-size(at.h, 12)
+                }
+            }
+            hit == cl.h -> {
+                s = core.clip-content(cl.h)
+                s.len() > 0 -> {
+                    core.clip-set-content(cl.h, '')
+                }
+                s.len() == 0 -> {
+                    core.clip-set-content(cl.h, 'hello from clipboard')
+                }
+            }
+            hit == ip.h -> {
+                n = core.ip-count(ip.h)
+                n >= 5 -> {
+                    core.ip-clear(ip.h)
+                }
+                n < 5 -> {
+                    core.ip-add-seg(ip.h, 'seg{n}')
+                }
+            }
+            rt-clicks = no-scene.cs-inc(rt-clicks)
         }
-        (hit == ip.h) -> {
-            n = core.ip-count(ip.h)
-            (n >= 5) -> { core.ip-clear(ip.h) }
-            (n < 5) -> { core.ip-add-seg(ip.h, 'seg{n}') }
+
+        ; ---- 键盘 ----
+        t == 4 -> {
+            k = mx.to-i64()
+
+            k == 27 -> {
+                APP-QUIT[0] = 1
+            }
+            k == 113 -> {
+                APP-QUIT[0] = 1
+            }
+
+            ; a：附件尺寸循环
+            k == 97 -> {
+                n = core.att-size(at.h)
+                n == 12 -> {
+                    core.att-set-size(at.h, 2048)
+                }
+                n == 2048 -> {
+                    core.att-set-size(at.h, 1048576)
+                }
+                n == 1048576 -> {
+                    core.att-set-size(at.h, 12)
+                }
+            }
+
+            ; c：剪贴板内容开关
+            k == 99 -> {
+                s = core.clip-content(cl.h)
+                s.len() > 0 -> {
+                    core.clip-set-content(cl.h, '')
+                }
+                s.len() == 0 -> {
+                    core.clip-set-content(cl.h, 'hello from clipboard')
+                }
+            }
+
+            ; i：路径加一段
+            k == 105 -> {
+                n = core.ip-count(ip.h)
+                n < 5 -> {
+                    core.ip-add-seg(ip.h, 'seg{n}')
+                }
+            }
+
+            ; x：路径清空
+            k == 120 -> {
+                core.ip-clear(ip.h)
+            }
+            rt-keys = no-scene.cs-inc(rt-keys)
         }
-        rt-clicks = no-scene.cs-inc(rt-clicks)
+
+        app.app-quit() -> {
+            break
+        }
+        app.app-should-quit() -> {
+            break
+        }
+
+        ; ---- 状态 -> 组件 ----
+        asz = core.att-size(at.h)
+        aname = core.att-name(at.h)
+        cs2 = core.clip-content(cl.h)
+        cln2 = core.clip-len(cl.h)
+        nseg = core.ip-count(ip.h)
+        last = core.ip-seg(ip.h, no-scene.cs-sub(nseg, 1))
+        stat.set-text('attachment "{aname}" size={asz} ({asz}-bytes)')
+        stat2.set-text('clipboard len={cln2}  index-path segs={nseg} last="{last}"')
+
+        ; ---- 布局 -> 摊平 -> 上屏 ----
+        no-scene.cs-layout(root, 0, 0, app.app-win-wf(), app.app-win-hf())
+        no-scene.cs-clear()
+        no-scene.cs-paint(root)
+        sc = no-scene.cs-scene-count()
+
+        g-at-x, g-at-y, g-at-w, g-at-h = no-scene.cs-rect(at.h)
+        g-cl-x, g-cl-y, g-cl-w, g-cl-h = no-scene.cs-rect(cl.h)
+        g-ip-x, g-ip-y, g-ip-w, g-ip-h = no-scene.cs-rect(ip.h)
+
+        app.app-frame()
+        app.app-delay(16)
+
+        rt-frames = no-scene.cs-inc(rt-frames)
+        RT-MAX-FRAMES > 0 -> {
+            rt-frames >= RT-MAX-FRAMES -> {
+                break
+            }
+        }
     }
 
-    ; ---- 键盘 ----
-    (t == 4) -> {
-        k = mx.to-i64()
+    app.app-shutdown()
 
-        (k == 27) -> { APP-QUIT[0] = 1 }
-        (k == 113) -> { APP-QUIT[0] = 1 }
-
-        ; a：附件尺寸循环
-        (k == 97) -> {
-            n = core.att-size(at.h)
-            (n == 12) -> { core.att-set-size(at.h, 2048) }
-            (n == 2048) -> { core.att-set-size(at.h, 1048576) }
-            (n == 1048576) -> { core.att-set-size(at.h, 12) }
-        }
-        ; c：剪贴板内容开关
-        (k == 99) -> {
-            s = core.clip-content(cl.h)
-            (s.len() > 0) -> { core.clip-set-content(cl.h, '') }
-            (s.len() == 0) -> { core.clip-set-content(cl.h, 'hello from clipboard') }
-        }
-        ; i：路径加一段
-        (k == 105) -> {
-            n = core.ip-count(ip.h)
-            (n < 5) -> { core.ip-add-seg(ip.h, 'seg{n}') }
-        }
-        ; x：路径清空
-        (k == 120) -> { core.ip-clear(ip.h) }
-        rt-keys = no-scene.cs-inc(rt-keys)
-    }
-
-    (app.app-quit()) -> { ** }
-    (app.app-should-quit()) -> { ** }
-
-    ; ---- 状态 -> 组件 ----
+    fr = rt-frames
+    kk = rt-keys
+    ck = rt-clicks
     asz = core.att-size(at.h)
-    aname = core.att-name(at.h)
-    cs2 = core.clip-content(cl.h)
-    cln2 = core.clip-len(cl.h)
+    cln = core.clip-len(cl.h)
     nseg = core.ip-count(ip.h)
-    last = core.ip-seg(ip.h, no-scene.cs-sub(nseg, 1))
-    stat.set-text('attachment "{aname}" size={asz} ({asz}-bytes)')
-    stat2.set-text('clipboard len={cln2}  index-path segs={nseg} last="{last}"')
-
-    ; ---- 布局 -> 摊平 -> 上屏 ----
-    no-scene.cs-layout(root, 0, 0, app.app-win-wf(), app.app-win-hf())
-    no-scene.cs-clear()
-    no-scene.cs-paint(root)
-    sc = no-scene.cs-scene-count()
-
-    g-at-x, g-at-y, g-at-w, g-at-h = no-scene.cs-rect(at.h)
-    g-cl-x, g-cl-y, g-cl-w, g-cl-h = no-scene.cs-rect(cl.h)
-    g-ip-x, g-ip-y, g-ip-w, g-ip-h = no-scene.cs-rect(ip.h)
-
-    app.app-frame()
-    app.app-delay(16)
-
-    rt-frames = no-scene.cs-inc(rt-frames)
-    (RT-MAX-FRAMES > 0) -> {
-        (rt-frames >= RT-MAX-FRAMES) -> { ** }
+    print('bye frames={fr} keys={kk} clicks={ck} att-size={asz} clip-len={cln} ip-segs={nseg}')
+    sc > 0 -> {
+        print('meta render OK')
+    }
+    sc <= 0 -> {
+        print('FAIL: empty scene')
     }
 }
-
-app.app-shutdown()
-
-fr = rt-frames
-kk = rt-keys
-ck = rt-clicks
-asz = core.att-size(at.h)
-cln = core.clip-len(cl.h)
-nseg = core.ip-count(ip.h)
-print('bye frames={fr} keys={kk} clicks={ck} att-size={asz} clip-len={cln} ip-segs={nseg}')
-(sc > 0) -> { print('meta render OK') }
-(sc <= 0) -> { print('FAIL: empty scene') }
+ok != 0 -> {
+    print('app-init failed: {ok}')
 }
-(ok != 0) -> { print('app-init failed: {ok}') }

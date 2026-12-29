@@ -16,6 +16,7 @@
 ; 退出：ESC / q / 帧数上限（RT-MAX-FRAMES）。
 ; 运行：../bin/no run -cc ./ccwrap.sh tests/main-chart.no
 ; ============================================================================
+
 # noui/src/app
 
 RT-MAX-FRAMES = 900
@@ -33,20 +34,24 @@ g-ch-w = 0
 g-ch-h = 0
 
 ; ---- 数据填充（模块级：循环里按名字调用）----
-ch-fill = (h i64, s i64, n i64, seed i64) () {
+ch-fill = (h i64, s i64, n i64, seed i64) {
     i = 0
     !! {
-        (i >= n) -> { ** }
+        i >= n -> {
+            break
+        }
         v = core.ct-rem(core.ct-add(core.ct-mul(core.ct-add(i, 1), 53), seed), 101)
         core.ch-set-value(h, s, i, v)
         i = core.ct-inc(i)
     }
 }
 
-pl-fill = (h i64, n i64, seed i64) () {
+pl-fill = (h i64, n i64, seed i64) {
     i = 0
     !! {
-        (i >= n) -> { ** }
+        i >= n -> {
+            break
+        }
         x = core.ct-rem(core.ct-add(core.ct-mul(core.ct-add(i, 1), 31), seed), 201)
         x = core.ct-sub(x, 100)
         y = core.ct-rem(core.ct-add(core.ct-mul(core.ct-add(i, 1), 47), core.ct-mul(seed, 3)), 201)
@@ -61,162 +66,202 @@ pl-fill = (h i64, n i64, seed i64) () {
 ; 初始化
 ; ============================================================================
 ok = app.app-init('noui chart')
-(ok == 0) -> {
+ok == 0 -> {
+    root = app.app-root()
 
-root = app.app-root()
+    title = label.new-label('noui 阶段50: chart + plot')
+    hint = label.new-label('click chart=max cycle; click plot=points cycle; c=series; r=refill; -/+ scale; q quit')
+    stat = label.new-label('')
+    stat2 = label.new-label('')
 
-title = label.new-label('noui 阶段50: chart + plot')
-hint = label.new-label('click chart=max cycle; click plot=points cycle; c=series; r=refill; -/+ scale; q quit')
-stat = label.new-label('')
-stat2 = label.new-label('')
+    ch = chart.new-chart()
+    ch.set-text('weekly sales')
+    core.ch-set-series(ch.h, 3)
+    core.ch-set-points(ch.h, 6)
+    core.ch-set-max(ch.h, 100)
+    core.ch-set-name(ch.h, 0, 'online')
+    core.ch-set-name(ch.h, 1, 'store')
+    core.ch-set-name(ch.h, 2, 'partner')
 
-ch = chart.new-chart()
-ch.set-text('weekly sales')
-core.ch-set-series(ch.h, 3)
-core.ch-set-points(ch.h, 6)
-core.ch-set-max(ch.h, 100)
-core.ch-set-name(ch.h, 0, 'online')
-core.ch-set-name(ch.h, 1, 'store')
-core.ch-set-name(ch.h, 2, 'partner')
+    pl = plot.new-plot()
+    pl.set-text('error trend')
+    core.pl-set-count(pl.h, 5)
+    core.pl-set-scale(pl.h, 100)
 
-pl = plot.new-plot()
-pl.set-text('error trend')
-core.pl-set-count(pl.h, 5)
-core.pl-set-scale(pl.h, 100)
+    ch-fill(ch.h, 0, 6, 7)
+    ch-fill(ch.h, 1, 6, 19)
+    ch-fill(ch.h, 2, 6, 41)
+    pl-fill(pl.h, 5, 11)
 
-ch-fill(ch.h, 0, 6, 7)
-ch-fill(ch.h, 1, 6, 19)
-ch-fill(ch.h, 2, 6, 41)
-pl-fill(pl.h, 5, 11)
+    core.no-add-child(root, title.h)
+    core.no-add-child(root, ch.h)
+    core.no-add-child(root, pl.h)
+    core.no-add-child(root, stat.h)
+    core.no-add-child(root, stat2.h)
+    core.no-add-child(root, hint.h)
 
-core.no-add-child(root, title.h)
-core.no-add-child(root, ch.h)
-core.no-add-child(root, pl.h)
-core.no-add-child(root, stat.h)
-core.no-add-child(root, stat2.h)
-core.no-add-child(root, hint.h)
+    ; ============================================================================
+    ; 主循环
+    ; ============================================================================
+    sc = 0
+    !! {
+        t, mx, my = app.app-poll()
 
-; ============================================================================
-; 主循环
-; ============================================================================
-!! {
-    t, mx, my = app.app-poll()
-
-    (t == 3) -> { app.app-hover(root, app.fx(mx), app.fx(my)) }
-
-    ; ---- 左键 ----
-    (t == 2) -> {
-        px = app.fx(mx)
-        py = app.fx(my)
-        hit = no-scene.cs-hit(root, px, py)
-
-        (hit == ch.h) -> {
-            ns = core.ct-rem(no-scene.cs-inc(rt-cmax), 3)
-            rt-cmax = ns
-            (ns == 0) -> { core.ch-set-max(ch.h, 50) }
-            (ns == 1) -> { core.ch-set-max(ch.h, 100) }
-            (ns == 2) -> { core.ch-set-max(ch.h, 200) }
+        t == 3 -> {
+            app.app-hover(root, app.fx(mx), app.fx(my))
         }
-        (hit == pl.h) -> {
-            ns = core.ct-rem(no-scene.cs-inc(rt-pn), 3)
-            rt-pn = ns
-            (ns == 0) -> { core.pl-set-count(pl.h, 3) }
-            (ns == 1) -> { core.pl-set-count(pl.h, 5) }
-            (ns == 2) -> { core.pl-set-count(pl.h, 8) }
-            pl-fill(pl.h, core.pl-count(pl.h), rt-seed)
-        }
-        rt-clicks = no-scene.cs-inc(rt-clicks)
-    }
 
-    ; ---- 键盘 ----
-    (t == 4) -> {
-        k = mx.to-i64()
+        ; ---- 左键 ----
+        t == 2 -> {
+            px = app.fx(mx)
+            py = app.fx(my)
+            hit = no-scene.cs-hit(root, px, py)
 
-        (k == 27) -> { APP-QUIT[0] = 1 }
-        (k == 113) -> { APP-QUIT[0] = 1 }
-
-        ; c：图表序列数 1..3
-        (k == 99) -> {
-            ns = core.ct-rem(no-scene.cs-inc(core.ch-series(ch.h)), CH-SERIES-MAX)
-            (ns == 0) -> { ns = 1 }
-            core.ch-set-series(ch.h, ns)
-            ch-fill(ch.h, ns, core.ch-points(ch.h), rt-seed)
-        }
-        ; r：重填数据
-        (k == 114) -> {
-            rt-seed = no-scene.cs-inc(rt-seed)
-            sn = core.ch-series(ch.h)
-            s = 0
-            !! {
-                (s >= sn) -> { ** }
-                ch-fill(ch.h, s, core.ch-points(ch.h), core.ct-add(rt-seed, core.ct-mul(s, 13)))
-                s = no-scene.cs-inc(s)
+            hit == ch.h -> {
+                ns = core.ct-rem(no-scene.cs-inc(rt-cmax), 3)
+                rt-cmax = ns
+                ns == 0 -> {
+                    core.ch-set-max(ch.h, 50)
+                }
+                ns == 1 -> {
+                    core.ch-set-max(ch.h, 100)
+                }
+                ns == 2 -> {
+                    core.ch-set-max(ch.h, 200)
+                }
             }
-            pl-fill(pl.h, core.pl-count(pl.h), rt-seed)
+            hit == pl.h -> {
+                ns = core.ct-rem(no-scene.cs-inc(rt-pn), 3)
+                rt-pn = ns
+                ns == 0 -> {
+                    core.pl-set-count(pl.h, 3)
+                }
+                ns == 1 -> {
+                    core.pl-set-count(pl.h, 5)
+                }
+                ns == 2 -> {
+                    core.pl-set-count(pl.h, 8)
+                }
+                pl-fill(pl.h, core.pl-count(pl.h), rt-seed)
+            }
+            rt-clicks = no-scene.cs-inc(rt-clicks)
         }
-        ; - / +：绘图量程
-        (k == 45) -> {
-            sc = core.pl-scale(pl.h)
-            (sc > 10) -> { sc = core.ct-sub(sc, 10) }
-            core.pl-set-scale(pl.h, sc)
+
+        ; ---- 键盘 ----
+        t == 4 -> {
+            k = mx.to-i64()
+
+            k == 27 -> {
+                APP-QUIT[0] = 1
+            }
+            k == 113 -> {
+                APP-QUIT[0] = 1
+            }
+
+            ; c：图表序列数 1..3
+            k == 99 -> {
+                ns = core.ct-rem(no-scene.cs-inc(core.ch-series(ch.h)), CH-SERIES-MAX)
+                ns == 0 -> {
+                    ns = 1
+                }
+                core.ch-set-series(ch.h, ns)
+                ch-fill(ch.h, ns, core.ch-points(ch.h), rt-seed)
+            }
+
+            ; r：重填数据
+            k == 114 -> {
+                rt-seed = no-scene.cs-inc(rt-seed)
+                sn = core.ch-series(ch.h)
+                s = 0
+                !! {
+                    s >= sn -> {
+                        break
+                    }
+                    ch-fill(ch.h, s, core.ch-points(ch.h), core.ct-add(rt-seed, core.ct-mul(s, 13)))
+                    s = no-scene.cs-inc(s)
+                }
+                pl-fill(pl.h, core.pl-count(pl.h), rt-seed)
+            }
+
+            ; - / +：绘图量程
+            k == 45 -> {
+                sc = core.pl-scale(pl.h)
+                sc > 10 -> {
+                    sc = core.ct-sub(sc, 10)
+                }
+                core.pl-set-scale(pl.h, sc)
+            }
+            k == 43 -> {
+                sc = core.pl-scale(pl.h)
+                sc < 1000 -> {
+                    sc = core.ct-add(sc, 10)
+                }
+                core.pl-set-scale(pl.h, sc)
+            }
+            rt-keys = no-scene.cs-inc(rt-keys)
         }
-        (k == 43) -> {
-            sc = core.pl-scale(pl.h)
-            (sc < 1000) -> { sc = core.ct-add(sc, 10) }
-            core.pl-set-scale(pl.h, sc)
+
+        app.app-quit() -> {
+            break
         }
-        rt-keys = no-scene.cs-inc(rt-keys)
+        app.app-should-quit() -> {
+            break
+        }
+
+        ; ---- 状态 -> 组件 ----
+        sn = core.ch-series(ch.h)
+        pn = core.ch-points(ch.h)
+        cm = core.ch-max(ch.h)
+        pk = core.ch-peak(ch.h)
+        t0 = core.ch-total(ch.h, 0)
+        stat.set-text('chart series={sn} points={pn} max={cm} peak={pk} total0={t0}')
+
+        pc = core.pl-count(pl.h)
+        psc = core.pl-scale(pl.h)
+        mnx = core.pl-min-x(pl.h)
+        mxx = core.pl-max-x(pl.h)
+        mny = core.pl-min-y(pl.h)
+        mxy = core.pl-max-y(pl.h)
+        stat2.set-text('plot n={pc} scale={psc} x[{mnx},{mxx}] y[{mny},{mxy}]')
+
+        ; ---- 布局 -> 摊平 -> 上屏 ----
+        no-scene.cs-layout(root, 0, 0, app.app-win-wf(), app.app-win-hf())
+        no-scene.cs-clear()
+        no-scene.cs-paint(root)
+        sc = no-scene.cs-scene-count()
+
+        g-ch-x, g-ch-y, g-ch-w, g-ch-h = no-scene.cs-rect(ch.h)
+
+        app.app-frame()
+        app.app-delay(16)
+
+        rt-frames = no-scene.cs-inc(rt-frames)
+        RT-MAX-FRAMES > 0 -> {
+            rt-frames >= RT-MAX-FRAMES -> {
+                break
+            }
+        }
     }
 
-    (app.app-quit()) -> { ** }
-    (app.app-should-quit()) -> { ** }
+    app.app-shutdown()
 
-    ; ---- 状态 -> 组件 ----
+    fr = rt-frames
+    kk = rt-keys
+    ck = rt-clicks
     sn = core.ch-series(ch.h)
     pn = core.ch-points(ch.h)
     cm = core.ch-max(ch.h)
     pk = core.ch-peak(ch.h)
-    t0 = core.ch-total(ch.h, 0)
-    stat.set-text('chart series={sn} points={pn} max={cm} peak={pk} total0={t0}')
-
     pc = core.pl-count(pl.h)
     psc = core.pl-scale(pl.h)
-    mnx = core.pl-min-x(pl.h)
-    mxx = core.pl-max-x(pl.h)
-    mny = core.pl-min-y(pl.h)
-    mxy = core.pl-max-y(pl.h)
-    stat2.set-text('plot n={pc} scale={psc} x[{mnx},{mxx}] y[{mny},{mxy}]')
-
-    ; ---- 布局 -> 摊平 -> 上屏 ----
-    no-scene.cs-layout(root, 0, 0, app.app-win-wf(), app.app-win-hf())
-    no-scene.cs-clear()
-    no-scene.cs-paint(root)
-    sc = no-scene.cs-scene-count()
-
-    g-ch-x, g-ch-y, g-ch-w, g-ch-h = no-scene.cs-rect(ch.h)
-
-    app.app-frame()
-    app.app-delay(16)
-
-    rt-frames = no-scene.cs-inc(rt-frames)
-    (RT-MAX-FRAMES > 0) -> {
-        (rt-frames >= RT-MAX-FRAMES) -> { ** }
+    print('bye frames={fr} keys={kk} clicks={ck} series={sn} points={pn} max={cm} peak={pk} plot-n={pc} scale={psc}')
+    sc > 0 -> {
+        print('chart render OK')
+    }
+    sc <= 0 -> {
+        print('FAIL: empty scene')
     }
 }
-
-app.app-shutdown()
-
-fr = rt-frames
-kk = rt-keys
-ck = rt-clicks
-sn = core.ch-series(ch.h)
-pn = core.ch-points(ch.h)
-cm = core.ch-max(ch.h)
-pk = core.ch-peak(ch.h)
-pc = core.pl-count(pl.h)
-psc = core.pl-scale(pl.h)
-print('bye frames={fr} keys={kk} clicks={ck} series={sn} points={pn} max={cm} peak={pk} plot-n={pc} scale={psc}')
-(sc > 0) -> { print('chart render OK') }
-(sc <= 0) -> { print('FAIL: empty scene') }
+ok != 0 -> {
+    print('app-init failed: {ok}')
 }
-(ok != 0) -> { print('app-init failed: {ok}') }

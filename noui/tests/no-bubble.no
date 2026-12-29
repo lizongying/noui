@@ -16,6 +16,7 @@
 ; 运行：cd noui && ../bin/no build -cc ./ccwrap.sh -o dist/no-bubble tests/no-bubble.no
 ;       ./dist/no-bubble
 ; ============================================================================
+
 # noui/src/no-scene
 # noui/src/components/root
 
@@ -26,9 +27,15 @@ cs-has-text = (t str) (yes bool) {
     n = no-scene.cs-scene-count()
     i = 0
     !! {
-        (i >= n) -> { ** }
-        (yes) -> { ** }
-        (no-scene.cs-scene-t(i) == t) -> { yes = true }
+        i >= n -> {
+            break
+        }
+        yes -> {
+            break
+        }
+        no-scene.cs-scene-t(i) == t -> {
+            yes = true
+        }
         i = no-scene.cs-inc(i)
     }
     yes = yes
@@ -39,9 +46,15 @@ cs-text-color-at = (t str, x i64, y i64) (c i64) {
     n = no-scene.cs-scene-count()
     i = 0
     !! {
-        (i >= n) -> { ** }
-        (c >= 0) -> { ** }
-        ((no-scene.cs-scene-kind(i) == CS-TEXT) && (no-scene.cs-scene-t(i) == t) && (no-scene.cs-scene-x(i) == x) && (no-scene.cs-scene-y(i) == y)) -> { c = no-scene.cs-scene-c(i) }
+        i >= n -> {
+            break
+        }
+        c >= 0 -> {
+            break
+        }
+        no-scene.cs-scene-kind(i) == CS-TEXT && no-scene.cs-scene-t(i) == t && no-scene.cs-scene-x(i) == x && no-scene.cs-scene-y(i) == y -> {
+            c = no-scene.cs-scene-c(i)
+        }
         i = no-scene.cs-inc(i)
     }
     c = c
@@ -52,9 +65,15 @@ cs-fill-color-at = (x i64, y i64, w i64, ht i64) (c i64) {
     n = no-scene.cs-scene-count()
     i = 0
     !! {
-        (i >= n) -> { ** }
-        (c >= 0) -> { ** }
-        ((no-scene.cs-scene-kind(i) == CS-FILL) && (no-scene.cs-scene-x(i) == x) && (no-scene.cs-scene-y(i) == y) && (no-scene.cs-scene-w(i) == w) && (no-scene.cs-scene-h(i) == ht)) -> { c = no-scene.cs-scene-c(i) }
+        i >= n -> {
+            break
+        }
+        c >= 0 -> {
+            break
+        }
+        no-scene.cs-scene-kind(i) == CS-FILL && no-scene.cs-scene-x(i) == x && no-scene.cs-scene-y(i) == y && no-scene.cs-scene-w(i) == w && no-scene.cs-scene-h(i) == ht -> {
+            c = no-scene.cs-scene-c(i)
+        }
         i = no-scene.cs-inc(i)
     }
     c = c
@@ -65,9 +84,15 @@ cs-rect-color-at = (x i64, y i64, w i64, ht i64) (c i64) {
     n = no-scene.cs-scene-count()
     i = 0
     !! {
-        (i >= n) -> { ** }
-        (c >= 0) -> { ** }
-        ((no-scene.cs-scene-kind(i) == CS-RECT) && (no-scene.cs-scene-x(i) == x) && (no-scene.cs-scene-y(i) == y) && (no-scene.cs-scene-w(i) == w) && (no-scene.cs-scene-h(i) == ht)) -> { c = no-scene.cs-scene-c(i) }
+        i >= n -> {
+            break
+        }
+        c >= 0 -> {
+            break
+        }
+        no-scene.cs-scene-kind(i) == CS-RECT && no-scene.cs-scene-x(i) == x && no-scene.cs-scene-y(i) == y && no-scene.cs-scene-w(i) == w && no-scene.cs-scene-h(i) == ht -> {
+            c = no-scene.cs-scene-c(i)
+        }
         i = no-scene.cs-inc(i)
     }
     c = c
@@ -114,9 +139,9 @@ no-scene.cs-clear()
 no-scene.cs-layout(root-box.h, 0, 0, 40000, 20000)
 no-scene.cs-paint(root-box.h)
 bx, by, bw, bh = no-scene.cs-rect(b.h)
-t12 = cs-rect-color-at(bx, by, bw, bh) == 0x4A90E2FF
+t12 = cs-rect-color-at(bx, by, bw, bh) == 0x4a90e2ff
 t13 = cs-text-color-at('hello', no-scene.cs-add(bx, 1200), no-scene.cs-add(by, 1200)) == no-scene.cs-theme(CS-TH-BG)
-t14 = cs-fill-color-at(no-scene.cs-add(bx, 1200), no-scene.cs-sub(no-scene.cs-add(by, bh), 600), 1200, 1200) == 0x4A90E2FF
+t14 = cs-fill-color-at(no-scene.cs-add(bx, 1200), no-scene.cs-sub(no-scene.cs-add(by, bh), 600), 1200, 1200) == 0x4a90e2ff
 
 ; ============================================================================
 ; 4. bubble 渲染：position 1（右）—— 文本右对齐、尾巴靠右
@@ -126,7 +151,7 @@ no-scene.cs-clear()
 no-scene.cs-layout(root-box.h, 0, 0, 40000, 20000)
 no-scene.cs-paint(root-box.h)
 t15 = cs-text-color-at('hello', no-scene.cs-sub(no-scene.cs-sub(no-scene.cs-add(bx, bw), 1200), 4000), no-scene.cs-add(by, 1200)) == no-scene.cs-theme(CS-TH-BG)
-t16 = cs-fill-color-at(no-scene.cs-sub(no-scene.cs-sub(no-scene.cs-add(bx, bw), 1200), 1200), no-scene.cs-sub(no-scene.cs-add(by, bh), 600), 1200, 1200) == 0x4A90E2FF
+t16 = cs-fill-color-at(no-scene.cs-sub(no-scene.cs-sub(no-scene.cs-add(bx, bw), 1200), 1200), no-scene.cs-sub(no-scene.cs-add(by, bh), 600), 1200, 1200) == 0x4a90e2ff
 
 ; ============================================================================
 ; 5. speech：lang 读写
@@ -163,7 +188,7 @@ no-scene.cs-clear()
 no-scene.cs-layout(root2.h, 0, 0, 40000, 20000)
 no-scene.cs-paint(root2.h)
 sx, sy, sw, sh = no-scene.cs-rect(s.h)
-t24 = cs-rect-color-at(sx, sy, sw, sh) == 0x9AA0B4FF
+t24 = cs-rect-color-at(sx, sy, sw, sh) == 0x9aa0b4ff
 t25 = cs-text-color-at('hello', no-scene.cs-add(sx, 1200), no-scene.cs-add(sy, 1200)) == no-scene.cs-theme(CS-TH-BG)
 t26 = cs-rect-color-at(no-scene.cs-add(sx, 1200), no-scene.cs-add(sy, 3600), no-scene.cs-sub(sw, 2400), 100) == no-scene.cs-theme(CS-TH-BG)
 t27 = cs-text-color-at('en', no-scene.cs-add(sx, 1200), no-scene.cs-add(sy, 4500)) == no-scene.cs-theme(CS-TH-BG)
@@ -220,10 +245,10 @@ print('speech-nolang=...')
 print(t28)
 print('---')
 print(all-ok)
-(all-ok) -> {
+all-ok -> {
     print('ALL BUBBLE TESTS PASSED')
 }
-(!all-ok) -> {
+! all-ok -> {
     print('SOME TESTS FAILED')
     exit(1)
 }

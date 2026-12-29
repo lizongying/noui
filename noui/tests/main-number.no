@@ -12,6 +12,7 @@
 ; 退出：ESC / q / 帧数上限（NB-MAX-FRAMES）。
 ; 运行：../bin/no run -cc ./ccwrap.sh tests/main-number.no
 ; ============================================================================
+
 # noui/src/app
 
 NB-AZ = 'abcdefghijklmnopqrstuvwxyz'
@@ -28,163 +29,230 @@ nb-cur = -1
 ; 初始化
 ; ============================================================================
 ok = app.app-init('noui number')
-(ok == 0) -> {
+ok == 0 -> {
 
-; ---- 组装组件树 ----
-root = app.app-root()
+    ; ---- 组装组件树 ----
+    root = app.app-root()
 
-title = label.new-label('noui number: number input / stepper / search')
-hint = label.new-label('click to focus; stepper buttons +/-; search right end clears; r reset, q quit')
-stat = label.new-label('')
+    title = label.new-label('noui number: number input / stepper / search')
+    hint = label.new-label('click to focus; stepper buttons +/-; search right end clears; r reset, q quit')
+    stat = label.new-label('')
 
-num = number-input.new-number-input()
-num.set-sw(20000)
-core.num-range(num.h, 0, 100)
-core.num-step-set(num.h, 5)
-core.num-set(num.h, 40)
+    num = number-input.new-number-input()
+    num.set-sw(20000)
+    core.num-range(num.h, 0, 100)
+    core.num-step-set(num.h, 5)
+    core.num-set(num.h, 40)
 
-stp = stepper.new-stepper()
-stp.set-sw(24000)
-core.num-range(stp.h, 0, 100)
-core.num-step-set(stp.h, 10)
-core.num-set(stp.h, 50)
+    stp = stepper.new-stepper()
+    stp.set-sw(24000)
+    core.num-range(stp.h, 0, 100)
+    core.num-step-set(stp.h, 10)
+    core.num-set(stp.h, 50)
 
-srch = search.new-search()
-srch.set-sw(32000)
+    srch = search.new-search()
+    srch.set-sw(32000)
 
-core.no-add-child(root, title.h)
-core.no-add-child(root, num.h)
-core.no-add-child(root, stp.h)
-core.no-add-child(root, srch.h)
-core.no-add-child(root, stat.h)
-core.no-add-child(root, hint.h)
+    core.no-add-child(root, title.h)
+    core.no-add-child(root, num.h)
+    core.no-add-child(root, stp.h)
+    core.no-add-child(root, srch.h)
+    core.no-add-child(root, stat.h)
+    core.no-add-child(root, hint.h)
 
-core.input-focus(num.h, true)
-nb-cur = num.h
+    core.input-focus(num.h, true)
+    nb-cur = num.h
 
-; ============================================================================
-; 主循环
-; ============================================================================
-!! {
-    t, mx, my = app.app-poll()
+    ; ============================================================================
+    ; 主循环
+    ; ============================================================================
+    sc = 0
+    !! {
+        t, mx, my = app.app-poll()
 
-    ; ---- 鼠标移动：hover ----
-    (t == 3) -> { app.app-hover(root, app.fx(mx), app.fx(my)) }
-
-    ; ---- 左键：聚焦 / 按钮 / 清除 ----
-    (t == 2) -> {
-        px = app.fx(mx)
-        py = app.fx(my)
-        hit = no-scene.cs-hit(root, px, py)
-        (hit == num.h) -> {
-            core.input-focus(num.h, true)
-            nb-cur = num.h
+        ; ---- 鼠标移动：hover ----
+        t == 3 -> {
+            app.app-hover(root, app.fx(mx), app.fx(my))
         }
-        (hit == stp.h) -> {
-            sx, sy, sw, sh = no-scene.cs-rect(stp.h)
-            d = core.stepper-hit(stp.h, px, py, sx, sy, sw, sh)
-            (d == -1) -> { core.num-bump(stp.h, -1) }
-            (d == 1) -> { core.num-bump(stp.h, 1) }
-            core.input-focus(stp.h, true)
-            nb-cur = stp.h
+
+        ; ---- 左键：聚焦 / 按钮 / 清除 ----
+        t == 2 -> {
+            px = app.fx(mx)
+            py = app.fx(my)
+            hit = no-scene.cs-hit(root, px, py)
+            hit == num.h -> {
+                core.input-focus(num.h, true)
+                nb-cur = num.h
+            }
+            hit == stp.h -> {
+                sx, sy, sw, sh = no-scene.cs-rect(stp.h)
+                d = core.stepper-hit(stp.h, px, py, sx, sy, sw, sh)
+                d == -1 -> {
+                    core.num-bump(stp.h, -1)
+                }
+                d == 1 -> {
+                    core.num-bump(stp.h, 1)
+                }
+                core.input-focus(stp.h, true)
+                nb-cur = stp.h
+            }
+            hit == srch.h -> {
+                sx, sy, sw, sh = no-scene.cs-rect(srch.h)
+                core.search-hit(srch.h, px, py, sx, sy, sw, sh) == 1 -> {
+                    core.search-clear(srch.h)
+                }
+                core.input-focus(srch.h, true)
+                nb-cur = srch.h
+            }
+            hit != num.h -> {
+                core.input-focus(num.h, false)
+            }
+            hit != stp.h -> {
+                core.input-focus(stp.h, false)
+            }
+            hit != srch.h -> {
+                core.input-focus(srch.h, false)
+            }
+            hit != num.h && hit != stp.h && hit != srch.h -> {
+                nb-cur = -1
+            }
+            nb-clicks = no-scene.cs-inc(nb-clicks)
         }
-        (hit == srch.h) -> {
-            sx, sy, sw, sh = no-scene.cs-rect(srch.h)
-            (core.search-hit(srch.h, px, py, sx, sy, sw, sh) == 1) -> { core.search-clear(srch.h) }
-            core.input-focus(srch.h, true)
-            nb-cur = srch.h
+
+        ; ---- 键盘 ----
+        t == 4 -> {
+            k = mx.to-i64()
+            k == 27 -> {
+                APP-QUIT[0] = 1
+            }
+            k == 113 -> {
+                APP-QUIT[0] = 1
+            }
+            k == 114 -> {
+                core.num-range(num.h, 0, 100)
+                core.num-step-set(num.h, 5)
+                core.num-set(num.h, 40)
+                core.num-range(stp.h, 0, 100)
+                core.num-step-set(stp.h, 10)
+                core.num-set(stp.h, 50)
+                core.search-clear(srch.h)
+            }
+            nb-cur == num.h -> {
+                k == 8 -> {
+                    core.input-backspace(num.h)
+                }
+                k == 127 -> {
+                    core.input-delete(num.h)
+                }
+                k == ED-K-LEFT -> {
+                    core.input-move(num.h, -1)
+                }
+                k == ED-K-RIGHT -> {
+                    core.input-move(num.h, 1)
+                }
+                k == ED-K-UP -> {
+                    core.num-bump(num.h, 1)
+                }
+                k == ED-K-DOWN -> {
+                    core.num-bump(num.h, -1)
+                }
+                k == 13 -> {
+                    core.num-commit(num.h)
+                }
+                k >= 48 && k <= 57 -> {
+                    core.input-insert(num.h, NB-DIG.slice(no-scene.cs-sub(k, 48), no-scene.cs-sub(k, 47)))
+                }
+            }
+            nb-cur == stp.h -> {
+                k == ED-K-UP -> {
+                    core.num-bump(stp.h, 1)
+                }
+                k == ED-K-DOWN -> {
+                    core.num-bump(stp.h, -1)
+                }
+                k == ED-K-LEFT -> {
+                    core.num-bump(stp.h, -1)
+                }
+                k == ED-K-RIGHT -> {
+                    core.num-bump(stp.h, 1)
+                }
+                k == 13 -> {
+                    core.num-commit(stp.h)
+                }
+            }
+            nb-cur == srch.h -> {
+                k == 8 -> {
+                    core.input-backspace(srch.h)
+                }
+                k == 127 -> {
+                    core.input-delete(srch.h)
+                }
+                k == ED-K-LEFT -> {
+                    core.input-move(srch.h, -1)
+                }
+                k == ED-K-RIGHT -> {
+                    core.input-move(srch.h, 1)
+                }
+                k == 32 -> {
+                    core.input-insert(srch.h, ' ')
+                }
+                k >= 48 && k <= 57 -> {
+                    core.input-insert(srch.h, NB-DIG.slice(no-scene.cs-sub(k, 48), no-scene.cs-sub(k, 47)))
+                }
+                k >= 97 && k <= 122 -> {
+                    core.input-insert(srch.h, NB-AZ.slice(no-scene.cs-sub(k, 97), no-scene.cs-sub(k, 96)))
+                }
+            }
+            nb-keys = no-scene.cs-inc(nb-keys)
         }
-        (hit != num.h) -> { core.input-focus(num.h, false) }
-        (hit != stp.h) -> { core.input-focus(stp.h, false) }
-        (hit != srch.h) -> { core.input-focus(srch.h, false) }
-        (hit != num.h && hit != stp.h && hit != srch.h) -> { nb-cur = -1 }
-        nb-clicks = no-scene.cs-inc(nb-clicks)
+
+        ; ---- 退出条件 ----
+        app.app-quit() -> {
+            break
+        }
+        app.app-should-quit() -> {
+            break
+        }
+
+        ; ---- 状态 -> 组件（插值不支持函数调用，先取局部）----
+        nv = core.num-value(num.h)
+        ns = core.num-step(num.h)
+        sv = core.num-value(stp.h)
+        q = core.search-query(srch.h)
+        stat.set-text('num: {nv} (step {ns}) | stepper: {sv} | search: {q}')
+
+        ; ---- 布局 -> 摊平 -> 上屏 ----
+        no-scene.cs-layout(root, 0, 0, app.app-win-wf(), app.app-win-hf())
+        no-scene.cs-clear()
+        no-scene.cs-paint(root)
+        sc = no-scene.cs-scene-count()
+        app.app-frame()
+        app.app-delay(16)
+
+        nb-frames = no-scene.cs-inc(nb-frames)
+        NB-MAX-FRAMES > 0 -> {
+            nb-frames >= NB-MAX-FRAMES -> {
+                break
+            }
+        }
     }
 
-    ; ---- 键盘 ----
-    (t == 4) -> {
-        k = mx.to-i64()
-        (k == 27) -> { APP-QUIT[0] = 1 }
-        (k == 113) -> { APP-QUIT[0] = 1 }
-        (k == 114) -> {
-            core.num-range(num.h, 0, 100)
-            core.num-step-set(num.h, 5)
-            core.num-set(num.h, 40)
-            core.num-range(stp.h, 0, 100)
-            core.num-step-set(stp.h, 10)
-            core.num-set(stp.h, 50)
-            core.search-clear(srch.h)
-        }
-        (nb-cur == num.h) -> {
-            (k == 8) -> { core.input-backspace(num.h) }
-            (k == 127) -> { core.input-delete(num.h) }
-            (k == ED-K-LEFT) -> { core.input-move(num.h, -1) }
-            (k == ED-K-RIGHT) -> { core.input-move(num.h, 1) }
-            (k == ED-K-UP) -> { core.num-bump(num.h, 1) }
-            (k == ED-K-DOWN) -> { core.num-bump(num.h, -1) }
-            (k == 13) -> { core.num-commit(num.h) }
-            ((k >= 48) && (k <= 57)) -> {
-                core.input-insert(num.h, NB-DIG.slice(no-scene.cs-sub(k, 48), no-scene.cs-sub(k, 47)))
-            }
-        }
-        (nb-cur == stp.h) -> {
-            (k == ED-K-UP) -> { core.num-bump(stp.h, 1) }
-            (k == ED-K-DOWN) -> { core.num-bump(stp.h, -1) }
-            (k == ED-K-LEFT) -> { core.num-bump(stp.h, -1) }
-            (k == ED-K-RIGHT) -> { core.num-bump(stp.h, 1) }
-            (k == 13) -> { core.num-commit(stp.h) }
-        }
-        (nb-cur == srch.h) -> {
-            (k == 8) -> { core.input-backspace(srch.h) }
-            (k == 127) -> { core.input-delete(srch.h) }
-            (k == ED-K-LEFT) -> { core.input-move(srch.h, -1) }
-            (k == ED-K-RIGHT) -> { core.input-move(srch.h, 1) }
-            (k == 32) -> { core.input-insert(srch.h, ' ') }
-            ((k >= 48) && (k <= 57)) -> {
-                core.input-insert(srch.h, NB-DIG.slice(no-scene.cs-sub(k, 48), no-scene.cs-sub(k, 47)))
-            }
-            ((k >= 97) && (k <= 122)) -> {
-                core.input-insert(srch.h, NB-AZ.slice(no-scene.cs-sub(k, 97), no-scene.cs-sub(k, 96)))
-            }
-        }
-        nb-keys = no-scene.cs-inc(nb-keys)
-    }
+    app.app-shutdown()
 
-    ; ---- 退出条件 ----
-    (app.app-quit()) -> { ** }
-    (app.app-should-quit()) -> { ** }
-
-    ; ---- 状态 -> 组件（插值不支持函数调用，先取局部）----
+    fr = nb-frames
+    kk = nb-keys
+    ck = nb-clicks
     nv = core.num-value(num.h)
-    ns = core.num-step(num.h)
     sv = core.num-value(stp.h)
     q = core.search-query(srch.h)
-    stat.set-text('num: {nv} (step {ns}) | stepper: {sv} | search: {q}')
-
-    ; ---- 布局 -> 摊平 -> 上屏 ----
-    no-scene.cs-layout(root, 0, 0, app.app-win-wf(), app.app-win-hf())
-    no-scene.cs-clear()
-    no-scene.cs-paint(root)
-    sc = no-scene.cs-scene-count()
-    app.app-frame()
-    app.app-delay(16)
-
-    nb-frames = no-scene.cs-inc(nb-frames)
-    (NB-MAX-FRAMES > 0) -> {
-        (nb-frames >= NB-MAX-FRAMES) -> { ** }
+    print('bye frames={fr} keys={kk} clicks={ck} num={nv} stepper={sv} search={q}')
+    sc > 0 -> {
+        print('number render OK')
+    }
+    sc <= 0 -> {
+        print('FAIL: empty scene')
     }
 }
-
-app.app-shutdown()
-
-fr = nb-frames
-kk = nb-keys
-ck = nb-clicks
-nv = core.num-value(num.h)
-sv = core.num-value(stp.h)
-q = core.search-query(srch.h)
-print('bye frames={fr} keys={kk} clicks={ck} num={nv} stepper={sv} search={q}')
-(sc > 0) -> { print('number render OK') }
-(sc <= 0) -> { print('FAIL: empty scene') }
+ok != 0 -> {
+    print('app-init failed: {ok}')
 }
-(ok != 0) -> { print('app-init failed: {ok}') }

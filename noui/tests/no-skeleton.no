@@ -3,6 +3,7 @@
 ;         测算 intrinsic（N 行 + (N-1) 行距，下限 CS-BTN-H）/
 ;         渲染几何（TRACK 底 + N 条 MUTED 占位条 + 相位扫光 FG 带）
 ; ============================================================================
+
 # noui/src/no-scene
 # noui/src/components/root
 
@@ -14,9 +15,15 @@ cs-rect-color-at = (x i64, y i64, w i64, ht i64) (c i64) {
     n = no-scene.cs-scene-count()
     i = 0
     !! {
-        (i >= n) -> { ** }
-        (c >= 0) -> { ** }
-        ((no-scene.cs-scene-kind(i) == CS-RECT) && (no-scene.cs-scene-x(i) == x) && (no-scene.cs-scene-y(i) == y) && (no-scene.cs-scene-w(i) == w) && (no-scene.cs-scene-h(i) == ht)) -> { c = no-scene.cs-scene-c(i) }
+        i >= n -> {
+            break
+        }
+        c >= 0 -> {
+            break
+        }
+        no-scene.cs-scene-kind(i) == CS-RECT && no-scene.cs-scene-x(i) == x && no-scene.cs-scene-y(i) == y && no-scene.cs-scene-w(i) == w && no-scene.cs-scene-h(i) == ht -> {
+            c = no-scene.cs-scene-c(i)
+        }
         i = no-scene.cs-inc(i)
     }
     c = c
@@ -27,8 +34,12 @@ cs-rect-count = (x i64, y i64, w i64, ht i64) (n i64) {
     m = no-scene.cs-scene-count()
     i = 0
     !! {
-        (i >= m) -> { ** }
-        ((no-scene.cs-scene-kind(i) == CS-RECT) && (no-scene.cs-scene-x(i) == x) && (no-scene.cs-scene-y(i) == y) && (no-scene.cs-scene-w(i) == w) && (no-scene.cs-scene-h(i) == ht)) -> { n = no-scene.cs-inc(n) }
+        i >= m -> {
+            break
+        }
+        no-scene.cs-scene-kind(i) == CS-RECT && no-scene.cs-scene-x(i) == x && no-scene.cs-scene-y(i) == y && no-scene.cs-scene-w(i) == w && no-scene.cs-scene-h(i) == ht -> {
+            n = no-scene.cs-inc(n)
+        }
         i = no-scene.cs-inc(i)
     }
     n = n
@@ -153,6 +164,7 @@ t30 = cs-rect-color-at(2400, 2400, 16000, 2400) == no-scene.cs-theme(CS-TH-MUTED
 t31 = cs-rect-color-at(2400, 5600, 16000, 2400) == no-scene.cs-theme(CS-TH-MUTED)
 t32 = cs-rect-color-at(2400, 8800, 16000, 2400) == no-scene.cs-theme(CS-TH-MUTED)
 t33 = cs-rect-color-at(2400, 3600, 16000, 2400) == -1
+
 ; 相位 0 → 一条 FG 扫光带都不该有
 t34 = cs-rect-color-at(bx50, 2400, band2, 2400) == -1
 
@@ -163,6 +175,7 @@ no-scene.cs-paint(r1.h)
 t35 = cs-rect-color-at(bx50, 2400, band2, 2400) == no-scene.cs-theme(CS-TH-FG)
 t36 = cs-rect-color-at(bx50, 5600, band2, 2400) == no-scene.cs-theme(CS-TH-FG)
 t37 = cs-rect-color-at(bx50, 8800, band2, 2400) == no-scene.cs-theme(CS-TH-FG)
+
 ; 每条占位条仍完整画出来（扫光带叠在上面，不是替换）
 t38 = cs-rect-count(2400, 2400, 16000, 2400) == 1
 t39 = cs-rect-color-at(2400, 2400, 16000, 2400) == no-scene.cs-theme(CS-TH-MUTED)
@@ -194,10 +207,10 @@ ok = ok & t17 & t18 & t19 & t20 & t21 & t22 & t23 & t24 & t25 & t26 & t27 & t28
 ok = ok & t29 & t30 & t31 & t32 & t33 & t34 & t35 & t36 & t37 & t38 & t39
 ok = ok & t40 & t41 & t42 & t43
 
-(ok == 1) -> {
+ok == 1 -> {
     print('ALL SKELETON TESTS PASSED')
 }
-(ok == 0) -> {
+ok == 0 -> {
     print('SOME SKELETON TESTS FAILED')
     exit(1)
 }

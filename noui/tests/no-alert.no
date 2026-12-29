@@ -19,6 +19,7 @@
 ; 运行：cd noui && ../bin/no build -cc ./ccwrap.sh -o dist/no-alert tests/no-alert.no
 ;       ./dist/no-alert
 ; ============================================================================
+
 # noui/src/no-scene
 # noui/src/components/root
 
@@ -30,9 +31,15 @@ cs-has-text = (t str) (yes bool) {
     n = no-scene.cs-scene-count()
     i = 0
     !! {
-        (i >= n) -> { ** }
-        (yes) -> { ** }
-        (no-scene.cs-scene-t(i) == t) -> { yes = true }
+        i >= n -> {
+            break
+        }
+        yes -> {
+            break
+        }
+        no-scene.cs-scene-t(i) == t -> {
+            yes = true
+        }
         i = no-scene.cs-inc(i)
     }
     yes = yes
@@ -44,9 +51,15 @@ cs-text-color-at = (t str, x i64, y i64) (c i64) {
     n = no-scene.cs-scene-count()
     i = 0
     !! {
-        (i >= n) -> { ** }
-        (c >= 0) -> { ** }
-        ((no-scene.cs-scene-kind(i) == CS-TEXT) && (no-scene.cs-scene-t(i) == t) && (no-scene.cs-scene-x(i) == x) && (no-scene.cs-scene-y(i) == y)) -> { c = no-scene.cs-scene-c(i) }
+        i >= n -> {
+            break
+        }
+        c >= 0 -> {
+            break
+        }
+        no-scene.cs-scene-kind(i) == CS-TEXT && no-scene.cs-scene-t(i) == t && no-scene.cs-scene-x(i) == x && no-scene.cs-scene-y(i) == y -> {
+            c = no-scene.cs-scene-c(i)
+        }
         i = no-scene.cs-inc(i)
     }
     c = c
@@ -58,9 +71,15 @@ cs-fill-color-at = (x i64, y i64, w i64, ht i64) (c i64) {
     n = no-scene.cs-scene-count()
     i = 0
     !! {
-        (i >= n) -> { ** }
-        (c >= 0) -> { ** }
-        ((no-scene.cs-scene-kind(i) == CS-FILL) && (no-scene.cs-scene-x(i) == x) && (no-scene.cs-scene-y(i) == y) && (no-scene.cs-scene-w(i) == w) && (no-scene.cs-scene-h(i) == ht)) -> { c = no-scene.cs-scene-c(i) }
+        i >= n -> {
+            break
+        }
+        c >= 0 -> {
+            break
+        }
+        no-scene.cs-scene-kind(i) == CS-FILL && no-scene.cs-scene-x(i) == x && no-scene.cs-scene-y(i) == y && no-scene.cs-scene-w(i) == w && no-scene.cs-scene-h(i) == ht -> {
+            c = no-scene.cs-scene-c(i)
+        }
         i = no-scene.cs-inc(i)
     }
     c = c
@@ -72,9 +91,15 @@ cs-rect-color-at = (x i64, y i64, w i64, ht i64) (c i64) {
     n = no-scene.cs-scene-count()
     i = 0
     !! {
-        (i >= n) -> { ** }
-        (c >= 0) -> { ** }
-        ((no-scene.cs-scene-kind(i) == CS-RECT) && (no-scene.cs-scene-x(i) == x) && (no-scene.cs-scene-y(i) == y) && (no-scene.cs-scene-w(i) == w) && (no-scene.cs-scene-h(i) == ht)) -> { c = no-scene.cs-scene-c(i) }
+        i >= n -> {
+            break
+        }
+        c >= 0 -> {
+            break
+        }
+        no-scene.cs-scene-kind(i) == CS-RECT && no-scene.cs-scene-x(i) == x && no-scene.cs-scene-y(i) == y && no-scene.cs-scene-w(i) == w && no-scene.cs-scene-h(i) == ht -> {
+            c = no-scene.cs-scene-c(i)
+        }
         i = no-scene.cs-inc(i)
     }
     c = c
@@ -86,8 +111,12 @@ cs-fill-count = (x i64, y i64, w i64, ht i64) (n i64) {
     c = no-scene.cs-scene-count()
     i = 0
     !! {
-        (i >= c) -> { ** }
-        ((no-scene.cs-scene-kind(i) == CS-FILL) && (no-scene.cs-scene-x(i) == x) && (no-scene.cs-scene-y(i) == y) && (no-scene.cs-scene-w(i) == w) && (no-scene.cs-scene-h(i) == ht)) -> { n = no-scene.cs-inc(n) }
+        i >= c -> {
+            break
+        }
+        no-scene.cs-scene-kind(i) == CS-FILL && no-scene.cs-scene-x(i) == x && no-scene.cs-scene-y(i) == y && no-scene.cs-scene-w(i) == w && no-scene.cs-scene-h(i) == ht -> {
+            n = no-scene.cs-inc(n)
+        }
         i = no-scene.cs-inc(i)
     }
     n = n
@@ -103,6 +132,7 @@ core.msg-set-level(msg.h, LV-WARN)
 t3 = core.msg-level(msg.h) == 2
 core.msg-set-level(msg.h, 9)
 t4 = core.msg-level(msg.h) == 9
+
 ; 未知 level 在渲染层按 info 画（不夹紧写入，颜色映射兜底）
 t5 = core.lv-slot(LV-INFO) == 2 && core.lv-slot(LV-OK) == 7 && core.lv-slot(LV-WARN) == -1 && core.lv-slot(LV-ERR) == 8
 t6 = no-scene.cs-level-color(LV-INFO) == no-scene.cs-theme(CS-TH-ACCENT)
@@ -111,6 +141,7 @@ t8 = no-scene.cs-level-color(LV-WARN) == 0xf2c14eff
 t9 = no-scene.cs-level-color(LV-ERR) == no-scene.cs-theme(CS-TH-DANGER)
 t10 = no-scene.cs-level-color(9) == no-scene.cs-theme(CS-TH-ACCENT)
 t11 = no-scene.cs-level-glyph(LV-INFO) == 'i' && no-scene.cs-level-glyph(LV-OK) == 'v' && no-scene.cs-level-glyph(LV-WARN) == '!' && no-scene.cs-level-glyph(LV-ERR) == 'x'
+
 ; disabled 写不动
 msg.flag-set(F-DISABLED)
 core.msg-set-level(msg.h, LV-ERR)
@@ -138,9 +169,11 @@ t20 = core.alert-hit(al.h, 11199, 1300, ax, ay, aw, ah) == 1
 t21 = core.alert-hit(al.h, 11200, 1300, ax, ay, aw, ah) == 0 && core.alert-hit(al.h, 12400, 1300, ax, ay, aw, ah) == -1
 t22 = core.alert-hit(al.h, 1300, 3600, ax, ay, aw, ah) == -1
 t23 = core.alert-hit(al.h, 1300, 1100, ax, ay, aw, ah) == -1
+
 ; 不可关闭 -> 整个矩形都是主体
 core.alert-set-closable(al.h, 0)
 t24 = core.alert-hit(al.h, 8800, 1300, ax, ay, aw, ah) == 0
+
 ; disabled 写不动
 al.flag-set(F-DISABLED)
 core.alert-set-closable(al.h, 1)
@@ -170,6 +203,7 @@ core.ntf-set-timeout(nt.h, 0)
 t35 = core.ntf-ratio(nt.h) == 0
 core.ntf-set-timeout(nt.h, -5)
 t36 = core.ntf-ratio(nt.h) == 0
+
 ; disabled 写不动
 core.ntf-set-timeout(nt.h, 100)
 nt.flag-set(F-DISABLED)
@@ -212,6 +246,7 @@ no-scene.cs-layout(root-box.h, 0, 0, 40000, 20000)
 no-scene.cs-paint(root-box.h)
 mx, my, mw3, mh3 = no-scene.cs-rect(msg.h)
 lc = no-scene.cs-level-color(LV-OK)
+
 ; 叶子在容器里会被拉到内容宽（40000 - 2*1200 = 37600），所以断言「至少固有宽」
 t46 = mh3 == 2400 && mw3 >= 8000
 t47 = cs-fill-color-at(mx, my, 400, mh3) == lc
@@ -233,6 +268,7 @@ t51 = cs-fill-color-at(bx, by, 400, bh3) == lc2
 t52 = cs-text-color-at('i', no-scene.cs-add(bx, 1200), by) == lc2
 t53 = cs-text-color-at('hello', no-scene.cs-add(bx, 2800), by) == no-scene.cs-theme(CS-TH-FG)
 t54 = cs-text-color-at('x', no-scene.cs-add(no-scene.cs-sub(no-scene.cs-sub(no-scene.cs-add(bx, bw3), 1200), 2400), 800), by) == no-scene.cs-theme(CS-TH-MUTED)
+
 ; 不可关闭时没有 'x'
 core.alert-set-closable(al.h, 0)
 no-scene.cs-clear()
@@ -261,6 +297,7 @@ t58 = cs-text-color-at('i', no-scene.cs-add(nx, 1200), ny) == lc3
 t59 = cs-text-color-at('hello', no-scene.cs-add(nx, 2800), ny) == no-scene.cs-theme(CS-TH-FG)
 t60 = cs-rect-color-at(no-scene.cs-add(nx, 2800), no-scene.cs-add(ny, 2400), tw, 800) == no-scene.cs-theme(CS-TH-TRACK)
 t61 = cs-fill-color-at(no-scene.cs-add(nx, 2800), no-scene.cs-add(ny, 2400), fw, 800) == lc3
+
 ; remain = 0 -> 只剩轨道，没有进度条
 core.ntf-set-remain(nt.h, 0)
 no-scene.cs-clear()
@@ -345,10 +382,10 @@ print(t61)
 print(t62)
 print('---')
 print(all-ok)
-(all-ok) -> {
+all-ok -> {
     print('ALL ALERT TESTS PASSED')
 }
-(!all-ok) -> {
+! all-ok -> {
     print('SOME TESTS FAILED')
     exit(1)
 }

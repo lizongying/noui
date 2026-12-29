@@ -31,6 +31,7 @@
 ; 运行：cd noui && ../bin/no build -cc ./ccwrap.sh -o dist/no-dock tests/no-dock.no
 ;       DYLD_LIBRARY_PATH=... SDL_VIDEODRIVER=dummy ./dist/no-dock
 ; ============================================================================
+
 # noui/src/components
 # noui/src/no-scene
 # noui/src/components/root
@@ -56,7 +57,7 @@ mk3 = core.no-dock-split-val(d0.h) == 0
 d1 = dock.new-dock().h
 d1 = core.no-dock-split(d1, DK-MIN, DK-MAX, DK-GAP)
 mk4 = core.no-dock-splittable(d1) == 1
-mk5 = (core.no-lay(d1) & L-H) != 0
+mk5 = core.no-lay(d1) & L-H != 0
 mk6 = core.no-gap(d1) == DK-GAP
 mk7 = core.no-pad(d1) == PAD
 mk8 = core.no-value(d1) == DK-MIN && core.no-value2(d1) == DK-MAX
@@ -174,9 +175,11 @@ dg6 = mv4 == 0 && core.no-dock-split-val(dl) == DK-MAX && core.no-dock-grab() ==
 ; 面板内部不抓（命中的是面板，不是 dock）
 g2 = no-scene.cs-dock-down(root-l.h, no-scene.cs-add(lax, 6000), gy)
 dg7 = g2 == 0
+
 ; 容器内边距不抓（命中 dock，但不在间隙里）
 g3 = no-scene.cs-dock-down(root-l.h, no-scene.cs-add(ldx, 600), gy)
 dg8 = g3 == 0
+
 ; 容器外不抓
 g4 = no-scene.cs-dock-down(root-l.h, 500, 500)
 dg9 = g4 == 0
@@ -287,6 +290,7 @@ no-scene.cs-layout(root-n.h, 0, 0, 40000, 30000)
 anx, any, anw, anh = no-scene.cs-rect(an.h)
 g7 = no-scene.cs-dock-down(root-n.h, no-scene.cs-add(no-scene.cs-add(anx, anw), 600), no-scene.cs-add(any, 6000))
 pln1 = g7 == 0 && core.no-dock-grab() == -1
+
 ; 普通 dock 的间隙仍然命中容器（只是不可拖）
 hn = no-scene.cs-hit(root-n.h, no-scene.cs-add(no-scene.cs-add(anx, anw), 600), no-scene.cs-add(any, 6000))
 pln2 = hn == dn.h
@@ -304,5 +308,9 @@ print('drag={dg1}{dg2}{dg3}{dg4}{dg5}{dg6}{dg7}{dg8}{dg9}')
 print('vert={ver1}{ver2}{ver3}{ver4}{ver5}{ver6}{ver7}')
 print('iso={iso1}{iso2} plain={pln1}{pln2}')
 print('all-ok={all-ok}')
-(all-ok) -> { print('ALL DOCK TESTS PASSED') }
-(all-ok == 0) -> { print('DOCK TESTS FAILED'); exit(1) }
+all-ok -> {
+    print('ALL DOCK TESTS PASSED')
+}
+all-ok == 0 -> {
+    print('DOCK TESTS FAILED'); exit(1) }
+}

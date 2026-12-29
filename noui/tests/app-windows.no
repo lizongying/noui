@@ -5,6 +5,9 @@
 ; 绘制作用在哪个窗；event 返回最近一次事件所属窗口。所有窗口镜像同一份
 ; Scene。dummy 视频驱动下每个窗口都是真 SDL 窗口，尺寸/开关都可验。
 ; ============================================================================
+
+# noui/src/plat/sdl
+# noui/src/plat/gpu
 # noui/src/app
 
 print('=== app-windows tests ===')
@@ -19,13 +22,13 @@ r3 = eid == 2
 r4 = app.app-window-count() == 2
 
 ; 副窗尺寸独立：set-size 作用于当前 attach（副窗）
-_noui-window-set-size(320, 240)
+sdl.noui-window-set-size(320, 240)
 app.app-sync-window-size()
 r5 = app.app-win-w() == 320 && app.app-win-h() == 240
 
 ; 切回主窗并恢复主尺寸
 r6 = app.app-window-attach(1) == 1
-_noui-window-set-size(560, 420)
+sdl.noui-window-set-size(560, 420)
 app.app-sync-window-size()
 r7 = app.app-win-w() == 560 && app.app-win-h() == 420
 
@@ -56,7 +59,11 @@ all-ok = r1 && r2 && r3 && r4 && r5 && r6 && r7 && r8 && r9 && r10 && r11 && r12
 print('init={r1}{r2} extra={r3}{r4} size={r5} attach={r6}{r7} frames={r8} event={r9}')
 print('close={r10}{r11} invalid={r12}{r13} gpu-refuse={r14}')
 print('all-ok={all-ok}')
-(all-ok) -> { print('ALL APP-WINDOWS TESTS PASSED') }
-(!all-ok) -> { print('SOME APP-WINDOWS TESTS FAILED'); exit(1) }
+all-ok -> {
+    print('ALL APP-WINDOWS TESTS PASSED')
+}
+! all-ok -> {
+    print('SOME APP-WINDOWS TESTS FAILED'); exit(1) }
 
-app.app-shutdown()
+    app.app-shutdown()
+}

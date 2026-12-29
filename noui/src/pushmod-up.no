@@ -1,12 +1,13 @@
 G []i64 = with-len(0)
 add = (v i64) {
-  G.push(v)
+    G.push(v)
 }
-get = (i i64) (v i64) {
-  k = G[i]
-  v = k: {
-    ok -> it
 
-    -> 0
-  }
+get = (i i64) (v i64) {
+    k = G[i]
+    v = k: {
+        ok -> it
+
+        -> 0
+    }
 }

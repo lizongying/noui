@@ -26,6 +26,7 @@
 ;
 ; 运行：../bin/no run -cc ./ccwrap.sh tests/dva-tabs.no
 ; ============================================================================
+
 # noui/src/dv-app
 # noui/src/components/root
 
@@ -33,10 +34,12 @@
 dv-app-view = () (page i64) {
     page = dv.dv-form(1, -1)
 }
+
 dv-app-reduce = (S []i64, k i64) (nw i64) {
     nw = dv.dv-apply(S, k)
 }
-dv-app-click = (S []i64, k i64, act i64, pay i64, nw i64) () {
+
+dv-app-click = (S []i64, k i64, act i64, pay i64, nw i64) {
 }
 
 print('=== dva-tabs tests ===')
@@ -47,27 +50,38 @@ count-c = (c i64) (n i64) {
     m = no-scene.cs-scene-count()
     i = 0
     !! {
-        (i >= m) -> { ** }
-        (no-scene.cs-scene-c(i) == c) -> { n = dv.dv-inc(n) }
+        i >= m -> {
+            break
+        }
+        no-scene.cs-scene-c(i) == c -> {
+            n = dv.dv-inc(n)
+        }
         i = dv.dv-inc(i)
     }
 }
+
 first-c = (c i64) (idx i64) {
     idx = -1
     n = no-scene.cs-scene-count()
     i = 0
     !! {
-        (i >= n) -> { ** }
-        (no-scene.cs-scene-c(i) == c) -> {
+        i >= n -> {
+            break
+        }
+        no-scene.cs-scene-c(i) == c -> {
             idx = i
-            **
+            break
         }
         i = dv.dv-inc(i)
     }
 }
 
 ; 共用数据
-LB []str = ['one', 'two', 'three']
+LB = [
+    'one',
+    'two',
+    'three',
+]
 D-TAB-SLOT = 5
 D-TAB-BASE = 100
 
@@ -81,6 +95,7 @@ r1 = page >= 0 && dv.dv-kind(page) == C-FORM && dv.dv-key(page) == 104
 bar = dv.dv-node-by-key(D-TAB-BASE)
 r2 = bar >= 0 && dv.dv-kind(bar) == C-TAB
 r3 = dv.dv-tab-active-of(bar) == 1
+
 ; 内容容器本身不是标签条（默认 -1，调和时不会被 tab-select 误写）
 r4 = dv.dv-tab-active-of(page) == -1
 h0 = dv.dv-node-by-key(101)
@@ -88,10 +103,13 @@ h1 = dv.dv-node-by-key(102)
 h2 = dv.dv-node-by-key(103)
 r5 = h0 >= 0 && dv.dv-text(h0) == 'one' && dv.dv-value(h0) == 0
 r6 = h1 >= 0 && dv.dv-text(h1) == 'two' && dv.dv-value(h1) == 1
+
 ; 选中态用 flags 表达：active 那个标题带 DV-F-SEL，别的标题不带
-r7 = (dv.dv-flags(h1) & DV-F-SEL) != 0 && (dv.dv-flags(h0) & DV-F-SEL) == 0 && (dv.dv-flags(h2) & DV-F-SEL) == 0
+r7 = dv.dv-flags(h1) & DV-F-SEL != 0 && dv.dv-flags(h0) & DV-F-SEL == 0 && dv.dv-flags(h2) & DV-F-SEL == 0
+
 ; 动作：点标题 = SET 状态槽，操作数是自己的页号
 r8 = dv.dv-act-of(h0) == DV-A-SET && dv.dv-act-payload(h0) == D-TAB-SLOT && dv.dv-act-of(h2) == DV-A-SET
+
 ; 父节点的直接子节点 = 标题条 + 内容容器
 r9 = dv.dv-child-count(pz) == 2 && dv.dv-child-count(bar) == 3
 
@@ -107,12 +125,14 @@ ops-y = dv.dv-render(root-y.h, py)
 lb = dv.dv-live-deep(root-y.h, D-TAB-BASE)
 r10 = ops-y == 5 && lb >= 0
 r11 = core.tab-active(lb) == 1 && core.tab-count(lb) == 3 && core.tab-title(lb, 1) == 'two'
+
 ; 第二帧：同一个 base、active 改成 2 —— 同 key 同 kind，结构零操作
 dv.dv-clear()
 py2 = dv.dv-form(1, -1)
 dv.dv-tabs(py2, 2, D-TAB-SLOT, LB, D-TAB-BASE)
 ops-y2 = dv.dv-render(root-y.h, py2)
 r12 = ops-y2 == 0 && core.tab-active(lb) == 2
+
 ; 越界：active=99 不在 [0, 3) —— tab-select 忽略，当前页保持 2
 dv.dv-clear()
 py3 = dv.dv-form(1, -1)
@@ -161,6 +181,7 @@ no-scene.cs-clear()
 no-scene.cs-paint(root-l.h)
 ia0 = first-c(acc)
 r20 = count-c(acc) == 1 && ia0 >= 0
+
 ; 切到第二页重画：强调色应该出现在更靠后的场景下标上（第二个标题的矩形）
 dv.dv-clear()
 pl2 = dv.dv-form(1, -1)
@@ -178,6 +199,7 @@ r21 = count-c(acc) == 1 && ia1 > ia0
 ST2 []i64 = with-len(6)
 root-e = root.new-root()
 ST2[D-TAB-SLOT] = 0
+
 ; 第一帧：active=0，页面内容挂 key=200
 av = ST2[D-TAB-SLOT]: {
     ok -> it
@@ -190,6 +212,7 @@ pg = dv.dv-tabs(pe, av, D-TAB-SLOT, LB, D-TAB-BASE)
 dv.dv-node(C-LABEL, 200, 'page zero', '', 0, 0, 0, dv.dv-on(), pg)
 ops-e1 = dv.dv-render(root-e.h, pe)
 r22 = ops-e1 == 6 && core.tab-active(dv.dv-live-deep(root-e.h, D-TAB-BASE)) == 0
+
 ; 真实命中：布局后点第二个标题矩形的中心，走 cs-hit -> no-key -> dv-dispatch
 no-scene.cs-layout(root-e.h, 0, 0, 80000, 60000)
 lh = dv.dv-live-deep(root-e.h, 102)
@@ -200,6 +223,7 @@ kk = core.no-key(hit)
 act2, pay2 = dv.dv-dispatch(kk)
 ne = dv.dv-apply(ST2, kk)
 r23 = kk == 102 && act2 == DV-A-SET && ne == 1 && ST2[D-TAB-SLOT] == 1
+
 ; 第二帧：active=1 -> 换内容子树（200 删、201 建），标题条与容器同 key 复用
 av2 = ST2[D-TAB-SLOT]: {
     ok -> it
@@ -213,6 +237,7 @@ dv.dv-node(C-LABEL, 201, 'page one', '', 0, 0, 0, dv.dv-on(), pg2)
 ops-e2 = dv.dv-render(root-e.h, pe2)
 r24 = ops-e2 == 2 && core.tab-active(dv.dv-live-deep(root-e.h, D-TAB-BASE)) == 1
 r25 = dv.dv-live-deep(root-e.h, 201) >= 0 && dv.dv-live-deep(root-e.h, 200) == -1
+
 ; 再点第三个标题 -> 内容再换（202），标题条仍然复用
 act3, pay3 = dv.dv-dispatch(103)
 dv.dv-apply(ST2, 103)
@@ -236,10 +261,10 @@ print('P paint={r20}{r21}')
 print('E e2e={r22}{r23}{r24}{r25}{r26}{r27}')
 all-ok = r1 && r2 && r3 && r4 && r5 && r6 && r7 && r8 && r9 && r10 && r11 && r12 && r13 && r14 && r15 && r16 && r17 && r18 && r19 && r20 && r21 && r22 && r23 && r24 && r25 && r26 && r27
 print('all-ok={all-ok}')
-(all-ok) -> {
+all-ok -> {
     print('ALL DVA-TABS TESTS PASSED')
 }
-(!all-ok) -> {
+! all-ok -> {
     print('DVA-TABS TESTS FAILED')
     exit(1)
 }

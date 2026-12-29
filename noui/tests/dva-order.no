@@ -29,46 +29,49 @@
 ;
 ; 运行：../bin/no run -cc ./ccwrap.sh tests/dva-order.no
 ; ============================================================================
+
 # noui/src/dv-app
 # noui/src/components/root
 
 dv-app-view = () (page i64) {
     page = -1
 }
+
 dv-app-reduce = (S []i64, k i64) (nw i64) {
     nw = dv.dv-apply(S, k)
 }
-dv-app-click = (S []i64, k i64, act i64, pay i64, nw i64) () {
+
+dv-app-click = (S []i64, k i64, act i64, pay i64, nw i64) {
 }
 
 print('=== dva-order tests ===')
 
 ; 共用数据
-D-OFF = 1          ; 滚动偏移槽（真源）
-D-MODE = 2         ; 顺序模式槽（0 源 / 1 键升 / 2 键降 / 3 组升 / 4 组降）
-OL-KEY = 600       ; 滚动容器
-OL-ROW0 = 620      ; 数据行 key 基数（key = OL-ROW0 + 源行号）
-OL-HDR0 = 9000     ; 标题行 key 基数（key = OL-HDR0 + 组号）
-OL-N = 10          ; 数据行数
-OL-VIEWH = 16000   ; 视口高 160px
-OL-ROWH = 2800     ; 行高 28px
-OL-STEP = 400      ; 滚轮每格 4px
-OL-STRIDE = 3600   ; 2800 + 800
-ROW-Y0 = 2400      ; 根(0,0) -> 表单 pad 1200 -> 滚动 pad 1200
-OL-CONTENT = 37600     ; 10 行：10*2800 + 9*800 + 2*1200
-OL-MAXOFF = 21600      ; 37600 - 16000
-OL-G-CONTENT = 44800   ; 12 混合行（10 数据 + 2 标题）
+D-OFF = 1; 滚动偏移槽（真源）
+D-MODE = 2; 顺序模式槽（0 源 / 1 键升 / 2 键降 / 3 组升 / 4 组降）
+OL-KEY = 600; 滚动容器
+OL-ROW0 = 620; 数据行 key 基数（key = OL-ROW0 + 源行号）
+OL-HDR0 = 9000; 标题行 key 基数（key = OL-HDR0 + 组号）
+OL-N = 10; 数据行数
+OL-VIEWH = 16000; 视口高 160px
+OL-ROWH = 2800; 行高 28px
+OL-STEP = 400; 滚轮每格 4px
+OL-STRIDE = 3600; 2800 + 800
+ROW-Y0 = 2400; 根(0,0) -> 表单 pad 1200 -> 滚动 pad 1200
+OL-CONTENT = 37600; 10 行：10*2800 + 9*800 + 2*1200
+OL-MAXOFF = 21600; 37600 - 16000
+OL-G-CONTENT = 44800; 12 混合行（10 数据 + 2 标题）
 OL-G-MAXOFF = 28800
 
 ST []i64 = with-len(4)
 OL-TXT []str = with-len(10)
-OL-SKEY []i64 = with-len(10)    ; 排序键（一个排列，排序效果肉眼可见）
-OL-GRP []i64 = with-len(10)     ; 组键
-OL-NAME []str = with-len(2)     ; 组标题文案
+OL-SKEY []i64 = with-len(10); 排序键（一个排列，排序效果肉眼可见）
+OL-GRP []i64 = with-len(10); 组键
+OL-NAME []str = with-len(2); 组标题文案
 OL-VAL []i64 = with-len(10)
 OL-ACT []i64 = with-len(10)
 OL-PAY []i64 = with-len(10)
-OL-SC []i64 = with-len(1)       ; mk-page 把滚动**视图**节点句柄放这里
+OL-SC []i64 = with-len(1); mk-page 把滚动**视图**节点句柄放这里
 
 ; 排序键 = (i * 3) % 10 -> [0,3,6,9,2,5,8,1,4,7]：升序后源行号序为
 ; [0,7,4,1,8,5,2,9,6,3]，降序为其逆 —— 顺序变化明显，且源序本身不被打乱。
@@ -141,9 +144,7 @@ OL-PAY[9] = 9
 mk-page = () (p i64) {
     dv.dv-clear()
     t = dv.dv-form(1, -1)
-    sc = dv.dv-order-list(ST, OL-KEY, D-OFF, OL-STEP, OL-VIEWH, OL-ROWH, OL-N,
-        OL-SKEY, OL-GRP, OL-NAME, OL-TXT, OL-VAL, OL-ACT, OL-PAY, D-MODE,
-        OL-ROW0, OL-HDR0, t)
+    sc = dv.dv-order-list(ST, OL-KEY, D-OFF, OL-STEP, OL-VIEWH, OL-ROWH, OL-N, OL-SKEY, OL-GRP, OL-NAME, OL-TXT, OL-VAL, OL-ACT, OL-PAY, D-MODE, OL-ROW0, OL-HDR0, t)
     OL-SC[0] = sc
     p = t
 }
@@ -153,16 +154,19 @@ count-kids = (h i64) (n i64) {
     n = 0
     !! {
         c = no-scene.cs-child-flow(h, n)
-        (c < 0) -> { ** }
+        c < 0 -> {
+            break
+        }
         n = dv.dv-inc(n)
     }
 }
 
-set-cursor = (px i64, py i64) () {
+set-cursor = (px i64, py i64) {
     dv.dv-arr-set(DVA-PX, 0, px)
     dv.dv-arr-set(DVA-PY, 0, py)
 }
-set-wheel = (d i64) () {
+
+set-wheel = (d i64) {
     dv.dv-arr-set(APP-WHEEL, 0, d)
 }
 
@@ -171,10 +175,12 @@ find-text = (t str) (idx i64) {
     n = no-scene.cs-scene-count()
     i = 0
     !! {
-        (i >= n) -> { ** }
-        (no-scene.cs-scene-t(i) == t) -> {
+        i >= n -> {
+            break
+        }
+        no-scene.cs-scene-t(i) == t -> {
             idx = i
-            **
+            break
         }
         i = dv.dv-inc(i)
     }
@@ -187,7 +193,7 @@ qa = dv.dv-sort-map(0, OL-N, OL-SKEY)
 s1 = qa.len() == 10 && dv.dv-arr-get(qa, 0) == 0 && dv.dv-arr-get(qa, 9) == 9
 qb = dv.dv-sort-map(1, OL-N, OL-SKEY)
 s2 = dv.dv-arr-get(qb, 0) == 0 && dv.dv-arr-get(qb, 1) == 7 && dv.dv-arr-get(qb, 2) == 4 &&
-     dv.dv-arr-get(qb, 9) == 3
+dv.dv-arr-get(qb, 9) == 3
 qc = dv.dv-sort-map(2, OL-N, OL-SKEY)
 s3 = dv.dv-arr-get(qc, 0) == 3 && dv.dv-arr-get(qc, 1) == 6 && dv.dv-arr-get(qc, 9) == 0
 
@@ -199,10 +205,10 @@ K2[2] = 0
 K2[3] = 0
 q2a = dv.dv-sort-map(1, 4, K2)
 s4 = dv.dv-arr-get(q2a, 0) == 2 && dv.dv-arr-get(q2a, 1) == 3 &&
-     dv.dv-arr-get(q2a, 2) == 0 && dv.dv-arr-get(q2a, 3) == 1
+dv.dv-arr-get(q2a, 2) == 0 && dv.dv-arr-get(q2a, 3) == 1
 q2b = dv.dv-sort-map(2, 4, K2)
 s5 = dv.dv-arr-get(q2b, 0) == 0 && dv.dv-arr-get(q2b, 1) == 1 &&
-     dv.dv-arr-get(q2b, 2) == 2 && dv.dv-arr-get(q2b, 3) == 3
+dv.dv-arr-get(q2b, 2) == 2 && dv.dv-arr-get(q2b, 3) == 3
 
 ; n 夹到 keys.len()；负数 n = 空表；非法 mode 按源顺序
 q2c = dv.dv-sort-map(1, 99, K2)
@@ -255,14 +261,14 @@ g1 = m1 == 3 && dv.dv-arr-get(G-OUT, 0) == 0 && dv.dv-arr-get(G-OUT, 2) == 2
 ; 已按组排好（组 0 在前）-> 组 0 标题 token = -1，组 1 标题 token = -2
 m2 = dv.dv-group-plan(1, 10, OL-GRP, G-SORTED, G-OUT)
 g2 = m2 == 12 && dv.dv-arr-get(G-OUT, 0) == -1 && dv.dv-arr-get(G-OUT, 1) == 5 &&
-     dv.dv-arr-get(G-OUT, 5) == 9 && dv.dv-arr-get(G-OUT, 6) == -2 &&
-     dv.dv-arr-get(G-OUT, 7) == 0 && dv.dv-arr-get(G-OUT, 11) == 4
+dv.dv-arr-get(G-OUT, 5) == 9 && dv.dv-arr-get(G-OUT, 6) == -2 &&
+dv.dv-arr-get(G-OUT, 7) == 0 && dv.dv-arr-get(G-OUT, 11) == 4
 
 ; 组顺序**跟随 plan**：同一份组键，plan 是源序时先遇到组 1 -> 组 1 的标题在前
 m3 = dv.dv-group-plan(1, 10, OL-GRP, G-IDX, G-OUT)
 g3 = m3 == 12 && dv.dv-arr-get(G-OUT, 0) == -2 && dv.dv-arr-get(G-OUT, 1) == 0 &&
-     dv.dv-arr-get(G-OUT, 5) == 4 && dv.dv-arr-get(G-OUT, 6) == -1 &&
-     dv.dv-arr-get(G-OUT, 7) == 5
+dv.dv-arr-get(G-OUT, 5) == 4 && dv.dv-arr-get(G-OUT, 6) == -1 &&
+dv.dv-arr-get(G-OUT, 7) == 5
 
 ; 空表 / n = 0
 m4 = dv.dv-group-plan(1, 10, OL-GRP, G-EMPTY, G-OUT)
@@ -273,7 +279,7 @@ g5 = m5 == 0
 ; plan 比 n 短：只展开到表尾（3 行同组 -> 1 标题 + 3 行）
 m6 = dv.dv-group-plan(1, 5, OL-GRP, G-P5, G-OUT)
 g6 = m6 == 4 && dv.dv-arr-get(G-OUT, 0) == -1 && dv.dv-arr-get(G-OUT, 1) == 5 &&
-     dv.dv-arr-get(G-OUT, 3) == 7
+dv.dv-arr-get(G-OUT, 3) == 7
 
 ; ============================================================================
 ; 场景 L：布局 —— 混合行挂载 / 内容高 / 禁用标题 / 复用 / 夹紧不写回
@@ -289,10 +295,10 @@ scl = dv.dv-live-deep(root-l.h, OL-KEY)
 ; 源顺序：窗口 5 行，行 key = 620..624，内容高按 10 行算
 l1 = count-kids(scl) == 5
 l2 = core.no-text(dv.dv-live-deep(root-l.h, OL-ROW0)) == 'row 00' &&
-     core.no-text(dv.dv-live-deep(root-l.h, OL-ROW0 + 4)) == 'row 04'
+core.no-text(dv.dv-live-deep(root-l.h, OL-ROW0 + 4)) == 'row 04'
 l3 = core.no-scroll-content(scl) == OL-CONTENT && core.no-scroll-max(scl) == OL-MAXOFF
 l4 = dv.dv-scroll-content-of(OL-SC[0]) == OL-CONTENT &&
-     dv.dv-scroll-start-of(OL-SC[0]) == 0
+dv.dv-scroll-start-of(OL-SC[0]) == 0
 
 ; 键升序：窗口里是源行 0,7,4,1,8
 ST[D-MODE] = 1
@@ -300,8 +306,8 @@ pl2 = mk-page()
 dv.dv-render(root-l.h, pl2)
 no-scene.cs-layout(root-l.h, 0, 0, 40000, 30000)
 l5 = core.no-text(dv.dv-live-deep(root-l.h, OL-ROW0)) == 'row 00' &&
-     core.no-text(dv.dv-live-deep(root-l.h, OL-ROW0 + 7)) == 'row 07' &&
-     core.no-text(dv.dv-live-deep(root-l.h, OL-ROW0 + 1)) == 'row 01'
+core.no-text(dv.dv-live-deep(root-l.h, OL-ROW0 + 7)) == 'row 07' &&
+core.no-text(dv.dv-live-deep(root-l.h, OL-ROW0 + 1)) == 'row 01'
 
 ; 键降序：窗口里是源行 3,6,9,2,5
 ST[D-MODE] = 2
@@ -309,8 +315,8 @@ pl3 = mk-page()
 dv.dv-render(root-l.h, pl3)
 no-scene.cs-layout(root-l.h, 0, 0, 40000, 30000)
 l6 = core.no-text(dv.dv-live-deep(root-l.h, OL-ROW0 + 3)) == 'row 03' &&
-     core.no-text(dv.dv-live-deep(root-l.h, OL-ROW0 + 6)) == 'row 06' &&
-     core.no-text(dv.dv-live-deep(root-l.h, OL-ROW0 + 5)) == 'row 05'
+core.no-text(dv.dv-live-deep(root-l.h, OL-ROW0 + 6)) == 'row 06' &&
+core.no-text(dv.dv-live-deep(root-l.h, OL-ROW0 + 5)) == 'row 05'
 
 ; 分组（组升序）：窗口 = [组0标题, 行5, 行6, 行7, 行8]
 ST[D-MODE] = 3
@@ -319,18 +325,18 @@ dv.dv-render(root-l.h, pl4)
 no-scene.cs-layout(root-l.h, 0, 0, 40000, 30000)
 l7 = count-kids(scl) == 5
 l8 = dv.dv-live-deep(root-l.h, OL-HDR0) >= 0 &&
-     core.no-text(dv.dv-live-deep(root-l.h, OL-HDR0)) == 'rows 05-09'
+core.no-text(dv.dv-live-deep(root-l.h, OL-HDR0)) == 'rows 05-09'
 l9 = core.no-text(dv.dv-live-deep(root-l.h, OL-ROW0 + 5)) == 'row 05' &&
-     core.no-text(dv.dv-live-deep(root-l.h, OL-ROW0 + 8)) == 'row 08'
+core.no-text(dv.dv-live-deep(root-l.h, OL-ROW0 + 8)) == 'row 08'
 l10 = core.no-scroll-content(scl) == OL-G-CONTENT && core.no-scroll-max(scl) == OL-G-MAXOFF
 
 ; 标题：可见但禁用（少 F-ENABLED，且绘制层按 F-DISABLED 画灰）；数据行：可用。
 ; 注意活组件池的 flags 用 no-flags + F-* 位（视图池的 dv-flags 是另一套下标）。
 hf = dv.dv-live-deep(root-l.h, OL-HDR0)
-l11 = (core.no-flags(hf) & F-VISIBLE) != 0 && (core.no-flags(hf) & F-ENABLED) == 0 &&
-      (core.no-flags(hf) & F-DISABLED) != 0
+l11 = core.no-flags(hf) & F-VISIBLE != 0 && core.no-flags(hf) & F-ENABLED == 0 &&
+core.no-flags(hf) & F-DISABLED != 0
 rf5 = dv.dv-live-deep(root-l.h, OL-ROW0 + 5)
-l12 = (core.no-flags(rf5) & F-ENABLED) != 0
+l12 = core.no-flags(rf5) & F-ENABLED != 0
 l13 = core.no-color(hf) == CS-TH-MUTED && core.no-color(rf5) == CS-TH-FG
 
 ; 行位：标题在 2400，紧随的数据行在 2400 + 行距（标题与数据行同高，行距才不歪）
@@ -344,7 +350,7 @@ pl5 = mk-page()
 dv.dv-render(root-l.h, pl5)
 no-scene.cs-layout(root-l.h, 0, 0, 40000, 30000)
 l15 = core.no-text(dv.dv-live-deep(root-l.h, OL-HDR0 + 1)) == 'rows 00-04' &&
-      core.no-text(dv.dv-live-deep(root-l.h, OL-ROW0)) == 'row 00'
+core.no-text(dv.dv-live-deep(root-l.h, OL-ROW0)) == 'row 00'
 
 ; 非法 mode：按源顺序，且不挂标题
 ST[D-MODE] = 9
@@ -352,8 +358,8 @@ pl6 = mk-page()
 dv.dv-render(root-l.h, pl6)
 no-scene.cs-layout(root-l.h, 0, 0, 40000, 30000)
 l16 = core.no-text(dv.dv-live-deep(root-l.h, OL-ROW0)) == 'row 00' &&
-      core.no-text(dv.dv-live-deep(root-l.h, OL-ROW0 + 1)) == 'row 01' &&
-      dv.dv-live-deep(root-l.h, OL-HDR0) == -1
+core.no-text(dv.dv-live-deep(root-l.h, OL-ROW0 + 1)) == 'row 01' &&
+dv.dv-live-deep(root-l.h, OL-HDR0) == -1
 
 ; 换模式：同一行仍是同一个 key -> 同一个活组件对象（零结构操作地复用）
 root-r = root.new-root()
@@ -377,10 +383,10 @@ pr3 = mk-page()
 dv.dv-render(root-r.h, pr3)
 no-scene.cs-layout(root-r.h, 0, 0, 40000, 30000)
 l18 = count-kids(dv.dv-live-deep(root-r.h, OL-KEY)) == 6 &&
-      dv.dv-live-deep(root-r.h, OL-HDR0 + 1) >= 0 &&
-      dv.dv-live-deep(root-r.h, OL-ROW0) >= 0 &&
-      dv.dv-live-deep(root-r.h, OL-ROW0 + 4) >= 0 &&
-      dv.dv-live-deep(root-r.h, OL-ROW0 + 9) == -1
+dv.dv-live-deep(root-r.h, OL-HDR0 + 1) >= 0 &&
+dv.dv-live-deep(root-r.h, OL-ROW0) >= 0 &&
+dv.dv-live-deep(root-r.h, OL-ROW0 + 4) >= 0 &&
+dv.dv-live-deep(root-r.h, OL-ROW0 + 9) == -1
 
 ; 状态写超界：布局夹紧，但**不写回状态**。
 ; 窗口由**未夹紧的 off** 算（dv-win-range 只把 i0 夹到 n-1），所以超界时
@@ -392,9 +398,7 @@ no-scene.cs-layout(root-r.h, 0, 0, 40000, 30000)
 l19-r4 = dv.dv-live-deep(root-r.h, OL-ROW0 + 4)
 _, l19-y, _, _ = no-scene.cs-rect(l19-r4)
 l19-r0 = dv.dv-live-deep(root-r.h, OL-ROW0)
-l19 = ST[D-OFF] == 999999 &&
-      l19-r4 >= 0 && l19-y == 13200 &&
-      l19-r0 == -1 && dv.dv-live-deep(root-r.h, OL-ROW0 + 9) == -1
+l19 = ST[D-OFF] == 999999 && l19-r4 >= 0 && l19-y == 13200 && l19-r0 == -1 && dv.dv-live-deep(root-r.h, OL-ROW0 + 9) == -1
 
 ; ============================================================================
 ; 场景 P：绘制 —— 组标题文案真的画出来
@@ -454,10 +458,11 @@ w1 = dv-app.dva-wheel(ST, root-w.h) == 1 && ST[D-OFF] == 8000
 pw2 = mk-page()
 dv.dv-render(root-w.h, pw2)
 no-scene.cs-layout(root-w.h, 0, 0, 40000, 30000)
+
 ; off = 8000 -> 窗口 [行6, 行7, 行8, 行9, 组1标题]
 w2 = dv.dv-live-deep(root-w.h, OL-ROW0 + 6) >= 0 &&
-     dv.dv-live-deep(root-w.h, OL-HDR0 + 1) >= 0 &&
-     dv.dv-live-deep(root-w.h, OL-ROW0 + 5) == -1
+dv.dv-live-deep(root-w.h, OL-HDR0 + 1) >= 0 &&
+dv.dv-live-deep(root-w.h, OL-ROW0 + 5) == -1
 
 ; 夹到新上限（分组后 maxoff 变大）
 ST[D-OFF] = 999999
@@ -478,11 +483,10 @@ w4 = dv-app.dva-wheel(ST, root-w.h) == 1 && ST[D-OFF] == OL-MAXOFF
 ; ============================================================================
 ; 汇总
 ; ============================================================================
-ok = s1 && s2 && s3 && s4 && s5 && s6 && s7 && s8 &&
-     g1 && g2 && g3 && g4 && g5 && g6 &&
-     l1 && l2 && l3 && l4 && l5 && l6 && l7 && l8 && l9 && l10 && l11 && l12 &&
-     l13 && l14 && l15 && l16 && l17 && l18 && l19 && l20 &&
-     h1 && h2 && h3 && h4 && h5 && w1 && w2 && w3 && w4
+ok = s1 && s2 && s3 && s4 && s5 && s6 && s7 && s8 && g1 && g2 && g3 && g4 && g5 && g6 &&
+l1 && l2 && l3 && l4 && l5 && l6 && l7 && l8 && l9 && l10 && l11 && l12 &&
+l13 && l14 && l15 && l16 && l17 && l18 && l19 && l20 &&
+h1 && h2 && h3 && h4 && h5 && w1 && w2 && w3 && w4
 
 print('S sort={s1}{s2}{s3}{s4}{s5}{s6}{s7}{s8}')
 print('G group={g1}{g2}{g3}{g4}{g5}{g6}')
@@ -491,5 +495,9 @@ print('P paint={l20}')
 print('H hit={h1}{h2}{h3}{h4}{h5}')
 print('W wheel={w1}{w2}{w3}{w4}')
 print('all-ok={ok}')
-(ok) -> { print('ALL DVA-ORDER TESTS PASSED') }
-(!ok) -> { print('DVA-ORDER FAILURES') }
+ok -> {
+    print('ALL DVA-ORDER TESTS PASSED')
+}
+! ok -> {
+    print('DVA-ORDER FAILURES')
+}

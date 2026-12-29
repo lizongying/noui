@@ -3,6 +3,7 @@
 ; 视图树 -> 调和 -> 活组件树：新建 / 复用 / 改稿 / 删除 / 重排 / 嵌套 / 条件 / flags
 ; 无窗口、无 SDL 调用，no run 直接跑。
 ; ============================================================================
+
 # noui/src/dv
 # noui/src/components/root
 
@@ -151,6 +152,7 @@ r28 = ops-d2 == 0 && core.no-text(core.select-option(sc, 0)) == 'alpha2'
 ; 场景 E：flags 同步（checked / disabled）
 ; ============================================================================
 root-e = root.new-root()
+
 ; ⚠️ flags 位组合直接写字面量，不要写「顶层变量 = 位或表达式」：
 ; main 作用域的位或初始化有编译器缺陷，同一份代码会取到 1 / 5 / 7（不稳定，
 ; 已实测复现）。函数内的位或（如 dv-on）不受影响。
@@ -161,21 +163,21 @@ dv.dv-node(C-CHECKBOX, 40, 'agree', '', 0, 0, 0, f-on, re)
 ops-e1 = dv.dv-render(root-e.h, re)
 cc = core.no-child(root-e.h, 0)
 r29 = core.no-kind(cc) == C-CHECKBOX && core.no-has(cc, F-CHECKED)
-r30 = core.no-has(cc, F-ENABLED) && !core.no-has(cc, F-DISABLED)
+r30 = core.no-has(cc, F-ENABLED) && ! core.no-has(cc, F-DISABLED)
 
 f-off = 3
 dv.dv-clear()
 re = dv.dv-form(1, -1)
 dv.dv-node(C-CHECKBOX, 40, 'agree', '', 0, 0, 0, f-off, re)
 ops-e2 = dv.dv-render(root-e.h, re)
-r31 = ops-e2 == 0 && !core.no-has(cc, F-CHECKED)
+r31 = ops-e2 == 0 && ! core.no-has(cc, F-CHECKED)
 
 f-dis = 1
 dv.dv-clear()
 re = dv.dv-form(1, -1)
 dv.dv-node(C-CHECKBOX, 40, 'agree', '', 0, 0, 0, f-dis, re)
 ops-e3 = dv.dv-render(root-e.h, re)
-r32 = ops-e3 == 0 && core.no-has(cc, F-DISABLED) && !core.no-has(cc, F-ENABLED)
+r32 = ops-e3 == 0 && core.no-has(cc, F-DISABLED) && ! core.no-has(cc, F-ENABLED)
 
 ; ============================================================================
 ; 场景 F：声明式动作（视图描述「点了意味着什么」，应用层按 (act, payload) 分派）
@@ -291,13 +293,20 @@ r49 = ops-h1 == 2 && live-b >= 0 && live-l >= 0 && dv.dv-live-by-key(root-h.h, 9
 ; 模拟三次点击：每次 dispatch -> 取 live 句柄 -> 改状态 -> 重建视图
 n = 0
 i = 0
+ops-h2 = 0
+ops-h3 = 0
 !! {
-    (i >= 3) -> { ** }
-    a1, p1 = dv.dv-dispatch(100)
-    (a1 == DV-A-CLICK) -> {
-        lb = dv.dv-live-by-key(root-h.h, 100)
-        (lb >= 0) -> { n = dv.dv-add(n, 1) }
+    i >= 3 -> {
+        break
     }
+    a1, p1 = dv.dv-dispatch(100)
+    a1 == DV-A-CLICK -> {
+        lb = dv.dv-live-by-key(root-h.h, 100)
+        lb >= 0 -> {
+            n = dv.dv-add(n, 1)
+        }
+    }
+
     ; dv-act 是视图描述的一部分，与 dv-node 同生命周期：
     ; dv-clear() 会清空动作池，所以每帧重建视图时都要重新挂一次。
     dv.dv-clear()
@@ -306,8 +315,12 @@ i = 0
     dv.dv-act(bh, DV-A-CLICK, 1)
     dv.dv-label(101, format('n={n}'), rh)
     o = dv.dv-render(root-h.h, rh)
-    (i == 0) -> { ops-h2 = o }
-    (i > 0) -> { ops-h3 = o }
+    i == 0 -> {
+        ops-h2 = o
+    }
+    i > 0 -> {
+        ops-h3 = o
+    }
     i = dv.dv-inc(i)
 }
 r50 = n == 3 && core.no-text(live-l) == 'n=3'
@@ -407,9 +420,12 @@ dv.dv-clear()
 ri = dv.dv-form(1, -1)
 ii = 0
 !! {
-    (ii >= 83) -> { ** }
+    ii >= 83 -> {
+        break
+    }
     kd = I-KINDS[ii]: {
         ok -> it
+
         -> -1
     }
     dv.dv-node(kd, dv.dv-add(1000, ii), 'k', '', 0, 0, 0, 3, ri)
@@ -421,14 +437,21 @@ ops-i1 = dv.dv-render(root-i.h, ri)
 bad = 0
 ii = 0
 !! {
-    (ii >= 83) -> { ** }
+    ii >= 83 -> {
+        break
+    }
     ch = core.no-child(root-i.h, ii)
     kd2 = I-KINDS[ii]: {
         ok -> it
+
         -> -1
     }
-    (core.no-kind(ch) != kd2) -> { bad = dv.dv-inc(bad) }
-    (core.no-key(ch) != dv.dv-add(1000, ii)) -> { bad = dv.dv-inc(bad) }
+    core.no-kind(ch) != kd2 -> {
+        bad = dv.dv-inc(bad)
+    }
+    core.no-key(ch) != dv.dv-add(1000, ii) -> {
+        bad = dv.dv-inc(bad)
+    }
     ii = dv.dv-inc(ii)
 }
 r52 = ops-i1 == 83 && core.no-children(root-i.h) == 83 && bad == 0
@@ -441,14 +464,14 @@ ri2 = dv.dv-form(1, -1)
 dv.dv-node(C-CHECKBOX, 200, 'sel', '', 0, 0, 0, 59, ri2)
 ops-i2 = dv.dv-render(root-i2.h, ri2)
 lc = core.no-child(root-i2.h, 0)
-r53 = ops-i2 == 1 && core.no-has(lc, F-SELECTED) && core.no-has(lc, F-ACTIVE) && core.no-has(lc, F-OPEN) && !core.no-has(lc, F-CHECKED)
+r53 = ops-i2 == 1 && core.no-has(lc, F-SELECTED) && core.no-has(lc, F-ACTIVE) && core.no-has(lc, F-OPEN) && ! core.no-has(lc, F-CHECKED)
 
 ; 同 key 同 kind 改 flags：只清掉三位，零结构操作
 dv.dv-clear()
 ri2 = dv.dv-form(1, -1)
 dv.dv-node(C-CHECKBOX, 200, 'sel', '', 0, 0, 0, 3, ri2)
 ops-i3 = dv.dv-render(root-i2.h, ri2)
-r54 = ops-i3 == 0 && !core.no-has(lc, F-SELECTED) && !core.no-has(lc, F-ACTIVE) && !core.no-has(lc, F-OPEN)
+r54 = ops-i3 == 0 && ! core.no-has(lc, F-SELECTED) && ! core.no-has(lc, F-ACTIVE) && ! core.no-has(lc, F-OPEN)
 
 ; 兜底：不在目录里的 kind 也走 no-alloc，kind 不丢
 root-i3 = root.new-root()
@@ -535,10 +558,10 @@ r58 = dv.dv-on-sel() == 11 && dv.dv-on-act() == 19 && dv.dv-on-open() == 35
 ; 场景 K：状态归约（dv-apply）—— 「点击」直接表述成对状态池的赋值
 ; ============================================================================
 K-S []i64 = with-len(4)
-K-S[0] = 0     ; 勾选
-K-S[1] = 40    ; 选中项
-K-S[2] = 2     ; 行数
-K-S[3] = 7     ; 无关槽（验证不误写）
+K-S[0] = 0; 勾选
+K-S[1] = 40; 选中项
+K-S[2] = 2; 行数
+K-S[3] = 7; 无关槽（验证不误写）
 
 root-k = root.new-root()
 dv.dv-clear()
@@ -555,30 +578,34 @@ dv.dv-label(204, 'plain', rk)
 ops-k1 = dv.dv-render(root-k.h, rk)
 r59 = ops-k1 == 5
 
-n1 = dv.dv-apply(K-S, 200)   ; toggle 槽 0：0 -> 1
-n2 = dv.dv-apply(K-S, 201)   ; set 槽 1 = 2
-n3 = dv.dv-apply(K-S, 202)   ; delta 槽 2：2 -> 3
-n4 = dv.dv-apply(K-S, 202)   ; delta 槽 2：3 -> 3（到顶截断）
-n5 = dv.dv-apply(K-S, 203)   ; delta 槽 2：3 -> 2
-n6 = dv.dv-apply(K-S, 203)   ; delta 槽 2：2 -> 1
-n7 = dv.dv-apply(K-S, 203)   ; delta 槽 2：1 -> 0
-n8 = dv.dv-apply(K-S, 203)   ; delta 槽 2：0 -> 0（到底截断）
+n1 = dv.dv-apply(K-S, 200); toggle 槽 0：0 -> 1
+n2 = dv.dv-apply(K-S, 201); set 槽 1 = 2
+n3 = dv.dv-apply(K-S, 202); delta 槽 2：2 -> 3
+n4 = dv.dv-apply(K-S, 202); delta 槽 2：3 -> 3（到顶截断）
+n5 = dv.dv-apply(K-S, 203); delta 槽 2：3 -> 2
+n6 = dv.dv-apply(K-S, 203); delta 槽 2：2 -> 1
+n7 = dv.dv-apply(K-S, 203); delta 槽 2：1 -> 0
+n8 = dv.dv-apply(K-S, 203); delta 槽 2：0 -> 0（到底截断）
 r60 = n1 == 1 && n2 == 1 && n3 == 1 && n4 == 1 && n5 == 1 && n6 == 1 && n7 == 1 && n8 == 1
 
 s0 = K-S[0]: {
     ok -> it
+
     -> -1
 }
 s1 = K-S[1]: {
     ok -> it
+
     -> -1
 }
 s2 = K-S[2]: {
     ok -> it
+
     -> -1
 }
 s3 = K-S[3]: {
     ok -> it
+
     -> -1
 }
 r61 = s0 == 1 && s1 == 2 && s2 == 0 && s3 == 7
@@ -590,6 +617,7 @@ r62 = dv.dv-apply(K-S, 204) == 0 && dv.dv-apply(K-S, 999) == 0
 dv.dv-apply(K-S, 200)
 s0b = K-S[0]: {
     ok -> it
+
     -> -1
 }
 r63 = s0b == 0
@@ -598,11 +626,14 @@ r63 = s0b == 0
 dv.dv-clear()
 rk2 = dv.dv-form(1, -1)
 fa2 = dv.dv-on()
-(s0b != 0) -> { fa2 = dv.dv-on-chk() }
+s0b != 0 -> {
+    fa2 = dv.dv-on-chk()
+}
 chkk2 = dv.dv-node(C-CHECKBOX, 200, 'agree', '', 0, 0, 0, fa2, rk2)
 ops-k2 = dv.dv-render(root-k.h, rk2)
+
 ; 旧视图的另外 4 个节点被删掉（4 次结构操作），勾选框复用且未勾选
-r64 = ops-k2 == 4 && core.no-children(root-k.h) == 1 && !core.no-has(core.no-child(root-k.h, 0), F-CHECKED)
+r64 = ops-k2 == 4 && core.no-children(root-k.h) == 1 && ! core.no-has(core.no-child(root-k.h, 0), F-CHECKED)
 
 ; clamp 单测
 r65 = dv.dv-clamp(5, 0, 3) == 3 && dv.dv-clamp(-2, 0, 3) == 0 && dv.dv-clamp(2, 0, 0) == 2 && dv.dv-clamp(2, 0, 3) == 2
@@ -634,5 +665,9 @@ print('K reduce={r59}{r60}{r61} skip={r62} back={r63} view={r64} clamp={r65}')
 print('ops A={ops-a1},{ops-a2},{ops-a3},{ops-a4},{ops-a5} B={ops-b1},{ops-b2},{ops-b3} C={ops-c1},{ops-c2},{ops-c3} D={ops-d1},{ops-d2} E={ops-e1},{ops-e2},{ops-e3}')
 print('ops F={ops-f1},{ops-f2} G={ops-g1},{ops-g2},{ops-g3},{ops-g4},{ops-g5},{ops-g6},{ops-g7} H={ops-h1},{ops-h2},{ops-h3}')
 print('all-ok={all-ok}')
-(all-ok) -> { print('ALL DV TESTS PASSED') }
-(!all-ok) -> { print('SOME DV TESTS FAILED'); exit(1) }
+all-ok -> {
+    print('ALL DV TESTS PASSED')
+}
+! all-ok -> {
+    print('SOME DV TESTS FAILED'); exit(1) }
+}

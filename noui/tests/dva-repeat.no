@@ -10,6 +10,7 @@
 ;
 ; 运行：../bin/no run -cc ./ccwrap.sh tests/dva-repeat.no
 ; ============================================================================
+
 # noui/src/dv-app
 # noui/src/components/root
 
@@ -17,10 +18,12 @@
 dv-app-view = () (page i64) {
     page = dv.dv-form(1, -1)
 }
+
 dv-app-reduce = (S []i64, k i64) (nw i64) {
     nw = dv.dv-apply(S, k)
 }
-dv-app-click = (S []i64, k i64, act i64, pay i64, nw i64) () {
+
+dv-app-click = (S []i64, k i64, act i64, pay i64, nw i64) {
 }
 
 print('=== dva-repeat tests ===')
@@ -38,7 +41,7 @@ RP []i64 = with-len(3)
 RP[0] = 0
 RP[1] = 1
 RP[2] = 2
-RV []i64 = with-len(0)          ; 空数组：所有项 value 都是 0
+RV []i64 = with-len(0); 空数组：所有项 value 都是 0
 
 ; ============================================================================
 ; 场景 P：构造 —— key 递增 / 逐项取数组 / 返回首个 handle
@@ -51,6 +54,7 @@ r1 = h0 >= 0 && dv.dv-node-count() == 4
 r2 = dv.dv-key(h0) == 80 && dv.dv-key(dv.dv-add(h0, 1)) == 81 && dv.dv-key(dv.dv-add(h0, 2)) == 82
 r3 = dv.dv-text(h0) == 'row alpha' && dv.dv-text(dv.dv-add(h0, 1)) == 'row beta' && dv.dv-text(dv.dv-add(h0, 2)) == 'row gamma'
 r4 = dv.dv-value(h0) == 0 && dv.dv-value(dv.dv-add(h0, 1)) == 0 && dv.dv-value(dv.dv-add(h0, 2)) == 0
+
 ; 动作与载荷逐项挂在节点上（「点第 i 行 = 动作 acts[i]，payload = pays[i]」）
 r5 = dv.dv-act-of(h0) == DV-A-ITEM && dv.dv-act-payload(h0) == 0
 r6 = dv.dv-act-of(dv.dv-add(h0, 1)) == DV-A-ITEM && dv.dv-act-payload(dv.dv-add(h0, 1)) == 1
@@ -65,9 +69,10 @@ pq = dv.dv-form(1, -1)
 RS []str = with-len(2)
 RS[0] = 'only a'
 RS[1] = 'only b'
-h1 = dv.dv-repeat-items(pq, 90, 5, C-LABEL, RS, RV, RA, RP)   ; n=5 超长度 -> 只造 2 个
+h1 = dv.dv-repeat-items(pq, 90, 5, C-LABEL, RS, RV, RA, RP); n=5 超长度 -> 只造 2 个
 r9 = h1 >= 0 && dv.dv-node-count() == 3
 r10 = dv.dv-text(h1) == 'only a' && dv.dv-text(dv.dv-add(h1, 1)) == 'only b'
+
 ; pays 只有 3 个，第 2 项（下标 1）取得到；acts 也是 3 个
 r11 = dv.dv-act-payload(dv.dv-add(h1, 1)) == 1
 
@@ -102,6 +107,7 @@ da2, dp2 = dv.dv-dispatch(82)
 r15 = da0 == DV-A-ITEM && dp0 == 0
 r16 = da1 == DV-A-ITEM && dp1 == 1
 r17 = da2 == DV-A-ITEM && dp2 == 2
+
 ; 组件文本与数组一致
 r18 = core.no-text(live1) == 'row beta'
 
@@ -111,6 +117,7 @@ r18 = core.no-text(live1) == 'row beta'
 ; 模拟应用侧的「删除第 1 行」：dv-rows-del 前移 + 行数 -1（真现在 main-dv 的 dv-app-click）
 nn-s = dv.dv-rows-del(RT, 3, 1)
 r19 = nn-s == 2 && RT[0] == 'row alpha' && RT[1] == 'row gamma'
+
 ; 下一帧重建视图（dv-clear 清掉旧视图池，key 稳定 -> 活组件跨帧复用）
 dv.dv-clear()
 pr2 = dv.dv-form(1, -1)
@@ -140,10 +147,10 @@ print('S diff={r19}{r20}')
 print('T del={r21}{r22}{r23}')
 all-ok = r1 && r2 && r3 && r4 && r5 && r6 && r7 && r8 && r9 && r10 && r11 && r12 && r13 && r14 && r15 && r16 && r17 && r18 && r19 && r20 && r21 && r22 && r23
 print('all-ok={all-ok}')
-(all-ok) -> {
+all-ok -> {
     print('ALL DVA-REPEAT TESTS PASSED')
 }
-(!all-ok) -> {
+! all-ok -> {
     print('DVA-REPEAT TESTS FAILED')
     exit(1)
 }

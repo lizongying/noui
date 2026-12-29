@@ -2,6 +2,7 @@
 ; 纯逻辑：默认 / 标题读写 / 按钮池读写 / 多句柄隔离 /
 ;           disabled 空操作 / 测算 intrinsic / 渲染几何（右对齐）
 ; ============================================================================
+
 # noui/src/no-scene
 # noui/src/components/root
 
@@ -13,9 +14,15 @@ cs-rect-color-at = (x i64, y i64, w i64, ht i64) (c i64) {
     n = no-scene.cs-scene-count()
     i = 0
     !! {
-        (i >= n) -> { ** }
-        (c >= 0) -> { ** }
-        ((no-scene.cs-scene-kind(i) == CS-RECT) && (no-scene.cs-scene-x(i) == x) && (no-scene.cs-scene-y(i) == y) && (no-scene.cs-scene-w(i) == w) && (no-scene.cs-scene-h(i) == ht)) -> { c = no-scene.cs-scene-c(i) }
+        i >= n -> {
+            break
+        }
+        c >= 0 -> {
+            break
+        }
+        no-scene.cs-scene-kind(i) == CS-RECT && no-scene.cs-scene-x(i) == x && no-scene.cs-scene-y(i) == y && no-scene.cs-scene-w(i) == w && no-scene.cs-scene-h(i) == ht -> {
+            c = no-scene.cs-scene-c(i)
+        }
         i = no-scene.cs-inc(i)
     }
     c = c
@@ -26,9 +33,15 @@ cs-text-color-at = (t str, x i64, y i64) (c i64) {
     n = no-scene.cs-scene-count()
     i = 0
     !! {
-        (i >= n) -> { ** }
-        (c >= 0) -> { ** }
-        ((no-scene.cs-scene-kind(i) == CS-TEXT) && (no-scene.cs-scene-t(i) == t) && (no-scene.cs-scene-x(i) == x) && (no-scene.cs-scene-y(i) == y)) -> { c = no-scene.cs-scene-c(i) }
+        i >= n -> {
+            break
+        }
+        c >= 0 -> {
+            break
+        }
+        no-scene.cs-scene-kind(i) == CS-TEXT && no-scene.cs-scene-t(i) == t && no-scene.cs-scene-x(i) == x && no-scene.cs-scene-y(i) == y -> {
+            c = no-scene.cs-scene-c(i)
+        }
         i = no-scene.cs-inc(i)
     }
     c = c
@@ -39,8 +52,12 @@ cs-text-count = () (n i64) {
     m = no-scene.cs-scene-count()
     i = 0
     !! {
-        (i >= m) -> { ** }
-        (no-scene.cs-scene-kind(i) == CS-TEXT) -> { n = no-scene.cs-inc(n) }
+        i >= m -> {
+            break
+        }
+        no-scene.cs-scene-kind(i) == CS-TEXT -> {
+            n = no-scene.cs-inc(n)
+        }
         i = no-scene.cs-inc(i)
     }
     n = n
@@ -213,6 +230,7 @@ hh = 4000
 
 bx, by, bw, bh = no-scene.cs-rect(r.h)
 tx = no-scene.cs-add(bx, p0)
+
 ; cs-emit-text-left 垂直居中：文本顶 = 槽顶 + (4000-2400)/2 = 槽顶 + 800
 sy = no-scene.cs-add(by, p0)
 ty = no-scene.cs-add(sy, 800)
@@ -267,10 +285,10 @@ ok = ok & u42 & u43 & u44 & u45 & u46 & u47 & u48 & u49 & u50 & u51
 ok = ok & u52 & u53 & u54 & u55 & u56 & u57 & u58 & u59 & u60 & u61
 ok = ok & u62 & u63 & u64 & u65 & u66 & u67 & u68 & u69
 
-(ok == 1) -> {
+ok == 1 -> {
     print('ALL TITLE-BAR TESTS PASSED')
 }
-(ok == 0) -> {
+ok == 0 -> {
     print('SOME TITLE-BAR TESTS FAILED')
     exit(1)
 }

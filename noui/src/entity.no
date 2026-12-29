@@ -39,7 +39,7 @@ entity-new = (kind i64) (h i64) {
 ; 门禁要一起看 —— 只看下标会让 destroy 之后的句柄继续读写载荷。
 entity-valid = (h i64) (valid bool) {
     valid = false
-    (h >= 0 && h < G-KIND.len()) -> {
+    h >= 0 && h < G-KIND.len() -> {
         k = G-KIND[h]: {
             ok -> it
 
@@ -144,7 +144,7 @@ entity-observe = (target i64, observer i64, event i64) {
 entity-emit = (target i64, event i64) (n i64) {
     n = 0
     i <- [0..G-SUB-TARGET.len()): {
-        (G-SUB-ACTIVE[i] == 1 && G-SUB-TARGET[i] == target && G-SUB-EVENT[i] == event) -> {
+        G-SUB-ACTIVE[i] == 1 && G-SUB-TARGET[i] == target && G-SUB-EVENT[i] == event -> {
             entity-set-i0(G-SUB-OBSERVER[i], event)
             n = n + 1: {
                 ok -> it
@@ -171,7 +171,7 @@ entity-emit = (target i64, event i64) (n i64) {
 entity-unobserve = (target i64, observer i64, event i64) (n i64) {
     n = 0
     i <- [0..G-SUB-TARGET.len()): {
-        (G-SUB-ACTIVE[i] == 1 && G-SUB-TARGET[i] == target && G-SUB-OBSERVER[i] == observer && G-SUB-EVENT[i] == event) -> {
+        G-SUB-ACTIVE[i] == 1 && G-SUB-TARGET[i] == target && G-SUB-OBSERVER[i] == observer && G-SUB-EVENT[i] == event -> {
             G-SUB-ACTIVE[i] = 0
             n = n + 1: {
                 ok -> it
@@ -190,7 +190,7 @@ entity-destroy = (h i64) (ok i64) {
         G-KIND[h] = 0
         G-DIRTY[h] = 0
         i <- [0..G-SUB-TARGET.len()): {
-            ((G-SUB-TARGET[i] == h) || (G-SUB-OBSERVER[i] == h)) -> {
+            G-SUB-TARGET[i] == h || G-SUB-OBSERVER[i] == h -> {
                 G-SUB-ACTIVE[i] = 0
             }
         }
@@ -202,7 +202,7 @@ entity-destroy = (h i64) (ok i64) {
 entity-sub-count = () (n i64) {
     n = 0
     i <- [0..G-SUB-ACTIVE.len()): {
-        (G-SUB-ACTIVE[i] == 1) -> {
+        G-SUB-ACTIVE[i] == 1 -> {
             n = n + 1: {
                 ok -> it
 

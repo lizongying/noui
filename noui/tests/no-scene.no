@@ -2,9 +2,11 @@
 ; noui 组件渲染层测试（阶段 8）—— no-scene.no 纯逻辑验证
 ; 布局 / Scene 发射 / 命中测试 / 尺寸测算，无窗口依赖，no run 直接跑。
 ; ============================================================================
+
 # noui/src/no-scene
 # noui/src/components/toggle
 # noui/src/components/root
+
 print('=== no-scene tests ===')
 
 ; ---- 构造组件树 ----
@@ -82,7 +84,7 @@ n = no-scene.cs-scene-count()
 r12 = n == 17
 k0 = no-scene.cs-scene-kind(0)
 c0 = no-scene.cs-scene-c(0)
-r13 = k0 == CS-RECT && c0 == 0x1E1E28FF
+r13 = k0 == CS-RECT && c0 == 0x1e1e28ff
 k1 = no-scene.cs-scene-kind(1)
 t1 = no-scene.cs-scene-t(1)
 r14 = k1 == CS-TEXT && t1 == 'noui no-scene'
@@ -148,6 +150,7 @@ no-scene.cs-layout(sel.h, 1000, 1000, 20000, 4000)
 no-scene.cs-clear()
 no-scene.cs-paint(sel.h)
 r26 = no-scene.cs-scene-count() == 9
+
 ; 选中项高亮：先选第 2 项（choose 会收起，再展开看高亮）
 core.select-choose(sel.h, 1)
 core.select-open(sel.h)
@@ -228,5 +231,9 @@ print('select={r20}{r21}{r22}{r23}{r24}{r25}{r26}{r27}')
 print('tab={r28}{r29}{r30} dialog={r31}{r32}{r33}')
 print('tooltip={r34}{r35} input={r36}{r37} slider={r38}{r39}{r40}')
 print('scene-count={n} all-ok={all-ok}')
-(all-ok) -> { print('ALL NO-SCENE TESTS PASSED') }
-(!all-ok) -> { print('SOME NO-SCENE TESTS FAILED'); exit(1) }
+all-ok -> {
+    print('ALL NO-SCENE TESTS PASSED')
+}
+! all-ok -> {
+    print('SOME NO-SCENE TESTS FAILED'); exit(1) }
+}

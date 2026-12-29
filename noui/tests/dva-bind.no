@@ -6,6 +6,7 @@
 ;
 ; 运行：../bin/no run -cc ./ccwrap.sh tests/dva-bind.no
 ; ============================================================================
+
 # noui/src/dv-app
 # noui/src/components/root
 
@@ -13,10 +14,12 @@
 dv-app-view = () (page i64) {
     page = dv.dv-form(1, -1)
 }
+
 dv-app-reduce = (S []i64, k i64) (nw i64) {
     nw = dv.dv-apply(S, k)
 }
-dv-app-click = (S []i64, k i64, act i64, pay i64, nw i64) () {
+
+dv-app-click = (S []i64, k i64, act i64, pay i64, nw i64) {
 }
 
 print('=== dva-bind tests ===')
@@ -41,7 +44,7 @@ r4 = dv.dv-node-count() == 3
 ; ============================================================================
 by = dv.dv-node(C-BUTTON, 9, 'reset', '', 0, 1, 3, dv.dv-on(), py)
 dv.dv-act(by, DV-A-DELTA, 3)
-dv.dv-hotkey(by, 114, DV-A-CLICK, 7)       ; r -> 当作点了 key=9
+dv.dv-hotkey(by, 114, DV-A-CLICK, 7); r -> 当作点了 key=9
 ha, hp, hk = dv.dv-hot-dispatch(114)
 r5 = ha == DV-A-CLICK && hp == 7 && hk == 9
 ma, mp, mk = dv.dv-hot-dispatch(115)
@@ -52,7 +55,7 @@ r7 = dv.dv-hot-count() == 1
 SZ []i64 = with-len(4)
 SZ[3] = 1
 nw-z = dv.dv-apply(SZ, hk)
-r8 = nw-z == 1 && SZ[3] == 2       ; DELTA value=1 value2=3 -> 1+1
+r8 = nw-z == 1 && SZ[3] == 2; DELTA value=1 value2=3 -> 1+1
 
 ; ============================================================================
 ; 场景 AA：dva-sync-binds 双向同步
@@ -69,22 +72,23 @@ pa = dv.dv-form(1, -1)
 ia = dv.dv-input(3, 'name', pa)
 dv.dv-bind(ia, 0, 0)
 ib = dv.dv-input(4, 'nick', pa)
-dv.dv-bind(ib, 1, 3)                  ; max 3
+dv.dv-bind(ib, 1, 3); max 3
 lb = dv.dv-label(5, 'plain', pa)
-dv.dv-bind(lb, 2, 0)                  ; 绑在非输入类节点上：应被忽略
+dv.dv-bind(lb, 2, 0); 绑在非输入类节点上：应被忽略
 ops-aa = dv.dv-render(root-aa.h, pa)
 live-a = dv.dv-live-deep(root-aa.h, 3)
 live-b = dv.dv-live-deep(root-aa.h, 4)
 live-l = dv.dv-live-deep(root-aa.h, 5)
 
 r9 = ops-aa == 3 && live-a >= 0 && live-b >= 0 && live-l >= 0
+
 ; 预置组件文本（模拟用户已经敲过字）；max=3 所以 'seed' 会被截成 'see'
 core.no-set-text(live-b, 'seed')
 
 ; --- 同步 #1：组件 -> 状态 ---
 dv-app.dva-sync-binds(root-aa.h)
 r10 = dv.dv-bound(0) == '' && dv.dv-bound(1) == 'see' && dv.dv-bound(2) == ''
-r11 = core.no-text(live-l) == 'plain'      ; 非输入类节点不受绑定影响
+r11 = core.no-text(live-l) == 'plain'; 非输入类节点不受绑定影响
 
 ; --- 同步 #2：输入框敲字 -> 状态 ---
 core.no-set-text(live-a, 'hello')
@@ -124,10 +128,10 @@ print('Z hot={r5}{r6}{r7}{r8}')
 print('AA sync={r9}{r10}{r11}{r12}{r13}{r14}{r15}{r16}{r17}{r18}')
 all-ok = r1 && r2 && r3 && r4 && r5 && r6 && r7 && r8 && r9 && r10 && r11 && r12 && r13 && r14 && r15 && r16 && r17 && r18
 print('all-ok={all-ok}')
-(all-ok) -> {
+all-ok -> {
     print('ALL DVA-BIND TESTS PASSED')
 }
-(!all-ok) -> {
+! all-ok -> {
     print('DVA-BIND TESTS FAILED')
     exit(1)
 }

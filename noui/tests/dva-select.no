@@ -28,16 +28,19 @@
 ;
 ; 运行：../bin/no run -cc ./ccwrap.sh tests/dva-select.no
 ; ============================================================================
+
 # noui/src/dv-app
 # noui/src/components/root
 
 dv-app-view = () (page i64) {
     page = dv.dv-form(1, -1)
 }
+
 dv-app-reduce = (S []i64, k i64) (nw i64) {
     nw = dv.dv-apply(S, k)
 }
-dv-app-click = (S []i64, k i64, act i64, pay i64, nw i64) () {
+
+dv-app-click = (S []i64, k i64, act i64, pay i64, nw i64) {
 }
 
 print('=== dva-select tests ===')
@@ -48,17 +51,25 @@ count-c = (c i64) (n i64) {
     m = no-scene.cs-scene-count()
     i = 0
     !! {
-        (i >= m) -> { ** }
-        (no-scene.cs-scene-c(i) == c) -> { n = dv.dv-inc(n) }
+        i >= m -> {
+            break
+        }
+        no-scene.cs-scene-c(i) == c -> {
+            n = dv.dv-inc(n)
+        }
         i = dv.dv-inc(i)
     }
 }
 
 ; 共用数据
-OP []str = ['personal', 'team', 'enterprise']
-D-SS = 5          ; 选中下标槽
-D-SO = 6          ; 展开槽
-D-SB = 300        ; key 起点（字段 300，选项 301..303）
+OP = [
+    'personal',
+    'team',
+    'enterprise',
+]
+D-SS = 5; 选中下标槽
+D-SO = 6; 展开槽
+D-SB = 300; key 起点（字段 300，选项 301..303）
 ST []i64 = with-len(8)
 ST[D-SS] = 1
 ST[D-SO] = 0
@@ -87,13 +98,15 @@ ST[D-SO] = 1
 dv.dv-clear()
 rz2 = dv.dv-form(1, -1)
 hz2 = dv.dv-select-from(ST, rz2, D-SB, D-SS, D-SO, OP, 'pick one', D-SB)
-r10 = (dv.dv-flags(hz2) & DV-F-OPEN) != 0
+r10 = dv.dv-flags(hz2) & DV-F-OPEN != 0
+
 ; 未选：文案空、value = -1
 ST[D-SS] = -1
 dv.dv-clear()
 rz3 = dv.dv-form(1, -1)
 hz3 = dv.dv-select-from(ST, rz3, D-SB, D-SS, D-SO, OP, 'pick one', D-SB)
 r11 = dv.dv-text(hz3) == '' && dv.dv-value(hz3) == -1
+
 ; 越界：文案空、不崩
 ST[D-SS] = 9
 dv.dv-clear()
@@ -116,8 +129,9 @@ ly0 = dv.dv-live-deep(root-y.h, 301)
 ly2 = dv.dv-live-deep(root-y.h, 303)
 r13 = ops-y == 4 && ly >= 0 && ly0 >= 0 && ly2 >= 0
 r14 = core.no-kind(ly) == C-SELECT && core.no-value(ly) == 1 && core.no-text(ly) == 'team' && core.no-text2(ly) == 'pick one'
-r15 = (!core.no-has(ly, F-OPEN)) && core.select-option-count(ly) == 3 && core.select-selected(ly) == 1
+r15 = ! core.no-has(ly, F-OPEN) && core.select-option-count(ly) == 3 && core.select-selected(ly) == 1
 r16 = core.no-text(ly0) == 'personal' && core.no-text(ly2) == 'enterprise'
+
 ; 第二帧：展开（只改状态槽）-> 零结构操作，活树跟着走
 ST[D-SO] = 1
 dv.dv-clear()
@@ -125,6 +139,7 @@ py2 = dv.dv-form(1, -1)
 dv.dv-select-from(ST, py2, D-SB, D-SS, D-SO, OP, 'pick one', D-SB)
 ops-y2 = dv.dv-render(root-y.h, py2)
 r17 = ops-y2 == 0 && core.no-has(ly, F-OPEN)
+
 ; 第三帧：换选中 + 收起 -> 零结构操作，文案 / NO-VALUE 跟着状态
 ST[D-SS] = 2
 ST[D-SO] = 0
@@ -132,7 +147,7 @@ dv.dv-clear()
 py3 = dv.dv-form(1, -1)
 dv.dv-select-from(ST, py3, D-SB, D-SS, D-SO, OP, 'pick one', D-SB)
 ops-y3 = dv.dv-render(root-y.h, py3)
-r18 = ops-y3 == 0 && core.no-text(ly) == 'enterprise' && core.no-value(ly) == 2 && core.select-selected(ly) == 2 && (!core.no-has(ly, F-OPEN))
+r18 = ops-y3 == 0 && core.no-text(ly) == 'enterprise' && core.no-value(ly) == 2 && core.select-selected(ly) == 2 && ! core.no-has(ly, F-OPEN)
 
 ; ============================================================================
 ; 场景 D：派发 + 归约 —— 点字段展开，点选项「选中并收起」
@@ -152,6 +167,7 @@ n1 = dv.dv-apply(ST, 302)
 r21 = n1 == 2 && ST[D-SS] == 1 && ST[D-SO] == 0
 n2 = dv.dv-apply(ST, D-SB)
 r22 = n2 == 1 && ST[D-SO] == 1
+
 ; 没有展开槽的 CHOOSE（value2 < 0）只写一个槽
 dv.dv-clear()
 pz = dv.dv-form(1, -1)
@@ -179,6 +195,7 @@ lo = dv.dv-live-deep(root-e.h, 301)
 fx, fy, fw, fh = no-scene.cs-rect(lf)
 hit = no-scene.cs-hit(root-e.h, no-scene.cs-add(fx, no-scene.cs-div(fw, 2)), no-scene.cs-add(fy, no-scene.cs-div(fh, 2)))
 r25 = lf >= 0 && hit == lf
+
 ; 点字段 = 展开
 ha, hp = dv.dv-dispatch(core.no-key(hit))
 ne = dv.dv-apply(ST2, core.no-key(hit))
@@ -188,6 +205,7 @@ pe2 = dv.dv-form(1, -1)
 dv.dv-select-from(ST2, pe2, D-SB, D-SS, D-SO, OP, 'pick one', D-SB)
 ops-e2 = dv.dv-render(root-e.h, pe2)
 r28 = ops-e2 == 0 && core.no-has(lf, F-OPEN)
+
 ; 展开后选项可命中
 no-scene.cs-layout(root-e.h, 0, 0, 80000, 60000)
 ox2, oy2, ow2, oh2 = no-scene.cs-rect(lo)
@@ -196,12 +214,14 @@ r29 = hit3 == lo
 ha2, hp2 = dv.dv-dispatch(core.no-key(hit3))
 ne2 = dv.dv-apply(ST2, core.no-key(hit3))
 r30 = ha2 == DV-A-CHOOSE && hp2 == 5 && ne2 == 2 && ST2[D-SS] == 0 && ST2[D-SO] == 0
+
 ; 重建：字段文案 = 选中项，活树选中态跟着状态
 dv.dv-clear()
 pe3 = dv.dv-form(1, -1)
 dv.dv-select-from(ST2, pe3, D-SB, D-SS, D-SO, OP, 'pick one', D-SB)
 ops-e3 = dv.dv-render(root-e.h, pe3)
 r31 = ops-e3 == 0 && core.no-text(lf) == 'personal' && core.no-value(lf) == 0 && core.select-selected(lf) == 0
+
 ; 绘制：展开 + 选中时选项面板有高亮（CS-TH-ACCENT）；收起时没有
 no-scene.cs-layout(root-e.h, 0, 0, 80000, 60000)
 no-scene.cs-clear()
@@ -218,6 +238,7 @@ no-scene.cs-clear()
 no-scene.cs-paint(root-e.h)
 c-open = count-c(ac)
 r32 = c-open > c-closed
+
 ; 收起后再点同一位置：选项不再可命中（cs-hit 的 C-SELECT 分支：未 OPEN 不动子节点）
 ST2[D-SO] = 0
 dv.dv-clear()
@@ -234,10 +255,10 @@ print('D disp={r19}{r20}{r21}{r22}{r23}')
 print('E e2e={r24}{r25}{r27}{r28}{r29}{r30}{r31}{r32}{r33}')
 all-ok = r1 && r2 && r3 && r4 && r5 && r6 && r7 && r8 && r9 && r10 && r11 && r12 && r13 && r14 && r15 && r16 && r17 && r18 && r19 && r20 && r21 && r22 && r23 && r24 && r25 && r27 && r28 && r29 && r30 && r31 && r32 && r33
 print('all-ok={all-ok}')
-(all-ok) -> {
+all-ok -> {
     print('ALL DVA-SELECT TESTS PASSED')
 }
-(!all-ok) -> {
+! all-ok -> {
     print('DVA-SELECT TESTS FAILED')
     exit(1)
 }

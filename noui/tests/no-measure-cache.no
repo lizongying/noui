@@ -12,6 +12,7 @@
 ;
 ;   ../bin/no run -cc ./ccwrap.sh tests/no-measure-cache.no
 ; ============================================================================
+
 # noui/src/no-scene
 # noui/src/components/root
 
@@ -22,6 +23,7 @@ a = form.new-form()
 b = form.new-form()
 ta = label.new-label('short')
 tb = label.new-label('a much longer piece of text')
+
 ; 挂子顺序：先把 root 的儿子挂完，再挂孙子（CHILD-IDX 连续区间约束）
 core.no-add-child(root-box.h, a.h)
 core.no-add-child(root-box.h, b.h)
@@ -55,5 +57,9 @@ r4 = w2 == w1
 all-ok = r0 && r1 && r2 && r3 && r4
 print('fresh={r0} layout={r1}({calls1}/{hits1}) again={r2} mutate={r3} relayout={r4}')
 print('all-ok={all-ok}')
-(all-ok) -> { print('ALL NO-MEASURE-CACHE TESTS PASSED') }
-(!all-ok) -> { print('NO-MEASURE-CACHE TESTS FAILED'); exit(1) }
+all-ok -> {
+    print('ALL NO-MEASURE-CACHE TESTS PASSED')
+}
+! all-ok -> {
+    print('NO-MEASURE-CACHE TESTS FAILED'); exit(1) }
+}

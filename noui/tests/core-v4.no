@@ -75,12 +75,12 @@ el-text = (txt str, color i64) (h i64) {
 }
 
 el-button = (txt str) (h i64) {
-    h = el-new(EL-RECT, 0x4A90E2FF, txt, -1, 1.0)
+    h = el-new(EL-RECT, 0x4a90e2ff, txt, -1, 1.0)
 }
 
 el-add = (parent i64, child i64) {
     cnt = EL-COUNT[parent]
-    (cnt == 0) -> {
+    cnt == 0 -> {
         EL-HEAD[parent] = CHILD.len()
     }
     CHILD.push(child)
@@ -95,7 +95,7 @@ el-add = (parent i64, child i64) {
 el-child-at = (parent i64, i i64) (c i64) {
     c = -1
     cnt = EL-COUNT[parent]
-    (i >= 0 && i < cnt) -> {
+    i >= 0 && i < cnt -> {
         h = EL-HEAD[parent]
         c = CHILD[h + i]: {
             ok -> it
@@ -143,10 +143,10 @@ scene-text = (x f64, y f64, color i64, txt str) {
 ; 测试
 ; ---------------------------------------------------------------------------
 root = el-container(1.0)
-title = el-text('counter', 0xFFFFFFFF)
+title = el-text('counter', 0xffffffff)
 el-add(root, title)
 c = ent-new(ENT-COUNTER)
-count-txt = el-text('count: 0', 0xFFFFFFFF)
+count-txt = el-text('count: 0', 0xffffffff)
 el-add(root, count-txt)
 row = el-container(0.0)
 el-add(root, row)
@@ -155,9 +155,9 @@ plus = el-button('+')
 el-add(row, minus)
 el-add(row, plus)
 
-scene-rect(0.0, 0.0, 400.0, 300.0, 0x1E1E28FF)
-scene-rect(20.0, 100.0, 160.0, 64.0, 0x4A90E2FF)
-scene-text(30.0, 120.0, 0xFFFFFFFF, '+')
+scene-rect(0.0, 0.0, 400.0, 300.0, 0x1e1e28ff)
+scene-rect(20.0, 100.0, 160.0, 64.0, 0x4a90e2ff)
+scene-text(30.0, 120.0, 0xffffffff, '+')
 
 h0 = el-child-at(root, 0)
 h1 = el-child-at(root, 1)

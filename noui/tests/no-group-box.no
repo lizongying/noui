@@ -3,6 +3,7 @@
 ;         disabled 空操作 / 测算（标题行 + 内容区，纵向 / 横向 / 无子节点 /
 ;         长标题 / 固定尺寸覆盖）/ 渲染几何（面板、标题、TRACK 分隔线、内容区子节点）
 ; ============================================================================
+
 # noui/src/no-scene
 # noui/src/components/root
 
@@ -14,9 +15,15 @@ cs-rect-color-at = (x i64, y i64, w i64, ht i64) (c i64) {
     n = no-scene.cs-scene-count()
     i = 0
     !! {
-        (i >= n) -> { ** }
-        (c >= 0) -> { ** }
-        ((no-scene.cs-scene-kind(i) == CS-RECT) && (no-scene.cs-scene-x(i) == x) && (no-scene.cs-scene-y(i) == y) && (no-scene.cs-scene-w(i) == w) && (no-scene.cs-scene-h(i) == ht)) -> { c = no-scene.cs-scene-c(i) }
+        i >= n -> {
+            break
+        }
+        c >= 0 -> {
+            break
+        }
+        no-scene.cs-scene-kind(i) == CS-RECT && no-scene.cs-scene-x(i) == x && no-scene.cs-scene-y(i) == y && no-scene.cs-scene-w(i) == w && no-scene.cs-scene-h(i) == ht -> {
+            c = no-scene.cs-scene-c(i)
+        }
         i = no-scene.cs-inc(i)
     }
     c = c
@@ -27,9 +34,15 @@ cs-text-color-at = (t str, x i64, y i64) (c i64) {
     n = no-scene.cs-scene-count()
     i = 0
     !! {
-        (i >= n) -> { ** }
-        (c >= 0) -> { ** }
-        ((no-scene.cs-scene-kind(i) == CS-TEXT) && (no-scene.cs-scene-t(i) == t) && (no-scene.cs-scene-x(i) == x) && (no-scene.cs-scene-y(i) == y)) -> { c = no-scene.cs-scene-c(i) }
+        i >= n -> {
+            break
+        }
+        c >= 0 -> {
+            break
+        }
+        no-scene.cs-scene-kind(i) == CS-TEXT && no-scene.cs-scene-t(i) == t && no-scene.cs-scene-x(i) == x && no-scene.cs-scene-y(i) == y -> {
+            c = no-scene.cs-scene-c(i)
+        }
         i = no-scene.cs-inc(i)
     }
     c = c
@@ -40,8 +53,12 @@ cs-text-count = () (n i64) {
     m = no-scene.cs-scene-count()
     i = 0
     !! {
-        (i >= m) -> { ** }
-        (no-scene.cs-scene-kind(i) == CS-TEXT) -> { n = no-scene.cs-inc(n) }
+        i >= m -> {
+            break
+        }
+        no-scene.cs-scene-kind(i) == CS-TEXT -> {
+            n = no-scene.cs-inc(n)
+        }
         i = no-scene.cs-inc(i)
     }
     n = n
@@ -52,8 +69,12 @@ cs-text-n = (t str) (n i64) {
     m = no-scene.cs-scene-count()
     i = 0
     !! {
-        (i >= m) -> { ** }
-        ((no-scene.cs-scene-kind(i) == CS-TEXT) && (no-scene.cs-scene-t(i) == t)) -> { n = no-scene.cs-inc(n) }
+        i >= m -> {
+            break
+        }
+        no-scene.cs-scene-kind(i) == CS-TEXT && no-scene.cs-scene-t(i) == t -> {
+            n = no-scene.cs-inc(n)
+        }
         i = no-scene.cs-inc(i)
     }
     n = n
@@ -169,11 +190,11 @@ t26 = lx == 2400 && ly == 7200 && lw == 12800 && lh == 2400
 lx2, ly2, lw2, lh2 = no-scene.cs-rect(l2.h)
 t27 = lx2 == 2400 && ly2 == 10400 && lw2 == 12800 && lh2 == 2400
 
-t28 = cs-rect-color-at(1200, 1200, 15200, 12800) == 0x2A2A3AFF
+t28 = cs-rect-color-at(1200, 1200, 15200, 12800) == 0x2a2a3aff
 t29 = cs-text-color-at('group', 2400, 3200) == no-scene.cs-theme(CS-TH-FG)
 t30 = cs-rect-color-at(1200, 6400, 15200, 100) == no-scene.cs-theme(CS-TH-TRACK)
-t31 = cs-text-color-at('alpha', 2400, 7200) == 0xE8E8F0FF
-t32 = cs-text-color-at('bravo', 2400, 10400) == 0xE8E8F0FF
+t31 = cs-text-color-at('alpha', 2400, 7200) == 0xe8e8f0ff
+t32 = cs-text-color-at('bravo', 2400, 10400) == 0xe8e8f0ff
 t33 = cs-text-n('group') == 1
 t34 = cs-text-count() == 3
 
@@ -184,7 +205,7 @@ r2 = root.new-root()
 core.no-add-child(r2.h, e3.h)
 no-scene.cs-layout(r2.h, 0, 0, 17600, 20000)
 no-scene.cs-paint(r2.h)
-t35 = cs-rect-color-at(1200, 1200, 15200, 6400) == 0x2A2A3AFF
+t35 = cs-rect-color-at(1200, 1200, 15200, 6400) == 0x2a2a3aff
 t36 = cs-text-color-at('solo', 2400, 3200) == no-scene.cs-theme(CS-TH-FG)
 t37 = cs-rect-color-at(1200, 6400, 15200, 100) == no-scene.cs-theme(CS-TH-TRACK)
 t38 = cs-text-count() == 1
@@ -201,10 +222,10 @@ ok = ok & t15 & t16 & t17 & t18 & t19 & t20 & t21 & t22 & t23 & t24
 ok = ok & t25 & t26 & t27 & t28 & t29 & t30 & t31 & t32 & t33 & t34
 ok = ok & t35 & t36 & t37 & t38
 
-(ok == 1) -> {
+ok == 1 -> {
     print('ALL GROUP-BOX TESTS PASSED')
 }
-(ok == 0) -> {
+ok == 0 -> {
     print('SOME GROUP-BOX TESTS FAILED')
     exit(1)
 }

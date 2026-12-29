@@ -22,16 +22,19 @@
 ;
 ; 运行：../bin/no run -cc ./ccwrap.sh tests/dva-table.no
 ; ============================================================================
+
 # noui/src/dv-app
 # noui/src/components/root
 
 dv-app-view = () (page i64) {
     page = -1
 }
+
 dv-app-reduce = (S []i64, k i64) (nw i64) {
     nw = dv.dv-apply(S, k)
 }
-dv-app-click = (S []i64, k i64, act i64, pay i64, nw i64) () {
+
+dv-app-click = (S []i64, k i64, act i64, pay i64, nw i64) {
 }
 
 print('=== dva-table tests ===')
@@ -40,15 +43,15 @@ print('=== dva-table tests ===')
 T-N = 20
 T-NC = 2
 T-ROW-H = 2800
-T-VIEW-H = 10000      ; 视口高 100px -> 约 3 行可见
+T-VIEW-H = 10000; 视口高 100px -> 约 3 行可见
 T-STEP = 400
-T-TW = 14800          ; 表宽 = 2*12 + 60 + 56 + 8 = 148
-T-KEY = 55            ; 滚动容器 key
-T-HKEY = 920          ; 表头行 key
-T-KEY0 = 93           ; 数据行 key 基数
-T-CKEY0 = 900         ; 单元格 key 基数
-T-HKEY0 = 9000        ; 组标题行 key 基数
-T-P = 0               ; 偏移状态槽
+T-TW = 14800; 表宽 = 2*12 + 60 + 56 + 8 = 148
+T-KEY = 55; 滚动容器 key
+T-HKEY = 920; 表头行 key
+T-KEY0 = 93; 数据行 key 基数
+T-CKEY0 = 900; 单元格 key 基数
+T-HKEY0 = 9000; 组标题行 key 基数
+T-P = 0; 偏移状态槽
 
 T-C0 []str = with-len(20)
 T-C1 []str = with-len(20)
@@ -68,10 +71,12 @@ T-GNAME []str = with-len(2)
 T-GNAME[0] = 'grp a'
 T-GNAME[1] = 'grp b'
 
-t-fill = () () {
+t-fill = () {
     i = 0
     !! {
-        (i >= T-N) -> { ** }
+        i >= T-N -> {
+            break
+        }
         T-KEYS[i] = no-scene.cs-mul(i, 37) % 11
         T-GRP[i] = i / 10
         T-C0[i] = format('row {i}')
@@ -101,7 +106,9 @@ count-kids = (h i64) (n i64) {
     n = 0
     !! {
         c = no-scene.cs-child-flow(h, n)
-        (c < 0) -> { ** }
+        c < 0 -> {
+            break
+        }
         n = dv.dv-inc(n)
     }
 }
@@ -111,10 +118,12 @@ find-text = (t str) (idx i64) {
     n = no-scene.cs-scene-count()
     i = 0
     !! {
-        (i >= n) -> { ** }
-        (no-scene.cs-scene-t(i) == t) -> {
+        i >= n -> {
+            break
+        }
+        no-scene.cs-scene-t(i) == t -> {
             idx = i
-            **
+            break
         }
         i = dv.dv-inc(i)
     }
@@ -124,9 +133,11 @@ find-text = (t str) (idx i64) {
 t-plan-src = () (p []i64) {
     p = dv.dv-sort-map(0, T-N, T-KEYS)
 }
+
 t-plan-asc = () (p []i64) {
     p = dv.dv-sort-map(1, T-N, T-KEYS)
 }
+
 ; 分组：先按组排，再展开成混合行表（token < 0 = 组标题）
 t-plan-grp = () (p []i64) {
     idxs = dv.dv-sort-map(1, T-N, T-GRP)
@@ -139,8 +150,7 @@ t-plan-grp = () (p []i64) {
 mk-rows = (plan []i64, start i64, count i64) (p i64) {
     dv.dv-clear()
     p = dv.dv-form(1, -1)
-    dv.dv-table-rows(p, T-KEY0, T-HKEY0, T-CKEY0, start, count, T-NC, T-COLW, T-TW,
-                  plan, T-GNAME, T-CELLS, T-ACTS, T-PAYS, CS-TH-MUTED, T-ROW-H)
+    dv.dv-table-rows(p, T-KEY0, T-HKEY0, T-CKEY0, start, count, T-NC, T-COLW, T-TW, plan, T-GNAME, T-CELLS, T-ACTS, T-PAYS, CS-TH-MUTED, T-ROW-H)
     p = p
 }
 
@@ -148,9 +158,7 @@ mk-list = (plan []i64, off i64) (p i64) {
     dv.dv-clear()
     ST[T-P] = off
     p = dv.dv-form(1, -1)
-    dv.dv-table-list(ST, T-KEY, T-HKEY, T-P, T-STEP, T-VIEW-H, T-ROW-H,
-                  plan, T-NC, T-COLW, T-HEADERS, T-GNAME, T-CELLS,
-                  T-ACTS, T-PAYS, T-KEY0, T-CKEY0, T-HKEY0, CS-TH-MUTED, p)
+    dv.dv-table-list(ST, T-KEY, T-HKEY, T-P, T-STEP, T-VIEW-H, T-ROW-H, plan, T-NC, T-COLW, T-HEADERS, T-GNAME, T-CELLS, T-ACTS, T-PAYS, T-KEY0, T-CKEY0, T-HKEY0, CS-TH-MUTED, p)
     p = p
 }
 
@@ -172,8 +180,8 @@ r2 = rr0 >= 0 && rr1 >= 0 && core.no-kind(rr0) == C-GRID
 
 ; 每行 ncols 个单元格，文案 = cells[源行号*ncols + c]；行宽 = tw、行高 = rowh
 r3 = core.no-kind(dv.dv-live-deep(root-box.h, T-CKEY0)) == C-LABEL &&
-     core.no-text(dv.dv-live-deep(root-box.h, T-CKEY0)) == dv.dv-arr-get-s(T-CELLS, 0) &&
-     core.no-text(dv.dv-live-deep(root-box.h, T-CKEY0 + 1)) == dv.dv-arr-get-s(T-CELLS, 1)
+core.no-text(dv.dv-live-deep(root-box.h, T-CKEY0)) == dv.dv-arr-get-s(T-CELLS, 0) &&
+core.no-text(dv.dv-live-deep(root-box.h, T-CKEY0 + 1)) == dv.dv-arr-get-s(T-CELLS, 1)
 _, _, rw, rh = no-scene.cs-rect(rr0)
 r4 = rw == T-TW && rh == T-ROW-H
 _, _, cw0, _ = no-scene.cs-rect(dv.dv-live-deep(root-box.h, T-CKEY0))
@@ -186,8 +194,8 @@ pr2 = mk-rows(plan-asc, 2, 3)
 dv.dv-render(root-box.h, pr2)
 no-scene.cs-layout(root-box.h, 0, 0, 40000, 30000)
 r6 = dv.dv-live-deep(root-box.h, T-KEY0 + dv.dv-arr-get(plan-asc, 2)) >= 0 &&
-     dv.dv-live-deep(root-box.h, T-KEY0 + dv.dv-arr-get(plan-asc, 4)) >= 0 &&
-     dv.dv-live-deep(root-box.h, T-KEY0 + dv.dv-arr-get(plan-asc, 5)) == -1
+dv.dv-live-deep(root-box.h, T-KEY0 + dv.dv-arr-get(plan-asc, 4)) >= 0 &&
+dv.dv-live-deep(root-box.h, T-KEY0 + dv.dv-arr-get(plan-asc, 5)) == -1
 
 ; 通栏组标题：token < 0 -> 一个占满表宽、禁用的标签，文案 = names[组号]
 plan-grp = t-plan-grp()
@@ -197,15 +205,17 @@ no-scene.cs-layout(root-box.h, 0, 0, 40000, 30000)
 gh = -1
 gi = 0
 !! {
-    (gi >= plan-grp.len()) -> { ** }
-    (dv.dv-arr-get(plan-grp, gi) < 0) -> {
+    gi >= plan-grp.len() -> {
+        break
+    }
+    dv.dv-arr-get(plan-grp, gi) < 0 -> {
         gh = dv.dv-live-deep(root-box.h, T-HKEY0 + (0 - dv.dv-arr-get(plan-grp, gi) - 1))
-        **
+        break
     }
     gi = dv.dv-inc(gi)
 }
 r7 = gh >= 0 && core.no-kind(gh) == C-LABEL && core.no-text(gh) == dv.dv-arr-get-s(T-GNAME, 0)
-r8 = (core.no-flags(gh) & F-ENABLED) == 0 && (core.no-flags(gh) & F-DISABLED) != 0
+r8 = core.no-flags(gh) & F-ENABLED == 0 && core.no-flags(gh) & F-DISABLED != 0
 _, _, ghw, ghh = no-scene.cs-rect(gh)
 r9 = ghw == T-TW && ghh == T-ROW-H
 
@@ -234,7 +244,7 @@ l1 = hh >= 0 && core.no-kind(hh) == C-GRID
 hc0 = dv.dv-live-deep(root-box.h, T-HKEY + 1)
 hc1 = dv.dv-live-deep(root-box.h, T-HKEY + 2)
 l2 = core.no-text(hc0) == 'name' && core.no-text(hc1) == 'key' &&
-     core.no-color(hc0) == CS-TH-MUTED
+core.no-color(hc0) == CS-TH-MUTED
 _, _, hw, _ = no-scene.cs-rect(hh)
 l3 = hw == T-TW
 
@@ -314,9 +324,11 @@ h1 = no-scene.cs-hit(root-box-h.h, no-scene.cs-add(cx, no-scene.cs-div(cw, 2)), 
 ; 行动作：第 0 行挂了 (DV-A-SET, 7)
 am, py = dv.dv-dispatch(T-KEY0)
 h2 = am == DV-A-SET && py == 7
+
 ; 没挂动作的行不出动作
 am2, py2 = dv.dv-dispatch(T-KEY0 + 1)
 h3 = am2 == 0 && py2 == 0
+
 ; 组标题禁用：命中有效但不出动作
 am3, py3 = dv.dv-dispatch(T-HKEY0)
 h4 = am3 == 0 && py3 == 0
@@ -324,16 +336,15 @@ h4 = am3 == 0 && py3 == 0
 ; ============================================================================
 ; 汇总
 ; ============================================================================
-ok = r1 && r2 && r3 && r4 && r5 && r6 && r7 && r8 && r9 && r10 && r11 &&
-     l1 && l2 && l3 && l4 && l5 && l6 && l7 && l8 && l9 && l10 && l11 && l12 &&
-     l13 && l14 && l15 && l16 &&
-     p1 && p2 && h1 && h2 && h3 && h4
+ok = r1 && r2 && r3 && r4 && r5 && r6 && r7 && r8 && r9 && r10 && r11 && l1 && l2 && l3 && l4 && l5 && l6 && l7 && l8 && l9 && l10 && l11 && l12 &&
+l13 && l14 && l15 && l16 &&
+p1 && p2 && h1 && h2 && h3 && h4
 
 print('R rows={r1}{r2}{r3}{r4}{r5}{r6}{r7}{r8}{r9}{r10}{r11}')
 print('L list={l1}{l2}{l3}{l4}{l5}{l6}{l7}{l8}{l9}{l10}{l11}{l12}{l13}{l14}{l15}{l16}')
 print('P paint={p1}{p2}')
 print('H hit={h1}{h2}{h3}{h4}')
 print('all-ok={ok}')
-(ok) -> {
+ok -> {
     print('ALL DVA-TABLE TESTS PASSED')
 }

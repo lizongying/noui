@@ -14,6 +14,7 @@
 ; 退出：ESC / q / 帧数上限（RT-MAX-FRAMES）。
 ; 运行：../bin/no run -cc ./ccwrap.sh tests/main-popover.no
 ; ============================================================================
+
 # noui/src/app
 
 RT-MAX-FRAMES = 900
@@ -25,15 +26,23 @@ rt-clicks = 0
 ; ---- 候选正文行（a 轮取）----
 pv-cand-line = (i i64) (s str) {
     s = 'alpha'
-    (i == 1) -> { s = 'beta' }
-    (i == 2) -> { s = 'gamma longer' }
-    (i == 3) -> { s = 'delta' }
-    (i == 0) -> { s = 'epsilon' }
+    i == 1 -> {
+        s = 'beta'
+    }
+    i == 2 -> {
+        s = 'gamma longer'
+    }
+    i == 3 -> {
+        s = 'delta'
+    }
+    i == 0 -> {
+        s = 'epsilon'
+    }
     s = s
 }
 
 ; ---- 重建默认（收尾自检也用它）----
-pv-build-default = (h i64) () {
+pv-build-default = (h i64) {
     core.pv-clear(h)
     core.pv-set-title(h, 'popover')
     core.pv-set-open(h, 1)
@@ -48,8 +57,12 @@ find-text = (t str, x i64, y i64) (yes i64) {
     n = no-scene.cs-scene-count()
     i = 0
     !! {
-        (i >= n) -> { ** }
-        ((no-scene.cs-scene-kind(i) == CS-TEXT) && (no-scene.cs-scene-t(i) == t) && (no-scene.cs-scene-x(i) == x) && (no-scene.cs-scene-y(i) == y)) -> { yes = 1 }
+        i >= n -> {
+            break
+        }
+        no-scene.cs-scene-kind(i) == CS-TEXT && no-scene.cs-scene-t(i) == t && no-scene.cs-scene-x(i) == x && no-scene.cs-scene-y(i) == y -> {
+            yes = 1
+        }
         i = no-scene.cs-inc(i)
     }
     yes = yes
@@ -60,9 +73,15 @@ find-text-color = (t str, x i64, y i64) (c i64) {
     n = no-scene.cs-scene-count()
     i = 0
     !! {
-        (i >= n) -> { ** }
-        (c >= 0) -> { ** }
-        ((no-scene.cs-scene-kind(i) == CS-TEXT) && (no-scene.cs-scene-t(i) == t) && (no-scene.cs-scene-x(i) == x) && (no-scene.cs-scene-y(i) == y)) -> { c = no-scene.cs-scene-c(i) }
+        i >= n -> {
+            break
+        }
+        c >= 0 -> {
+            break
+        }
+        no-scene.cs-scene-kind(i) == CS-TEXT && no-scene.cs-scene-t(i) == t && no-scene.cs-scene-x(i) == x && no-scene.cs-scene-y(i) == y -> {
+            c = no-scene.cs-scene-c(i)
+        }
         i = no-scene.cs-inc(i)
     }
     c = c
@@ -73,9 +92,15 @@ find-rect-color = (x i64, y i64, w i64, ht i64) (c i64) {
     n = no-scene.cs-scene-count()
     i = 0
     !! {
-        (i >= n) -> { ** }
-        (c >= 0) -> { ** }
-        ((no-scene.cs-scene-kind(i) == CS-RECT) && (no-scene.cs-scene-x(i) == x) && (no-scene.cs-scene-y(i) == y) && (no-scene.cs-scene-w(i) == w) && (no-scene.cs-scene-h(i) == ht)) -> { c = no-scene.cs-scene-c(i) }
+        i >= n -> {
+            break
+        }
+        c >= 0 -> {
+            break
+        }
+        no-scene.cs-scene-kind(i) == CS-RECT && no-scene.cs-scene-x(i) == x && no-scene.cs-scene-y(i) == y && no-scene.cs-scene-w(i) == w && no-scene.cs-scene-h(i) == ht -> {
+            c = no-scene.cs-scene-c(i)
+        }
         i = no-scene.cs-inc(i)
     }
     c = c
@@ -86,8 +111,12 @@ cs-text-count = () (n i64) {
     m = no-scene.cs-scene-count()
     i = 0
     !! {
-        (i >= m) -> { ** }
-        (no-scene.cs-scene-kind(i) == CS-TEXT) -> { n = no-scene.cs-inc(n) }
+        i >= m -> {
+            break
+        }
+        no-scene.cs-scene-kind(i) == CS-TEXT -> {
+            n = no-scene.cs-inc(n)
+        }
         i = no-scene.cs-inc(i)
     }
     n = n
@@ -97,232 +126,283 @@ cs-text-count = () (n i64) {
 ; 初始化
 ; ============================================================================
 ok = app.app-init('noui popover')
-(ok == 0) -> {
+ok == 0 -> {
+    root = app.app-root()
 
-root = app.app-root()
+    title = label.new-label('noui 阶段64: popover')
+    hint = label.new-label('o=open s=side a=add t=title l=line0 c=clear r=rebuild d=disable q quit')
+    stat = label.new-label('')
+    stat2 = label.new-label('')
 
-title = label.new-label('noui 阶段64: popover')
-hint = label.new-label('o=open s=side a=add t=title l=line0 c=clear r=rebuild d=disable q quit')
-stat = label.new-label('')
-stat2 = label.new-label('')
+    pv = popover.new-popover()
+    pv-build-default(pv.h)
 
-pv = popover.new-popover()
-pv-build-default(pv.h)
+    core.no-add-child(root, title.h)
+    core.no-add-child(root, pv.h)
+    core.no-add-child(root, stat.h)
+    core.no-add-child(root, stat2.h)
+    core.no-add-child(root, hint.h)
 
-core.no-add-child(root, title.h)
-core.no-add-child(root, pv.h)
-core.no-add-child(root, stat.h)
-core.no-add-child(root, stat2.h)
-core.no-add-child(root, hint.h)
+    ; ============================================================================
+    ; 主循环
+    ; ============================================================================
+    sc = 0
+    !! {
+        t, mx, my = app.app-poll()
 
-; ============================================================================
-; 主循环
-; ============================================================================
-!! {
-    t, mx, my = app.app-poll()
-
-    (t == 3) -> { app.app-hover(root, app.fx(mx), app.fx(my)) }
-
-    ; ---- 左键：展示件，只计数 ----
-    (t == 2) -> { rt-clicks = no-scene.cs-inc(rt-clicks) }
-
-    ; ---- 键盘 ----
-    (t == 4) -> {
-        k = mx.to-i64()
-
-        (k == 27) -> { APP-QUIT[0] = 1 }
-        (k == 113) -> { APP-QUIT[0] = 1 }
-
-        ; o：开合
-        (k == 111) -> {
-            v = core.pv-open(pv.h)
-            (v != 0) -> { core.pv-set-open(pv.h, 0) }
-            (v == 0) -> { core.pv-set-open(pv.h, 1) }
+        t == 3 -> {
+            app.app-hover(root, app.fx(mx), app.fx(my))
         }
-        ; s：轮换锚定边 0..3
-        (k == 115) -> {
-            s = core.pv-side(pv.h)
-            s = no-scene.cs-inc(s)
-            (s > 3) -> { s = 0 }
-            core.pv-set-side(pv.h, s)
+
+        ; ---- 左键：展示件，只计数 ----
+        t == 2 -> {
+            rt-clicks = no-scene.cs-inc(rt-clicks)
         }
-        ; a：追加一行正文
-        (k == 97) -> {
-            n = core.pv-count(pv.h)
-            j = core.ct-rem(n, 4)
-            core.pv-add(pv.h, pv-cand-line(j))
+
+        ; ---- 键盘 ----
+        t == 4 -> {
+            k = mx.to-i64()
+
+            k == 27 -> {
+                APP-QUIT[0] = 1
+            }
+            k == 113 -> {
+                APP-QUIT[0] = 1
+            }
+
+            ; o：开合
+            k == 111 -> {
+                v = core.pv-open(pv.h)
+                v != 0 -> {
+                    core.pv-set-open(pv.h, 0)
+                }
+                v == 0 -> {
+                    core.pv-set-open(pv.h, 1)
+                }
+            }
+
+            ; s：轮换锚定边 0..3
+            k == 115 -> {
+                s = core.pv-side(pv.h)
+                s = no-scene.cs-inc(s)
+                s > 3 -> {
+                    s = 0
+                }
+                core.pv-set-side(pv.h, s)
+            }
+
+            ; a：追加一行正文
+            k == 97 -> {
+                n = core.pv-count(pv.h)
+                j = core.ct-rem(n, 4)
+                core.pv-add(pv.h, pv-cand-line(j))
+            }
+
+            ; t：改标题
+            k == 116 -> {
+                tl = core.pv-title(pv.h)
+                tl == 'popover' -> {
+                    core.pv-set-title(pv.h, 'renamed title')
+                }
+                tl != 'popover' -> {
+                    core.pv-set-title(pv.h, 'popover')
+                }
+            }
+
+            ; l：改第 0 行
+            k == 108 -> {
+                n = core.pv-count(pv.h)
+                n > 0 -> {
+                    core.pv-set-line(pv.h, 0, 'renamed')
+                }
+                n <= 0 -> {
+                    core.pv-add(pv.h, 'renamed')
+                }
+            }
+
+            ; c：清空正文（保留标题）
+            k == 99 -> {
+                core.pv-clear(pv.h)
+            }
+
+            ; r：重建默认
+            k == 114 -> {
+                pv-build-default(pv.h)
+            }
+
+            ; d：切换 disabled（写操作应变空操作）
+            k == 100 -> {
+                v = core.no-has(pv.h, F-DISABLED)
+                v != 0 -> {
+                    pv.flag-clear(F-DISABLED)
+                }
+                v == 0 -> {
+                    pv.flag-set(F-DISABLED)
+                }
+            }
+            rt-keys = no-scene.cs-inc(rt-keys)
         }
-        ; t：改标题
-        (k == 116) -> {
-            tl = core.pv-title(pv.h)
-            (tl == 'popover') -> { core.pv-set-title(pv.h, 'renamed title') }
-            (tl != 'popover') -> { core.pv-set-title(pv.h, 'popover') }
+
+        app.app-quit() -> {
+            break
         }
-        ; l：改第 0 行
-        (k == 108) -> {
-            n = core.pv-count(pv.h)
-            (n > 0) -> { core.pv-set-line(pv.h, 0, 'renamed') }
-            (n <= 0) -> { core.pv-add(pv.h, 'renamed') }
+        app.app-should-quit() -> {
+            break
         }
-        ; c：清空正文（保留标题）
-        (k == 99) -> { core.pv-clear(pv.h) }
-        ; r：重建默认
-        (k == 114) -> { pv-build-default(pv.h) }
-        ; d：切换 disabled（写操作应变空操作）
-        (k == 100) -> {
-            v = core.no-has(pv.h, F-DISABLED)
-            (v != 0) -> { pv.flag-clear(F-DISABLED) }
-            (v == 0) -> { pv.flag-set(F-DISABLED) }
+
+        ; ---- 状态 -> 标签 ----
+        op = core.pv-open(pv.h)
+        sd = core.pv-side(pv.h)
+        cn = core.pv-count(pv.h)
+        dis = core.no-has(pv.h, F-DISABLED)
+        stat.set-text('open={op} side={sd} lines={cn} disabled={dis}')
+        cn > 0 -> {
+            li = no-scene.cs-sub(cn, 1)
+            stat2.set-text('last={core.pv-line(pv, li)}')
         }
-        rt-keys = no-scene.cs-inc(rt-keys)
+        cn <= 0 -> {
+            stat2.set-text('no body lines')
+        }
+
+        ; ---- 布局 -> 摊平 -> 上屏 ----
+        no-scene.cs-layout(root, 0, 0, app.app-win-wf(), app.app-win-hf())
+        no-scene.cs-clear()
+        no-scene.cs-paint(root)
+        sc = no-scene.cs-scene-count()
+
+        app.app-frame()
+        app.app-delay(16)
+
+        rt-frames = no-scene.cs-inc(rt-frames)
+        RT-MAX-FRAMES > 0 -> {
+            rt-frames >= RT-MAX-FRAMES -> {
+                break
+            }
+        }
     }
 
-    (app.app-quit()) -> { ** }
-    (app.app-should-quit()) -> { ** }
+    ; ============================================================================
+    ; 收尾自检：重建默认（open + 标题 + 两行 + side 0），按 cs-rect(pv) 推导坐标
+    ;   内边距 1200 / 箭头 800 / 行高 2400 / 分隔线 100
+    ;   标题 y = by+1200；分隔线 y = 标题 y+2400；正文 i y = 分隔线 y+100+i*2400
+    ;   箭头：side 0 -> (bx+1600, by)；side 1 -> (bx+1600, by+bh-800)
+    ;         side 2 -> (bx, by+1600)；side 3 -> (bx+bw-800, by+1600)
+    ;   场景里还有 title / hint / stat / stat2 四条标签文本
+    ; ============================================================================
+    pv.flag-clear(F-DISABLED)
+    pv-build-default(pv.h)
 
-    ; ---- 状态 -> 标签 ----
-    op = core.pv-open(pv.h)
-    sd = core.pv-side(pv.h)
-    cn = core.pv-count(pv.h)
-    dis = core.no-has(pv.h, F-DISABLED)
-    stat.set-text('open={op} side={sd} lines={cn} disabled={dis}')
-    (cn > 0) -> {
-        li = no-scene.cs-sub(cn, 1)
-        stat2.set-text('last={core.pv-line(pv, li)}')
-    }
-    (cn <= 0) -> { stat2.set-text('no body lines') }
-
-    ; ---- 布局 -> 摊平 -> 上屏 ----
     no-scene.cs-layout(root, 0, 0, app.app-win-wf(), app.app-win-hf())
     no-scene.cs-clear()
     no-scene.cs-paint(root)
-    sc = no-scene.cs-scene-count()
 
-    app.app-frame()
-    app.app-delay(16)
+    p0 = 1200
+    aw = 800
+    lh = 2400
+    sep = 100
 
-    rt-frames = no-scene.cs-inc(rt-frames)
-    (RT-MAX-FRAMES > 0) -> {
-        (rt-frames >= RT-MAX-FRAMES) -> { ** }
+    bx, by, bw, bh = no-scene.cs-rect(pv.h)
+    tx = no-scene.cs-add(bx, p0)
+    ty = no-scene.cs-add(by, p0)
+    sy = no-scene.cs-add(ty, lh)
+    l0y = no-scene.cs-add(sy, sep)
+    l1y = no-scene.cs-add(l0y, lh)
+    a0x = no-scene.cs-add(bx, 1600)
+
+    c1 = core.pv-count(pv.h) == 2
+    c2 = core.pv-title(pv.h) == 'popover'
+    c3 = core.pv-open(pv.h) == 1
+    c4 = find-rect-color(bx, by, bw, bh) == no-scene.cs-theme(CS-TH-FIELD)
+    c5 = find-rect-color(a0x, by, aw, aw) == no-scene.cs-theme(CS-TH-ACCENT)
+    c6 = find-text('popover', tx, ty) == 1
+    c7 = find-text-color('popover', tx, ty) == no-scene.cs-theme(CS-TH-FG)
+    c8 = find-rect-color(bx, sy, bw, sep) == no-scene.cs-theme(CS-TH-TRACK)
+    c9 = find-text('line one', tx, l0y) == 1
+    c10 = find-text-color('line one', tx, l0y) == no-scene.cs-theme(CS-TH-MUTED)
+    c11 = find-text('second', tx, l1y) == 1
+    c12 = find-text-color('second', tx, l1y) == no-scene.cs-theme(CS-TH-MUTED)
+    c13 = cs-text-count() == 7
+
+    ; side 1（上）-> 箭头贴底边
+    core.pv-set-side(pv.h, 1)
+    no-scene.cs-clear()
+    no-scene.cs-layout(root, 0, 0, app.app-win-wf(), app.app-win-hf())
+    no-scene.cs-paint(root)
+    c14 = find-rect-color(a0x, no-scene.cs-add(no-scene.cs-sub(no-scene.cs-add(by, bh), aw), 0), aw, aw) == no-scene.cs-theme(CS-TH-ACCENT)
+
+    ; side 2（左）
+    core.pv-set-side(pv.h, 2)
+    no-scene.cs-clear()
+    no-scene.cs-layout(root, 0, 0, app.app-win-wf(), app.app-win-hf())
+    no-scene.cs-paint(root)
+    c15 = find-rect-color(bx, no-scene.cs-add(by, 1600), aw, aw) == no-scene.cs-theme(CS-TH-ACCENT)
+
+    ; side 3（右）
+    core.pv-set-side(pv.h, 3)
+    no-scene.cs-clear()
+    no-scene.cs-layout(root, 0, 0, app.app-win-wf(), app.app-win-hf())
+    no-scene.cs-paint(root)
+    c16 = find-rect-color(no-scene.cs-sub(no-scene.cs-add(bx, bw), aw), no-scene.cs-add(by, 1600), aw, aw) == no-scene.cs-theme(CS-TH-ACCENT)
+
+    ; 改第 0 行文案
+    core.pv-set-line(pv.h, 0, 'renamed')
+    no-scene.cs-clear()
+    no-scene.cs-layout(root, 0, 0, app.app-win-wf(), app.app-win-hf())
+    no-scene.cs-paint(root)
+    c17 = find-text('renamed', tx, l0y) == 1
+
+    ; 清空正文：只剩标题 + 面板，没有分隔线
+    core.pv-clear(pv.h)
+    no-scene.cs-clear()
+    no-scene.cs-layout(root, 0, 0, app.app-win-wf(), app.app-win-hf())
+    no-scene.cs-paint(root)
+    c18 = cs-text-count() == 5
+    c19 = find-rect-color(bx, sy, bw, sep) == -1
+
+    ; disabled：写操作全部空操作
+    pv.flag-set(F-DISABLED)
+    core.pv-add(pv.h, 'no')
+    core.pv-set-title(pv.h, 'no')
+    core.pv-set-open(pv.h, 0)
+    core.pv-set-side(pv.h, 2)
+    no-scene.cs-clear()
+    no-scene.cs-layout(root, 0, 0, app.app-win-wf(), app.app-win-hf())
+    no-scene.cs-paint(root)
+    c20 = core.pv-open(pv.h) == 1
+    c21 = core.pv-title(pv.h) == 'popover'
+    c22 = core.pv-count(pv.h) == 0
+    c23 = core.pv-side(pv.h) == 3
+    pv.flag-clear(F-DISABLED)
+
+    ; 关闭：弹层自身不画，文本只剩四条标签
+    core.pv-set-open(pv.h, 0)
+    no-scene.cs-clear()
+    no-scene.cs-layout(root, 0, 0, app.app-win-wf(), app.app-win-hf())
+    no-scene.cs-paint(root)
+    c24 = cs-text-count() == 4
+    c25 = find-rect-color(bx, by, bw, bh) == -1
+
+    fr = rt-frames
+    kk = rt-keys
+    ck = rt-clicks
+    op2 = core.pv-open(pv.h)
+    sd2 = core.pv-side(pv.h)
+    print('bye frames={fr} keys={kk} clicks={ck} open={op2} side={sd2} w={bw} h={bh}')
+    c1 && c2 && c3 && c4 && c5 && c6 && c7 && c8 && c9 && c10 && c11 && c12 && c13 && c14 && c15 && c16 && c17 && c18 && c19 && c20 && c21 && c22 && c23 && c24 && c25 -> {
+        print('popover render OK')
     }
+    ! (c1 && c2 && c3 && c4 && c5 && c6 && c7 && c8 && c9 && c10 && c11 && c12 && c13 && c14 && c15 && c16 && c17 && c18 && c19 && c20 && c21 && c22 && c23 && c24 && c25) -> {
+        print('FAIL: popover render mismatch')
+    }
+    sc > 0 -> {
+        print('scene OK')
+    }
+    sc <= 0 -> {
+        print('FAIL: empty scene')
+    }
+
+    app.app-shutdown()
 }
-
-; ============================================================================
-; 收尾自检：重建默认（open + 标题 + 两行 + side 0），按 cs-rect(pv) 推导坐标
-;   内边距 1200 / 箭头 800 / 行高 2400 / 分隔线 100
-;   标题 y = by+1200；分隔线 y = 标题 y+2400；正文 i y = 分隔线 y+100+i*2400
-;   箭头：side 0 -> (bx+1600, by)；side 1 -> (bx+1600, by+bh-800)
-;         side 2 -> (bx, by+1600)；side 3 -> (bx+bw-800, by+1600)
-;   场景里还有 title / hint / stat / stat2 四条标签文本
-; ============================================================================
-pv.flag-clear(F-DISABLED)
-pv-build-default(pv.h)
-
-no-scene.cs-layout(root, 0, 0, app.app-win-wf(), app.app-win-hf())
-no-scene.cs-clear()
-no-scene.cs-paint(root)
-
-p0 = 1200
-aw = 800
-lh = 2400
-sep = 100
-
-bx, by, bw, bh = no-scene.cs-rect(pv.h)
-tx = no-scene.cs-add(bx, p0)
-ty = no-scene.cs-add(by, p0)
-sy = no-scene.cs-add(ty, lh)
-l0y = no-scene.cs-add(sy, sep)
-l1y = no-scene.cs-add(l0y, lh)
-a0x = no-scene.cs-add(bx, 1600)
-
-c1 = core.pv-count(pv.h) == 2
-c2 = core.pv-title(pv.h) == 'popover'
-c3 = core.pv-open(pv.h) == 1
-c4 = find-rect-color(bx, by, bw, bh) == no-scene.cs-theme(CS-TH-FIELD)
-c5 = find-rect-color(a0x, by, aw, aw) == no-scene.cs-theme(CS-TH-ACCENT)
-c6 = find-text('popover', tx, ty) == 1
-c7 = find-text-color('popover', tx, ty) == no-scene.cs-theme(CS-TH-FG)
-c8 = find-rect-color(bx, sy, bw, sep) == no-scene.cs-theme(CS-TH-TRACK)
-c9 = find-text('line one', tx, l0y) == 1
-c10 = find-text-color('line one', tx, l0y) == no-scene.cs-theme(CS-TH-MUTED)
-c11 = find-text('second', tx, l1y) == 1
-c12 = find-text-color('second', tx, l1y) == no-scene.cs-theme(CS-TH-MUTED)
-c13 = cs-text-count() == 7
-
-; side 1（上）-> 箭头贴底边
-core.pv-set-side(pv.h, 1)
-no-scene.cs-clear()
-no-scene.cs-layout(root, 0, 0, app.app-win-wf(), app.app-win-hf())
-no-scene.cs-paint(root)
-c14 = find-rect-color(a0x, no-scene.cs-add(no-scene.cs-sub(no-scene.cs-add(by, bh), aw), 0), aw, aw) == no-scene.cs-theme(CS-TH-ACCENT)
-
-; side 2（左）
-core.pv-set-side(pv.h, 2)
-no-scene.cs-clear()
-no-scene.cs-layout(root, 0, 0, app.app-win-wf(), app.app-win-hf())
-no-scene.cs-paint(root)
-c15 = find-rect-color(bx, no-scene.cs-add(by, 1600), aw, aw) == no-scene.cs-theme(CS-TH-ACCENT)
-
-; side 3（右）
-core.pv-set-side(pv.h, 3)
-no-scene.cs-clear()
-no-scene.cs-layout(root, 0, 0, app.app-win-wf(), app.app-win-hf())
-no-scene.cs-paint(root)
-c16 = find-rect-color(no-scene.cs-sub(no-scene.cs-add(bx, bw), aw), no-scene.cs-add(by, 1600), aw, aw) == no-scene.cs-theme(CS-TH-ACCENT)
-
-; 改第 0 行文案
-core.pv-set-line(pv.h, 0, 'renamed')
-no-scene.cs-clear()
-no-scene.cs-layout(root, 0, 0, app.app-win-wf(), app.app-win-hf())
-no-scene.cs-paint(root)
-c17 = find-text('renamed', tx, l0y) == 1
-
-; 清空正文：只剩标题 + 面板，没有分隔线
-core.pv-clear(pv.h)
-no-scene.cs-clear()
-no-scene.cs-layout(root, 0, 0, app.app-win-wf(), app.app-win-hf())
-no-scene.cs-paint(root)
-c18 = cs-text-count() == 5
-c19 = find-rect-color(bx, sy, bw, sep) == -1
-
-; disabled：写操作全部空操作
-pv.flag-set(F-DISABLED)
-core.pv-add(pv.h, 'no')
-core.pv-set-title(pv.h, 'no')
-core.pv-set-open(pv.h, 0)
-core.pv-set-side(pv.h, 2)
-no-scene.cs-clear()
-no-scene.cs-layout(root, 0, 0, app.app-win-wf(), app.app-win-hf())
-no-scene.cs-paint(root)
-c20 = core.pv-open(pv.h) == 1
-c21 = core.pv-title(pv.h) == 'popover'
-c22 = core.pv-count(pv.h) == 0
-c23 = core.pv-side(pv.h) == 3
-pv.flag-clear(F-DISABLED)
-
-; 关闭：弹层自身不画，文本只剩四条标签
-core.pv-set-open(pv.h, 0)
-no-scene.cs-clear()
-no-scene.cs-layout(root, 0, 0, app.app-win-wf(), app.app-win-hf())
-no-scene.cs-paint(root)
-c24 = cs-text-count() == 4
-c25 = find-rect-color(bx, by, bw, bh) == -1
-
-fr = rt-frames
-kk = rt-keys
-ck = rt-clicks
-op2 = core.pv-open(pv.h)
-sd2 = core.pv-side(pv.h)
-print('bye frames={fr} keys={kk} clicks={ck} open={op2} side={sd2} w={bw} h={bh}')
-(c1 && c2 && c3 && c4 && c5 && c6 && c7 && c8 && c9 && c10 && c11 && c12 && c13 && c14 && c15 && c16 && c17 && c18 && c19 && c20 && c21 && c22 && c23 && c24 && c25) -> {
-    print('popover render OK')
+ok != 0 -> {
+    print('app-init failed: {ok}')
 }
-(!(c1 && c2 && c3 && c4 && c5 && c6 && c7 && c8 && c9 && c10 && c11 && c12 && c13 && c14 && c15 && c16 && c17 && c18 && c19 && c20 && c21 && c22 && c23 && c24 && c25)) -> {
-    print('FAIL: popover render mismatch')
-}
-(sc > 0) -> { print('scene OK') }
-(sc <= 0) -> { print('FAIL: empty scene') }
-
-app.app-shutdown()
-}
-(ok != 0) -> { print('app-init failed: {ok}') }

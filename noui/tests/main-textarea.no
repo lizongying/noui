@@ -10,6 +10,7 @@
 ; 退出：ESC / q / 帧数上限（TA-MAX-FRAMES）。
 ; 运行：../bin/no run -cc ./ccwrap.sh tests/main-textarea.no
 ; ============================================================================
+
 # noui/src/app
 
 TA-AZ = 'abcdefghijklmnopqrstuvwxyz'
@@ -26,116 +27,154 @@ ta-clicks = 0
 ; 初始化
 ; ============================================================================
 ok = app.app-init('noui textarea')
-(ok == 0) -> {
+ok == 0 -> {
 
-; ---- 组装组件树 ----
-root = app.app-root()
+    ; ---- 组装组件树 ----
+    root = app.app-root()
 
-title = label.new-label('noui textarea: multiline value')
-hint = label.new-label('click field, type, enter, arrows move, bksp / del, r reset, q quit')
-stat = label.new-label('')
+    title = label.new-label('noui textarea: multiline value')
+    hint = label.new-label('click field, type, enter, arrows move, bksp / del, r reset, q quit')
+    stat = label.new-label('')
 
-field = textarea.new-textarea('type notes')
-field.set-sw(48000)
-field.set-sh(16000)
+    field = textarea.new-textarea('type notes')
+    field.set-sw(48000)
+    field.set-sh(16000)
 
-core.no-add-child(root, title.h)
-core.no-add-child(root, field.h)
-core.no-add-child(root, stat.h)
-core.no-add-child(root, hint.h)
+    core.no-add-child(root, title.h)
+    core.no-add-child(root, field.h)
+    core.no-add-child(root, stat.h)
+    core.no-add-child(root, hint.h)
 
-core.input-set(field.h, TA-SAMPLE)
-core.input-focus(field.h, true)
+    core.input-set(field.h, TA-SAMPLE)
+    core.input-focus(field.h, true)
 
-; ============================================================================
-; 主循环
-; ============================================================================
-!! {
-    t, mx, my = app.app-poll()
+    ; ============================================================================
+    ; 主循环
+    ; ============================================================================
+    !! {
+        t, mx, my = app.app-poll()
 
-    ; ---- 鼠标移动：hover ----
-    (t == 3) -> { app.app-hover(root, app.fx(mx), app.fx(my)) }
-
-    ; ---- 左键：聚焦 / 失焦 ----
-    (t == 2) -> {
-        hit = no-scene.cs-hit(root, app.fx(mx), app.fx(my))
-        (hit == field.h) -> { core.input-focus(field.h, true) }
-        (hit != field.h) -> { core.input-focus(field.h, false) }
-        ta-clicks = no-scene.cs-inc(ta-clicks)
-    }
-
-    ; ---- 键盘 ----
-    (t == 4) -> {
-        k = mx.to-i64()
-        (k == 27) -> { APP-QUIT[0] = 1 }
-        (k == 113) -> { APP-QUIT[0] = 1 }
-        (k == 114) -> {
-            core.input-set(field.h, TA-SAMPLE)
-            core.ta-set-off(field.h, 0)
+        ; ---- 鼠标移动：hover ----
+        t == 3 -> {
+            app.app-hover(root, app.fx(mx), app.fx(my))
         }
-        (core.no-has(field.h, F-FOCUSED)) -> {
-            (k == 8) -> { core.input-backspace(field.h) }
-            (k == 127) -> { core.input-delete(field.h) }
-            (k == 13) -> { core.input-insert(field.h, '\n') }
-            (k == ED-K-LEFT) -> { core.input-move(field.h, -1) }
-            (k == ED-K-RIGHT) -> { core.input-move(field.h, 1) }
-            (k == ED-K-UP) -> { core.ta-move-up(field.h) }
-            (k == ED-K-DOWN) -> { core.ta-move-down(field.h) }
-            (k == 32) -> { core.input-insert(field.h, ' ') }
-            (k >= 48) -> {
-                (k <= 57) -> {
-                    core.input-insert(field.h, TA-DIG.slice(no-scene.cs-sub(k, 48), no-scene.cs-sub(k, 47)))
+
+        ; ---- 左键：聚焦 / 失焦 ----
+        t == 2 -> {
+            hit = no-scene.cs-hit(root, app.fx(mx), app.fx(my))
+            hit == field.h -> {
+                core.input-focus(field.h, true)
+            }
+            hit != field.h -> {
+                core.input-focus(field.h, false)
+            }
+            ta-clicks = no-scene.cs-inc(ta-clicks)
+        }
+
+        ; ---- 键盘 ----
+        t == 4 -> {
+            k = mx.to-i64()
+            k == 27 -> {
+                APP-QUIT[0] = 1
+            }
+            k == 113 -> {
+                APP-QUIT[0] = 1
+            }
+            k == 114 -> {
+                core.input-set(field.h, TA-SAMPLE)
+                core.ta-set-off(field.h, 0)
+            }
+            core.no-has(field.h, F-FOCUSED) -> {
+                k == 8 -> {
+                    core.input-backspace(field.h)
+                }
+                k == 127 -> {
+                    core.input-delete(field.h)
+                }
+                k == 13 -> {
+                    core.input-insert(field.h, '\n')
+                }
+                k == ED-K-LEFT -> {
+                    core.input-move(field.h, -1)
+                }
+                k == ED-K-RIGHT -> {
+                    core.input-move(field.h, 1)
+                }
+                k == ED-K-UP -> {
+                    core.ta-move-up(field.h)
+                }
+                k == ED-K-DOWN -> {
+                    core.ta-move-down(field.h)
+                }
+                k == 32 -> {
+                    core.input-insert(field.h, ' ')
+                }
+                k >= 48 -> {
+                    k <= 57 -> {
+                        core.input-insert(field.h, TA-DIG.slice(no-scene.cs-sub(k, 48), no-scene.cs-sub(k, 47)))
+                    }
+                }
+                k >= 97 -> {
+                    k <= 122 -> {
+                        core.input-insert(field.h, TA-AZ.slice(no-scene.cs-sub(k, 97), no-scene.cs-sub(k, 96)))
+                    }
                 }
             }
-            (k >= 97) -> {
-                (k <= 122) -> {
-                    core.input-insert(field.h, TA-AZ.slice(no-scene.cs-sub(k, 97), no-scene.cs-sub(k, 96)))
-                }
+            ta-keys = no-scene.cs-inc(ta-keys)
+        }
+
+        ; ---- 退出条件 ----
+        app.app-quit() -> {
+            break
+        }
+        app.app-should-quit() -> {
+            break
+        }
+
+        ; ---- 状态 -> 组件（插值不支持函数调用，先取局部）----
+        v = core.input-value(field.h)
+        car = core.input-caret(field.h)
+        ln = core.ta-caret-line(field.h)
+        cl = core.ta-caret-col(field.h)
+        of = core.ta-off(field.h)
+        nl = core.ta-line-count(field.h)
+        vl = v.len()
+        stat.set-text('caret: {car} | line: {ln} col: {cl} | off: {of} | lines: {nl} | chars: {vl}')
+
+        ; ---- 布局 -> 摊平 -> 上屏 ----
+        no-scene.cs-layout(root, 0, 0, app.app-win-wf(), app.app-win-hf())
+        no-scene.cs-clear()
+        no-scene.cs-paint(root)
+        app.app-frame()
+        app.app-delay(16)
+
+        ta-frames = no-scene.cs-inc(ta-frames)
+        TA-MAX-FRAMES > 0 -> {
+            ta-frames >= TA-MAX-FRAMES -> {
+                break
             }
         }
-        ta-keys = no-scene.cs-inc(ta-keys)
     }
 
-    ; ---- 退出条件 ----
-    (app.app-quit()) -> { ** }
-    (app.app-should-quit()) -> { ** }
+    app.app-shutdown()
 
-    ; ---- 状态 -> 组件（插值不支持函数调用，先取局部）----
+    fr = ta-frames
+    kk = ta-keys
+    ck = ta-clicks
     v = core.input-value(field.h)
     car = core.input-caret(field.h)
     ln = core.ta-caret-line(field.h)
     cl = core.ta-caret-col(field.h)
     of = core.ta-off(field.h)
     nl = core.ta-line-count(field.h)
-    vl = v.len()
-    stat.set-text('caret: {car} | line: {ln} col: {cl} | off: {of} | lines: {nl} | chars: {vl}')
-
-    ; ---- 布局 -> 摊平 -> 上屏 ----
-    no-scene.cs-layout(root, 0, 0, app.app-win-wf(), app.app-win-hf())
-    no-scene.cs-clear()
-    no-scene.cs-paint(root)
-    app.app-frame()
-    app.app-delay(16)
-
-    ta-frames = no-scene.cs-inc(ta-frames)
-    (TA-MAX-FRAMES > 0) -> {
-        (ta-frames >= TA-MAX-FRAMES) -> { ** }
+    print('bye frames={fr} keys={kk} clicks={ck} value={v} caret={car} line={ln} col={cl} off={of} lines={nl}')
+    nl > 0 -> {
+        print('textarea render OK')
+    }
+    nl <= 0 -> {
+        print('FAIL: no lines')
     }
 }
-
-app.app-shutdown()
-
-fr = ta-frames
-kk = ta-keys
-ck = ta-clicks
-v = core.input-value(field.h)
-car = core.input-caret(field.h)
-ln = core.ta-caret-line(field.h)
-cl = core.ta-caret-col(field.h)
-of = core.ta-off(field.h)
-nl = core.ta-line-count(field.h)
-print('bye frames={fr} keys={kk} clicks={ck} value={v} caret={car} line={ln} col={cl} off={of} lines={nl}')
-(nl > 0) -> { print('textarea render OK') }
-(nl <= 0) -> { print('FAIL: no lines') }
+ok != 0 -> {
+    print('app-init failed: {ok}')
 }
-(ok != 0) -> { print('app-init failed: {ok}') }

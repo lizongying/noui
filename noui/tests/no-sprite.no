@@ -8,6 +8,7 @@
 ; 需要在 noui 目录下跑（fixture 用相对路径 tests/fixtures/dot.png）：
 ;   ../bin/no run -cc ./ccwrap.sh tests/no-sprite.no
 ; ============================================================================
+
 # noui/src/app
 # noui/src/components/root
 
@@ -37,12 +38,14 @@ no-scene.cs-clear()
 no-scene.cs-paint(root-box.h)
 found = -1
 i <- [0..cs-scene-count()): {
-    (no-scene.cs-scene-kind(i) == CS-IMG) -> { found = i }
+    no-scene.cs-scene-kind(i) == CS-IMG -> {
+        found = i
+    }
 }
 r4 = found >= 0
 r5 = found >= 0 && no-scene.cs-scene-si(found) == id
 r6 = found >= 0 && no-scene.cs-scene-x(found) == sx && no-scene.cs-scene-y(found) == sy &&
-     no-scene.cs-scene-w(found) == sw && no-scene.cs-scene-h(found) == sh
+no-scene.cs-scene-w(found) == sw && no-scene.cs-scene-h(found) == sh
 
 ; ---- 4) 无纹理的精灵：不发图片指令（空白占位） ----
 root2 = root.new-root()
@@ -53,7 +56,9 @@ no-scene.cs-clear()
 no-scene.cs-paint(root2.h)
 has-img = 0
 i <- [0..cs-scene-count()): {
-    (no-scene.cs-scene-kind(i) == CS-IMG) -> { has-img = 1 }
+    no-scene.cs-scene-kind(i) == CS-IMG -> {
+        has-img = 1
+    }
 }
 r7 = has-img == 0
 
@@ -66,5 +71,9 @@ r8 = 1
 all-ok = r1 && r2 && r3 && r4 && r5 && r6 && r7 && r8
 print('load={r1}{r2} badpath={r3} emit={r4} id={r5} geom={r6} noimg={r7} draw={r8}')
 print('all-ok={all-ok}')
-(all-ok) -> { print('ALL NO-SPRITE TESTS PASSED') }
-(!all-ok) -> { print('NO-SPRITE TESTS FAILED'); exit(1) }
+all-ok -> {
+    print('ALL NO-SPRITE TESTS PASSED')
+}
+! all-ok -> {
+    print('NO-SPRITE TESTS FAILED'); exit(1) }
+}

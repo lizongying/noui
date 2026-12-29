@@ -1,134 +1,77 @@
 #ifndef NOUI_SHIM_H
 #define NOUI_SHIM_H
 
-int noui_init(void);
-long long noui_window_create(const char *title, int w, int h);
-void noui_quit(void);
+/* ============================================================================
+ * noui 平台 C 桥（SDL_Render + SDL_ttf 后端）—— 只保留 Nolang 绕不过的部分：
+ *   - SDL_Event union 字段读取（布局 / 联合体成员只有 C 能安全访问）；
+ *   - 结构体按值 / 指针传参且无法在 Nolang 侧安全构造的 SDL 调用
+ *     （SDL_FRect / SDL_Rect / SDL_Color / float 形参 / float* 出参）；
+ *   - TTF_RenderText_Blended（SDL_Color 按值）与 surface 字段访问；
+ *   - 回调（文件对话框）与线程（后台 HTTP）跳板；
+ *   - 信号处理（signal handler 只能是 C 函数）。
+ * 窗口注册表 / 事件解码与打包 / 字体候选与回退 / 文字纹理 LRU / 图片注册表 /
+ * 圆角与投影几何 / 事件注入队列等全部逻辑都在 noui/src/plat/sdl.no。
+ * ========================================================================== */
 
-/* 阶段80：多窗口。id 一律 1 基槽位号（0=失败/无）。attach 决定既有
- * setter/getter/绘制函数作用在哪个窗；event 返回最近一次事件所属窗口。 */
-int  noui_window_attach(long long id);
-long long noui_window_count(void);
-long long noui_window_alive(long long id);
-long long noui_window_first_alive(void);
-long long noui_window_max_id(void);
-int  noui_window_close(long long id);
-long long noui_window_event(void);
+/* --- 信号（SIGINT / SIGTERM）--- */
+int noui_signal_install(void);
+int noui_signal_pending(void);
+int noui_signal_take(void);
 
-void noui_begin_frame(int r, int g, int b, int a);
-void noui_draw_rect(double x, double y, double w, double h, int r, int g, int b, int a);
-void noui_draw_text(double x, double y, const char *text);
-/* 阶段6：SDL_ttf (HarfBuzz shaping) 字体渲染 */
-int  noui_font_init(const char *path, double ptsize);
-void noui_font_close(void);
-void noui_font_draw(double x, double y, int r, int g, int b, int a, const char *text);
-/* 阶段90：文字纹理缓存条数（诊断 / 回归；同窗同色同串只占一条）。 */
-long long noui_text_cache_count(void);
-/* 阶段85：字体候选清单。清单逐条 strdup、动态扩容（无条数 / 单条长度上限）；
- * 成功打开才记录 path/size；reopen 用 16pt×scale1000/1000 重开。 */
-void noui_font_cands_clear(void);
-int  noui_font_cands_add(const char *path);
-long long noui_font_cands_count(void);
-const char *noui_font_cands_at(long long i);
-long long noui_font_defaults_count(void);
-const char *noui_font_defaults_at(long long i);
-const char *noui_font_path(void);
-double noui_font_size(void);
-/* 当前字体 em box 逻辑高 ×100（与 scene 定点一致）；无字体返回 0。
- * app.no 用它算文字垂直居中量 (CS-LINE-H - line_h100)/2。 */
-long long noui_font_line_h100(void);
-int  noui_font_reopen(double scale1000);
-void noui_set_color(int r, int g, int b, int a);
-void noui_end_frame(void);
-/* 阶段23：滚动容器的裁剪（SDL_RenderSetClipRect；clear = 传 NULL） */
-void noui_clip(int x, int y, int w, int h);
-void noui_clip_clear(void);
+/* --- SDL 事件：轮询进静态区，标量 getter 读字段 --- */
+int noui_ev_poll(void);
+long long noui_ev_type(void);
+long long noui_ev_win(void);
+long long noui_ev_button(void);
+long long noui_ev_clicks(void);
+long long noui_ev_key(void);
+long long noui_ev_wheel(void);
+double noui_ev_x(void);
+double noui_ev_y(void);
+double noui_ev_pressure(void);
+double noui_ev_axis(void);
+const char *noui_ev_text(void);
+const char *noui_ev_drop(void);
 
-/* 阶段83：事件注入队列（供测试预置输入）。满时丢弃最新。 */
-void noui_event_push(long long e);
+/* --- 环境变量 --- */
+long long noui_max_frames_env(void);
 
-long long noui_poll(void);
-int noui_should_quit(void);
-void noui_delay(int ms);
-const char *noui_version(void);
-/* 阶段76：文本输入与系统剪贴板。text_take 取走最近一次 TEXT_INPUT（读完即空）；
- * clipboard_copy / clipboard_paste 直接对接系统剪贴板（paste 有 4096 字节上限）。 */
-const char *noui_text_take(void);
-void noui_clipboard_copy(const char *text);
+/* --- 渲染（结构体 / float 形参桥）--- */
+void noui_render_scale_set(long long ren, double sx, double sy);
+double noui_window_display_scale(long long win);
+void noui_fill_rect(long long ren, double x, double y, double w, double h,
+                    int r, int g, int b, int a);
+void noui_draw_tex(long long ren, long long tex, double x, double y, double w, double h);
+void noui_draw_tex_rot(long long ren, long long tex, double x, double y, double w, double h,
+                       double angle, int flip);
+void noui_debug_text(long long ren, double x, double y, const char *text);
+void noui_set_clip(long long ren, int x, int y, int w, int h);
+void noui_set_text_input_area(long long win, int x, int y, int w, int h);
+void noui_set_window_opacity(long long win, double o);
+
+/* --- TTF / surface / texture --- */
+long long noui_ttf_open_font(const char *path, double ptsize);
+long long noui_ttf_render_text(long long font, const char *text, int r, int g, int b, int a);
+int noui_surf_w(long long sf);
+int noui_surf_h(long long sf);
+long long noui_surf_from_rgba(const void *rgba, int w, int h);
+long long noui_surf_pixel(long long sf, int x, int y);
+double noui_tex_w(long long tex);
+double noui_tex_h(long long tex);
+
+/* --- 剪贴板读（拷贝 + 释放 SDL 分配的内存）--- */
 const char *noui_clipboard_paste(void);
 
-/* 阶段78：图片 / 精灵。img_load 从 PNG 解码成 surface（纹理由各窗口惰性创建），
- * 返回 id（>0；0=失败）；img_size 返回 w<<32|h；draw_image 拉伸到 (x,y,w,h) 像素矩形。 */
-long long noui_img_load(const char *path);
-long long noui_img_size(long long id);
-/* 按 SDL 像素格式读回表面像素（r<<24|g<<16|b<<8|a），供回归测试验证通道序。 */
-long long noui_img_pixel(long long id, int x, int y);
-/* 阶段90：释放一张已加载图片（surface + 各窗缓存纹理）。1=已释放，0=无效 id。
- * 不释放会一直占池位（池 64 个），长会话反复换图最终 load 返回 0。 */
-int noui_img_release(long long id);
-void noui_draw_image(double x, double y, double w, double h, long long id);
-
-/* 阶段81/92：事件面扩展。类型码 1..26 见 shim.c 顶部常量表（25 = 多窗口下的
- * 关窗请求，最后一个窗口仍走类型 1；26 = 左键双击，取代第二次 LDOWN，
- * 由 SDL 的 clicks>=2 判定）；鼠标/键盘 aux 字节带
- * 修饰键位（bit0 Shift / bit1 Ctrl / bit2 Alt / bit3 Meta），触摸 aux 带压力
- * （0..255）。drop_take 取走最近一次 DROP_FILE / DROP_TEXT 的路径或文本
- * （读完即空，配合类型 19 / 24）；display_scale1000 返回窗口 DPI 缩放 x1000。 */
-const char *noui_drop_take(void);
-long long noui_window_display_scale1000(void);
-
-/* 阶段81：绘制原语。round_rect 用逐行收窄近似圆角（SDL_Renderer 无圆角 API）；
- * shadow 为多层半透明外扩圆角矩形（spread 固定 10px，dy 为竖直偏移）；
- * draw_image_rot 按目标盒中心旋转 angle 度并可选水平 / 垂直翻转。 */
-void noui_draw_round_rect(double x, double y, double w, double h, double rad,
-                          int r, int g, int b, int a);
-void noui_draw_shadow(double x, double y, double w, double h, double rad, double dy,
-                      int r, int g, int b, int a);
-void noui_draw_image_rot(double x, double y, double w, double h, long long id,
-                         double angle, int flip);
-
-/* 阶段52：窗口选项（C-WINDOW-EXT 直接驱动真窗口）。
- * 全部标量进出；查询类把宽 / 高打包进一个 i64（w << 32 | h），flags 原样返回。 */
-void noui_window_set_title(const char *title);
-void noui_window_set_resizable(int yes);
-void noui_window_set_min_size(int w, int h);
-void noui_window_set_max_size(int w, int h);
-void noui_window_set_fullscreen(int yes);
-/* 最大化（保留边框 / 标题栏，与全屏两回事）：yes=1 走 SDL_MaximizeWindow，
- * 0 走 SDL_RestoreWindow。未建窗口时空操作。 */
-void noui_window_set_maximized(int yes);
-void noui_window_set_always_on_top(int yes);
-void noui_window_set_bordered(int yes);
-void noui_window_set_opacity(double o);
-void noui_window_set_size(int w, int h);
-long long noui_window_get_size(void);
-long long noui_window_get_flags(void);
-const char *noui_window_get_title(void);
-
-/* 鼠标指针：pointer=1 用系统小手（链接指针），0 恢复默认箭头。
- * 系统 cursor 由 shim 缓存复用，调用方每帧传标量即可。 */
-void noui_set_cursor(int pointer);
-
-/* 输入法候选窗定位：x/y/w/h 为窗口逻辑坐标（scene 定点 px*100，内部 /100）。
- * 未调用时 SDL 默认把候选窗放在窗口左上角。 */
-void noui_set_text_input_area(long long x, long long y, long long w, long long h);
-
-/* 阶段91：原生文件 / 文件夹选择对话框（SDL3 >= 3.2.0，跨平台）。
- * open-file 带图片过滤器（png/jpg/jpeg/bmp/gif/tiff/webp/tga/pnm/ppm/pgm/pbm/pam）；
- * open-folder 选目录。两者都是异步：调用后立即返回，回调把首个选择写入内部
- * 缓冲并置 ready；dialog_take 取走（读完即空，返回 "" 表示尚未完成 / 取消 / 错误）。
- * default_location 可为 ""（== NULL，交给系统默认）。窗口 modal 用当前 attach 窗口。 */
-void  noui_dialog_open_file(const char *default_location);
-void  noui_dialog_open_folder(const char *default_location);
-const char *noui_dialog_take(void);
+/* --- 原生文件 / 文件夹对话框（回调 + atomic 就绪标志）--- */
+void noui_dialog_open_file(long long win, const char *default_location);
+void noui_dialog_open_folder(long long win, const char *default_location);
 long long noui_dialog_ready(void);
+const char *noui_dialog_take(void);
 
-/* 后台 HTTP GET：start 立即返回，工作线程在后台 fetch；主线程每帧用
- * state/body 查询（非阻塞），取完结果后 reset。state: 0 idle/1 running/
- * 2 ok/3 err。body 返回稳定静态缓冲，调用方应立即拷贝。 */
-void  noui_http_async_start(const char *url);
-int   noui_http_async_state(void);
+/* --- 后台 HTTP GET（工作线程跳板）--- */
+void noui_http_async_start(const char *url);
+int noui_http_async_state(void);
 const char *noui_http_async_body(void);
-void  noui_http_async_reset(void);
+void noui_http_async_reset(void);
 
 #endif

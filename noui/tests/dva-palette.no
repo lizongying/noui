@@ -27,21 +27,24 @@
 ;
 ; 运行：../bin/no run -cc ./ccwrap.sh tests/dva-palette.no
 ; ============================================================================
+
 # noui/src/dv-app
 # noui/src/components/root
 
 dv-app-view = () (page i64) {
     page = p-page()
 }
+
 dv-app-reduce = (S []i64, k i64) (nw i64) {
     nw = dv.dv-apply(S, k)
 }
-dv-app-click = (S []i64, k i64, act i64, pay i64, nw i64) () {
+
+dv-app-click = (S []i64, k i64, act i64, pay i64, nw i64) {
     LAST-K[0] = k
     LAST-PAY[0] = pay
 }
-LAST-K []i64 = [0]
-LAST-PAY []i64 = [0]
+LAST-K = [0]
+LAST-PAY = [0]
 
 print('=== dva-palette tests ===')
 
@@ -57,23 +60,25 @@ P-TEXTS[4] = 'close tab'
 P-TEXTS[5] = 'find in files'
 P-TEXTS[6] = 'toggle terminal'
 P-TEXTS[7] = 'quit'
-P-ACTS []i64 = [101, 102, 103, 104, 105, 106, 107, 108]
+P-ACTS = [101, 102, 103, 104, 105, 106, 107, 108]
 P-N = 8
 
-P-KEY = 300       ; 面板根 key（输入 301 / 列表 302）
-P-KEY0 = 3000     ; 行 key 基数：P-KEY0 + 源行号*100（+1 = 文本）
+P-KEY = 300; 面板根 key（输入 301 / 列表 302）
+P-KEY0 = 3000; 行 key 基数：P-KEY0 + 源行号*100（+1 = 文本）
 
-D-OPEN = 8        ; 开关槽：非 0 = 面板开着
-D-OFF = 9         ; 列表滚动偏移槽
-D-CMD = 10        ; 命令码槽
-D-Q = 60          ; 查询串（字符串槽）
+D-OPEN = 8; 开关槽：非 0 = 面板开着
+D-OFF = 9; 列表滚动偏移槽
+D-CMD = 10; 命令码槽
+D-Q = 60; 查询串（字符串槽）
 
 ST []i64 = with-len(64)
 
-p-reset = () () {
+p-reset = () {
     i = 0
     !! {
-        (i >= 64) -> { ** }
+        i >= 64 -> {
+            break
+        }
         ST[i] = 0
         i = dv.dv-inc(i)
     }
@@ -84,8 +89,7 @@ p-reset = () () {
 
 p-page = () (p i64) {
     p = dv.dv-form(1, -1)
-    dv.dv-command-palette(ST, P-KEY, D-OPEN, D-Q, D-OFF, D-CMD, P-N,
-        P-TEXTS, P-ACTS, P-KEY0, p)
+    dv.dv-command-palette(ST, P-KEY, D-OPEN, D-Q, D-OFF, D-CMD, P-N, P-TEXTS, P-ACTS, P-KEY0, p)
 }
 
 ; ============================================================================
@@ -111,25 +115,32 @@ tx0 = dv.dv-node-by-key(dv.dv-add(P-KEY0, 1))
 r5 = row0 >= 0 && dv.dv-kind(row0) == C-FORM && dv.dv-value(row0) == P-ACTS[0] && dv.dv-act-of(row0) == DV-A-RUN && dv.dv-act-payload(row0) == D-CMD
 r6 = dv.dv-value2(row0) == D-OPEN
 r7 = tx0 >= 0 && dv.dv-text(tx0) == 'new file'
+
 ; 游标在 0 -> 第 0 行高亮，第 1 行不高亮
 row1 = dv.dv-node-by-key(dv.dv-add(P-KEY0, 100))
 r8 = dv.dv-flags(row0) == dv.dv-on-sel() && dv.dv-flags(row1) == dv.dv-on()
+
 ; 行 key 按**源行号**（不是可见行号）
 row5 = dv.dv-node-by-key(dv.dv-add(P-KEY0, 500))
 tx5 = dv.dv-node-by-key(dv.dv-add(dv.dv-add(P-KEY0, 500), 1))
 r9 = row5 >= 0 && dv.dv-value(row5) == P-ACTS[5] && dv.dv-text(tx5) == 'find in files'
+
 ; 内容高 = 8*行高 + 7*间隙 + 两端内边距
 r10 = dv.dv-scroll-content-of(sc) == 30400
+
 ; 面板侧记：命中数 / 游标 / 游标行 key
 r11 = dv.dv-arr-get(DV-PAL-M, P-KEY) == P-N && dv.dv-arr-get(DV-PAL-CUR, P-KEY) == 0 && dv.dv-pal-cur-key(P-KEY) == P-KEY0
 r12 = dv.dv-pal-open-key(ST) == P-KEY && dv.dv-pal-cur-key(P-KEY) == P-KEY0
+
 ; 输入框是占位显示：它自己不收键盘（装配层把面板内点击拦掉了）
 r13 = dv.dv-kind(inp) == C-INPUT && dv.dv-pal-of(box) == P-KEY
+
 ; 阶段90：命中表区段复用 —— 同一查询重建视图，扁平池不得增长
 src-len1 = DV-PAL-SRC.len()
 dv.dv-clear()
 pz1 = p-page()
 r13b = pz1 >= 0 && DV-PAL-SRC.len() == src-len1
+
 ; 关面板：整棵子树消失
 dv.dv-pal-close(ST, P-KEY)
 dv.dv-clear()
@@ -145,28 +156,33 @@ ST[D-OPEN] = 1
 dv.dv-clear()
 py = p-page()
 ops-y = dv.dv-render(root-y.h, py)
+
 ; 根 + 输入 + 列表 + 8 行 × 2
 r15 = ops-y == 3 + P-N * 2
 ly0 = dv.dv-live-deep(root-y.h, P-KEY0)
 r16 = ly0 >= 0 && core.no-kind(ly0) == C-FORM && core.no-text(dv.dv-live-deep(root-y.h, dv.dv-add(P-KEY0, 1))) == 'new file'
+
 ; 过滤成 2 行（'s' 命中 save / save as）：增删节点
 dv.dv-bound-set(D-Q, 's')
 dv.dv-clear()
 py2 = p-page()
 ops-y2 = dv.dv-render(root-y.h, py2)
 r17 = ops-y2 > 0 && dv.dv-arr-get(DV-PAL-M, P-KEY) == 4
+
 ; 游标移动：零结构操作
 dv.dv-pal-move(P-KEY, 1)
 dv.dv-clear()
 py3 = p-page()
 ops-y3 = dv.dv-render(root-y.h, py3)
 r18 = ops-y3 == 0 && dv.dv-arr-get(DV-PAL-CUR, P-KEY) == 1
+
 ; 退格回空查询：8 行全回来
 dv.dv-pal-backspace(P-KEY)
 dv.dv-clear()
 py4 = p-page()
 ops-y4 = dv.dv-render(root-y.h, py4)
 r19 = ops-y4 > 0 && dv.dv-arr-get(DV-PAL-M, P-KEY) == P-N && dv.dv-bound(D-Q) == ''
+
 ; 关面板：有结构操作，活树里的面板根消失
 dv.dv-pal-close(ST, P-KEY)
 dv.dv-clear()
@@ -185,6 +201,7 @@ ha, hp = dv.dv-dispatch(P-KEY0)
 r21 = ha == DV-A-RUN && hp == D-CMD
 nw = dv.dv-apply(ST, P-KEY0)
 r22 = nw == 2 && ST[D-CMD] == P-ACTS[0] && ST[D-OPEN] == 0
+
 ; 过滤 'sa' -> 2 行；过滤 'z' -> 0 行
 ST[D-OPEN] = 1
 dv.dv-bound-set(D-Q, 'sa')
@@ -196,9 +213,11 @@ dv.dv-bound-set(D-Q, 'z')
 dv.dv-clear()
 pd3 = p-page()
 r24 = dv.dv-arr-get(DV-PAL-M, P-KEY) == 0 && dv.dv-arr-get(DV-PAL-CUR, P-KEY) == -1 && dv.dv-pal-cur-key(P-KEY) == -1
+
 ; 空命中时移动游标不动
 dv.dv-pal-move(P-KEY, 1)
 r25 = dv.dv-arr-get(DV-PAL-CUR, P-KEY) == -1
+
 ; 查询串追加 / 退格
 dv.dv-pal-type(P-KEY, 'f')
 r26 = dv.dv-bound(D-Q) == 'zf'
@@ -223,6 +242,7 @@ r28 = hit == lr || core.no-parent-of(hit) == lr
 ha2, hp2 = dv.dv-dispatch(core.no-key(hit))
 ne = dv.dv-apply(ST, core.no-key(hit))
 r29 = ha2 == DV-A-RUN && hp2 == D-CMD && ne == 2 && ST[D-CMD] == P-ACTS[0] && ST[D-OPEN] == 0
+
 ; 键盘：面板焦点 -> 下移 -> 回车执行游标行
 p-reset()
 ST[D-OPEN] = 1
@@ -233,12 +253,14 @@ DVA-PAL-FOCUS[0] = P-KEY
 dv-app.dva-pal-keyboard(ST, ED-K-DOWN)
 r30 = dv.dv-arr-get(DV-PAL-CUR, P-KEY) == 1 && dv.dv-pal-cur-key(P-KEY) == dv.dv-add(P-KEY0, 100)
 dv-app.dva-pal-keyboard(ST, 13)
+
 ; 用局部变量拼这个合取：直接把数组下标读塞进 && 链会算错（语言的老毛病）
 c31 = ST[D-CMD]
 o31 = ST[D-OPEN]
 k31 = P-ACTS[1]
 cl31 = dv-app.dva-clicks()
 r31 = c31 == k31 && o31 == 0 && cl31 == 1
+
 ; 可打印字符进查询串（面板自己收键盘，不需要先点输入框）
 p-reset()
 ST[D-OPEN] = 1
@@ -247,15 +269,18 @@ pe3 = p-page()
 dv.dv-render(root-e.h, pe3)
 DVA-PAL-FOCUS[0] = P-KEY
 dv-app.dva-pal-keyboard(ST, 113)
+
 ; 命中数是**建视图时**算的，按完键得重建一次才看得到新值
 dv.dv-clear()
 pe3b = p-page()
 bq = dv.dv-bound(D-Q)
 mq = dv.dv-arr-get(DV-PAL-M, P-KEY)
 r32 = bq == 'q' && mq == 1
+
 ; ESC 关面板
 dv-app.dva-pal-keyboard(ST, 27)
 r33 = ST[D-OPEN] == 0
+
 ; 命中面板里的输入框也算「在面板里」（装配层据此不把焦点交给它）
 p-reset()
 ST[D-OPEN] = 1
@@ -272,10 +297,10 @@ print('D disp={r21}{r22}{r23}{r24}{r25}{r26}{r27}')
 print('E e2e={r28}{r29}{r30}{r31}{r32}{r33}{r34}')
 all-ok = r1 && r2 && r3 && r4 && r5 && r6 && r7 && r8 && r9 && r10 && r11 && r12 && r13 && r13b && r14 && r15 && r16 && r17 && r18 && r19 && r20 && r21 && r22 && r23 && r24 && r25 && r26 && r27 && r28 && r29 && r30 && r31 && r32 && r33 && r34
 print('all-ok={all-ok}')
-(all-ok) -> {
+all-ok -> {
     print('ALL DVA-PALETTE TESTS PASSED')
 }
-(!all-ok) -> {
+! all-ok -> {
     print('DVA-PALETTE TESTS FAILED')
     exit(1)
 }

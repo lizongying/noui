@@ -28,6 +28,9 @@
 ;
 ; 运行：../bin/no run -cc ./ccwrap.sh tests/main-command.no
 ; ============================================================================
+
+# noui/src/plat/sdl
+# noui/src/plat/gpu
 # noui/src/app
 
 ; ---- 颜色（主题槽）----
@@ -36,12 +39,13 @@ ACC = 0
 SELB = 0
 
 CP-MAX-FRAMES = 900
-PAL-ROWH = 2800      ; 一行高 28px（和声明式 PAL-ROWH 一致）
-CP-STEP = 3200        ; 滚轮步长 32px（和声明式 PAL-STEP 一致；步长在应用手里，
-                     ; sync 只负责按偏移摆行）
-PAL-VIEW = 28000     ; 列表视口高 280px
-PAL-W = 480000       ; 面板宽 480px
-PAL-SH = 34000       ; 面板高 = 2*pad + 行高 + gap + 视口高
+PAL-ROWH = 2800; 一行高 28px（和声明式 PAL-ROWH 一致）
+CP-STEP = 3200; 滚轮步长 32px（和声明式 PAL-STEP 一致；步长在应用手里，
+
+; sync 只负责按偏移摆行）
+PAL-VIEW = 28000; 列表视口高 280px
+PAL-W = 480000; 面板宽 480px
+PAL-SH = 34000; 面板高 = 2*pad + 行高 + gap + 视口高
 
 ; ---- 句柄 ----
 panel = 0
@@ -68,9 +72,15 @@ cp-hit-in = (c i64, want i64) (yes i64) {
     yes = 0
     p = c
     !! {
-        (p < 0) -> { ** }
-        (yes != 0) -> { ** }
-        (p == want) -> { yes = 1 }
+        p < 0 -> {
+            break
+        }
+        yes != 0 -> {
+            break
+        }
+        p == want -> {
+            yes = 1
+        }
         p = core.no-parent-of(p)
     }
 }
@@ -79,8 +89,7 @@ cp-hit-in = (c i64, want i64) (yes i64) {
 ; 初始化
 ; ============================================================================
 ok = app.app-init('noui command')
-(ok == 0) -> {
-
+ok == 0 -> {
     FG = no-scene.cs-theme(CS-TH-FG)
     ACC = no-scene.cs-theme(CS-TH-ACCENT)
     SELB = no-scene.cs-theme(CS-TH-TRACK)
@@ -140,151 +149,166 @@ ok = app.app-init('noui command')
     cp-last = ''
     ncmd = core.no-command-count()
     print('init-done cmds={ncmd}')
-}
 
-; ============================================================================
-; 主循环
-; ============================================================================
-!! {
-    t, mx, my = app.app-poll()
+    ; ============================================================================
+    ; 主循环
+    ; ============================================================================
+    !! {
+        t, mx, my = app.app-poll()
 
-    ; ---- 鼠标移动：hover ----
-    (t == 3) -> {
-        app.app-hover(root, app.fx(mx), app.fx(my))
-    }
+        ; ---- 鼠标移动：hover ----
+        t == 3 -> {
+            app.app-hover(root, app.fx(mx), app.fx(my))
+        }
 
-    ; ---- 左键按下 ----
-    (t == 2) -> {
-        hit = no-scene.cs-hit(root, app.fx(mx), app.fx(my))
-        (cp-open == 1) -> {
-            ; 模态屏障：点面板外 -> 关面板
-            (hit == -2) -> {
-                cp-open = 0
-                core.no-flag-clear(panel, F-VISIBLE)
+        ; ---- 左键按下 ----
+        t == 2 -> {
+            hit = no-scene.cs-hit(root, app.fx(mx), app.fx(my))
+            cp-open == 1 -> {
+
+                ; 模态屏障：点面板外 -> 关面板
+                hit == -2 -> {
+                    cp-open = 0
+                    core.no-flag-clear(panel, F-VISIBLE)
+                }
+                hit >= 0 -> {
+                    row = core.no-command-row-of(panel, hit)
+                    row >= 0 -> {
+                        src = core.no-command-row-src(row)
+                        src >= 0 -> {
+                            cp-last = core.ed-arr-get-s(CP-TEXT, src)
+                            cp-runs = no-scene.cs-inc(cp-runs)
+                            cp-clicks = no-scene.cs-inc(cp-clicks)
+                        }
+                        cp-open = 0
+                        core.no-flag-clear(panel, F-VISIBLE)
+                    }
+                }
             }
-            (hit >= 0) -> {
-                row = core.no-command-row-of(panel, hit)
-                (row >= 0) -> {
-                    src = core.no-command-row-src(row)
-                    (src >= 0) -> {
+        }
+
+        ; ---- 滚轮：指针在面板内才滚 ----
+        t == 5 -> {
+            dy = app.app-wheel()
+            dy != 0 -> {
+                cp-open == 1 -> {
+                    hit = no-scene.cs-hit(root, app.fx(mx), app.fx(my))
+                    cp-hit-in(hit, panel) == 1 -> {
+                        cur = core.no-command-off(panel)
+                        nv = cur + dy * CP-STEP: {
+                            ok -> it
+
+                            -> cur
+                        }
+                        nv < 0 -> {
+                            nv = 0
+                        }
+                        core.no-command-set-off(panel, nv)
+                    }
+                }
+            }
+        }
+
+        ; ---- 键盘 ----
+        ; 注意：';' 在 nolang 里是行注释，不是语句分隔符。分支体里多句必须换行写。
+        t == 4 -> {
+            k = mx.to-i64()
+            cp-open == 1 -> {
+                k == 27 -> {
+                    cp-open = 0
+                    core.no-flag-clear(panel, F-VISIBLE)
+                }
+                k == 13 -> {
+                    src = core.no-command-cur-src(panel)
+                    src >= 0 -> {
                         cp-last = core.ed-arr-get-s(CP-TEXT, src)
                         cp-runs = no-scene.cs-inc(cp-runs)
-                        cp-clicks = no-scene.cs-inc(cp-clicks)
                     }
                     cp-open = 0
                     core.no-flag-clear(panel, F-VISIBLE)
                 }
-            }
-        }
-    }
-
-    ; ---- 滚轮：指针在面板内才滚 ----
-    (t == 5) -> {
-        dy = app.app-wheel()
-        (dy != 0) -> {
-            (cp-open == 1) -> {
-                hit = no-scene.cs-hit(root, app.fx(mx), app.fx(my))
-                (cp-hit-in(hit, panel) == 1) -> {
-                    cur = core.no-command-off(panel)
-                    nv = cur + dy * CP-STEP: {
-                        ok -> it
-
-                        -> cur
+                k == 8 -> {
+                    core.no-command-backspace(panel)
+                    cp-keys = no-scene.cs-inc(cp-keys)
+                }
+                k == 1073741906 -> {
+                    core.no-command-move(panel, -1)
+                    cp-keys = no-scene.cs-inc(cp-keys)
+                }
+                k == 1073741905 -> {
+                    core.no-command-move(panel, 1)
+                    cp-keys = no-scene.cs-inc(cp-keys)
+                }
+                k >= 32 -> {
+                    k <= 126 -> {
+                        i0 = no-scene.cs-sub(k, 32)
+                        ch = ED-PRINT.slice(i0, no-scene.cs-inc(i0))
+                        core.no-command-type(panel, ch)
+                        cp-keys = no-scene.cs-inc(cp-keys)
                     }
-                    (nv < 0) -> { nv = 0 }
-                    core.no-command-set-off(panel, nv)
                 }
             }
-        }
-    }
-
-    ; ---- 键盘 ----
-    ; 注意：';' 在 nolang 里是行注释，不是语句分隔符。分支体里多句必须换行写。
-    (t == 4) -> {
-        k = mx.to-i64()
-        (cp-open == 1) -> {
-            (k == 27) -> {
-                cp-open = 0
-                core.no-flag-clear(panel, F-VISIBLE)
-            }
-            (k == 13) -> {
-                src = core.no-command-cur-src(panel)
-                (src >= 0) -> {
-                    cp-last = core.ed-arr-get-s(CP-TEXT, src)
-                    cp-runs = no-scene.cs-inc(cp-runs)
+            cp-open == 0 -> {
+                k == 27 -> {
+                    APP-QUIT[0] = 1
                 }
-                cp-open = 0
-                core.no-flag-clear(panel, F-VISIBLE)
-            }
-            (k == 8) -> {
-                core.no-command-backspace(panel)
-                cp-keys = no-scene.cs-inc(cp-keys)
-            }
-            (k == 1073741906) -> {
-                core.no-command-move(panel, -1)
-                cp-keys = no-scene.cs-inc(cp-keys)
-            }
-            (k == 1073741905) -> {
-                core.no-command-move(panel, 1)
-                cp-keys = no-scene.cs-inc(cp-keys)
-            }
-            (k >= 32) -> {
-                (k <= 126) -> {
-                    i0 = no-scene.cs-sub(k, 32)
-                    ch = ED-PRINT.slice(i0, no-scene.cs-inc(i0))
-                    core.no-command-type(panel, ch)
+                k == 113 -> {
+                    APP-QUIT[0] = 1
+                }
+                k == 112 -> {
+                    core.no-command-set-query(panel, '')
+                    core.no-command-set-cur(panel, -1)
+                    core.no-command-set-off(panel, 0)
+                    core.no-flag-set(panel, F-VISIBLE)
+                    cp-open = 1
                     cp-keys = no-scene.cs-inc(cp-keys)
                 }
             }
         }
-        (cp-open == 0) -> {
-            (k == 27) -> { APP-QUIT[0] = 1 }
-            (k == 113) -> { APP-QUIT[0] = 1 }
-            (k == 112) -> {
-                core.no-command-set-query(panel, '')
-                core.no-command-set-cur(panel, -1)
-                core.no-command-set-off(panel, 0)
-                core.no-flag-set(panel, F-VISIBLE)
-                cp-open = 1
-                cp-keys = no-scene.cs-inc(cp-keys)
+
+        ; ---- 退出条件 ----
+        ; 两个退出查询各调一次：sdl.noui-should-quit 第二次调用会返回 true（dummy 驱动下
+        ; 没有真事件，标志被消费掉），调两次会立刻退出循环。
+        app.app-quit() -> {
+            break
+        }
+        app.app-should-quit() -> {
+            break
+        }
+
+        ; ---- 状态 -> 组件：开着才重建（关了就不挂行，省一遍两段式）----
+        ; 同步放在主循环顶层：命令式组件树必须在顶层作用域里重建，
+        ; 经函数中转会拿到错位的子链（见 README 阶段 34/35 的踩坑记录）。
+        cp-open == 1 -> {
+            core.no-command-sync(panel, PAL-VIEW, PAL-ROWH, FG, ACC, SELB)
+            cp-rows = core.no-children(core.no-command-scroll(panel))
+        }
+        op = 'no'
+        cp-open == 1 -> {
+            op = 'yes'
+        }
+        core.no-set-text(DLAB1, 'open: {op}')
+        q = core.no-command-query(panel)
+        core.no-set-text(DLAB2, 'query: {q}')
+        cur = core.no-command-cur(panel)
+        nm = core.no-command-count()
+        core.no-set-text(DLAB3, 'match: {nm} cur: {cur} rows: {cp-rows}')
+        core.no-set-text(DLAB4, 'last: {cp-last}')
+        core.no-set-text(DLAB5, 'keys: {cp-keys} clicks: {cp-clicks} runs: {cp-runs}')
+
+        ; ---- 布局 -> 摊平 -> 上屏 ----
+        no-scene.cs-layout(root, 0, 0, app.app-win-wf(), app.app-win-hf())
+        no-scene.cs-clear()
+        no-scene.cs-paint(root)
+        app.app-frame()
+        app.app-delay(16)
+
+        cp-frames = no-scene.cs-inc(cp-frames)
+        CP-MAX-FRAMES > 0 -> {
+            cp-frames >= CP-MAX-FRAMES -> {
+                break
             }
         }
-    }
-
-    ; ---- 退出条件 ----
-    ; 两个退出查询各调一次：_noui-should-quit 第二次调用会返回 true（dummy 驱动下
-    ; 没有真事件，标志被消费掉），调两次会立刻退出循环。
-    (app.app-quit()) -> { ** }
-    (app.app-should-quit()) -> { ** }
-
-    ; ---- 状态 -> 组件：开着才重建（关了就不挂行，省一遍两段式）----
-    ; 同步放在主循环顶层：命令式组件树必须在顶层作用域里重建，
-    ; 经函数中转会拿到错位的子链（见 README 阶段 34/35 的踩坑记录）。
-    (cp-open == 1) -> {
-        core.no-command-sync(panel, PAL-VIEW, PAL-ROWH, FG, ACC, SELB)
-        cp-rows = core.no-children(core.no-command-scroll(panel))
-    }
-    op = 'no'
-    (cp-open == 1) -> { op = 'yes' }
-    core.no-set-text(DLAB1, 'open: {op}')
-    q = core.no-command-query(panel)
-    core.no-set-text(DLAB2, 'query: {q}')
-    cur = core.no-command-cur(panel)
-    nm = core.no-command-count()
-    core.no-set-text(DLAB3, 'match: {nm} cur: {cur} rows: {cp-rows}')
-    core.no-set-text(DLAB4, 'last: {cp-last}')
-    core.no-set-text(DLAB5, 'keys: {cp-keys} clicks: {cp-clicks} runs: {cp-runs}')
-
-    ; ---- 布局 -> 摊平 -> 上屏 ----
-    no-scene.cs-layout(root, 0, 0, app.app-win-wf(), app.app-win-hf())
-    no-scene.cs-clear()
-    no-scene.cs-paint(root)
-    app.app-frame()
-    app.app-delay(16)
-
-    cp-frames = no-scene.cs-inc(cp-frames)
-    (CP-MAX-FRAMES > 0) -> {
-        (cp-frames >= CP-MAX-FRAMES) -> { ** }
     }
 }
 
@@ -292,5 +316,9 @@ app.app-shutdown()
 fr = cp-frames
 rr = cp-rows
 print('bye frames={fr} rows={rr} keys={cp-keys} clicks={cp-clicks} runs={cp-runs}')
-(rr > 0) -> { print('command render OK') }
-(rr <= 0) -> { print('FAIL: palette rendered no rows') }
+rr > 0 -> {
+    print('command render OK')
+}
+rr <= 0 -> {
+    print('FAIL: palette rendered no rows')
+}

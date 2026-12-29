@@ -35,7 +35,7 @@ keymap-resolve = (key i64) (a i64) {
     i = 0
     (i < n) {
         k = KM-KEY[i]
-        (k == key) -> {
+        k == key -> {
             a = KM-ACTION[i]: {
                 ok -> it
 
@@ -57,7 +57,7 @@ FOCUS-RING []i64 = with-len(0)
 
 focus-add = (h i64) {
     FOCUS-RING.push(h)
-    (FOCUS-ID == -1) -> {
+    FOCUS-ID == -1 -> {
         FOCUS-ID = h
     }
 }
@@ -74,13 +74,14 @@ focus-set = (h i64) {
 focus-cycle = (dir i64) (h i64) {
     h = FOCUS-ID
     n = FOCUS-RING.len()
-    (n > 0) -> {
+    n > 0 -> {
+
         ; 找到当前焦点在环中的位置（找不到时从 -1 起算）
         idx = -1
         j = 0
         (j < n) {
             e = FOCUS-RING[j]
-            (e == FOCUS-ID) -> {
+            e == FOCUS-ID -> {
                 idx = j
             }
             nj = j + 1: {
@@ -90,10 +91,15 @@ focus-cycle = (dir i64) (h i64) {
             }
             j = nj
         }
+
         ; 环形步进，处理负数取模
         next = idx + dir
-        (next < 0) -> { next = n - 1 }
-        (next >= n) -> { next = 0 }
+        next < 0 -> {
+            next = n - 1
+        }
+        next >= n -> {
+            next = 0
+        }
         h = FOCUS-RING[next]: {
             ok -> it
 
@@ -141,10 +147,10 @@ ctx-begin = (w i64, h i64, mx i64, my i64, has-mouse i64, action i64) {
 ; ctx-hit-entity：命中测试 + 命中则登记 hover 实体（矩形坐标用定点 i64）
 ctx-hit-entity = (x i64, y i64, w i64, h i64, entity i64) (hit bool) {
     hit = false
-    (CTX[CTX-HAS-MOUSE] == 1) -> {
+    CTX[CTX-HAS-MOUSE] == 1 -> {
         mx = CTX[CTX-MX]
         my = CTX[CTX-MY]
-        (mx >= x && mx <= x + w && my >= y && my <= y + h) -> {
+        mx >= x && mx <= x + w && my >= y && my <= y + h -> {
             hit = true
             CTX[CTX-HOVER] = entity
         }
@@ -193,11 +199,15 @@ r5 = ke == A-NONE
 r6 = f0 == 10 && f1 == 20 && f2 == 30 && f3 == 10 && f4 == 30
 r7 = ctx-action == A-INCREMENT
 r8 = h1 && hover1 == 99
-r9 = !h2
+r9 = ! h2
 r10 = ctx-view-w == 40000
 
 all-ok = r1 && r2 && r3 && r4 && r5 && r6 && r7 && r8 && r9 && r10
 print('keymap={r1}{r2}{r3}{r4}{r5} focus={r6} ctx-action={r7} hit={r8}{r9}')
 print('all-ok={all-ok}')
-(all-ok) -> { print('ALL APP-LAYER TESTS PASSED') }
-(!all-ok) -> { print('SOME TESTS FAILED'); exit(1) }
+all-ok -> {
+    print('ALL APP-LAYER TESTS PASSED')
+}
+! all-ok -> {
+    print('SOME TESTS FAILED'); exit(1) }
+}

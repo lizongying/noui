@@ -8,6 +8,7 @@
 ; 需要在 noui 目录下跑（fixture 用相对路径 tests/fixtures/dot.png）：
 ;   ../bin/no run -cc ./ccwrap.sh tests/app-img-free.no
 ; ============================================================================
+
 # noui/src/app
 
 print('=== app-img-free tests ===')
@@ -25,21 +26,23 @@ r3 = app.app-img-free(id1) == 0 && app.app-img-free(-1) == 0 && app.app-img-free
 
 ; 释放出来的槽位可以复用，读回值仍然正确
 id2 = app.app-img-load('tests/fixtures/dot.png')
-r4 = id2 > 0 && app.app-img-w(id2) == 8 && app.app-img-pixel(id2, 0, 0) == 0x0000FF80
+r4 = id2 > 0 && app.app-img-w(id2) == 8 && app.app-img-pixel(id2, 0, 0) == 0x0000ff80
 app.app-img-free(id2)
 
 ; 100 轮加载 + 释放：池不泄漏（不释放的话第 65 次开始 load 就会失败）
 bad = 0
 i <- [0..100): {
     x = app.app-img-load('tests/fixtures/dot.png')
-    (x <= 0) -> {
+    x <= 0 -> {
         bad = bad + 1: {
             ok -> it
 
             -> bad
         }
     }
-    (x > 0) -> { app.app-img-free(x) }
+    x > 0 -> {
+        app.app-img-free(x)
+    }
 }
 r5 = bad == 0
 
@@ -48,5 +51,9 @@ app.app-shutdown()
 all-ok = r0 && r1 && r2 && r3 && r4 && r5
 print('init={r0} free={r1} cleared={r2} invalid={r3} reuse={r4} churn={r5}')
 print('all-ok={all-ok}')
-(all-ok) -> { print('ALL APP-IMG-FREE TESTS PASSED') }
-(!all-ok) -> { print('APP-IMG-FREE TESTS FAILED'); exit(1) }
+all-ok -> {
+    print('ALL APP-IMG-FREE TESTS PASSED')
+}
+! all-ok -> {
+    print('APP-IMG-FREE TESTS FAILED'); exit(1) }
+}

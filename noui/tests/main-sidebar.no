@@ -12,6 +12,7 @@
 ; 退出：ESC / q / 帧数上限（RT-MAX-FRAMES）。
 ; 运行：../bin/no run -cc ./ccwrap.sh tests/main-sidebar.no
 ; ============================================================================
+
 # noui/src/app
 
 RT-MAX-FRAMES = 900
@@ -23,25 +24,41 @@ rt-clicks = 0
 ; ---- 候选组名（g 轮取）----
 sd-cand-group = (i i64) (s str) {
     s = 'prefs'
-    (i == 1) -> { s = 'tools' }
-    (i == 2) -> { s = 'cloud' }
-    (i == 3) -> { s = 'lab' }
-    (i == 0) -> { s = 'prefs' }
+    i == 1 -> {
+        s = 'tools'
+    }
+    i == 2 -> {
+        s = 'cloud'
+    }
+    i == 3 -> {
+        s = 'lab'
+    }
+    i == 0 -> {
+        s = 'prefs'
+    }
     s = s
 }
 
 ; ---- 候选条目标签（a / i 轮取）----
 sd-cand-item = (i i64) (s str) {
     s = 'alpha'
-    (i == 1) -> { s = 'beta' }
-    (i == 2) -> { s = 'gamma longer' }
-    (i == 3) -> { s = 'delta' }
-    (i == 0) -> { s = 'alpha' }
+    i == 1 -> {
+        s = 'beta'
+    }
+    i == 2 -> {
+        s = 'gamma longer'
+    }
+    i == 3 -> {
+        s = 'delta'
+    }
+    i == 0 -> {
+        s = 'alpha'
+    }
     s = s
 }
 
 ; ---- 重建默认（收尾自检也用它）----
-sd-build-default = (h i64) () {
+sd-build-default = (h i64) {
     core.sdb-clear(h)
     core.sdb-add-group(h, 'nav')
     core.sdb-add-item(h, 0, 'home')
@@ -57,8 +74,12 @@ find-text = (t str, x i64, y i64) (yes i64) {
     n = no-scene.cs-scene-count()
     i = 0
     !! {
-        (i >= n) -> { ** }
-        ((no-scene.cs-scene-kind(i) == CS-TEXT) && (no-scene.cs-scene-t(i) == t) && (no-scene.cs-scene-x(i) == x) && (no-scene.cs-scene-y(i) == y)) -> { yes = 1 }
+        i >= n -> {
+            break
+        }
+        no-scene.cs-scene-kind(i) == CS-TEXT && no-scene.cs-scene-t(i) == t && no-scene.cs-scene-x(i) == x && no-scene.cs-scene-y(i) == y -> {
+            yes = 1
+        }
         i = no-scene.cs-inc(i)
     }
     yes = yes
@@ -69,9 +90,15 @@ find-text-color = (t str, x i64, y i64) (c i64) {
     n = no-scene.cs-scene-count()
     i = 0
     !! {
-        (i >= n) -> { ** }
-        (c >= 0) -> { ** }
-        ((no-scene.cs-scene-kind(i) == CS-TEXT) && (no-scene.cs-scene-t(i) == t) && (no-scene.cs-scene-x(i) == x) && (no-scene.cs-scene-y(i) == y)) -> { c = no-scene.cs-scene-c(i) }
+        i >= n -> {
+            break
+        }
+        c >= 0 -> {
+            break
+        }
+        no-scene.cs-scene-kind(i) == CS-TEXT && no-scene.cs-scene-t(i) == t && no-scene.cs-scene-x(i) == x && no-scene.cs-scene-y(i) == y -> {
+            c = no-scene.cs-scene-c(i)
+        }
         i = no-scene.cs-inc(i)
     }
     c = c
@@ -82,9 +109,15 @@ find-rect-color = (x i64, y i64, w i64, ht i64) (c i64) {
     n = no-scene.cs-scene-count()
     i = 0
     !! {
-        (i >= n) -> { ** }
-        (c >= 0) -> { ** }
-        ((no-scene.cs-scene-kind(i) == CS-RECT) && (no-scene.cs-scene-x(i) == x) && (no-scene.cs-scene-y(i) == y) && (no-scene.cs-scene-w(i) == w) && (no-scene.cs-scene-h(i) == ht)) -> { c = no-scene.cs-scene-c(i) }
+        i >= n -> {
+            break
+        }
+        c >= 0 -> {
+            break
+        }
+        no-scene.cs-scene-kind(i) == CS-RECT && no-scene.cs-scene-x(i) == x && no-scene.cs-scene-y(i) == y && no-scene.cs-scene-w(i) == w && no-scene.cs-scene-h(i) == ht -> {
+            c = no-scene.cs-scene-c(i)
+        }
         i = no-scene.cs-inc(i)
     }
     c = c
@@ -95,8 +128,12 @@ cs-text-count = () (n i64) {
     m = no-scene.cs-scene-count()
     i = 0
     !! {
-        (i >= m) -> { ** }
-        (no-scene.cs-scene-kind(i) == CS-TEXT) -> { n = no-scene.cs-inc(n) }
+        i >= m -> {
+            break
+        }
+        no-scene.cs-scene-kind(i) == CS-TEXT -> {
+            n = no-scene.cs-inc(n)
+        }
         i = no-scene.cs-inc(i)
     }
     n = n
@@ -106,236 +143,281 @@ cs-text-count = () (n i64) {
 ; 初始化
 ; ============================================================================
 ok = app.app-init('noui sidebar')
-(ok == 0) -> {
+ok == 0 -> {
+    root = app.app-root()
 
-root = app.app-root()
+    title = label.new-label('noui 阶段69: sidebar')
+    hint = label.new-label('a=item-last g=new-group i=item-g0 t=group-title f=collapse c=clear r=rebuild d=disable q quit')
+    stat = label.new-label('')
+    stat2 = label.new-label('')
 
-title = label.new-label('noui 阶段69: sidebar')
-hint = label.new-label('a=item-last g=new-group i=item-g0 t=group-title f=collapse c=clear r=rebuild d=disable q quit')
-stat = label.new-label('')
-stat2 = label.new-label('')
+    sd = sidebar.new-sidebar()
+    sd-build-default(sd.h)
 
-sd = sidebar.new-sidebar()
-sd-build-default(sd.h)
+    core.no-add-child(root, title.h)
+    core.no-add-child(root, sd.h)
+    core.no-add-child(root, stat.h)
+    core.no-add-child(root, stat2.h)
+    core.no-add-child(root, hint.h)
 
-core.no-add-child(root, title.h)
-core.no-add-child(root, sd.h)
-core.no-add-child(root, stat.h)
-core.no-add-child(root, stat2.h)
-core.no-add-child(root, hint.h)
+    ; ============================================================================
+    ; 主循环
+    ; ============================================================================
+    sc = 0
+    !! {
+        t, mx, my = app.app-poll()
 
-; ============================================================================
-; 主循环
-; ============================================================================
-!! {
-    t, mx, my = app.app-poll()
+        t == 3 -> {
+            app.app-hover(root, app.fx(mx), app.fx(my))
+        }
 
-    (t == 3) -> { app.app-hover(root, app.fx(mx), app.fx(my)) }
+        ; ---- 左键：展示件，只计数 ----
+        t == 2 -> {
+            rt-clicks = no-scene.cs-inc(rt-clicks)
+        }
 
-    ; ---- 左键：展示件，只计数 ----
-    (t == 2) -> { rt-clicks = no-scene.cs-inc(rt-clicks) }
+        ; ---- 键盘 ----
+        t == 4 -> {
+            k = mx.to-i64()
 
-    ; ---- 键盘 ----
-    (t == 4) -> {
-        k = mx.to-i64()
+            k == 27 -> {
+                APP-QUIT[0] = 1
+            }
+            k == 113 -> {
+                APP-QUIT[0] = 1
+            }
 
-        (k == 27) -> { APP-QUIT[0] = 1 }
-        (k == 113) -> { APP-QUIT[0] = 1 }
+            ; a：往最后一组追加一个条目
+            k == 97 -> {
+                ng = core.sdb-group-count(sd.h)
+                ng > 0 -> {
+                    ni = core.sdb-item-count(sd.h)
+                    j = core.ct-rem(ni, 4)
+                    core.sdb-add-item(sd.h, core.ct-sub(ng, 1), sd-cand-item(j))
+                }
+            }
 
-        ; a：往最后一组追加一个条目
-        (k == 97) -> {
-            ng = core.sdb-group-count(sd.h)
-            (ng > 0) -> {
+            ; g：新增一组
+            k == 103 -> {
+                ng = core.sdb-group-count(sd.h)
+                j = core.ct-rem(ng, 4)
+                core.sdb-add-group(sd.h, sd-cand-group(j))
+            }
+
+            ; i：往第 0 组追加一个条目
+            k == 105 -> {
                 ni = core.sdb-item-count(sd.h)
                 j = core.ct-rem(ni, 4)
-                core.sdb-add-item(sd.h, core.ct-sub(ng, 1), sd-cand-item(j))
+                core.sdb-add-item(sd.h, 0, sd-cand-item(j))
+            }
+
+            ; t：改第 0 组标题
+            k == 116 -> {
+                cur = core.sdb-group(sd.h, 0)
+                cur == 'renamed' -> {
+                    core.sdb-set-group(sd.h, 0, 'nav')
+                }
+                cur != 'renamed' -> {
+                    core.sdb-set-group(sd.h, 0, 'renamed')
+                }
+            }
+
+            ; f：切换折叠
+            k == 102 -> {
+                v = core.sdb-collapsed(sd.h)
+                v != 0 -> {
+                    core.sdb-set-collapsed(sd.h, 0)
+                }
+                v == 0 -> {
+                    core.sdb-set-collapsed(sd.h, 1)
+                }
+            }
+
+            ; c：清空
+            k == 99 -> {
+                core.sdb-clear(sd.h)
+            }
+
+            ; r：重建默认
+            k == 114 -> {
+                sd-build-default(sd.h)
+            }
+
+            ; d：切换 disabled（写操作应变空操作）
+            k == 100 -> {
+                v = core.no-has(sd.h, F-DISABLED)
+                v != 0 -> {
+                    sd.flag-clear(F-DISABLED)
+                }
+                v == 0 -> {
+                    sd.flag-set(F-DISABLED)
+                }
+            }
+            rt-keys = no-scene.cs-inc(rt-keys)
+        }
+
+        app.app-quit() -> {
+            break
+        }
+        app.app-should-quit() -> {
+            break
+        }
+
+        ; ---- 状态 -> 标签 ----
+        ng = core.sdb-group-count(sd.h)
+        ni = core.sdb-item-count(sd.h)
+        col = core.sdb-collapsed(sd.h)
+        dis = core.no-has(sd.h, F-DISABLED)
+        stat.set-text('groups={ng} items={ni} collapsed={col} disabled={dis}')
+        ni > 0 -> {
+            stat2.set-text('first={core.sdb-item(sd, 0)} last={core.sdb-item(sd, core.ct-sub(ni, 1))}')
+        }
+        ni <= 0 -> {
+            stat2.set-text('no items')
+        }
+
+        ; ---- 布局 -> 摊平 -> 上屏 ----
+        no-scene.cs-layout(root, 0, 0, app.app-win-wf(), app.app-win-hf())
+        no-scene.cs-clear()
+        no-scene.cs-paint(root)
+        sc = no-scene.cs-scene-count()
+
+        app.app-frame()
+        app.app-delay(16)
+
+        rt-frames = no-scene.cs-inc(rt-frames)
+        RT-MAX-FRAMES > 0 -> {
+            rt-frames >= RT-MAX-FRAMES -> {
+                break
             }
         }
-        ; g：新增一组
-        (k == 103) -> {
-            ng = core.sdb-group-count(sd.h)
-            j = core.ct-rem(ng, 4)
-            core.sdb-add-group(sd.h, sd-cand-group(j))
-        }
-        ; i：往第 0 组追加一个条目
-        (k == 105) -> {
-            ni = core.sdb-item-count(sd.h)
-            j = core.ct-rem(ni, 4)
-            core.sdb-add-item(sd.h, 0, sd-cand-item(j))
-        }
-        ; t：改第 0 组标题
-        (k == 116) -> {
-            cur = core.sdb-group(sd.h, 0)
-            (cur == 'renamed') -> { core.sdb-set-group(sd.h, 0, 'nav') }
-            (cur != 'renamed') -> { core.sdb-set-group(sd.h, 0, 'renamed') }
-        }
-        ; f：切换折叠
-        (k == 102) -> {
-            v = core.sdb-collapsed(sd.h)
-            (v != 0) -> { core.sdb-set-collapsed(sd.h, 0) }
-            (v == 0) -> { core.sdb-set-collapsed(sd.h, 1) }
-        }
-        ; c：清空
-        (k == 99) -> { core.sdb-clear(sd.h) }
-        ; r：重建默认
-        (k == 114) -> { sd-build-default(sd.h) }
-        ; d：切换 disabled（写操作应变空操作）
-        (k == 100) -> {
-            v = core.no-has(sd.h, F-DISABLED)
-            (v != 0) -> { sd.flag-clear(F-DISABLED) }
-            (v == 0) -> { sd.flag-set(F-DISABLED) }
-        }
-        rt-keys = no-scene.cs-inc(rt-keys)
     }
 
-    (app.app-quit()) -> { ** }
-    (app.app-should-quit()) -> { ** }
+    ; ============================================================================
+    ; 收尾自检：重建默认（'nav': home/inbox/starred；'system': settings），按
+    ;   cs-rect(sd) 推导坐标。内边距 1200 / 行高 2400 / 条目缩进 1600 / 组间距 800。
+    ;   高 = 2400 + (2400+3*2400) + 800 + (2400+2400) = 17600
+    ;   宽 = 2400 + max(组头宽, 条目宽+缩进) = 2400 + 7200 = 9600（叶子被拉伸到
+    ;       父内容宽 53600）；折叠后高 = 2400 + 2*2400 + 800 = 8000。
+    ;   场景里还有 title / hint / stat / stat2 四条标签文本，加侧栏 6 条 → 共 10 条。
+    ; ============================================================================
+    sd.flag-clear(F-DISABLED)
+    sd-build-default(sd.h)
 
-    ; ---- 状态 -> 标签 ----
-    ng = core.sdb-group-count(sd.h)
-    ni = core.sdb-item-count(sd.h)
-    col = core.sdb-collapsed(sd.h)
-    dis = core.no-has(sd.h, F-DISABLED)
-    stat.set-text('groups={ng} items={ni} collapsed={col} disabled={dis}')
-    (ni > 0) -> {
-        stat2.set-text('first={core.sdb-item(sd, 0)} last={core.sdb-item(sd, core.ct-sub(ni, 1))}')
-    }
-    (ni <= 0) -> { stat2.set-text('no items') }
-
-    ; ---- 布局 -> 摊平 -> 上屏 ----
     no-scene.cs-layout(root, 0, 0, app.app-win-wf(), app.app-win-hf())
     no-scene.cs-clear()
     no-scene.cs-paint(root)
-    sc = no-scene.cs-scene-count()
 
-    app.app-frame()
-    app.app-delay(16)
+    qpad = 1200
+    lh = 2400
+    ind = 1600
+    gap = 800
 
-    rt-frames = no-scene.cs-inc(rt-frames)
-    (RT-MAX-FRAMES > 0) -> {
-        (rt-frames >= RT-MAX-FRAMES) -> { ** }
+    bx, by, bw, bh = no-scene.cs-rect(sd.h)
+    gx = no-scene.cs-add(bx, qpad)
+    ix = no-scene.cs-add(gx, ind)
+    ay = no-scene.cs-add(by, qpad)
+    hy = no-scene.cs-add(ay, lh)
+    iy = no-scene.cs-add(hy, lh)
+    ty = no-scene.cs-add(iy, lh)
+    sy = no-scene.cs-add(no-scene.cs-add(ty, lh), gap)
+    sey = no-scene.cs-add(sy, lh)
+
+    c1 = core.sdb-group-count(sd.h) == 2
+    c2 = core.sdb-item-count(sd.h) == 4
+    c3 = core.sdb-group(sd.h, 0) == 'nav'
+    c4 = find-rect-color(bx, by, bw, bh) == no-scene.cs-theme(CS-TH-FIELD)
+    c5 = bh == 17600
+    c6 = bw == 53600
+    c7 = find-text-color('nav', gx, ay) == no-scene.cs-theme(CS-TH-MUTED)
+    c8 = find-text-color('system', gx, sy) == no-scene.cs-theme(CS-TH-MUTED)
+    c9 = find-text('home', ix, hy) == 1
+    c10 = find-text-color('home', ix, hy) == no-scene.cs-theme(CS-TH-FG)
+    c11 = find-text('inbox', ix, iy) == 1
+    c12 = find-text('starred', ix, ty) == 1
+    c13 = find-text('settings', ix, sey) == 1
+    dbg-cnt = cs-text-count()
+    c14 = dbg-cnt == 10
+
+    ; 折叠：面板变矮（只剩两个组头），条目全不画
+    core.sdb-set-collapsed(sd.h, 1)
+    no-scene.cs-clear()
+    no-scene.cs-layout(root, 0, 0, app.app-win-wf(), app.app-win-hf())
+    no-scene.cs-paint(root)
+    bx, by, bw, bh = no-scene.cs-rect(sd.h)
+    c15 = bh == 8000
+    c16 = cs-text-count() == 6
+    c17 = find-text('home', ix, hy) == 0
+
+    ; 展开回来：几何复原
+    core.sdb-set-collapsed(sd.h, 0)
+    no-scene.cs-clear()
+    no-scene.cs-layout(root, 0, 0, app.app-win-wf(), app.app-win-hf())
+    no-scene.cs-paint(root)
+    bx, by, bw, bh = no-scene.cs-rect(sd.h)
+    c18 = bh == 17600
+    c19 = find-text('settings', ix, sey) == 1
+
+    ; 改组标题 / 条目文案
+    core.sdb-set-group(sd.h, 0, 'NAV')
+    core.sdb-set-item(sd.h, 0, 'HOME')
+    no-scene.cs-clear()
+    no-scene.cs-layout(root, 0, 0, app.app-win-wf(), app.app-win-hf())
+    no-scene.cs-paint(root)
+    c20 = find-text-color('NAV', gx, ay) == no-scene.cs-theme(CS-TH-MUTED)
+    c21 = find-text-color('HOME', ix, hy) == no-scene.cs-theme(CS-TH-FG)
+
+    ; 清空：只剩 FIELD 底，一条文本都不发
+    core.sdb-clear(sd.h)
+    no-scene.cs-clear()
+    no-scene.cs-layout(root, 0, 0, app.app-win-wf(), app.app-win-hf())
+    no-scene.cs-paint(root)
+    bx, by, bw, bh = no-scene.cs-rect(sd.h)
+    c22 = find-rect-color(bx, by, bw, bh) == no-scene.cs-theme(CS-TH-FIELD)
+    c23 = cs-text-count() == 4
+    c24 = bh == 4000
+
+    ; disabled：写操作全部空操作
+    sd-build-default(sd.h)
+    sd.flag-set(F-DISABLED)
+    core.sdb-add-group(sd.h, 'no')
+    core.sdb-set-group(sd.h, 0, 'no')
+    core.sdb-add-item(sd.h, 0, 'no')
+    core.sdb-clear(sd.h)
+    c25 = core.sdb-group-count(sd.h) == 2
+    c26 = core.sdb-item-count(sd.h) == 4
+    c27 = core.sdb-group(sd.h, 0) == 'nav'
+    sd.flag-clear(F-DISABLED)
+
+    ; 重建默认：几何回到最初
+    sd-build-default(sd.h)
+    no-scene.cs-clear()
+    no-scene.cs-layout(root, 0, 0, app.app-win-wf(), app.app-win-hf())
+    no-scene.cs-paint(root)
+    bx, by, bw, bh = no-scene.cs-rect(sd.h)
+    c28 = find-text-color('nav', gx, ay) == no-scene.cs-theme(CS-TH-MUTED)
+    c29 = find-text('home', ix, hy) == 1
+
+    fr = rt-frames
+    kk = rt-keys
+    ck = rt-clicks
+    ng5 = core.sdb-group-count(sd.h)
+    print('bye frames={fr} keys={kk} clicks={ck} groups={ng5} w={bw} h={bh}')
+    c1 & c2 & c3 & c4 & c5 & c6 & c7 & c8 & c9 & c10 & c11 & c12 & c13 & c14 & c15 & c16 & c17 & c18 & c19 & c20 & c21 & c22 & c23 & c24 & c25 & c26 & c27 & c28 & c29 -> {
+        print('sidebar render OK')
     }
+    ! (c1 & c2 & c3 & c4 & c5 & c6 & c7 & c8 & c9 & c10 & c11 & c12 & c13 & c14 & c15 & c16 & c17 & c18 & c19 & c20 & c21 & c22 & c23 & c24 & c25 & c26 & c27 & c28 & c29) -> {
+        print('FAIL: sidebar render mismatch')
+    }
+    sc > 0 -> {
+        print('scene OK')
+    }
+    sc <= 0 -> {
+        print('FAIL: empty scene')
+    }
+
+    app.app-shutdown()
 }
-
-; ============================================================================
-; 收尾自检：重建默认（'nav': home/inbox/starred；'system': settings），按
-;   cs-rect(sd) 推导坐标。内边距 1200 / 行高 2400 / 条目缩进 1600 / 组间距 800。
-;   高 = 2400 + (2400+3*2400) + 800 + (2400+2400) = 17600
-;   宽 = 2400 + max(组头宽, 条目宽+缩进) = 2400 + 7200 = 9600（叶子被拉伸到
-;       父内容宽 53600）；折叠后高 = 2400 + 2*2400 + 800 = 8000。
-;   场景里还有 title / hint / stat / stat2 四条标签文本，加侧栏 6 条 → 共 10 条。
-; ============================================================================
-sd.flag-clear(F-DISABLED)
-sd-build-default(sd.h)
-
-no-scene.cs-layout(root, 0, 0, app.app-win-wf(), app.app-win-hf())
-no-scene.cs-clear()
-no-scene.cs-paint(root)
-
-qpad = 1200
-lh = 2400
-ind = 1600
-gap = 800
-
-bx, by, bw, bh = no-scene.cs-rect(sd.h)
-gx = no-scene.cs-add(bx, qpad)
-ix = no-scene.cs-add(gx, ind)
-ay = no-scene.cs-add(by, qpad)
-hy = no-scene.cs-add(ay, lh)
-iy = no-scene.cs-add(hy, lh)
-ty = no-scene.cs-add(iy, lh)
-sy = no-scene.cs-add(no-scene.cs-add(ty, lh), gap)
-sey = no-scene.cs-add(sy, lh)
-
-c1 = core.sdb-group-count(sd.h) == 2
-c2 = core.sdb-item-count(sd.h) == 4
-c3 = core.sdb-group(sd.h, 0) == 'nav'
-c4 = find-rect-color(bx, by, bw, bh) == no-scene.cs-theme(CS-TH-FIELD)
-c5 = bh == 17600
-c6 = bw == 53600
-c7 = find-text-color('nav', gx, ay) == no-scene.cs-theme(CS-TH-MUTED)
-c8 = find-text-color('system', gx, sy) == no-scene.cs-theme(CS-TH-MUTED)
-c9 = find-text('home', ix, hy) == 1
-c10 = find-text-color('home', ix, hy) == no-scene.cs-theme(CS-TH-FG)
-c11 = find-text('inbox', ix, iy) == 1
-c12 = find-text('starred', ix, ty) == 1
-c13 = find-text('settings', ix, sey) == 1
-dbg-cnt = cs-text-count()
-c14 = dbg-cnt == 10
-
-; 折叠：面板变矮（只剩两个组头），条目全不画
-core.sdb-set-collapsed(sd.h, 1)
-no-scene.cs-clear()
-no-scene.cs-layout(root, 0, 0, app.app-win-wf(), app.app-win-hf())
-no-scene.cs-paint(root)
-bx, by, bw, bh = no-scene.cs-rect(sd.h)
-c15 = bh == 8000
-c16 = cs-text-count() == 6
-c17 = find-text('home', ix, hy) == 0
-
-; 展开回来：几何复原
-core.sdb-set-collapsed(sd.h, 0)
-no-scene.cs-clear()
-no-scene.cs-layout(root, 0, 0, app.app-win-wf(), app.app-win-hf())
-no-scene.cs-paint(root)
-bx, by, bw, bh = no-scene.cs-rect(sd.h)
-c18 = bh == 17600
-c19 = find-text('settings', ix, sey) == 1
-
-; 改组标题 / 条目文案
-core.sdb-set-group(sd.h, 0, 'NAV')
-core.sdb-set-item(sd.h, 0, 'HOME')
-no-scene.cs-clear()
-no-scene.cs-layout(root, 0, 0, app.app-win-wf(), app.app-win-hf())
-no-scene.cs-paint(root)
-c20 = find-text-color('NAV', gx, ay) == no-scene.cs-theme(CS-TH-MUTED)
-c21 = find-text-color('HOME', ix, hy) == no-scene.cs-theme(CS-TH-FG)
-
-; 清空：只剩 FIELD 底，一条文本都不发
-core.sdb-clear(sd.h)
-no-scene.cs-clear()
-no-scene.cs-layout(root, 0, 0, app.app-win-wf(), app.app-win-hf())
-no-scene.cs-paint(root)
-bx, by, bw, bh = no-scene.cs-rect(sd.h)
-c22 = find-rect-color(bx, by, bw, bh) == no-scene.cs-theme(CS-TH-FIELD)
-c23 = cs-text-count() == 4
-c24 = bh == 4000
-
-; disabled：写操作全部空操作
-sd-build-default(sd.h)
-sd.flag-set(F-DISABLED)
-core.sdb-add-group(sd.h, 'no')
-core.sdb-set-group(sd.h, 0, 'no')
-core.sdb-add-item(sd.h, 0, 'no')
-core.sdb-clear(sd.h)
-c25 = core.sdb-group-count(sd.h) == 2
-c26 = core.sdb-item-count(sd.h) == 4
-c27 = core.sdb-group(sd.h, 0) == 'nav'
-sd.flag-clear(F-DISABLED)
-
-; 重建默认：几何回到最初
-sd-build-default(sd.h)
-no-scene.cs-clear()
-no-scene.cs-layout(root, 0, 0, app.app-win-wf(), app.app-win-hf())
-no-scene.cs-paint(root)
-bx, by, bw, bh = no-scene.cs-rect(sd.h)
-c28 = find-text-color('nav', gx, ay) == no-scene.cs-theme(CS-TH-MUTED)
-c29 = find-text('home', ix, hy) == 1
-
-fr = rt-frames
-kk = rt-keys
-ck = rt-clicks
-ng5 = core.sdb-group-count(sd.h)
-print('bye frames={fr} keys={kk} clicks={ck} groups={ng5} w={bw} h={bh}')
-(c1 & c2 & c3 & c4 & c5 & c6 & c7 & c8 & c9 & c10 & c11 & c12 & c13 & c14 & c15 & c16 & c17 & c18 & c19 & c20 & c21 & c22 & c23 & c24 & c25 & c26 & c27 & c28 & c29) -> {
-    print('sidebar render OK')
+ok != 0 -> {
+    print('app-init failed: {ok}')
 }
-(!(c1 & c2 & c3 & c4 & c5 & c6 & c7 & c8 & c9 & c10 & c11 & c12 & c13 & c14 & c15 & c16 & c17 & c18 & c19 & c20 & c21 & c22 & c23 & c24 & c25 & c26 & c27 & c28 & c29)) -> {
-    print('FAIL: sidebar render mismatch')
-}
-(sc > 0) -> { print('scene OK') }
-(sc <= 0) -> { print('FAIL: empty scene') }
-
-app.app-shutdown()
-}
-(ok != 0) -> { print('app-init failed: {ok}') }

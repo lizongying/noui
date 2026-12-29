@@ -15,6 +15,9 @@
 ;
 ; 运行：../bin/no run -cc ./ccwrap.sh tests/app-font-list.no
 ; ============================================================================
+
+# noui/src/plat/sdl
+# noui/src/plat/gpu
 # noui/src/app
 
 ZERO = 0
@@ -59,8 +62,7 @@ i <- [0..32): {
     add-ok = add-ok + v
 }
 cn = app.app-font-cand-count()
-r5x = add-ok == 32 && cn == 32 &&
-      app.app-font-cand(0) == big && app.app-font-cand(31) == big
+r5x = add-ok == 32 && cn == 32 && app.app-font-cand(0) == big && app.app-font-cand(31) == big
 r5y = app.app-font-add('') == ZERO
 
 ; ---- 5c) 单条长度无上限：1200+ 字符的路径照收（旧定长表会静默截断）----
@@ -75,23 +77,23 @@ r5z = v == ONE && n-long == 33 && app.app-font-cand-count() == ZERO
 ; ---- 5d) 重开保持相对字号（阶段88）：先以 20pt init，scale=2000 应得 40pt。
 ;      旧实现硬编码 16pt × scale，会丢掉应用声明的字号比例。字体缺失的环境
 ;      （如无该路径的 CI）不计失败：打开不成功就没有可断言的比例。 ----
-fx = _noui-font-init('/System/Library/Fonts/Menlo.ttc', 20.0)
+fx = sdl.noui-font-init('/System/Library/Fonts/Menlo.ttc', 20.0)
 r5w = true
-((fx != 0) && (_noui-font-size() == 20.0)) -> {
-    rr = _noui-font-reopen(2000.0)
-    r5w = (rr != 0) && (_noui-font-size() == 40.0)
+fx != 0 && sdl.noui-font-size() == 20.0 -> {
+    rr = sdl.noui-font-reopen(2000.0)
+    r5w = rr != 0 && sdl.noui-font-size() == 40.0
 }
-(_noui-font-cands-clear())
+sdl.noui-font-cands-clear()
 
 ; ---- 6) 集成：app-init 用默认候选；路径 / 可用性一致；reopen 保持可用 ----
 app.app-init('font-list')
 rdy = app.app-font-ready()
 pp = app.app-font-path()
-r5a = (pp != '') == (rdy != ZERO)
+r5a = pp != '' == (rdy != ZERO)
 sz = app.app-font-size()
-r5b = (sz > 0.0) || (rdy == ZERO)
+r5b = sz > 0.0 || rdy == ZERO
 rok = app.app-font-reopen()
-r5c = (rdy == ZERO) || (rok != ZERO)
+r5c = rdy == ZERO || rok != ZERO
 r5d = app.app-font-ready() == rdy
 r5 = r5a && r5b && r5c && r5d
 app.app-shutdown()
@@ -99,5 +101,9 @@ app.app-shutdown()
 all-ok = r1 && r2 && r3 && r4 && r5x && r5y && r5z && r5 && r5w
 print('defaults={r1} declare={r2} bogus={r3} noreopen={r4} bulk={r5x}{r5y} longpath={r5z} init={r5}')
 print('all-ok={all-ok}')
-(all-ok) -> { print('ALL APP-FONT-LIST TESTS PASSED') }
-(!all-ok) -> { print('APP-FONT-LIST TESTS FAILED'); exit(1) }
+all-ok -> {
+    print('ALL APP-FONT-LIST TESTS PASSED')
+}
+! all-ok -> {
+    print('APP-FONT-LIST TESTS FAILED'); exit(1) }
+}

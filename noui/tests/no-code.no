@@ -22,6 +22,7 @@
 ; 运行：cd noui && ../bin/no build -cc ./ccwrap.sh -o dist/no-code tests/no-code.no
 ;       ./dist/no-code
 ; ============================================================================
+
 # noui/src/no-scene
 # noui/src/components/root
 
@@ -32,9 +33,15 @@ cs-has-text = (t str) (yes bool) {
     n = no-scene.cs-scene-count()
     i = 0
     !! {
-        (i >= n) -> { ** }
-        (yes) -> { ** }
-        (no-scene.cs-scene-t(i) == t) -> { yes = true }
+        i >= n -> {
+            break
+        }
+        yes -> {
+            break
+        }
+        no-scene.cs-scene-t(i) == t -> {
+            yes = true
+        }
         i = no-scene.cs-inc(i)
     }
     yes = yes
@@ -45,9 +52,15 @@ cs-text-color-at = (t str, x i64, y i64) (c i64) {
     n = no-scene.cs-scene-count()
     i = 0
     !! {
-        (i >= n) -> { ** }
-        (c >= 0) -> { ** }
-        ((no-scene.cs-scene-kind(i) == CS-TEXT) && (no-scene.cs-scene-t(i) == t) && (no-scene.cs-scene-x(i) == x) && (no-scene.cs-scene-y(i) == y)) -> { c = no-scene.cs-scene-c(i) }
+        i >= n -> {
+            break
+        }
+        c >= 0 -> {
+            break
+        }
+        no-scene.cs-scene-kind(i) == CS-TEXT && no-scene.cs-scene-t(i) == t && no-scene.cs-scene-x(i) == x && no-scene.cs-scene-y(i) == y -> {
+            c = no-scene.cs-scene-c(i)
+        }
         i = no-scene.cs-inc(i)
     }
     c = c
@@ -58,9 +71,15 @@ cs-rect-color-at = (x i64, y i64, w i64, ht i64) (c i64) {
     n = no-scene.cs-scene-count()
     i = 0
     !! {
-        (i >= n) -> { ** }
-        (c >= 0) -> { ** }
-        ((no-scene.cs-scene-kind(i) == CS-RECT) && (no-scene.cs-scene-x(i) == x) && (no-scene.cs-scene-y(i) == y) && (no-scene.cs-scene-w(i) == w) && (no-scene.cs-scene-h(i) == ht)) -> { c = no-scene.cs-scene-c(i) }
+        i >= n -> {
+            break
+        }
+        c >= 0 -> {
+            break
+        }
+        no-scene.cs-scene-kind(i) == CS-RECT && no-scene.cs-scene-x(i) == x && no-scene.cs-scene-y(i) == y && no-scene.cs-scene-w(i) == w && no-scene.cs-scene-h(i) == ht -> {
+            c = no-scene.cs-scene-c(i)
+        }
         i = no-scene.cs-inc(i)
     }
     c = c
@@ -76,6 +95,7 @@ t3 = core.hl-lang(HC.h) == ''
 t4 = core.hl-tab(HC.h) == 4
 t5 = core.hl-lines(HC.h) == 1
 t6 = core.hl-line(HC.h, 0) == 'let x = 1'
+
 ; 越界行号夹到最后一行（同 textarea 的 ta-line-start 语义）
 t7 = core.hl-line(HC.h, 7) == 'let x = 1'
 
@@ -145,12 +165,15 @@ no-scene.cs-layout(root-box.h, 0, 0, 90000, 40000)
 no-scene.cs-paint(root-box.h)
 hx, hy, hw, hh = no-scene.cs-rect(HC.h)
 t27 = cs-rect-color-at(hx, hy, hw, hh) == no-scene.cs-theme(CS-TH-FIELD)
+
 ; 行号右对齐进行号槽：hx + 1200 + 4000 - 800
 t28 = cs-text-color-at('1', no-scene.cs-add(hx, 4400), no-scene.cs-add(hy, 1200)) == no-scene.cs-theme(CS-TH-MUTED)
+
 ; token：'let' 是关键字（accent），' x = ' 是默认色，'1' 是数字色
 t29 = cs-text-color-at('let', no-scene.cs-add(hx, 5200), no-scene.cs-add(hy, 1200)) == no-scene.cs-theme(CS-TH-ACCENT)
 t30 = cs-text-color-at(' x = ', no-scene.cs-add(hx, 7600), no-scene.cs-add(hy, 1200)) == no-scene.cs-theme(CS-TH-FG)
-t31 = cs-text-color-at('1', no-scene.cs-add(hx, 11600), no-scene.cs-add(hy, 1200)) == 0xF2C14EFF
+t31 = cs-text-color-at('1', no-scene.cs-add(hx, 11600), no-scene.cs-add(hy, 1200)) == 0xf2c14eff
+
 ; 语言列：measure 留了 800 + 6*800
 core.hl-set-lang(HC.h, 'nolang')
 no-scene.cs-clear()
@@ -167,14 +190,14 @@ t33 = core.no-kind(TH.h) == C-THEME
 t34 = core.th-name(TH.h) == 'noui'
 t35 = core.th-mode(TH.h) == 0
 t36 = core.th-density(TH.h) == 1
-t37 = core.th-accent(TH.h) == 0x4A90E2FF
+t37 = core.th-accent(TH.h) == 0x4a90e2ff
 t38 = core.th-swatch(TH.h) == 4800
 t39 = core.th-mode-name(TH.h) == 'light'
-t40 = core.th-bg(TH.h) == 0xFFFFFFFF
-t41 = core.th-fg(TH.h) == 0x22222AFF
-t42 = core.th-muted(TH.h) == 0x666670FF
-t43 = core.th-swatch-color(TH.h, 0) == 0xFFFFFFFF && core.th-swatch-color(TH.h, 1) == 0x22222AFF
-t44 = core.th-swatch-color(TH.h, 2) == 0x4A90E2FF && core.th-swatch-color(TH.h, 3) == 0x666670FF
+t40 = core.th-bg(TH.h) == 0xffffffff
+t41 = core.th-fg(TH.h) == 0x22222aff
+t42 = core.th-muted(TH.h) == 0x666670ff
+t43 = core.th-swatch-color(TH.h, 0) == 0xffffffff && core.th-swatch-color(TH.h, 1) == 0x22222aff
+t44 = core.th-swatch-color(TH.h, 2) == 0x4a90e2ff && core.th-swatch-color(TH.h, 3) == 0x666670ff
 t45 = core.th-swatch-label(0) == 'BG' && core.th-swatch-label(1) == 'FG'
 t46 = core.th-swatch-label(2) == 'ACCENT' && core.th-swatch-label(3) == 'MUTED'
 
@@ -183,7 +206,7 @@ t46 = core.th-swatch-label(2) == 'ACCENT' && core.th-swatch-label(3) == 'MUTED'
 ; ============================================================================
 core.th-set-mode(TH.h, 1)
 t47 = core.th-mode(TH.h) == 1 && core.th-mode-name(TH.h) == 'dark'
-t48 = core.th-bg(TH.h) == 0x1E1E28FF && core.th-fg(TH.h) == 0xE8E8F0FF && core.th-muted(TH.h) == 0x9AA0B4FF
+t48 = core.th-bg(TH.h) == 0x1e1e28ff && core.th-fg(TH.h) == 0xe8e8f0ff && core.th-muted(TH.h) == 0x9aa0b4ff
 core.th-set-mode(TH.h, 5)
 t49 = core.th-mode(TH.h) == 1
 core.th-set-mode(TH.h, -1)
@@ -196,8 +219,8 @@ core.th-set-density(TH.h, 9)
 t53 = core.th-swatch(TH.h) == 6000
 core.th-set-density(TH.h, -4)
 t54 = core.th-swatch(TH.h) == 3600
-core.th-set-accent(TH.h, 0x50C878FF)
-t55 = core.th-accent(TH.h) == 0x50C878FF && core.th-swatch-color(TH.h, 2) == 0x50C878FF
+core.th-set-accent(TH.h, 0x50c878ff)
+t55 = core.th-accent(TH.h) == 0x50c878ff && core.th-swatch-color(TH.h, 2) == 0x50c878ff
 core.th-set-name(TH.h, 'midnight')
 t56 = core.th-name(TH.h) == 'midnight'
 TH.flag-set(F-DISABLED)
@@ -205,8 +228,8 @@ core.th-set-mode(TH.h, 1)
 t57 = core.th-mode(TH.h) == 0
 core.th-set-density(TH.h, 2)
 t58 = core.th-swatch(TH.h) == 3600
-core.th-set-accent(TH.h, 0xFF)
-t59 = core.th-accent(TH.h) == 0x50C878FF
+core.th-set-accent(TH.h, 0xff)
+t59 = core.th-accent(TH.h) == 0x50c878ff
 core.th-set-name(TH.h, 'x')
 t60 = core.th-name(TH.h) == 'midnight'
 TH.flag-clear(F-DISABLED)
@@ -238,11 +261,12 @@ tx, ty, tw, thh = no-scene.cs-rect(TH.h)
 t64 = cs-rect-color-at(tx, ty, tw, thh) == no-scene.cs-theme(CS-TH-FIELD)
 t65 = cs-text-color-at('midnight', no-scene.cs-add(tx, 1200), no-scene.cs-add(ty, 1200)) == no-scene.cs-theme(CS-TH-FG)
 t66 = cs-text-color-at('light', no-scene.cs-sub(no-scene.cs-sub(no-scene.cs-add(tx, tw), 1200), 4000), no-scene.cs-add(ty, 1200)) == no-scene.cs-theme(CS-TH-MUTED)
+
 ; 四块色板：x = tx + 1200 + i*(4800+800)，y = ty + 1200 + 2400 + 800
-t67 = cs-rect-color-at(no-scene.cs-add(tx, 1200), no-scene.cs-add(ty, 4400), 4800, 4800) == 0xFFFFFFFF
-t68 = cs-rect-color-at(no-scene.cs-add(tx, 6800), no-scene.cs-add(ty, 4400), 4800, 4800) == 0x22222AFF
-t69 = cs-rect-color-at(no-scene.cs-add(tx, 12400), no-scene.cs-add(ty, 4400), 4800, 4800) == 0x50C878FF
-t70 = cs-rect-color-at(no-scene.cs-add(tx, 18000), no-scene.cs-add(ty, 4400), 4800, 4800) == 0x666670FF
+t67 = cs-rect-color-at(no-scene.cs-add(tx, 1200), no-scene.cs-add(ty, 4400), 4800, 4800) == 0xffffffff
+t68 = cs-rect-color-at(no-scene.cs-add(tx, 6800), no-scene.cs-add(ty, 4400), 4800, 4800) == 0x22222aff
+t69 = cs-rect-color-at(no-scene.cs-add(tx, 12400), no-scene.cs-add(ty, 4400), 4800, 4800) == 0x50c878ff
+t70 = cs-rect-color-at(no-scene.cs-add(tx, 18000), no-scene.cs-add(ty, 4400), 4800, 4800) == 0x666670ff
 t71 = cs-text-color-at('BG', no-scene.cs-add(tx, 1200), no-scene.cs-add(ty, 10000)) == no-scene.cs-theme(CS-TH-MUTED)
 t72 = cs-text-color-at('ACCENT', no-scene.cs-add(tx, 12400), no-scene.cs-add(ty, 10000)) == no-scene.cs-theme(CS-TH-MUTED)
 
@@ -250,5 +274,9 @@ t72 = cs-text-color-at('ACCENT', no-scene.cs-add(tx, 12400), no-scene.cs-add(ty,
 ; 汇总
 ; ============================================================================
 ok = t1 && t2 && t3 && t4 && t5 && t6 && t7 && t8 && t9 && t10 && t11 && t12 && t13 && t14 && t15 && t16 && t17 && t18 && t19 && t20 && t21 && t22 && t23 && t24 && t25 && t26 && t27 && t28 && t29 && t30 && t31 && t32 && t33 && t34 && t35 && t36 && t37 && t38 && t39 && t40 && t41 && t42 && t43 && t44 && t45 && t46 && t47 && t48 && t49 && t50 && t51 && t52 && t53 && t54 && t55 && t56 && t57 && t58 && t59 && t60 && t61 && t62 && t63 && t64 && t65 && t66 && t67 && t68 && t69 && t70 && t71 && t72
-(ok) -> { print('ALL CODE TESTS PASSED') }
-(!ok) -> { print('SOME TESTS FAILED'); exit(1) }
+ok -> {
+    print('ALL CODE TESTS PASSED')
+}
+! ok -> {
+    print('SOME TESTS FAILED'); exit(1) }
+}

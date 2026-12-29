@@ -14,6 +14,7 @@
 ; 退出：ESC / q / 帧数上限（RT-MAX-FRAMES）。
 ; 运行：../bin/no run -cc ./ccwrap.sh tests/main-menu.no
 ; ============================================================================
+
 # noui/src/app
 
 RT-MAX-FRAMES = 900
@@ -29,14 +30,18 @@ menu-click = (h i64, px i64, py i64) (acted i64) {
     acted = 0
     was = core.no-has(h, F-OPEN)
     idx = no-scene.cs-menu-hit(h, px, py)
-    (idx >= 0) -> {
+    idx >= 0 -> {
         core.nm-set-index(h, idx)
         core.nm-close(h)
         acted = 1
     }
-    (idx < 0) -> {
-        (was) -> { core.nm-close(h) }
-        (!was) -> { core.nm-open(h) }
+    idx < 0 -> {
+        was -> {
+            core.nm-close(h)
+        }
+        ! was -> {
+            core.nm-open(h)
+        }
         acted = 1
     }
     acted = acted
@@ -46,176 +51,226 @@ menu-click = (h i64, px i64, py i64) (acted i64) {
 ; 初始化
 ; ============================================================================
 ok = app.app-init('noui menu')
-(ok == 0) -> {
+ok == 0 -> {
+    root = app.app-root()
 
-root = app.app-root()
+    title = label.new-label('noui 阶段51: native menu')
+    hint = label.new-label('click=open/pick; m=toggle; n/p=sel; d=disable; o=toggle2; x=count; q quit')
+    stat = label.new-label('')
+    stat2 = label.new-label('')
 
-title = label.new-label('noui 阶段51: native menu')
-hint = label.new-label('click=open/pick; m=toggle; n/p=sel; d=disable; o=toggle2; x=count; q quit')
-stat = label.new-label('')
-stat2 = label.new-label('')
+    m1 = native-menu.new-native-menu()
+    m1.set-text('file')
+    core.nm-set-count(m1.h, 4)
+    core.nm-set-label(m1.h, 0, 'new')
+    core.nm-set-label(m1.h, 1, 'open')
+    core.nm-set-label(m1.h, 2, 'save')
+    core.nm-set-label(m1.h, 3, 'exit')
+    core.nm-set-item-off(m1.h, 3, 1)
 
-m1 = native-menu.new-native-menu()
-m1.set-text('file')
-core.nm-set-count(m1.h, 4)
-core.nm-set-label(m1.h, 0, 'new')
-core.nm-set-label(m1.h, 1, 'open')
-core.nm-set-label(m1.h, 2, 'save')
-core.nm-set-label(m1.h, 3, 'exit')
-core.nm-set-item-off(m1.h, 3, 1)
+    m2 = native-menu.new-native-menu()
+    m2.set-text('view')
+    core.nm-set-count(m2.h, 3)
+    core.nm-set-label(m2.h, 0, 'zoom in')
+    core.nm-set-label(m2.h, 1, 'zoom out')
+    core.nm-set-label(m2.h, 2, 'reset')
 
-m2 = native-menu.new-native-menu()
-m2.set-text('view')
-core.nm-set-count(m2.h, 3)
-core.nm-set-label(m2.h, 0, 'zoom in')
-core.nm-set-label(m2.h, 1, 'zoom out')
-core.nm-set-label(m2.h, 2, 'reset')
+    core.no-add-child(root, title.h)
+    core.no-add-child(root, m1.h)
+    core.no-add-child(root, m2.h)
+    core.no-add-child(root, stat.h)
+    core.no-add-child(root, stat2.h)
+    core.no-add-child(root, hint.h)
 
-core.no-add-child(root, title.h)
-core.no-add-child(root, m1.h)
-core.no-add-child(root, m2.h)
-core.no-add-child(root, stat.h)
-core.no-add-child(root, stat2.h)
-core.no-add-child(root, hint.h)
+    ; ============================================================================
+    ; 主循环
+    ; ============================================================================
+    sc = 0
+    !! {
+        t, mx, my = app.app-poll()
 
-; ============================================================================
-; 主循环
-; ============================================================================
-!! {
-    t, mx, my = app.app-poll()
-
-    (t == 3) -> { app.app-hover(root, app.fx(mx), app.fx(my)) }
-
-    ; ---- 左键 ----
-    (t == 2) -> {
-        px = app.fx(mx)
-        py = app.fx(my)
-        hit = no-scene.cs-hit(root, px, py)
-
-        (hit == m1.h) -> {
-            a = menu-click(m1.h, px, py)
-            (a != 0) -> { rt-clicks = no-scene.cs-inc(rt-clicks) }
-            rt-sel = core.nm-index(m1.h)
+        t == 3 -> {
+            app.app-hover(root, app.fx(mx), app.fx(my))
         }
-        (hit == m2.h) -> {
-            a = menu-click(m2.h, px, py)
-            (a != 0) -> { rt-clicks = no-scene.cs-inc(rt-clicks) }
+
+        ; ---- 左键 ----
+        t == 2 -> {
+            px = app.fx(mx)
+            py = app.fx(my)
+            hit = no-scene.cs-hit(root, px, py)
+
+            hit == m1.h -> {
+                a = menu-click(m1.h, px, py)
+                a != 0 -> {
+                    rt-clicks = no-scene.cs-inc(rt-clicks)
+                }
+                rt-sel = core.nm-index(m1.h)
+            }
+            hit == m2.h -> {
+                a = menu-click(m2.h, px, py)
+                a != 0 -> {
+                    rt-clicks = no-scene.cs-inc(rt-clicks)
+                }
+            }
+            hit != m1.h && hit != m2.h -> {
+                core.nm-close(m1.h)
+                core.nm-close(m2.h)
+            }
         }
-        ((hit != m1.h) && (hit != m2.h)) -> {
-            core.nm-close(m1.h)
-            core.nm-close(m2.h)
+
+        ; ---- 键盘 ----
+        t == 4 -> {
+            k = mx.to-i64()
+
+            k == 27 -> {
+                APP-QUIT[0] = 1
+            }
+            k == 113 -> {
+                APP-QUIT[0] = 1
+            }
+
+            ; m：开关菜单1
+            k == 109 -> {
+                core.nm-toggle(m1.h)
+            }
+
+            ; o：开关菜单2
+            k == 111 -> {
+                core.nm-toggle(m2.h)
+            }
+
+            ; n / p：选中下 / 上一项
+            k == 110 -> {
+                n = core.nm-count(m1.h)
+                n > 0 -> {
+                    s = core.nm-index(m1.h)
+                    s = core.ct-rem(no-scene.cs-inc(s), n)
+                    core.nm-set-index(m1.h, s)
+                    rt-sel = s
+                }
+            }
+            k == 112 -> {
+                n = core.nm-count(m1.h)
+                n > 0 -> {
+                    s = core.nm-index(m1.h)
+                    s < 0 -> {
+                        s = 0
+                    }
+                    s = core.ct-rem(no-scene.cs-sub(s, 1), n)
+                    core.nm-set-index(m1.h, s)
+                    rt-sel = s
+                }
+            }
+
+            ; d：切换当前项禁用
+            k == 100 -> {
+                s = core.nm-index(m1.h)
+                s >= 0 -> {
+                    cur = core.nm-item-off(m1.h, s)
+                    cur != 0 -> {
+                        core.nm-set-item-off(m1.h, s, 0)
+                    }
+                    cur == 0 -> {
+                        core.nm-set-item-off(m1.h, s, 1)
+                    }
+                }
+            }
+
+            ; x：项数 2..6 循环
+            k == 120 -> {
+                n = core.nm-count(m1.h)
+                n = core.ct-rem(no-scene.cs-inc(n), 5)
+                n < 2 -> {
+                    n = 2
+                }
+                core.nm-set-count(m1.h, n)
+                i = 0
+                !! {
+                    i >= n -> {
+                        break
+                    }
+                    lb = 'item '
+                    lb.push-str(i.to-str())
+                    core.nm-set-label(m1.h, i, lb)
+                    i = no-scene.cs-inc(i)
+                }
+                rt-sel = core.nm-index(m1.h)
+            }
+            rt-keys = no-scene.cs-inc(rt-keys)
+        }
+
+        app.app-quit() -> {
+            break
+        }
+        app.app-should-quit() -> {
+            break
+        }
+
+        ; ---- 状态 -> 组件 ----
+        n1 = core.nm-count(m1.h)
+        s1 = core.nm-index(m1.h)
+        o1 = 0
+        core.no-has(m1.h, F-OPEN) -> {
+            o1 = 1
+        }
+        d1 = 0
+        s1 >= 0 -> {
+            d1 = core.nm-item-off(m1.h, s1)
+        }
+        l1 = core.nm-label(m1.h, s1)
+        s1 < 0 -> {
+            l1 = '-'
+        }
+        stat.set-text('menu1 n={n1} sel={s1} label={l1} disabled={d1} open={o1}')
+
+        n2 = core.nm-count(m2.h)
+        s2 = core.nm-index(m2.h)
+        o2 = 0
+        core.no-has(m2.h, F-OPEN) -> {
+            o2 = 1
+        }
+        l2 = core.nm-label(m2.h, s2)
+        s2 < 0 -> {
+            l2 = '-'
+        }
+        stat2.set-text('menu2 n={n2} sel={s2} label={l2} open={o2}')
+
+        ; ---- 布局 -> 摊平 -> 上屏 ----
+        no-scene.cs-layout(root, 0, 0, app.app-win-wf(), app.app-win-hf())
+        no-scene.cs-clear()
+        no-scene.cs-paint(root)
+        sc = no-scene.cs-scene-count()
+
+        g-m1-x, g-m1-y, g-m1-w, g-m1-h = no-scene.cs-rect(m1.h)
+
+        app.app-frame()
+        app.app-delay(16)
+
+        rt-frames = no-scene.cs-inc(rt-frames)
+        RT-MAX-FRAMES > 0 -> {
+            rt-frames >= RT-MAX-FRAMES -> {
+                break
+            }
         }
     }
 
-    ; ---- 键盘 ----
-    (t == 4) -> {
-        k = mx.to-i64()
+    app.app-shutdown()
 
-        (k == 27) -> { APP-QUIT[0] = 1 }
-        (k == 113) -> { APP-QUIT[0] = 1 }
-
-        ; m：开关菜单1
-        (k == 109) -> { core.nm-toggle(m1.h) }
-        ; o：开关菜单2
-        (k == 111) -> { core.nm-toggle(m2.h) }
-        ; n / p：选中下 / 上一项
-        (k == 110) -> {
-            n = core.nm-count(m1.h)
-            (n > 0) -> {
-                s = core.nm-index(m1.h)
-                s = core.ct-rem(no-scene.cs-inc(s), n)
-                core.nm-set-index(m1.h, s)
-                rt-sel = s
-            }
-        }
-        (k == 112) -> {
-            n = core.nm-count(m1.h)
-            (n > 0) -> {
-                s = core.nm-index(m1.h)
-                (s < 0) -> { s = 0 }
-                s = core.ct-rem(no-scene.cs-sub(s, 1), n)
-                core.nm-set-index(m1.h, s)
-                rt-sel = s
-            }
-        }
-        ; d：切换当前项禁用
-        (k == 100) -> {
-            s = core.nm-index(m1.h)
-            (s >= 0) -> {
-                cur = core.nm-item-off(m1.h, s)
-                (cur != 0) -> { core.nm-set-item-off(m1.h, s, 0) }
-                (cur == 0) -> { core.nm-set-item-off(m1.h, s, 1) }
-            }
-        }
-        ; x：项数 2..6 循环
-        (k == 120) -> {
-            n = core.nm-count(m1.h)
-            n = core.ct-rem(no-scene.cs-inc(n), 5)
-            (n < 2) -> { n = 2 }
-            core.nm-set-count(m1.h, n)
-            i = 0
-            !! {
-                (i >= n) -> { ** }
-                lb = 'item '
-                lb.push-str(i.to-str())
-                core.nm-set-label(m1.h, i, lb)
-                i = no-scene.cs-inc(i)
-            }
-            rt-sel = core.nm-index(m1.h)
-        }
-        rt-keys = no-scene.cs-inc(rt-keys)
-    }
-
-    (app.app-quit()) -> { ** }
-    (app.app-should-quit()) -> { ** }
-
-    ; ---- 状态 -> 组件 ----
+    fr = rt-frames
+    kk = rt-keys
+    ck = rt-clicks
     n1 = core.nm-count(m1.h)
     s1 = core.nm-index(m1.h)
-    o1 = 0
-    (core.no-has(m1.h, F-OPEN)) -> { o1 = 1 }
-    d1 = 0
-    (s1 >= 0) -> { d1 = core.nm-item-off(m1.h, s1) }
     l1 = core.nm-label(m1.h, s1)
-    (s1 < 0) -> { l1 = '-' }
-    stat.set-text('menu1 n={n1} sel={s1} label={l1} disabled={d1} open={o1}')
-
     n2 = core.nm-count(m2.h)
-    s2 = core.nm-index(m2.h)
-    o2 = 0
-    (core.no-has(m2.h, F-OPEN)) -> { o2 = 1 }
-    l2 = core.nm-label(m2.h, s2)
-    (s2 < 0) -> { l2 = '-' }
-    stat2.set-text('menu2 n={n2} sel={s2} label={l2} open={o2}')
-
-    ; ---- 布局 -> 摊平 -> 上屏 ----
-    no-scene.cs-layout(root, 0, 0, app.app-win-wf(), app.app-win-hf())
-    no-scene.cs-clear()
-    no-scene.cs-paint(root)
-    sc = no-scene.cs-scene-count()
-
-    g-m1-x, g-m1-y, g-m1-w, g-m1-h = no-scene.cs-rect(m1.h)
-
-    app.app-frame()
-    app.app-delay(16)
-
-    rt-frames = no-scene.cs-inc(rt-frames)
-    (RT-MAX-FRAMES > 0) -> {
-        (rt-frames >= RT-MAX-FRAMES) -> { ** }
+    print('bye frames={fr} keys={kk} clicks={ck} m1=n{n1} sel{s1} label={l1} m2=n{n2}')
+    sc > 0 -> {
+        print('menu render OK')
+    }
+    sc <= 0 -> {
+        print('FAIL: empty scene')
     }
 }
-
-app.app-shutdown()
-
-fr = rt-frames
-kk = rt-keys
-ck = rt-clicks
-n1 = core.nm-count(m1.h)
-s1 = core.nm-index(m1.h)
-l1 = core.nm-label(m1.h, s1)
-n2 = core.nm-count(m2.h)
-print('bye frames={fr} keys={kk} clicks={ck} m1=n{n1} sel{s1} label={l1} m2=n{n2}')
-(sc > 0) -> { print('menu render OK') }
-(sc <= 0) -> { print('FAIL: empty scene') }
+ok != 0 -> {
+    print('app-init failed: {ok}')
 }
-(ok != 0) -> { print('app-init failed: {ok}') }

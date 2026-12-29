@@ -7,6 +7,7 @@
 ;
 ; 运行：../bin/no run -cc ./ccwrap.sh tests/dv-layout.no
 ; ============================================================================
+
 # noui/src/no-scene
 # noui/src/dv
 # noui/src/components/root
@@ -56,10 +57,12 @@ l3 = dv.dv-live-by-key(dv.dv-live-by-key(root-m.h, 2), 3)
 l4 = dv.dv-live-by-key(dv.dv-live-by-key(root-m.h, 2), 4)
 x3, y3, w3, h3 = no-scene.cs-rect(l3)
 x4, y4, w4, h4 = no-scene.cs-rect(l4)
+
 ; 横向：两者 y 相同（顶对齐），第二个的 x = 第一个 x + 第一个宽 + GAP
 r74 = ops-m == 3
 r75 = x3 == 2400 && y3 == 2400 && w3 == 8800 && h3 == 2400
 r76 = x4 == 12000 && y4 == 2400
+
 ; 对照：同样的两个 label 放在普通 C-FORM（纵向）里，第二个应该换行
 root-m2 = root.new-root()
 dv.dv-clear()
@@ -91,6 +94,7 @@ n3 = dv.dv-live-by-key(dv.dv-live-by-key(root-n.h, 2), 3)
 n4 = dv.dv-live-by-key(dv.dv-live-by-key(root-n.h, 2), 4)
 nx3, ny3, _, _ = no-scene.cs-rect(n3)
 nx4, ny4, _, _ = no-scene.cs-rect(n4)
+
 ; pad=2400 -> 内容起点 x = 1200(顶层) + 2400 = 3600；gap=1600
 r78 = nx3 == 3600 && ny3 == 3600
 r79 = nx4 == 14000 && ny4 == 3600
@@ -110,6 +114,7 @@ o2 = dv.dv-live-by-key(root-o.h, 2)
 o3 = dv.dv-live-by-key(root-o.h, 3)
 ox2, oy2, ow2, oh2 = no-scene.cs-rect(o2)
 ox3, oy3, ow3, oh3 = no-scene.cs-rect(o3)
+
 ; 顶层 pad=1200 gap=800：label 占 2400，剩余全给 grow 子节点
 ; grow 底边 = 100000 - 1200
 r80 = ops-o == 3
@@ -147,6 +152,7 @@ p3 = dv.dv-live-by-key(dv.dv-live-by-key(root-p.h, 2), 3)
 p4 = dv.dv-live-by-key(dv.dv-live-by-key(root-p.h, 2), 4)
 px3, py3, pw3, _ = no-scene.cs-rect(p3)
 px4, py4, pw4, _ = no-scene.cs-rect(p4)
+
 ; 视图根 pp 只是分组节点，真正挂到 root 上的是 ap（key 2），
 ; 所以 ap 拿到 root 的内容区 (1200,1200,77600)；ap 自己再留 pad=1200，
 ; 内容宽 = 75200 - 2400 = 72800... 实为 77600 - 2400 = 75200。
@@ -186,6 +192,7 @@ gx3, gy3, _, _ = no-scene.cs-rect(q3b)
 gx4, gy4, _, _ = no-scene.cs-rect(q4b)
 r88 = ops-q == 3
 r89 = gx3 == 2400 && gy3 == 2400 && gx4 == 12000 && gy4 == 2400
+
 ; 默认值未被提示影响：gap / pad 读回来仍是 0（no-scene 内部回落到 CS-GAP / CS-PAD）
 r90 = core.no-gap(dv.dv-live-by-key(root-q.h, 2)) == 0 && core.no-pad(dv.dv-live-by-key(root-q.h, 2)) == 0
 
@@ -214,13 +221,16 @@ lx, ly, lw, lh = no-scene.cs-rect(lleft)
 rx, ry, rw, rh = no-scene.cs-rect(lright)
 bx, by, _, _ = no-scene.cs-rect(llb)
 cx2, cy2, _, _ = no-scene.cs-rect(lrb)
+
 ; 同一行（y 相同）且右栏在左栏右边；两栏等宽；间距 = 1600
 r91 = ops-r == 7
 r92 = ly == ry && rx > lx && lw == rw
 r93 = rx == no-scene.cs-add(lx, no-scene.cs-add(lw, 1600)) && lw == 37600
+
 ; 左栏的子节点落在左栏里，右栏的子节点落在右栏里（没有串栏）
 r94 = bx >= lx && no-scene.cs-add(bx, 6400) <= no-scene.cs-add(lx, lw)
 r95 = cx2 >= rx && no-scene.cs-add(cx2, 6400) <= no-scene.cs-add(rx, rw)
+
 ; 页头仍全宽：第一行 label 的宽 = 根内容宽
 h1 = dv.dv-live-by-key(root-r.h, 2)
 h1x, h1y, h1w, _ = no-scene.cs-rect(h1)
@@ -253,6 +263,7 @@ msw, msh = no-scene.cs-measure(dv.dv-live-by-key(root-sz.h, 2))
 r97 = msw == 30000 && msh == 5000
 mrw, mrh = no-scene.cs-measure(dv.dv-live-by-key(root-sz.h, 3))
 r98 = mrw == 20000 && mrh == 4000
+
 ; 未提示的叶子仍走 intrinsic：'tail' 4 字 = 5600 → 夹到最小 6400
 nrw, nrh = no-scene.cs-measure(dv.dv-live-by-key(root-sz.h, 5))
 r99 = nrw == 6400 && nrh == 2400
@@ -266,6 +277,7 @@ r100 = ops-sz == 4
 r101 = szx2 == 1200 && szy2 == 1200 && szw2 == 30000 && szh2 == 5000
 r102 = szx3 == 1200 && szy3 == 7000 && szw3 == 20000 && szh3 == 4000
 r103 = szx5 == 1200 && szy5 == 11800 && szh5 == 2400
+
 ; 定宽容器内部仍按横向排布（子节点没有溢出容器）
 sz4 = dv.dv-live-by-key(szr, 4)
 szx4, _, szw4, _ = no-scene.cs-rect(sz4)
@@ -290,8 +302,10 @@ no-scene.cs-layout(root-al.h, 0, 0, 80000, 60000)
 r105 = no-scene.cs-align-of(dv.dv-live-by-key(root-al.h, 2), C-LABEL) == A-RIGHT
 r106 = no-scene.cs-align-of(dv.dv-live-by-key(root-al.h, 3), C-BUTTON) == A-LEFT
 r107 = no-scene.cs-align-of(dv.dv-live-by-key(root-al.h, 4), C-LABEL) == A-CENTER
+
 ; 未提示时复刻旧渲染：label 左对齐、button 居中
 r108 = no-scene.cs-align-of(dv.dv-live-by-key(root-al.h, 5), C-LABEL) == A-LEFT && no-scene.cs-align-of(dv.dv-live-by-key(root-al.h, 6), C-BUTTON) == A-CENTER
+
 ; 绘制层真的按提示落字：右对齐 label 的字起点 = 右缘 - 字宽（'hello' 5 字 = 4000）
 no-scene.cs-clear()
 no-scene.cs-paint(root-al.h)
@@ -299,21 +313,30 @@ nt = no-scene.cs-scene-count()
 ti = -1
 i = 0
 !! {
-    (i >= nt) -> { ** }
-    (no-scene.cs-scene-kind(i) == CS-TEXT && no-scene.cs-scene-t(i) == 'hello') -> { ti = i
-** }
+    i >= nt -> {
+        break
+    }
+    no-scene.cs-scene-kind(i) == CS-TEXT && no-scene.cs-scene-t(i) == 'hello' -> {
+        ti = i
+        break
+    }
     i = dv.dv-inc(i)
 }
 ll = dv.dv-live-by-key(root-al.h, 2)
 llx, _, llw, _ = no-scene.cs-rect(ll)
 r109 = ti >= 0 && no-scene.cs-scene-x(ti) == no-scene.cs-sub(no-scene.cs-add(llx, llw), 4000)
+
 ; 左对齐 button 的字起点 = 矩形左缘（默认居中的覆盖生效）
 bi = -1
 i = 0
 !! {
-    (i >= nt) -> { ** }
-    (no-scene.cs-scene-kind(i) == CS-TEXT && no-scene.cs-scene-t(i) == 'hi') -> { bi = i
-** }
+    i >= nt -> {
+        break
+    }
+    no-scene.cs-scene-kind(i) == CS-TEXT && no-scene.cs-scene-t(i) == 'hi' -> {
+        bi = i
+        break
+    }
     i = dv.dv-inc(i)
 }
 r110 = bi >= 0 && no-scene.cs-scene-x(bi) == llx
@@ -322,5 +345,9 @@ print('T align={r105}{r106}{r107}{r108} paint={r109}{r110}')
 
 all-ok = r70 && r71 && r72 && r73 && r74 && r75 && r76 && r77 && r78 && r79 && r80 && r81 && r82 && r83 && r84 && r85 && r86 && r87 && r88 && r89 && r90 && r91 && r92 && r93 && r94 && r95 && r96 && r97 && r98 && r99 && r100 && r101 && r102 && r103 && r104 && r105 && r106 && r107 && r108 && r109 && r110
 print('all-ok={all-ok}')
-(all-ok) -> { print('ALL DV-LAYOUT TESTS PASSED') }
-(!all-ok) -> { print('DV-LAYOUT TESTS FAILED'); exit(1) }
+all-ok -> {
+    print('ALL DV-LAYOUT TESTS PASSED')
+}
+! all-ok -> {
+    print('DV-LAYOUT TESTS FAILED'); exit(1) }
+}

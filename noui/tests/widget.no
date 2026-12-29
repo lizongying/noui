@@ -49,7 +49,7 @@ el-alloc = (kind i64, color i64, txt str, parent i64, grow i64) (h i64) {
 
 el-attach = (parent i64, child i64) {
     cnt = EL-COUNT[parent]
-    (cnt == 0) -> {
+    cnt == 0 -> {
         EL-HEAD[parent] = CHILD.len()
     }
     CHILD.push(child)
@@ -141,9 +141,9 @@ all-ok = r1 && r2 && r3 && r4 && r5 && r6
 print('elements={kc} root-children={rcc} card-children={ccc}')
 print('theme: btn-color={r4} label-color={r6} tree={r2}{r3} txt={r5}')
 print('all-ok={all-ok}')
-(all-ok) -> {
+all-ok -> {
     print('ALL WIDGET TESTS PASSED')
 }
-(! all-ok) -> {
+! all-ok -> {
     print('SOME TESTS FAILED'); exit(1) }
 }

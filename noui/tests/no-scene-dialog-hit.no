@@ -10,6 +10,7 @@
 ;
 ;   ../bin/no run -cc ./ccwrap.sh tests/no-scene-dialog-hit.no
 ; ============================================================================
+
 # noui/src/no-scene
 # noui/src/components/root
 
@@ -57,5 +58,9 @@ r5 = hf == root-box.h
 all-ok = r1 && r2 && r3 && r4 && r5
 print('closed-passthrough={r1} child-order={r2} open-modal={r3} reopen={r4} far={r5}')
 print('all-ok={all-ok}')
-(all-ok) -> { print('ALL NO-SCENE DIALOG HIT TESTS PASSED') }
-(!all-ok) -> { print('NO-SCENE DIALOG HIT TESTS FAILED'); exit(1) }
+all-ok -> {
+    print('ALL NO-SCENE DIALOG HIT TESTS PASSED')
+}
+! all-ok -> {
+    print('NO-SCENE DIALOG HIT TESTS FAILED'); exit(1) }
+}

@@ -7,16 +7,19 @@
 ;
 ; 运行：../bin/no run -cc ./ccwrap.sh tests/dva-focus-tab.no
 ; ============================================================================
+
 # noui/src/dv-app
 # noui/src/components/root
 
 dv-app-view = () (page i64) {
     page = dv.dv-form(1, -1)
 }
+
 dv-app-reduce = (S []i64, k i64) (nw i64) {
     nw = dv.dv-apply(S, k)
 }
-dv-app-click = (S []i64, k i64, act i64, pay i64, nw i64) () {
+
+dv-app-click = (S []i64, k i64, act i64, pay i64, nw i64) {
 }
 
 print('=== dva-focus-tab tests ===')
@@ -42,18 +45,23 @@ DVA-FOCUS[0] = -1
 ; 正向：无焦点 -> 第一个输入
 dv-app.dva-focus-step(root-box.h, 1)
 r1 = DVA-FOCUS[0] == h1 && core.no-has(h1, F-FOCUSED) == 1
+
 ; 继续正向 -> 第二个输入；旧的失焦
 dv-app.dva-focus-step(root-box.h, 1)
 r2 = DVA-FOCUS[0] == h2 && core.no-has(h1, F-FOCUSED) == 0 && core.no-has(h2, F-FOCUSED) == 1
+
 ; 环形回绕：跳过禁用的 3，回到 1
 dv-app.dva-focus-step(root-box.h, 1)
 r3 = DVA-FOCUS[0] == h1 && DVA-FOCUS[0] != h3
+
 ; 反向：回到 2（禁用的 3 仍然被跳过）
 dv-app.dva-focus-step(root-box.h, -1)
 r4 = DVA-FOCUS[0] == h2
+
 ; 反向再走：回到 1
 dv-app.dva-focus-step(root-box.h, -1)
 r5 = DVA-FOCUS[0] == h1
+
 ; 反向回绕：从 1 反向应该到 2（最后一名候选）
 dv-app.dva-focus-step(root-box.h, -1)
 r6 = DVA-FOCUS[0] == h2
@@ -83,5 +91,9 @@ r9 = DVA-FOCUS[0] == -1
 all-ok = r1 && r2 && r3 && r4 && r5 && r6 && r7 && r8 && r9
 print('step={r1}{r2}{r3} back={r4}{r5}{r6} editor={r7} pal={r8} empty={r9}')
 print('all-ok={all-ok}')
-(all-ok) -> { print('ALL DVA-FOCUS-TAB TESTS PASSED') }
-(!all-ok) -> { print('DVA-FOCUS-TAB TESTS FAILED'); exit(1) }
+all-ok -> {
+    print('ALL DVA-FOCUS-TAB TESTS PASSED')
+}
+! all-ok -> {
+    print('DVA-FOCUS-TAB TESTS FAILED'); exit(1) }
+}

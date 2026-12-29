@@ -146,10 +146,10 @@
 FAILS = 0
 
 check = (pass bool, label str) {
-    (pass) -> {
+    pass -> {
         print('ok   ' - label)
     }
-    (! pass) -> {
+    ! pass -> {
         print('FAIL ' - label)
         FAILS = FAILS + 1: {
             ok -> it
@@ -177,9 +177,9 @@ check(tokens.mui-ease(0) == 0, 'ease(0) = 0')
 check(tokens.mui-ease(1000) == 1000, 'ease(1000) = 1000')
 check(tokens.mui-ease(350) == 500, 'ease(350) = 500 (bezier sample point)')
 e250 = tokens.mui-ease(250)
-check((e250 > 0 && e250 < 500), 'ease(250) in (0,500)')
+check(e250 > 0 && e250 < 500, 'ease(250) in (0,500)')
 e750 = tokens.mui-ease(750)
-check((e750 > 500 && e750 < 1000), 'ease(750) in (500,1000)')
+check(e750 > 500 && e750 < 1000, 'ease(750) in (500,1000)')
 
 ; ---------- 3. 几何 / 渲染 ----------
 core.mu-clear()
@@ -226,12 +226,12 @@ core.mu-render()
 rip = 0
 i = 0
 !! {
-    (i >= no-scene.cs-scene-count()) -> {
+    i >= no-scene.cs-scene-count() -> {
         break
     }
-    (no-scene.cs-scene-kind(i) == CS_ROUND_KIND()) -> {
+    no-scene.cs-scene-kind(i) == CS_ROUND_KIND() -> {
         c = no-scene.cs-scene-c(i)
-        (c == 0x42a5f540) -> {
+        c == 0x42a5f540 -> {
             rip = no-scene.cs-scene-sr(i)
         }
     }
@@ -316,11 +316,11 @@ check(no-scene.cs-scene-count() > 100, 'all components emit scene ops (>100)')
 bad = 0
 si = 0
 !! {
-    (si >= no-scene.cs-scene-count()) -> {
+    si >= no-scene.cs-scene-count() -> {
         break
     }
     sk = no-scene.cs-scene-kind(si)
-    ((sk < 1) || (sk > 6)) -> {
+    sk < 1 || sk > 6 -> {
         bad = bad + 1: {
             ok -> it
 
@@ -412,7 +412,7 @@ check(no-scene.cs-scene-count() > 60, 'all 69 components emit scene ops (>60)')
 
 ; ---------- 汇总 ----------
 print('FAILS=' - FAILS.to-str())
-(FAILS > 0) -> {
+FAILS > 0 -> {
     exit(1)
 }
 print('ALL PASS')

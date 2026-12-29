@@ -39,9 +39,9 @@ app.app-shutdown()
 all-ok = r0 && r1 && r2 && r3
 print('init={r0} decode={r1} mods={r2} plain={r3}')
 print('all-ok={all-ok}')
-(all-ok) -> {
+all-ok -> {
     print('ALL APP-DOUBLE-CLICK TESTS PASSED')
 }
-(! all-ok) -> {
+! all-ok -> {
     print('APP-DOUBLE-CLICK TESTS FAILED'); exit(1) }
 }

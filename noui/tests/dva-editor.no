@@ -26,24 +26,25 @@
 ;
 ; 运行：../bin/no run -cc ./ccwrap.sh tests/dva-editor.no
 ; ============================================================================
+
 # noui/src/dv-app
 # noui/src/components/root
 
 print('=== dva-editor tests ===')
 
-ED-TEXT = 4        ; 文本槽（DV-BIND-T[4]）
-ED-OFF = 5         ; 滚动偏移状态槽（ST[5]）
-ED-KEY = 900       ; 编辑器根（C-SCROLL）的 key
-ED-KEY0 = 1000     ; 行 key 基数
-XE-ROW = 2400      ; 行高 24px
-ED-VIEWH = 14400   ; 视口高 144px（4 行 + 3 间隙 + 2 内边距）
-ED-GUTTER = 5600   ; 行号槽宽 56px
-ED-STEP = 3200     ; 滚轮每格 32px
+ED-TEXT = 4; 文本槽（DV-BIND-T[4]）
+ED-OFF = 5; 滚动偏移状态槽（ST[5]）
+ED-KEY = 900; 编辑器根（C-SCROLL）的 key
+ED-KEY0 = 1000; 行 key 基数
+XE-ROW = 2400; 行高 24px
+ED-VIEWH = 14400; 视口高 144px（4 行 + 3 间隙 + 2 内边距）
+ED-GUTTER = 5600; 行号槽宽 56px
+ED-STEP = 3200; 滚轮每格 32px
 
 ST []i64 = with-len(8)
 
 ; 重置文本 + 光标（编辑原语只认这两个池）
-ed-reset = (s str) () {
+ed-reset = (s str) {
     dv.dv-bind-t-ensure(8)
     dv.dv-bound-set(ED-TEXT, s)
     dv.dv-arr-set(DV-EDIT-L, ED-TEXT, 0)
@@ -107,9 +108,11 @@ dv.dv-edit-key(ED-TEXT, ED-K-UP)
 r29 = dv.dv-edit-line-of(ED-TEXT) == 0 && dv.dv-edit-col-of(ED-TEXT) == 0
 dv.dv-edit-key(ED-TEXT, ED-K-DOWN)
 r30 = dv.dv-edit-line-of(ED-TEXT) == 1 && dv.dv-edit-col-of(ED-TEXT) == 0
+
 ; Tab = 4 空格，插在行首
 dv.dv-edit-key(ED-TEXT, 9)
 r31 = dv.dv-bound(ED-TEXT) == 'l\n    et x = 1' && dv.dv-edit-col-of(ED-TEXT) == 4
+
 ; 连按四次左移到行首，再按一次并入上行
 dv.dv-edit-key(ED-TEXT, ED-K-LEFT)
 dv.dv-edit-key(ED-TEXT, ED-K-LEFT)
@@ -120,14 +123,17 @@ dv.dv-edit-key(ED-TEXT, ED-K-LEFT)
 r33 = dv.dv-edit-line-of(ED-TEXT) == 0 && dv.dv-edit-col-of(ED-TEXT) == 1
 dv.dv-edit-key(ED-TEXT, 8)
 r34 = dv.dv-bound(ED-TEXT) == '\n    et x = 1' && dv.dv-edit-col-of(ED-TEXT) == 0
+
 ; 'q' 必须打得出来 —— 装配层不再把它当全局退出键
 dv.dv-edit-key(ED-TEXT, 113)
 r35 = dv.dv-bound(ED-TEXT) == 'q\n    et x = 1'
+
 ; 退格跨行并入上行：光标落到拼接处
 ed-reset('ab\ncd')
 dv.dv-edit-key(ED-TEXT, ED-K-DOWN)
 dv.dv-edit-key(ED-TEXT, 8)
 r36 = dv.dv-bound(ED-TEXT) == 'abcd' && dv.dv-edit-line-of(ED-TEXT) == 0 && dv.dv-edit-col-of(ED-TEXT) == 2
+
 ; 行首退格到顶不再吞字符（先把光标移到行尾）
 ed-reset('ab')
 dv.dv-edit-key(ED-TEXT, ED-K-RIGHT)
@@ -183,17 +189,20 @@ r49 = dv.dv-live-deep(root-a.h, 1001) >= 0
 r50 = dv.dv-live-deep(root-a.h, 10001001) >= 0
 g0 = dv.dv-live-deep(root-a.h, 1001)
 r51 = core.no-text(g0) == '0'
+
 ; 命中上溯：命中编辑器内部任意节点 -> 编辑器 key；根 / -1 不是
 dx, dy, dw, dh = no-scene.cs-rect(de)
 hit = no-scene.cs-hit(root-a.h, no-scene.cs-add(dx, 3000), no-scene.cs-add(dy, 2400))
 r52 = dv-app.dva-edit-find(hit) == ED-KEY
 r53 = dv-app.dva-edit-find(de) == ED-KEY
 r54 = dv-app.dva-edit-find(root-a.h) == -1 && dv-app.dva-edit-find(-1) == -1
+
 ; 焦点交接：点进去 -> 编辑器拿到键盘焦点
 dv-app.dva-focus(hit)
 r55 = dv.dv-arr-get(DVA-EDIT-FOCUS, 0) == ED-KEY
 dv-app.dva-edit-keyboard(122)
 r56 = dv.dv-bound(ED-TEXT) == 'zlet x = 1\nlet y = 2'
+
 ; 重建：编辑器根还在（光标换 token 会增删「前缀 / 后缀」子节点，所以这一帧
 ; 不要求 0 操作；再重建一次结构就必须稳定）
 pa2 = mk-page()
@@ -203,12 +212,15 @@ de2 = dv.dv-live-deep(root-a.h, ED-KEY)
 r57 = de2 >= 0 && core.no-kind(de2) == C-SCROLL
 pa2b = mk-page()
 r58 = dv.dv-render(root-a.h, pa2b) == 0
+
 ; 重建后焦点仍在，继续喂字
 dv-app.dva-edit-keyboard(8)
 r59 = dv.dv-bound(ED-TEXT) == 'let x = 1\nlet y = 2'
+
 ; 点空白 -> 编辑器焦点释放
 dv-app.dva-focus(-1)
 r60 = dv.dv-arr-get(DVA-EDIT-FOCUS, 0) == -1
+
 ; 空文本也有光标（不崩）
 ed-reset('')
 pa3 = mk-page()
@@ -228,5 +240,9 @@ print('W window={r38}{r39}{r40}')
 print('F follow={r41}{r42}{r43}{r44}')
 print('A assemble={r45}{r46}{r47}{r48}{r49}{r50}{r51}{r52}{r53}{r54}{r55}{r56}{r57}{r58}{r59}{r60}{r61}')
 print('all-ok={ok}')
-(ok) -> { print('ALL DVA-EDITOR TESTS PASSED') }
-(!ok) -> { print('DVA-EDITOR FAILURES') }
+ok -> {
+    print('ALL DVA-EDITOR TESTS PASSED')
+}
+! ok -> {
+    print('DVA-EDITOR FAILURES')
+}

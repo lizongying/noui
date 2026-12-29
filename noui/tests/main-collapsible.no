@@ -12,6 +12,7 @@
 ; 退出：ESC / q / 帧数上限（RT-MAX-FRAMES）。
 ; 运行：../bin/no run -cc ./ccwrap.sh tests/main-collapsible.no
 ; ============================================================================
+
 # noui/src/app
 
 RT-MAX-FRAMES = 900
@@ -23,17 +24,29 @@ rt-clicks = 0
 ; ---- 候选正文行（a 轮取）----
 cl-cand = (i i64) (s str) {
     s = 'alpha'
-    (i == 1) -> { s = 'beta body' }
-    (i == 2) -> { s = 'gamma line' }
-    (i == 3) -> { s = 'delta text' }
-    (i == 4) -> { s = 'epsilon' }
-    (i == 5) -> { s = 'zeta body' }
-    (i == 0) -> { s = 'eta line' }
+    i == 1 -> {
+        s = 'beta body'
+    }
+    i == 2 -> {
+        s = 'gamma line'
+    }
+    i == 3 -> {
+        s = 'delta text'
+    }
+    i == 4 -> {
+        s = 'epsilon'
+    }
+    i == 5 -> {
+        s = 'zeta body'
+    }
+    i == 0 -> {
+        s = 'eta line'
+    }
     s = s
 }
 
 ; ---- 重建默认（标题 'settings' + 两行正文，收起）----
-cl-build-default = (h i64) () {
+cl-build-default = (h i64) {
     core.cl-clear(h)
     core.cl-set-title(h, 'settings')
     core.cl-collapse(h)
@@ -47,8 +60,12 @@ find-text = (t str, x i64, y i64) (yes i64) {
     n = no-scene.cs-scene-count()
     i = 0
     !! {
-        (i >= n) -> { ** }
-        ((no-scene.cs-scene-kind(i) == CS-TEXT) && (no-scene.cs-scene-t(i) == t) && (no-scene.cs-scene-x(i) == x) && (no-scene.cs-scene-y(i) == y)) -> { yes = 1 }
+        i >= n -> {
+            break
+        }
+        no-scene.cs-scene-kind(i) == CS-TEXT && no-scene.cs-scene-t(i) == t && no-scene.cs-scene-x(i) == x && no-scene.cs-scene-y(i) == y -> {
+            yes = 1
+        }
         i = no-scene.cs-inc(i)
     }
     yes = yes
@@ -59,9 +76,15 @@ find-text-color = (t str, x i64, y i64) (c i64) {
     n = no-scene.cs-scene-count()
     i = 0
     !! {
-        (i >= n) -> { ** }
-        (c >= 0) -> { ** }
-        ((no-scene.cs-scene-kind(i) == CS-TEXT) && (no-scene.cs-scene-t(i) == t) && (no-scene.cs-scene-x(i) == x) && (no-scene.cs-scene-y(i) == y)) -> { c = no-scene.cs-scene-c(i) }
+        i >= n -> {
+            break
+        }
+        c >= 0 -> {
+            break
+        }
+        no-scene.cs-scene-kind(i) == CS-TEXT && no-scene.cs-scene-t(i) == t && no-scene.cs-scene-x(i) == x && no-scene.cs-scene-y(i) == y -> {
+            c = no-scene.cs-scene-c(i)
+        }
         i = no-scene.cs-inc(i)
     }
     c = c
@@ -72,9 +95,15 @@ find-rect-color = (x i64, y i64, w i64, ht i64) (c i64) {
     n = no-scene.cs-scene-count()
     i = 0
     !! {
-        (i >= n) -> { ** }
-        (c >= 0) -> { ** }
-        ((no-scene.cs-scene-kind(i) == CS-RECT) && (no-scene.cs-scene-x(i) == x) && (no-scene.cs-scene-y(i) == y) && (no-scene.cs-scene-w(i) == w) && (no-scene.cs-scene-h(i) == ht)) -> { c = no-scene.cs-scene-c(i) }
+        i >= n -> {
+            break
+        }
+        c >= 0 -> {
+            break
+        }
+        no-scene.cs-scene-kind(i) == CS-RECT && no-scene.cs-scene-x(i) == x && no-scene.cs-scene-y(i) == y && no-scene.cs-scene-w(i) == w && no-scene.cs-scene-h(i) == ht -> {
+            c = no-scene.cs-scene-c(i)
+        }
         i = no-scene.cs-inc(i)
     }
     c = c
@@ -84,165 +113,202 @@ find-rect-color = (x i64, y i64, w i64, ht i64) (c i64) {
 ; 初始化
 ; ============================================================================
 ok = app.app-init('noui collapsible')
-(ok == 0) -> {
+ok == 0 -> {
+    root = app.app-root()
 
-root = app.app-root()
+    title = label.new-label('noui 阶段58: collapsible')
+    hint = label.new-label('e=expand c=collapse t=toggle a=add-line r=rebuild d=disable q quit')
+    stat = label.new-label('')
+    stat2 = label.new-label('')
 
-title = label.new-label('noui 阶段58: collapsible')
-hint = label.new-label('e=expand c=collapse t=toggle a=add-line r=rebuild d=disable q quit')
-stat = label.new-label('')
-stat2 = label.new-label('')
+    cl = collapsible.new-collapsible('settings')
+    cl-build-default(cl.h)
 
-cl = collapsible.new-collapsible('settings')
-cl-build-default(cl.h)
+    core.no-add-child(root, title.h)
+    core.no-add-child(root, cl.h)
+    core.no-add-child(root, stat.h)
+    core.no-add-child(root, stat2.h)
+    core.no-add-child(root, hint.h)
 
-core.no-add-child(root, title.h)
-core.no-add-child(root, cl.h)
-core.no-add-child(root, stat.h)
-core.no-add-child(root, stat2.h)
-core.no-add-child(root, hint.h)
+    ; ============================================================================
+    ; 主循环
+    ; ============================================================================
+    sc = 0
+    !! {
+        t, mx, my = app.app-poll()
 
-; ============================================================================
-; 主循环
-; ============================================================================
-!! {
-    t, mx, my = app.app-poll()
-
-    (t == 3) -> { app.app-hover(root, app.fx(mx), app.fx(my)) }
-
-    ; ---- 左键：折叠面板只计数（点击头部可切换由声明式 action 负责）----
-    (t == 2) -> { rt-clicks = no-scene.cs-inc(rt-clicks) }
-
-    ; ---- 键盘 ----
-    (t == 4) -> {
-        k = mx.to-i64()
-
-        (k == 27) -> { APP-QUIT[0] = 1 }
-        (k == 113) -> { APP-QUIT[0] = 1 }
-
-        ; e：展开
-        (k == 101) -> { core.cl-expand(cl.h) }
-        ; c：收起
-        (k == 99) -> { core.cl-collapse(cl.h) }
-        ; t：切换
-        (k == 116) -> { core.cl-toggle(cl.h) }
-        ; a：加一行正文
-        (k == 97) -> {
-            n = core.cl-count(cl.h)
-            core.cl-add-body(cl.h, cl-cand(core.ct-rem(n, 7)))
+        t == 3 -> {
+            app.app-hover(root, app.fx(mx), app.fx(my))
         }
-        ; r：重建默认
-        (k == 114) -> { cl-build-default(cl.h) }
-        ; d：切换 disabled（写操作应变空操作）
-        (k == 100) -> {
-            v = core.no-has(cl.h, F-DISABLED)
-            (v != 0) -> { cl.flag-clear(F-DISABLED) }
-            (v == 0) -> { cl.flag-set(F-DISABLED) }
+
+        ; ---- 左键：折叠面板只计数（点击头部可切换由声明式 action 负责）----
+        t == 2 -> {
+            rt-clicks = no-scene.cs-inc(rt-clicks)
         }
-        rt-keys = no-scene.cs-inc(rt-keys)
+
+        ; ---- 键盘 ----
+        t == 4 -> {
+            k = mx.to-i64()
+
+            k == 27 -> {
+                APP-QUIT[0] = 1
+            }
+            k == 113 -> {
+                APP-QUIT[0] = 1
+            }
+
+            ; e：展开
+            k == 101 -> {
+                core.cl-expand(cl.h)
+            }
+
+            ; c：收起
+            k == 99 -> {
+                core.cl-collapse(cl.h)
+            }
+
+            ; t：切换
+            k == 116 -> {
+                core.cl-toggle(cl.h)
+            }
+
+            ; a：加一行正文
+            k == 97 -> {
+                n = core.cl-count(cl.h)
+                core.cl-add-body(cl.h, cl-cand(core.ct-rem(n, 7)))
+            }
+
+            ; r：重建默认
+            k == 114 -> {
+                cl-build-default(cl.h)
+            }
+
+            ; d：切换 disabled（写操作应变空操作）
+            k == 100 -> {
+                v = core.no-has(cl.h, F-DISABLED)
+                v != 0 -> {
+                    cl.flag-clear(F-DISABLED)
+                }
+                v == 0 -> {
+                    cl.flag-set(F-DISABLED)
+                }
+            }
+            rt-keys = no-scene.cs-inc(rt-keys)
+        }
+
+        app.app-quit() -> {
+            break
+        }
+        app.app-should-quit() -> {
+            break
+        }
+
+        ; ---- 状态 -> 标签 ----
+        cn = core.cl-count(cl.h)
+        op = core.cl-open(cl.h)
+        dis = core.no-has(cl.h, F-DISABLED)
+        stat.set-text('title={core.cl-title(cl)} lines={cn} open={op} disabled={dis}')
+        stat2.set-text('body[0]={core.cl-body-line(cl, 0)}')
+
+        ; ---- 布局 -> 摊平 -> 上屏 ----
+        no-scene.cs-layout(root, 0, 0, app.app-win-wf(), app.app-win-hf())
+        no-scene.cs-clear()
+        no-scene.cs-paint(root)
+        sc = no-scene.cs-scene-count()
+
+        app.app-frame()
+        app.app-delay(16)
+
+        rt-frames = no-scene.cs-inc(rt-frames)
+        RT-MAX-FRAMES > 0 -> {
+            rt-frames >= RT-MAX-FRAMES -> {
+                break
+            }
+        }
     }
 
-    (app.app-quit()) -> { ** }
-    (app.app-should-quit()) -> { ** }
+    ; ============================================================================
+    ; 收尾自检：重建默认（收起 + 两行），按面板实测矩形推导坐标逐项核对
+    ;   内边距 1200 / 展开符宽 800 / 符与标题间隙 800 / 头部高 4000 /
+    ;   分隔线 100 / 正文行高 2400
+    ;   头部文字垂直居中：y = 面板顶 + 1200 + 800
+    ; ============================================================================
+    cl.flag-clear(F-DISABLED)
+    cl-build-default(cl.h)
 
-    ; ---- 状态 -> 标签 ----
-    cn = core.cl-count(cl.h)
-    op = core.cl-open(cl.h)
-    dis = core.no-has(cl.h, F-DISABLED)
-    stat.set-text('title={core.cl-title(cl)} lines={cn} open={op} disabled={dis}')
-    stat2.set-text('body[0]={core.cl-body-line(cl, 0)}')
-
-    ; ---- 布局 -> 摊平 -> 上屏 ----
     no-scene.cs-layout(root, 0, 0, app.app-win-wf(), app.app-win-hf())
     no-scene.cs-clear()
     no-scene.cs-paint(root)
-    sc = no-scene.cs-scene-count()
 
-    app.app-frame()
-    app.app-delay(16)
+    p0 = 1200
+    gw0 = 800
+    gg0 = 800
+    hh0 = 4000
+    sep0 = 100
+    lh0 = 2400
 
-    rt-frames = no-scene.cs-inc(rt-frames)
-    (RT-MAX-FRAMES > 0) -> {
-        (rt-frames >= RT-MAX-FRAMES) -> { ** }
+    bx, by, bw, bh = no-scene.cs-rect(cl.h)
+    hty = no-scene.cs-add(by, no-scene.cs-add(p0, 800))
+    gx = no-scene.cs-add(bx, p0)
+    tx = no-scene.cs-add(no-scene.cs-add(no-scene.cs-add(bx, p0), gw0), gg0)
+    sepy = no-scene.cs-add(by, no-scene.cs-add(p0, hh0))
+    by0 = no-scene.cs-add(no-scene.cs-add(sepy, sep0), 0)
+    by1 = no-scene.cs-add(by0, lh0)
+
+    c1 = core.cl-count(cl.h) == 2
+    c2 = core.cl-title(cl.h) == 'settings'
+    c3 = core.cl-open(cl.h) == 0
+    c4 = find-text('>', gx, hty) == 1
+    c5 = find-text('settings', tx, hty) == 1
+    c6 = find-text-color('>', gx, hty) == no-scene.cs-theme(CS-TH-ACCENT)
+    c7 = find-text-color('settings', tx, hty) == no-scene.cs-theme(CS-TH-FG)
+    c8 = find-rect-color(bx, by, bw, no-scene.cs-add(no-scene.cs-mul(p0, 2), hh0)) == no-scene.cs-theme(CS-TH-FIELD)
+    c9 = find-rect-color(bx, sepy, bw, sep0) == -1
+    c10 = find-text('line one', tx, by0) == 0
+
+    ; 展开：头部展开符变 'v'、出现分隔线与两行正文
+    core.cl-expand(cl.h)
+    no-scene.cs-clear()
+    no-scene.cs-layout(root, 0, 0, app.app-win-wf(), app.app-win-hf())
+    no-scene.cs-paint(root)
+    c11 = find-text('v', gx, hty) == 1
+    c12 = find-text-color('v', gx, hty) == no-scene.cs-theme(CS-TH-ACCENT)
+    c13 = find-rect-color(bx, sepy, bw, sep0) == no-scene.cs-theme(CS-TH-TRACK)
+    c14 = find-text('line one', tx, by0) == 1
+    c15 = find-text('line two', tx, by1) == 1
+    c16 = find-text-color('line one', tx, by0) == no-scene.cs-theme(CS-TH-MUTED)
+    c17 = find-rect-color(bx, by, bw, no-scene.cs-add(no-scene.cs-mul(p0, 2), no-scene.cs-add(hh0, no-scene.cs-mul(core.cl-count(cl.h), lh0)))) == no-scene.cs-theme(CS-TH-FIELD)
+
+    ; 再收起：正文与分隔线消失
+    core.cl-collapse(cl.h)
+    no-scene.cs-clear()
+    no-scene.cs-layout(root, 0, 0, app.app-win-wf(), app.app-win-hf())
+    no-scene.cs-paint(root)
+    c18 = find-text('>', gx, hty) == 1
+    c19 = find-rect-color(bx, sepy, bw, sep0) == -1
+    c20 = find-text('line one', tx, by0) == 0
+
+    fr = rt-frames
+    kk = rt-keys
+    ck = rt-clicks
+    n0 = core.cl-count(cl.h)
+    op0 = core.cl-open(cl.h)
+    print('bye frames={fr} keys={kk} clicks={ck} lines={n0} open={op0} w={bw} h={bh}')
+    c1 && c2 && c3 && c4 && c5 && c6 && c7 && c8 && c9 && c10 && c11 && c12 && c13 && c14 && c15 && c16 && c17 && c18 && c19 && c20 -> {
+        print('collapsible render OK')
     }
+    ! (c1 && c2 && c3 && c4 && c5 && c6 && c7 && c8 && c9 && c10 && c11 && c12 && c13 && c14 && c15 && c16 && c17 && c18 && c19 && c20) -> {
+        print('FAIL: collapsible render mismatch')
+    }
+    sc > 0 -> {
+        print('scene OK')
+    }
+    sc <= 0 -> {
+        print('FAIL: empty scene')
+    }
+
+    app.app-shutdown()
 }
-
-; ============================================================================
-; 收尾自检：重建默认（收起 + 两行），按面板实测矩形推导坐标逐项核对
-;   内边距 1200 / 展开符宽 800 / 符与标题间隙 800 / 头部高 4000 /
-;   分隔线 100 / 正文行高 2400
-;   头部文字垂直居中：y = 面板顶 + 1200 + 800
-; ============================================================================
-cl.flag-clear(F-DISABLED)
-cl-build-default(cl.h)
-
-no-scene.cs-layout(root, 0, 0, app.app-win-wf(), app.app-win-hf())
-no-scene.cs-clear()
-no-scene.cs-paint(root)
-
-p0 = 1200
-gw0 = 800
-gg0 = 800
-hh0 = 4000
-sep0 = 100
-lh0 = 2400
-
-bx, by, bw, bh = no-scene.cs-rect(cl.h)
-hty = no-scene.cs-add(by, no-scene.cs-add(p0, 800))
-gx = no-scene.cs-add(bx, p0)
-tx = no-scene.cs-add(no-scene.cs-add(no-scene.cs-add(bx, p0), gw0), gg0)
-sepy = no-scene.cs-add(by, no-scene.cs-add(p0, hh0))
-by0 = no-scene.cs-add(no-scene.cs-add(sepy, sep0), 0)
-by1 = no-scene.cs-add(by0, lh0)
-
-c1 = core.cl-count(cl.h) == 2
-c2 = core.cl-title(cl.h) == 'settings'
-c3 = core.cl-open(cl.h) == 0
-c4 = find-text('>', gx, hty) == 1
-c5 = find-text('settings', tx, hty) == 1
-c6 = find-text-color('>', gx, hty) == no-scene.cs-theme(CS-TH-ACCENT)
-c7 = find-text-color('settings', tx, hty) == no-scene.cs-theme(CS-TH-FG)
-c8 = find-rect-color(bx, by, bw, no-scene.cs-add(no-scene.cs-mul(p0, 2), hh0)) == no-scene.cs-theme(CS-TH-FIELD)
-c9 = find-rect-color(bx, sepy, bw, sep0) == -1
-c10 = find-text('line one', tx, by0) == 0
-
-; 展开：头部展开符变 'v'、出现分隔线与两行正文
-core.cl-expand(cl.h)
-no-scene.cs-clear()
-no-scene.cs-layout(root, 0, 0, app.app-win-wf(), app.app-win-hf())
-no-scene.cs-paint(root)
-c11 = find-text('v', gx, hty) == 1
-c12 = find-text-color('v', gx, hty) == no-scene.cs-theme(CS-TH-ACCENT)
-c13 = find-rect-color(bx, sepy, bw, sep0) == no-scene.cs-theme(CS-TH-TRACK)
-c14 = find-text('line one', tx, by0) == 1
-c15 = find-text('line two', tx, by1) == 1
-c16 = find-text-color('line one', tx, by0) == no-scene.cs-theme(CS-TH-MUTED)
-c17 = find-rect-color(bx, by, bw, no-scene.cs-add(no-scene.cs-mul(p0, 2), no-scene.cs-add(hh0, no-scene.cs-mul(core.cl-count(cl.h), lh0)))) == no-scene.cs-theme(CS-TH-FIELD)
-
-; 再收起：正文与分隔线消失
-core.cl-collapse(cl.h)
-no-scene.cs-clear()
-no-scene.cs-layout(root, 0, 0, app.app-win-wf(), app.app-win-hf())
-no-scene.cs-paint(root)
-c18 = find-text('>', gx, hty) == 1
-c19 = find-rect-color(bx, sepy, bw, sep0) == -1
-c20 = find-text('line one', tx, by0) == 0
-
-fr = rt-frames
-kk = rt-keys
-ck = rt-clicks
-n0 = core.cl-count(cl.h)
-op0 = core.cl-open(cl.h)
-print('bye frames={fr} keys={kk} clicks={ck} lines={n0} open={op0} w={bw} h={bh}')
-(c1 && c2 && c3 && c4 && c5 && c6 && c7 && c8 && c9 && c10 && c11 && c12 && c13 && c14 && c15 && c16 && c17 && c18 && c19 && c20) -> {
-    print('collapsible render OK')
+ok != 0 -> {
+    print('app-init failed: {ok}')
 }
-(!(c1 && c2 && c3 && c4 && c5 && c6 && c7 && c8 && c9 && c10 && c11 && c12 && c13 && c14 && c15 && c16 && c17 && c18 && c19 && c20)) -> {
-    print('FAIL: collapsible render mismatch')
-}
-(sc > 0) -> { print('scene OK') }
-(sc <= 0) -> { print('FAIL: empty scene') }
-
-app.app-shutdown()
-}
-(ok != 0) -> { print('app-init failed: {ok}') }

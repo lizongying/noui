@@ -12,6 +12,7 @@
 ; 退出：ESC / q / 帧数上限（RT-MAX-FRAMES）。
 ; 运行：../bin/no run -cc ./ccwrap.sh tests/main-questionnaire.no
 ; ============================================================================
+
 # noui/src/app
 
 RT-MAX-FRAMES = 900
@@ -23,24 +24,40 @@ rt-clicks = 0
 ; ---- 候选题干 / 答案（a 轮取）----
 qn-cand-prompt = (i i64) (s str) {
     s = 'city?'
-    (i == 1) -> { s = 'age?' }
-    (i == 2) -> { s = 'note?' }
-    (i == 3) -> { s = 'mail?' }
-    (i == 0) -> { s = 'lang?' }
+    i == 1 -> {
+        s = 'age?'
+    }
+    i == 2 -> {
+        s = 'note?'
+    }
+    i == 3 -> {
+        s = 'mail?'
+    }
+    i == 0 -> {
+        s = 'lang?'
+    }
     s = s
 }
 
 qn-cand-answer = (i i64) (s str) {
     s = 'xi an'
-    (i == 1) -> { s = '30' }
-    (i == 2) -> { s = 'ok' }
-    (i == 3) -> { s = 'a@b.c' }
-    (i == 0) -> { s = 'go' }
+    i == 1 -> {
+        s = '30'
+    }
+    i == 2 -> {
+        s = 'ok'
+    }
+    i == 3 -> {
+        s = 'a@b.c'
+    }
+    i == 0 -> {
+        s = 'go'
+    }
     s = s
 }
 
 ; ---- 重建默认（收尾自检也用它）----
-qn-build-default = (h i64) () {
+qn-build-default = (h i64) {
     core.qa-clear(h)
     core.qa-add(h, 'name?', 'ada')
     core.qa-add(h, 'quest?', 'lin')
@@ -53,8 +70,12 @@ find-text = (t str, x i64, y i64) (yes i64) {
     n = no-scene.cs-scene-count()
     i = 0
     !! {
-        (i >= n) -> { ** }
-        ((no-scene.cs-scene-kind(i) == CS-TEXT) && (no-scene.cs-scene-t(i) == t) && (no-scene.cs-scene-x(i) == x) && (no-scene.cs-scene-y(i) == y)) -> { yes = 1 }
+        i >= n -> {
+            break
+        }
+        no-scene.cs-scene-kind(i) == CS-TEXT && no-scene.cs-scene-t(i) == t && no-scene.cs-scene-x(i) == x && no-scene.cs-scene-y(i) == y -> {
+            yes = 1
+        }
         i = no-scene.cs-inc(i)
     }
     yes = yes
@@ -65,9 +86,15 @@ find-text-color = (t str, x i64, y i64) (c i64) {
     n = no-scene.cs-scene-count()
     i = 0
     !! {
-        (i >= n) -> { ** }
-        (c >= 0) -> { ** }
-        ((no-scene.cs-scene-kind(i) == CS-TEXT) && (no-scene.cs-scene-t(i) == t) && (no-scene.cs-scene-x(i) == x) && (no-scene.cs-scene-y(i) == y)) -> { c = no-scene.cs-scene-c(i) }
+        i >= n -> {
+            break
+        }
+        c >= 0 -> {
+            break
+        }
+        no-scene.cs-scene-kind(i) == CS-TEXT && no-scene.cs-scene-t(i) == t && no-scene.cs-scene-x(i) == x && no-scene.cs-scene-y(i) == y -> {
+            c = no-scene.cs-scene-c(i)
+        }
         i = no-scene.cs-inc(i)
     }
     c = c
@@ -78,9 +105,15 @@ find-rect-color = (x i64, y i64, w i64, ht i64) (c i64) {
     n = no-scene.cs-scene-count()
     i = 0
     !! {
-        (i >= n) -> { ** }
-        (c >= 0) -> { ** }
-        ((no-scene.cs-scene-kind(i) == CS-RECT) && (no-scene.cs-scene-x(i) == x) && (no-scene.cs-scene-y(i) == y) && (no-scene.cs-scene-w(i) == w) && (no-scene.cs-scene-h(i) == ht)) -> { c = no-scene.cs-scene-c(i) }
+        i >= n -> {
+            break
+        }
+        c >= 0 -> {
+            break
+        }
+        no-scene.cs-scene-kind(i) == CS-RECT && no-scene.cs-scene-x(i) == x && no-scene.cs-scene-y(i) == y && no-scene.cs-scene-w(i) == w && no-scene.cs-scene-h(i) == ht -> {
+            c = no-scene.cs-scene-c(i)
+        }
         i = no-scene.cs-inc(i)
     }
     c = c
@@ -91,8 +124,12 @@ cs-text-count = () (n i64) {
     m = no-scene.cs-scene-count()
     i = 0
     !! {
-        (i >= m) -> { ** }
-        (no-scene.cs-scene-kind(i) == CS-TEXT) -> { n = no-scene.cs-inc(n) }
+        i >= m -> {
+            break
+        }
+        no-scene.cs-scene-kind(i) == CS-TEXT -> {
+            n = no-scene.cs-inc(n)
+        }
         i = no-scene.cs-inc(i)
     }
     n = n
@@ -102,208 +139,256 @@ cs-text-count = () (n i64) {
 ; 初始化
 ; ============================================================================
 ok = app.app-init('noui questionnaire')
-(ok == 0) -> {
+ok == 0 -> {
+    root = app.app-root()
 
-root = app.app-root()
+    title = label.new-label('noui 阶段65: questionnaire')
+    hint = label.new-label('a=add t=prompt w=answer m=required c=clear r=rebuild d=disable q quit')
+    stat = label.new-label('')
+    stat2 = label.new-label('')
 
-title = label.new-label('noui 阶段65: questionnaire')
-hint = label.new-label('a=add t=prompt w=answer m=required c=clear r=rebuild d=disable q quit')
-stat = label.new-label('')
-stat2 = label.new-label('')
+    qa = questionnaire.new-questionnaire()
+    qn-build-default(qa.h)
 
-qa = questionnaire.new-questionnaire()
-qn-build-default(qa.h)
+    core.no-add-child(root, title.h)
+    core.no-add-child(root, qa.h)
+    core.no-add-child(root, stat.h)
+    core.no-add-child(root, stat2.h)
+    core.no-add-child(root, hint.h)
 
-core.no-add-child(root, title.h)
-core.no-add-child(root, qa.h)
-core.no-add-child(root, stat.h)
-core.no-add-child(root, stat2.h)
-core.no-add-child(root, hint.h)
+    ; ============================================================================
+    ; 主循环
+    ; ============================================================================
+    sc = 0
+    !! {
+        t, mx, my = app.app-poll()
 
-; ============================================================================
-; 主循环
-; ============================================================================
-!! {
-    t, mx, my = app.app-poll()
-
-    (t == 3) -> { app.app-hover(root, app.fx(mx), app.fx(my)) }
-
-    ; ---- 左键：展示件，只计数 ----
-    (t == 2) -> { rt-clicks = no-scene.cs-inc(rt-clicks) }
-
-    ; ---- 键盘 ----
-    (t == 4) -> {
-        k = mx.to-i64()
-
-        (k == 27) -> { APP-QUIT[0] = 1 }
-        (k == 113) -> { APP-QUIT[0] = 1 }
-
-        ; a：追加一题
-        (k == 97) -> {
-            n = core.qa-count(qa.h)
-            j = core.ct-rem(n, 4)
-            core.qa-add(qa.h, qn-cand-prompt(j), qn-cand-answer(j))
+        t == 3 -> {
+            app.app-hover(root, app.fx(mx), app.fx(my))
         }
-        ; t：改第 0 题题干
-        (k == 116) -> {
-            pp = core.qa-prompt(qa.h, 0)
-            (pp == 'name?') -> { core.qa-set-prompt(qa.h, 0, 'who?') }
-            (pp != 'name?') -> { core.qa-set-prompt(qa.h, 0, 'name?') }
+
+        ; ---- 左键：展示件，只计数 ----
+        t == 2 -> {
+            rt-clicks = no-scene.cs-inc(rt-clicks)
         }
-        ; w：写 / 清第 0 题答案
-        (k == 119) -> {
-            a0 = core.qa-answer(qa.h, 0)
-            (a0.len() > 0) -> { core.qa-set-answer(qa.h, 0, '') }
-            (a0.len() <= 0) -> { core.qa-set-answer(qa.h, 0, 'grace') }
+
+        ; ---- 键盘 ----
+        t == 4 -> {
+            k = mx.to-i64()
+
+            k == 27 -> {
+                APP-QUIT[0] = 1
+            }
+            k == 113 -> {
+                APP-QUIT[0] = 1
+            }
+
+            ; a：追加一题
+            k == 97 -> {
+                n = core.qa-count(qa.h)
+                j = core.ct-rem(n, 4)
+                core.qa-add(qa.h, qn-cand-prompt(j), qn-cand-answer(j))
+            }
+
+            ; t：改第 0 题题干
+            k == 116 -> {
+                pp = core.qa-prompt(qa.h, 0)
+                pp == 'name?' -> {
+                    core.qa-set-prompt(qa.h, 0, 'who?')
+                }
+                pp != 'name?' -> {
+                    core.qa-set-prompt(qa.h, 0, 'name?')
+                }
+            }
+
+            ; w：写 / 清第 0 题答案
+            k == 119 -> {
+                a0 = core.qa-answer(qa.h, 0)
+                a0.len() > 0 -> {
+                    core.qa-set-answer(qa.h, 0, '')
+                }
+                a0.len() <= 0 -> {
+                    core.qa-set-answer(qa.h, 0, 'grace')
+                }
+            }
+
+            ; m：切换第 0 题必答
+            k == 109 -> {
+                v = core.qa-required(qa.h, 0)
+                v != 0 -> {
+                    core.qa-set-required(qa.h, 0, 0)
+                }
+                v == 0 -> {
+                    core.qa-set-required(qa.h, 0, 1)
+                }
+            }
+
+            ; c：清空
+            k == 99 -> {
+                core.qa-clear(qa.h)
+            }
+
+            ; r：重建默认
+            k == 114 -> {
+                qn-build-default(qa.h)
+            }
+
+            ; d：切换 disabled（写操作应变空操作）
+            k == 100 -> {
+                v = core.no-has(qa.h, F-DISABLED)
+                v != 0 -> {
+                    qa.flag-clear(F-DISABLED)
+                }
+                v == 0 -> {
+                    qa.flag-set(F-DISABLED)
+                }
+            }
+            rt-keys = no-scene.cs-inc(rt-keys)
         }
-        ; m：切换第 0 题必答
-        (k == 109) -> {
-            v = core.qa-required(qa.h, 0)
-            (v != 0) -> { core.qa-set-required(qa.h, 0, 0) }
-            (v == 0) -> { core.qa-set-required(qa.h, 0, 1) }
+
+        app.app-quit() -> {
+            break
         }
-        ; c：清空
-        (k == 99) -> { core.qa-clear(qa.h) }
-        ; r：重建默认
-        (k == 114) -> { qn-build-default(qa.h) }
-        ; d：切换 disabled（写操作应变空操作）
-        (k == 100) -> {
-            v = core.no-has(qa.h, F-DISABLED)
-            (v != 0) -> { qa.flag-clear(F-DISABLED) }
-            (v == 0) -> { qa.flag-set(F-DISABLED) }
+        app.app-should-quit() -> {
+            break
         }
-        rt-keys = no-scene.cs-inc(rt-keys)
+
+        ; ---- 状态 -> 标签 ----
+        cn = core.qa-count(qa.h)
+        pg = core.qa-progress(qa.h)
+        cp = core.qa-complete(qa.h)
+        dis = core.no-has(qa.h, F-DISABLED)
+        stat.set-text('count={cn} progress={pg} complete={cp} disabled={dis}')
+        cn > 0 -> {
+            li = no-scene.cs-sub(cn, 1)
+            stat2.set-text('last={core.qa-prompt(qa, li)} -> {core.qa-answer(qa, li)}')
+        }
+        cn <= 0 -> {
+            stat2.set-text('no questions')
+        }
+
+        ; ---- 布局 -> 摊平 -> 上屏 ----
+        no-scene.cs-layout(root, 0, 0, app.app-win-wf(), app.app-win-hf())
+        no-scene.cs-clear()
+        no-scene.cs-paint(root)
+        sc = no-scene.cs-scene-count()
+
+        app.app-frame()
+        app.app-delay(16)
+
+        rt-frames = no-scene.cs-inc(rt-frames)
+        RT-MAX-FRAMES > 0 -> {
+            rt-frames >= RT-MAX-FRAMES -> {
+                break
+            }
+        }
     }
 
-    (app.app-quit()) -> { ** }
-    (app.app-should-quit()) -> { ** }
+    ; ============================================================================
+    ; 收尾自检：重建默认两题（第 0 题必答），按 cs-rect(qa) 推导坐标
+    ;   内边距 1200 / 行高 2400 / 题间距 800
+    ;   题干 i y = by+1200 + i*(2*2400+800)；答案 i y = 题干 i y + 2400
+    ;   必答标记方块 = (bx+1200, 题干 y+800, 800, 800) TRACK
+    ;   场景里还有 title / hint / stat / stat2 四条标签文本
+    ; ============================================================================
+    qa.flag-clear(F-DISABLED)
+    qn-build-default(qa.h)
 
-    ; ---- 状态 -> 标签 ----
-    cn = core.qa-count(qa.h)
-    pg = core.qa-progress(qa.h)
-    cp = core.qa-complete(qa.h)
-    dis = core.no-has(qa.h, F-DISABLED)
-    stat.set-text('count={cn} progress={pg} complete={cp} disabled={dis}')
-    (cn > 0) -> {
-        li = no-scene.cs-sub(cn, 1)
-        stat2.set-text('last={core.qa-prompt(qa, li)} -> {core.qa-answer(qa, li)}')
-    }
-    (cn <= 0) -> { stat2.set-text('no questions') }
-
-    ; ---- 布局 -> 摊平 -> 上屏 ----
     no-scene.cs-layout(root, 0, 0, app.app-win-wf(), app.app-win-hf())
     no-scene.cs-clear()
     no-scene.cs-paint(root)
-    sc = no-scene.cs-scene-count()
 
-    app.app-frame()
-    app.app-delay(16)
+    qpad = 1200
+    lh = 2400
+    gap = 800
 
-    rt-frames = no-scene.cs-inc(rt-frames)
-    (RT-MAX-FRAMES > 0) -> {
-        (rt-frames >= RT-MAX-FRAMES) -> { ** }
+    bx, by, bw, bh = no-scene.cs-rect(qa.h)
+    tx = no-scene.cs-add(bx, qpad)
+    qy0 = no-scene.cs-add(by, qpad)
+    ay0 = no-scene.cs-add(qy0, lh)
+    qy1 = no-scene.cs-add(no-scene.cs-add(ay0, lh), gap)
+    ay1 = no-scene.cs-add(qy1, lh)
+
+    c1 = core.qa-count(qa.h) == 2
+    c2 = core.qa-prompt(qa.h, 0) == 'name?'
+    c3 = core.qa-answer(qa.h, 0) == 'ada'
+    c4 = find-rect-color(bx, by, bw, bh) == no-scene.cs-theme(CS-TH-FIELD)
+    c5 = find-rect-color(tx, no-scene.cs-add(qy0, 800), 800, 800) == no-scene.cs-theme(CS-TH-TRACK)
+    c6 = find-text('name?', no-scene.cs-add(tx, 1600), qy0) == 1
+    c7 = find-text-color('name?', no-scene.cs-add(tx, 1600), qy0) == no-scene.cs-theme(CS-TH-FG)
+    c8 = find-text('ada', tx, ay0) == 1
+    c9 = find-text-color('ada', tx, ay0) == no-scene.cs-theme(CS-TH-ACCENT)
+    c10 = find-text('quest?', tx, qy1) == 1
+    c11 = find-text-color('quest?', tx, qy1) == no-scene.cs-theme(CS-TH-FG)
+    c12 = find-text('lin', tx, ay1) == 1
+    c13 = find-text-color('lin', tx, ay1) == no-scene.cs-theme(CS-TH-ACCENT)
+    c14 = cs-text-count() == 8
+
+    ; 取消必答：标记方块消失
+    core.qa-set-required(qa.h, 0, 0)
+    no-scene.cs-clear()
+    no-scene.cs-layout(root, 0, 0, app.app-win-wf(), app.app-win-hf())
+    no-scene.cs-paint(root)
+    c15 = find-rect-color(tx, no-scene.cs-add(qy0, 800), 800, 800) == -1
+
+    ; 追加一题：题数 / 进度变化，面板变高
+    core.qa-set-required(qa.h, 0, 1)
+    core.qa-add(qa.h, 'city?', 'xi an')
+    cn2 = core.qa-count(qa.h)
+    pg2 = core.qa-progress(qa.h)
+    no-scene.cs-clear()
+    no-scene.cs-layout(root, 0, 0, app.app-win-wf(), app.app-win-hf())
+    no-scene.cs-paint(root)
+    bx2, by2, bw2, bh2 = no-scene.cs-rect(qa.h)
+    c16 = cn2 == 3
+    c17 = pg2 == 100
+    c18 = cs-text-count() == 10
+    c19 = bh2 > bh
+
+    ; 清空第 0 题答案：已作答数下降、必答未完成
+    core.qa-set-answer(qa.h, 0, '')
+    an3 = core.qa-answered(qa.h)
+    cp3 = core.qa-complete(qa.h)
+    c20 = an3 == 2
+    c21 = cp3 == 0
+
+    ; 清空全部：文本只剩四条标签
+    core.qa-clear(qa.h)
+    no-scene.cs-clear()
+    no-scene.cs-layout(root, 0, 0, app.app-win-wf(), app.app-win-hf())
+    no-scene.cs-paint(root)
+    c22 = cs-text-count() == 4
+
+    ; disabled：写操作全部空操作
+    qa.flag-set(F-DISABLED)
+    core.qa-add(qa.h, 'no', 'no')
+    core.qa-set-prompt(qa.h, 0, 'no')
+    core.qa-set-answer(qa.h, 0, 'no')
+    core.qa-set-required(qa.h, 0, 1)
+    core.qa-clear(qa.h)
+    c23 = core.qa-count(qa.h) == 0
+    qa.flag-clear(F-DISABLED)
+
+    fr = rt-frames
+    kk = rt-keys
+    ck = rt-clicks
+    cn4 = core.qa-count(qa.h)
+    print('bye frames={fr} keys={kk} clicks={ck} count={cn4} w={bw2} h={bh2}')
+    c1 && c2 && c3 && c4 && c5 && c6 && c7 && c8 && c9 && c10 && c11 && c12 && c13 && c14 && c15 && c16 && c17 && c18 && c19 && c20 && c21 && c22 && c23 -> {
+        print('questionnaire render OK')
     }
+    ! (c1 && c2 && c3 && c4 && c5 && c6 && c7 && c8 && c9 && c10 && c11 && c12 && c13 && c14 && c15 && c16 && c17 && c18 && c19 && c20 && c21 && c22 && c23) -> {
+        print('FAIL: questionnaire render mismatch')
+    }
+    sc > 0 -> {
+        print('scene OK')
+    }
+    sc <= 0 -> {
+        print('FAIL: empty scene')
+    }
+
+    app.app-shutdown()
 }
-
-; ============================================================================
-; 收尾自检：重建默认两题（第 0 题必答），按 cs-rect(qa) 推导坐标
-;   内边距 1200 / 行高 2400 / 题间距 800
-;   题干 i y = by+1200 + i*(2*2400+800)；答案 i y = 题干 i y + 2400
-;   必答标记方块 = (bx+1200, 题干 y+800, 800, 800) TRACK
-;   场景里还有 title / hint / stat / stat2 四条标签文本
-; ============================================================================
-qa.flag-clear(F-DISABLED)
-qn-build-default(qa.h)
-
-no-scene.cs-layout(root, 0, 0, app.app-win-wf(), app.app-win-hf())
-no-scene.cs-clear()
-no-scene.cs-paint(root)
-
-qpad = 1200
-lh = 2400
-gap = 800
-
-bx, by, bw, bh = no-scene.cs-rect(qa.h)
-tx = no-scene.cs-add(bx, qpad)
-qy0 = no-scene.cs-add(by, qpad)
-ay0 = no-scene.cs-add(qy0, lh)
-qy1 = no-scene.cs-add(no-scene.cs-add(ay0, lh), gap)
-ay1 = no-scene.cs-add(qy1, lh)
-
-c1 = core.qa-count(qa.h) == 2
-c2 = core.qa-prompt(qa.h, 0) == 'name?'
-c3 = core.qa-answer(qa.h, 0) == 'ada'
-c4 = find-rect-color(bx, by, bw, bh) == no-scene.cs-theme(CS-TH-FIELD)
-c5 = find-rect-color(tx, no-scene.cs-add(qy0, 800), 800, 800) == no-scene.cs-theme(CS-TH-TRACK)
-c6 = find-text('name?', no-scene.cs-add(tx, 1600), qy0) == 1
-c7 = find-text-color('name?', no-scene.cs-add(tx, 1600), qy0) == no-scene.cs-theme(CS-TH-FG)
-c8 = find-text('ada', tx, ay0) == 1
-c9 = find-text-color('ada', tx, ay0) == no-scene.cs-theme(CS-TH-ACCENT)
-c10 = find-text('quest?', tx, qy1) == 1
-c11 = find-text-color('quest?', tx, qy1) == no-scene.cs-theme(CS-TH-FG)
-c12 = find-text('lin', tx, ay1) == 1
-c13 = find-text-color('lin', tx, ay1) == no-scene.cs-theme(CS-TH-ACCENT)
-c14 = cs-text-count() == 8
-
-; 取消必答：标记方块消失
-core.qa-set-required(qa.h, 0, 0)
-no-scene.cs-clear()
-no-scene.cs-layout(root, 0, 0, app.app-win-wf(), app.app-win-hf())
-no-scene.cs-paint(root)
-c15 = find-rect-color(tx, no-scene.cs-add(qy0, 800), 800, 800) == -1
-
-; 追加一题：题数 / 进度变化，面板变高
-core.qa-set-required(qa.h, 0, 1)
-core.qa-add(qa.h, 'city?', 'xi an')
-cn2 = core.qa-count(qa.h)
-pg2 = core.qa-progress(qa.h)
-no-scene.cs-clear()
-no-scene.cs-layout(root, 0, 0, app.app-win-wf(), app.app-win-hf())
-no-scene.cs-paint(root)
-bx2, by2, bw2, bh2 = no-scene.cs-rect(qa.h)
-c16 = cn2 == 3
-c17 = pg2 == 100
-c18 = cs-text-count() == 10
-c19 = bh2 > bh
-
-; 清空第 0 题答案：已作答数下降、必答未完成
-core.qa-set-answer(qa.h, 0, '')
-an3 = core.qa-answered(qa.h)
-cp3 = core.qa-complete(qa.h)
-c20 = an3 == 2
-c21 = cp3 == 0
-
-; 清空全部：文本只剩四条标签
-core.qa-clear(qa.h)
-no-scene.cs-clear()
-no-scene.cs-layout(root, 0, 0, app.app-win-wf(), app.app-win-hf())
-no-scene.cs-paint(root)
-c22 = cs-text-count() == 4
-
-; disabled：写操作全部空操作
-qa.flag-set(F-DISABLED)
-core.qa-add(qa.h, 'no', 'no')
-core.qa-set-prompt(qa.h, 0, 'no')
-core.qa-set-answer(qa.h, 0, 'no')
-core.qa-set-required(qa.h, 0, 1)
-core.qa-clear(qa.h)
-c23 = core.qa-count(qa.h) == 0
-qa.flag-clear(F-DISABLED)
-
-fr = rt-frames
-kk = rt-keys
-ck = rt-clicks
-cn4 = core.qa-count(qa.h)
-print('bye frames={fr} keys={kk} clicks={ck} count={cn4} w={bw2} h={bh2}')
-(c1 && c2 && c3 && c4 && c5 && c6 && c7 && c8 && c9 && c10 && c11 && c12 && c13 && c14 && c15 && c16 && c17 && c18 && c19 && c20 && c21 && c22 && c23) -> {
-    print('questionnaire render OK')
+ok != 0 -> {
+    print('app-init failed: {ok}')
 }
-(!(c1 && c2 && c3 && c4 && c5 && c6 && c7 && c8 && c9 && c10 && c11 && c12 && c13 && c14 && c15 && c16 && c17 && c18 && c19 && c20 && c21 && c22 && c23)) -> {
-    print('FAIL: questionnaire render mismatch')
-}
-(sc > 0) -> { print('scene OK') }
-(sc <= 0) -> { print('FAIL: empty scene') }
-
-app.app-shutdown()
-}
-(ok != 0) -> { print('app-init failed: {ok}') }

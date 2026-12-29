@@ -28,6 +28,9 @@
 ;
 ; 运行：../bin/no run -cc ./ccwrap.sh tests/main-table.no
 ; ============================================================================
+
+# noui/src/plat/sdl
+# noui/src/plat/gpu
 # noui/src/app
 
 ; ---- 颜色（主题槽）----
@@ -59,8 +62,34 @@ tb-sel = -1
 tb-cr = -1
 tb-cc = -1
 
-NAMES []str = ['alpha', 'bravo', 'charlie', 'delta', 'echo', 'foxtrot', 'golf', 'hotel', 'india', 'juliet', 'kilo', 'lima', 'mike', 'november', 'oscar', 'papa', 'quebec', 'romeo', 'sierra', 'tango']
-GRPS []str = ['core', 'ext', 'ui', 'net']
+NAMES = [
+    'alpha',
+    'bravo',
+    'charlie',
+    'delta',
+    'echo',
+    'foxtrot',
+    'golf',
+    'hotel',
+    'india',
+    'juliet',
+    'kilo',
+    'lima',
+    'mike',
+    'november',
+    'oscar',
+    'papa',
+    'quebec',
+    'romeo',
+    'sierra',
+    'tango',
+]
+GRPS = [
+    'core',
+    'ext',
+    'ui',
+    'net',
+]
 TB-N = 20
 
 ; ============================================================================
@@ -70,13 +99,17 @@ TB-N = 20
 ; 视口高：窗口高 - root 上下内边距
 tb-viewh = () (v i64) {
     v = no-scene.cs-sub(app.app-win-hf(), no-scene.cs-mul(CS-PAD, 2))
-    (v < 2400) -> { v = 60000 }
+    v < 2400 -> {
+        v = 60000
+    }
 }
 
 ; 滚动体高 = 视口高 - 表头（内边距 + 一行）
 tb-bodyh = () (v i64) {
     v = no-scene.cs-sub(no-scene.cs-sub(tb-viewh(), 1200), TB-ROWH)
-    (v < 2400) -> { v = 2400 }
+    v < 2400 -> {
+        v = 2400
+    }
 }
 
 ; 命中链上有没有这个容器（滚轮只在该滚的地方滚）
@@ -84,9 +117,15 @@ tb-hit-in = (c i64, want i64) (yes i64) {
     yes = 0
     p = c
     !! {
-        (p < 0) -> { ** }
-        (yes != 0) -> { ** }
-        (p == want) -> { yes = 1 }
+        p < 0 -> {
+            break
+        }
+        yes != 0 -> {
+            break
+        }
+        p == want -> {
+            yes = 1
+        }
         p = core.no-parent-of(p)
     }
 }
@@ -95,8 +134,7 @@ tb-hit-in = (c i64, want i64) (yes i64) {
 ; 初始化
 ; ============================================================================
 ok = app.app-init('noui table')
-(ok == 0) -> {
-
+ok == 0 -> {
     FG = no-scene.cs-theme(CS-TH-FG)
     MUT = no-scene.cs-theme(CS-TH-MUTED)
     ACC = no-scene.cs-theme(CS-TH-ACCENT)
@@ -113,7 +151,9 @@ ok = app.app-init('noui table')
     core.no-table-set-head(2, 'grp')
     i = 0
     !! {
-        (i >= TB-N) -> { ** }
+        i >= TB-N -> {
+            break
+        }
         nm = NAMES[i]
         gp = GRPS[i % 4]
         core.no-table-set-cell(i, 0, nm)
@@ -158,124 +198,142 @@ ok = app.app-init('noui table')
     core.no-table-sync(T, tb-bodyh(), TB-ROWH, FG, ACC, SELB, HC)
     rows = core.no-children(core.no-table-scroll(T))
     core.no-set-text(DLAB5, 'rows: {rows}')
-}
 
-; ============================================================================
-; 主循环
-; ============================================================================
-!! {
-    t, mx, my = app.app-poll()
+    ; ============================================================================
+    ; 主循环
+    ; ============================================================================
+    !! {
+        t, mx, my = app.app-poll()
 
-    ; ---- 鼠标移动：hover ----
-    (t == 3) -> {
-        app.app-hover(root, app.fx(mx), app.fx(my))
-    }
-
-    ; ---- 左键按下：选中行 / 记下命中的单元格 ----
-    (t == 2) -> {
-        hit = no-scene.cs-hit(root, app.fx(mx), app.fx(my))
-        row = core.no-table-row-of(T, hit)
-        (row >= 0) -> {
-            core.no-table-select(T, row)
-            tb-clicks = no-scene.cs-inc(tb-clicks)
+        ; ---- 鼠标移动：hover ----
+        t == 3 -> {
+            app.app-hover(root, app.fx(mx), app.fx(my))
         }
-        rc []i64 = with-len(2)
-        core.no-table-cell-rc(T, hit, rc)
-        r0 = core.ct-get(rc, 0)
-        r1 = core.ct-get(rc, 1)
-        (r0 >= 0) -> {
-            tb-cr = r0
-            tb-cc = r1
-        }
-    }
 
-    ; ---- 滚轮 ----
-    (t == 5) -> {
-        dy = app.app-wheel()
-        (dy != 0) -> {
+        ; ---- 左键按下：选中行 / 记下命中的单元格 ----
+        t == 2 -> {
             hit = no-scene.cs-hit(root, app.fx(mx), app.fx(my))
-            (tb-hit-in(hit, T) == 1) -> {
-                scr = core.no-table-scroll(T)
-                lim = core.no-scroll-max(scr)
-                cur = core.no-table-off(T)
-                nv = no-scene.cs-add(cur, no-scene.cs-mul(dy, 3200))
-                (nv < 0) -> { nv = 0 }
-                (nv > lim) -> { nv = lim }
-                core.no-table-set-off(T, nv)
+            row = core.no-table-row-of(T, hit)
+            row >= 0 -> {
+                core.no-table-select(T, row)
+                tb-clicks = no-scene.cs-inc(tb-clicks)
+            }
+            rc []i64 = with-len(2)
+            core.no-table-cell-rc(T, hit, rc)
+            r0 = core.ct-get(rc, 0)
+            r1 = core.ct-get(rc, 1)
+            r0 >= 0 -> {
+                tb-cr = r0
+                tb-cc = r1
             }
         }
-    }
 
-    ; ---- 键盘 ----
-    ; 注意：';' 在 nolang 里是行注释，不是语句分隔符。分支体里多句必须换行写，
-    ; 写成 `{ a; b; c }` 会把 '}' 一起注释掉，块一直吃到后面的 '}'，整段错版。
-    (t == 4) -> {
-        k = mx.to-i64()
-        (k == 27) -> { APP-QUIT[0] = 1 }
-        (k == 113) -> { APP-QUIT[0] = 1 }
-        (k == 49) -> {
-            core.no-table-sort(0)
-            tb-mode = 1
-            tb-keys = no-scene.cs-inc(tb-keys)
+        ; ---- 滚轮 ----
+        t == 5 -> {
+            dy = app.app-wheel()
+            dy != 0 -> {
+                hit = no-scene.cs-hit(root, app.fx(mx), app.fx(my))
+                tb-hit-in(hit, T) == 1 -> {
+                    scr = core.no-table-scroll(T)
+                    lim = core.no-scroll-max(scr)
+                    cur = core.no-table-off(T)
+                    nv = no-scene.cs-add(cur, no-scene.cs-mul(dy, 3200))
+                    nv < 0 -> {
+                        nv = 0
+                    }
+                    nv > lim -> {
+                        nv = lim
+                    }
+                    core.no-table-set-off(T, nv)
+                }
+            }
         }
-        (k == 50) -> {
-            core.no-table-sort(1)
-            tb-mode = 2
-            tb-keys = no-scene.cs-inc(tb-keys)
+
+        ; ---- 键盘 ----
+        ; 注意：';' 在 nolang 里是行注释，不是语句分隔符。分支体里多句必须换行写，
+        ; 写成 `{ a; b; c }` 会把 '}' 一起注释掉，块一直吃到后面的 '}'，整段错版。
+        t == 4 -> {
+            k = mx.to-i64()
+            k == 27 -> {
+                APP-QUIT[0] = 1
+            }
+            k == 113 -> {
+                APP-QUIT[0] = 1
+            }
+            k == 49 -> {
+                core.no-table-sort(0)
+                tb-mode = 1
+                tb-keys = no-scene.cs-inc(tb-keys)
+            }
+            k == 50 -> {
+                core.no-table-sort(1)
+                tb-mode = 2
+                tb-keys = no-scene.cs-inc(tb-keys)
+            }
+            k == 48 -> {
+                core.no-table-reset-order()
+                tb-mode = 0
+                tb-keys = no-scene.cs-inc(tb-keys)
+            }
+            k == 114 -> {
+                core.no-table-select(T, -1)
+                core.no-table-set-off(T, 0)
+                core.no-table-reset-order()
+                tb-mode = 0
+                tb-cr = -1
+                tb-cc = -1
+            }
         }
-        (k == 48) -> {
-            core.no-table-reset-order()
-            tb-mode = 0
-            tb-keys = no-scene.cs-inc(tb-keys)
+
+        ; ---- 退出条件 ----
+        ; 两个退出查询各调一次：sdl.noui-should-quit 第二次调用会返回 true（dummy 驱动下
+        ; 没有真事件，标志被消费掉），调两次会立刻退出循环。
+        app.app-quit() -> {
+            break
         }
-        (k == 114) -> {
-            core.no-table-select(T, -1)
-            core.no-table-set-off(T, 0)
-            core.no-table-reset-order()
-            tb-mode = 0
-            tb-cr = -1
-            tb-cc = -1
+        app.app-should-quit() -> {
+            break
         }
-    }
 
-    ; ---- 退出条件 ----
-    ; 两个退出查询各调一次：_noui-should-quit 第二次调用会返回 true（dummy 驱动下
-    ; 没有真事件，标志被消费掉），调两次会立刻退出循环。
-    (app.app-quit()) -> { ** }
-    (app.app-should-quit()) -> { ** }
+        ; ---- 状态 -> 组件：重建表头 + 可见行，再把信息刷到右栏 ----
+        ; 同步放在主循环顶层：命令式组件树必须在顶层作用域里重建，
+        ; 经函数中转会拿到错位的子链（见 ARCHITECTURE.md 阶段 34/35 的踩坑记录）。
+        core.no-table-sync(T, tb-bodyh(), TB-ROWH, FG, ACC, SELB, HC)
+        sel = core.no-table-selected(T)
+        off = core.no-table-off(T)
+        rows = core.no-children(core.no-table-scroll(T))
+        scr = core.no-table-scroll(T)
+        lim = core.no-scroll-max(scr)
+        core.no-set-text(DLAB1, 'sel: {sel}')
+        core.no-set-text(DLAB2, 'cell: {tb-cr}:{tb-cc}')
+        core.no-set-text(DLAB3, 'off: {off}')
+        core.no-set-text(DLAB4, 'max: {lim}')
+        core.no-set-text(DLAB5, 'rows: {rows}')
+        md = 'source'
+        tb-mode == 1 -> {
+            md = 'asc'
+        }
+        tb-mode == 2 -> {
+            md = 'desc'
+        }
+        core.no-set-text(DLAB6, 'mode: {md}')
+        core.no-set-text(DLAB7, 'keys: {tb-keys} clicks: {tb-clicks}')
 
-    ; ---- 状态 -> 组件：重建表头 + 可见行，再把信息刷到右栏 ----
-    ; 同步放在主循环顶层：命令式组件树必须在顶层作用域里重建，
-    ; 经函数中转会拿到错位的子链（见 ARCHITECTURE.md 阶段 34/35 的踩坑记录）。
-    core.no-table-sync(T, tb-bodyh(), TB-ROWH, FG, ACC, SELB, HC)
-    sel = core.no-table-selected(T)
-    off = core.no-table-off(T)
-    rows = core.no-children(core.no-table-scroll(T))
-    scr = core.no-table-scroll(T)
-    lim = core.no-scroll-max(scr)
-    core.no-set-text(DLAB1, 'sel: {sel}')
-    core.no-set-text(DLAB2, 'cell: {tb-cr}:{tb-cc}')
-    core.no-set-text(DLAB3, 'off: {off}')
-    core.no-set-text(DLAB4, 'max: {lim}')
-    core.no-set-text(DLAB5, 'rows: {rows}')
-    md = 'source'
-    (tb-mode == 1) -> { md = 'asc' }
-    (tb-mode == 2) -> { md = 'desc' }
-    core.no-set-text(DLAB6, 'mode: {md}')
-    core.no-set-text(DLAB7, 'keys: {tb-keys} clicks: {tb-clicks}')
+        ; ---- 布局 -> 摊平 -> 上屏 ----
+        no-scene.cs-layout(root, 0, 0, app.app-win-wf(), app.app-win-hf())
+        no-scene.cs-clear()
+        no-scene.cs-paint(root)
+        app.app-frame()
+        app.app-delay(16)
 
-    ; ---- 布局 -> 摊平 -> 上屏 ----
-    no-scene.cs-layout(root, 0, 0, app.app-win-wf(), app.app-win-hf())
-    no-scene.cs-clear()
-    no-scene.cs-paint(root)
-    app.app-frame()
-    app.app-delay(16)
-
-    tb-frames = no-scene.cs-inc(tb-frames)
-    tb-rows = rows
-    tb-sel = sel
-    (TB-MAX-FRAMES > 0) -> {
-        (tb-frames >= TB-MAX-FRAMES) -> { ** }
+        tb-frames = no-scene.cs-inc(tb-frames)
+        tb-rows = rows
+        tb-sel = sel
+        TB-MAX-FRAMES > 0 -> {
+            tb-frames >= TB-MAX-FRAMES -> {
+                break
+            }
+        }
     }
 }
 
@@ -285,5 +343,9 @@ kk = tb-keys
 ck = tb-clicks
 sl = tb-sel
 print('bye frames={fr} keys={kk} clicks={ck} rows={tb-rows} sel={sl}')
-(tb-rows <= 0) -> { print('FAIL: table rendered no rows') }
-(tb-rows > 0) -> { print('table render OK') }
+tb-rows <= 0 -> {
+    print('FAIL: table rendered no rows')
+}
+tb-rows > 0 -> {
+    print('table render OK')
+}

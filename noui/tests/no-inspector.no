@@ -4,6 +4,7 @@
 ;          （FIELD 底、目标行 ACCENT 标记条 + FG 目标名、字段行 MUTED 标签 +
 ;           FG 值、行间 TRACK 分隔线）
 ; ============================================================================
+
 # noui/src/no-scene
 # noui/src/components/root
 
@@ -15,9 +16,15 @@ cs-rect-color-at = (x i64, y i64, w i64, ht i64) (c i64) {
     n = no-scene.cs-scene-count()
     i = 0
     !! {
-        (i >= n) -> { ** }
-        (c >= 0) -> { ** }
-        ((no-scene.cs-scene-kind(i) == CS-RECT) && (no-scene.cs-scene-x(i) == x) && (no-scene.cs-scene-y(i) == y) && (no-scene.cs-scene-w(i) == w) && (no-scene.cs-scene-h(i) == ht)) -> { c = no-scene.cs-scene-c(i) }
+        i >= n -> {
+            break
+        }
+        c >= 0 -> {
+            break
+        }
+        no-scene.cs-scene-kind(i) == CS-RECT && no-scene.cs-scene-x(i) == x && no-scene.cs-scene-y(i) == y && no-scene.cs-scene-w(i) == w && no-scene.cs-scene-h(i) == ht -> {
+            c = no-scene.cs-scene-c(i)
+        }
         i = no-scene.cs-inc(i)
     }
     c = c
@@ -28,9 +35,15 @@ cs-text-color-at = (t str, x i64, y i64) (c i64) {
     n = no-scene.cs-scene-count()
     i = 0
     !! {
-        (i >= n) -> { ** }
-        (c >= 0) -> { ** }
-        ((no-scene.cs-scene-kind(i) == CS-TEXT) && (no-scene.cs-scene-t(i) == t) && (no-scene.cs-scene-x(i) == x) && (no-scene.cs-scene-y(i) == y)) -> { c = no-scene.cs-scene-c(i) }
+        i >= n -> {
+            break
+        }
+        c >= 0 -> {
+            break
+        }
+        no-scene.cs-scene-kind(i) == CS-TEXT && no-scene.cs-scene-t(i) == t && no-scene.cs-scene-x(i) == x && no-scene.cs-scene-y(i) == y -> {
+            c = no-scene.cs-scene-c(i)
+        }
         i = no-scene.cs-inc(i)
     }
     c = c
@@ -41,8 +54,12 @@ cs-text-count = () (n i64) {
     m = no-scene.cs-scene-count()
     i = 0
     !! {
-        (i >= m) -> { ** }
-        (no-scene.cs-scene-kind(i) == CS-TEXT) -> { n = no-scene.cs-inc(n) }
+        i >= m -> {
+            break
+        }
+        no-scene.cs-scene-kind(i) == CS-TEXT -> {
+            n = no-scene.cs-inc(n)
+        }
         i = no-scene.cs-inc(i)
     }
     n = n
@@ -53,8 +70,12 @@ cs-text-n = (t str) (n i64) {
     m = no-scene.cs-scene-count()
     i = 0
     !! {
-        (i >= m) -> { ** }
-        ((no-scene.cs-scene-kind(i) == CS-TEXT) && (no-scene.cs-scene-t(i) == t)) -> { n = no-scene.cs-inc(n) }
+        i >= m -> {
+            break
+        }
+        no-scene.cs-scene-kind(i) == CS-TEXT && no-scene.cs-scene-t(i) == t -> {
+            n = no-scene.cs-inc(n)
+        }
         i = no-scene.cs-inc(i)
     }
     n = n
@@ -110,6 +131,7 @@ core.in-set-label(ins.h, 0, 'NAME')
 core.in-set-value(ins.h, 0, 'ALPHA')
 t20 = core.in-label(ins.h, 0) == 'NAME'
 t21 = core.in-value(ins.h, 0) == 'ALPHA'
+
 ; 越界写不影响
 core.in-set-label(ins.h, 9, 'x')
 core.in-set-value(ins.h, 9, 'y')
@@ -281,10 +303,10 @@ ok = ok & t35 & t36 & t37 & t38 & t39
 ok = ok & t40 & t41 & t42 & t43 & t44 & t45 & t46 & t47 & t48 & t49 & t50 & t51
 ok = ok & t52 & t53 & t54 & t55 & t56 & t57 & t58 & t59 & t60 & t61 & t62 & t63 & t64
 ok = ok & t65 & t66 & t67
-(ok == 1) -> {
+ok == 1 -> {
     print('ALL INSPECTOR TESTS PASSED')
 }
-(ok == 0) -> {
+ok == 0 -> {
     print('SOME INSPECTOR TESTS FAILED')
     exit(1)
 }

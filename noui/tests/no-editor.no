@@ -15,12 +15,13 @@
 ; 运行：cd noui && ../bin/no build -cc ./ccwrap.sh -o dist/no-editor tests/no-editor.no
 ;       DYLD_LIBRARY_PATH=... SDL_VIDEODRIVER=dummy ./dist/no-editor
 ; ============================================================================
+
 # noui/src/components
 
-FG = 0xE8E8F0FF
-MUT = 0x888899FF
-ACC = 0x4A90E2FF
-OK = 0x5FC98AFF
+FG = 0xe8e8f0ff
+MUT = 0x888899ff
+ACC = 0x4a90e2ff
+OK = 0x5fc98aff
 
 T4 = 'let x = 1\nif x > 0 { print("hi") }\n; comment\nreturn x'
 T10 = 'l0\nl1\nl2\nl3\nl4\nl5\nl6\nl7\nl8\nl9'
@@ -31,10 +32,16 @@ ed-find-text = (row i64, t str) (c i64) {
     i = 0
     cnt = core.no-children(row)
     !! {
-        (i >= cnt) -> { ** }
-        (c >= 0) -> { ** }
+        i >= cnt -> {
+            break
+        }
+        c >= 0 -> {
+            break
+        }
         x = core.no-child(row, i)
-        (core.no-text(x) == t) -> { c = x }
+        core.no-text(x) == t -> {
+            c = x
+        }
         i = core.ct-inc(i)
     }
     c = c
@@ -46,10 +53,16 @@ ed-find-kind = (row i64, k i64) (c i64) {
     i = 0
     cnt = core.no-children(row)
     !! {
-        (i >= cnt) -> { ** }
-        (c >= 0) -> { ** }
+        i >= cnt -> {
+            break
+        }
+        c >= 0 -> {
+            break
+        }
         x = core.no-child(row, i)
-        (core.no-kind(x) == k) -> { c = x }
+        core.no-kind(x) == k -> {
+            c = x
+        }
         i = core.ct-inc(i)
     }
     c = c
@@ -70,6 +83,7 @@ j1 = core.no-editor-text() == T4
 core.no-editor-set-line(1, 'IF x')
 l2 = core.no-editor-line(1) == 'IF x' && core.no-editor-lines() == 4
 n2 = core.no-editor-set-text(e.h, '') == 1 && core.no-editor-line(0) == ''
+
 ; 末尾空行保留（「在最后一行末尾按回车」才进得去）
 n3 = core.no-editor-set-text(e.h, 'a\n') == 2
 
@@ -100,11 +114,13 @@ core.no-editor-del-line(0)
 d1 = core.no-editor-lines() == 2 && core.no-editor-line(0) == 'Q' && core.no-editor-line(1) == 'def'
 core.no-editor-ins-line(0, 'X')
 d2 = core.no-editor-lines() == 3 && core.no-editor-line(0) == 'X' && core.no-editor-line(1) == 'Q' && core.no-editor-line(2) == 'def'
+
 ; 行首退格 -> 并入上一行，光标落到拼接处
 core.no-editor-set-text(e.h, 'ab\ncd')
 core.no-editor-set-cur(e.h, 1, 0)
 core.no-editor-backspace(e.h)
 b2 = core.no-editor-lines() == 1 && core.no-editor-line(0) == 'abcd' && core.no-editor-line-of(e.h) == 0 && core.no-editor-col-of(e.h) == 2
+
 ; 第一行行首退格 -> 什么都不做
 core.no-editor-set-text(e.h, 'ab')
 core.no-editor-set-cur(e.h, 0, 0)
@@ -232,5 +248,10 @@ print('win={w1}{w2}{w3}{w4} follow={f1}{f2}{f3}{f4}{f5}{f6}')
 print('sync={y1s}{y2s}{y3s}{y4s}{y5s}{y6s}{y7s}{y8s}')
 print('color={co1}{co2}{co3}{co4}{co5}{co6}{co7} isolate={z1}{z2}{z3}')
 print('all-ok={all-ok}')
-(all-ok) -> { print('ALL EDITOR TESTS PASSED') }
-(!all-ok) -> { print('SOME TESTS FAILED') exit(1) }
+all-ok -> {
+    print('ALL EDITOR TESTS PASSED')
+}
+! all-ok -> {
+    print('SOME TESTS FAILED')
+    exit(1)
+}

@@ -25,9 +25,9 @@ r9 = dv.dv-kind(9) == C-LABEL && dv.dv-key(9) == 21 && dv.dv-sw-of(9) == 160 && 
 all-ok = r1 && r2 && r3 && r4 && r5 && r6 && r7 && r8 && r9
 print('nodes={n} tree={r2}{r3}{r4}{r5}{r6} props={r7}{r8}{r9}')
 print('all-ok={all-ok}')
-(all-ok) -> {
+all-ok -> {
     print('ALL UI-GEN TESTS PASSED')
 }
-(! all-ok) -> {
+! all-ok -> {
     print('SOME UI-GEN TESTS FAILED'); exit(1) }
 }

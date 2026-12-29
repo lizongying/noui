@@ -24,16 +24,19 @@
 ;
 ; 运行：../bin/no run -cc ./ccwrap.sh tests/dva-toast.no
 ; ============================================================================
+
 # noui/src/dv-app
 # noui/src/components/root
 
 dv-app-view = () (page i64) {
     page = dv.dv-form(1, -1)
 }
+
 dv-app-reduce = (S []i64, k i64) (nw i64) {
     nw = dv.dv-apply(S, k)
 }
-dv-app-click = (S []i64, k i64, act i64, pay i64, nw i64) () {
+
+dv-app-click = (S []i64, k i64, act i64, pay i64, nw i64) {
 }
 
 print('=== dva-toast tests ===')
@@ -44,8 +47,12 @@ count-c = (c i64) (n i64) {
     m = no-scene.cs-scene-count()
     i = 0
     !! {
-        (i >= m) -> { ** }
-        (no-scene.cs-scene-c(i) == c) -> { n = dv.dv-inc(n) }
+        i >= m -> {
+            break
+        }
+        no-scene.cs-scene-c(i) == c -> {
+            n = dv.dv-inc(n)
+        }
         i = dv.dv-inc(i)
     }
 }
@@ -56,23 +63,27 @@ has-text = (t str) (yes i64) {
     n = no-scene.cs-scene-count()
     i = 0
     !! {
-        (i >= n) -> { ** }
+        i >= n -> {
+            break
+        }
         s = no-scene.cs-scene-t(i)
-        (s == t) -> { yes = 1 }
+        s == t -> {
+            yes = 1
+        }
         i = dv.dv-inc(i)
     }
 }
 
 ; 直接把帧计数拨到 f（测试里代替「等真实时间」）
-set-frame = (f i64) () {
+set-frame = (f i64) {
     dv.dv-arr-set(DV-FRAME, 0, f)
 }
 
 ; 共用数据
-D-TT = 0          ; 触发帧槽（0 = 没有通知）
-TOAST-TTL = 3     ; 存活帧数
-TOAST-KEY = 300   ; toast 本体
-TOAST-BASE = 301  ; 文案 301，关闭按钮 302
+D-TT = 0; 触发帧槽（0 = 没有通知）
+TOAST-TTL = 3; 存活帧数
+TOAST-KEY = 300; toast 本体
+TOAST-BASE = 301; 文案 301，关闭按钮 302
 ST []i64 = with-len(4)
 
 ; ============================================================================
@@ -99,7 +110,7 @@ dv.dv-clear()
 rz2 = dv.dv-form(1, -1)
 ht = dv.dv-toast(ST, rz2, TOAST-KEY, D-TT, 'saved', TOAST-TTL, TOAST-BASE)
 r7 = ht >= 0 && dv.dv-kind(ht) == C-POPOVER && dv.dv-key(ht) == TOAST-KEY
-r8 = (dv.dv-flags(ht) & DV-F-PASS) != 0 && (dv.dv-flags(ht) & DV-F-OVL) != 0
+r8 = dv.dv-flags(ht) & DV-F-PASS != 0 && dv.dv-flags(ht) & DV-F-OVL != 0
 r9 = dv.dv-child-count(ht) == 2 && dv.dv-parent(ht) == rz2
 lbl = dv.dv-node-by-key(TOAST-BASE)
 r10 = lbl >= 0 && dv.dv-kind(lbl) == C-LABEL && dv.dv-text(lbl) == 'saved'
@@ -126,6 +137,7 @@ dv.dv-clear()
 py2 = dv.dv-form(1, -1)
 dv.dv-toast(ST, py2, TOAST-KEY, D-TT, 'saved', TOAST-TTL, TOAST-BASE)
 opy2 = dv.dv-render(root-y.h, py2)
+
 ; 删除只算「被摘掉的直接子节点」：整棵 toast 子树随本体一起走，所以是 1 次
 r15 = opy2 == 1 && dv.dv-live-deep(root-y.h, TOAST-KEY) < 0
 
@@ -227,6 +239,7 @@ dv.dv-render(root-e.h, pbtn)
 a3, p3 = dv.dv-dispatch(900)
 nw3 = dv.dv-apply(ST, 900)
 r30 = a3 == DV-A-SET && p3 == D-TT && nw3 == 1 && ST[D-TT] == 600
+
 ; 触发后同一帧的视图里就该有通知（600 < 600 + ttl）。
 ; 视图和 main-dv 一样同时带触发按钮 + toast，所以只有 toast 子树是新增（3 次）。
 dv.dv-clear()
@@ -242,10 +255,10 @@ print('D disp={r16}{r17}{r18}')
 print('E e2e={r19}{r20}{r21}{r22}{r23}{r24}{r25}{r26}{r27}{r28}{r29}{r30}{r31}')
 all-ok = r1 && r2 && r3 && r4 && r5 && r6 && r7 && r8 && r9 && r10 && r11 && r12 && r13 && r14 && r15 && r16 && r17 && r18 && r19 && r20 && r21 && r22 && r23 && r24 && r25 && r26 && r27 && r28 && r29 && r30 && r31
 print('all-ok={all-ok}')
-(all-ok) -> {
+all-ok -> {
     print('ALL DVA-TOAST TESTS PASSED')
 }
-(!all-ok) -> {
+! all-ok -> {
     print('DVA-TOAST TESTS FAILED')
     exit(1)
 }

@@ -11,6 +11,7 @@
 ;
 ;   ../bin/no run -cc ./ccwrap.sh tests/entity-sub.no
 ; ============================================================================
+
 # noui/src/entity
 
 print('=== entity-sub tests ===')
@@ -61,5 +62,9 @@ all-ok = r0 && r1 && r2 && r3 && r4 && r5 && r6 && r7 && r8 && r9 && r10 && r11 
 print('ctor={r0} observe={r1}{r2}{r3} unobserve={r4}{r5}{r6}')
 print('destroy-target={r7}{r8}{r9} destroy-obs={r10}{r11} idem={r12}{r13}')
 print('all-ok={all-ok}')
-(all-ok) -> { print('ALL ENTITY-SUB TESTS PASSED') }
-(!all-ok) -> { print('ENTITY-SUB TESTS FAILED'); exit(1) }
+all-ok -> {
+    print('ALL ENTITY-SUB TESTS PASSED')
+}
+! all-ok -> {
+    print('ENTITY-SUB TESTS FAILED'); exit(1) }
+}

@@ -17,6 +17,7 @@
 ; 运行：cd noui && ../bin/no build -cc ./ccwrap.sh -o dist/no-combobox tests/no-combobox.no
 ;       ./dist/no-combobox
 ; ============================================================================
+
 # noui/src/no-scene
 # noui/src/components/root
 
@@ -28,9 +29,15 @@ cs-has-text = (t str) (yes bool) {
     n = no-scene.cs-scene-count()
     i = 0
     !! {
-        (i >= n) -> { ** }
-        (yes) -> { ** }
-        (no-scene.cs-scene-t(i) == t) -> { yes = true }
+        i >= n -> {
+            break
+        }
+        yes -> {
+            break
+        }
+        no-scene.cs-scene-t(i) == t -> {
+            yes = true
+        }
         i = no-scene.cs-inc(i)
     }
     yes = yes
@@ -42,9 +49,15 @@ cs-rect-at = (x i64, y i64, w i64, ht i64) (yes bool) {
     n = no-scene.cs-scene-count()
     i = 0
     !! {
-        (i >= n) -> { ** }
-        (yes) -> { ** }
-        ((no-scene.cs-scene-kind(i) == CS-RECT) && (no-scene.cs-scene-x(i) == x) && (no-scene.cs-scene-y(i) == y) && (no-scene.cs-scene-w(i) == w) && (no-scene.cs-scene-h(i) == ht)) -> { yes = true }
+        i >= n -> {
+            break
+        }
+        yes -> {
+            break
+        }
+        no-scene.cs-scene-kind(i) == CS-RECT && no-scene.cs-scene-x(i) == x && no-scene.cs-scene-y(i) == y && no-scene.cs-scene-w(i) == w && no-scene.cs-scene-h(i) == ht -> {
+            yes = true
+        }
         i = no-scene.cs-inc(i)
     }
     yes = yes
@@ -56,9 +69,15 @@ cs-rect-color-at = (x i64, y i64, w i64, ht i64, c i64) (yes bool) {
     n = no-scene.cs-scene-count()
     i = 0
     !! {
-        (i >= n) -> { ** }
-        (yes) -> { ** }
-        ((no-scene.cs-scene-kind(i) == CS-RECT) && (no-scene.cs-scene-x(i) == x) && (no-scene.cs-scene-y(i) == y) && (no-scene.cs-scene-w(i) == w) && (no-scene.cs-scene-h(i) == ht) && (no-scene.cs-scene-c(i) == c)) -> { yes = true }
+        i >= n -> {
+            break
+        }
+        yes -> {
+            break
+        }
+        no-scene.cs-scene-kind(i) == CS-RECT && no-scene.cs-scene-x(i) == x && no-scene.cs-scene-y(i) == y && no-scene.cs-scene-w(i) == w && no-scene.cs-scene-h(i) == ht && no-scene.cs-scene-c(i) == c -> {
+            yes = true
+        }
         i = no-scene.cs-inc(i)
     }
     yes = yes
@@ -88,6 +107,7 @@ core.combobox-set-query(cb.h, 'z')
 t10 = core.combobox-match-count(cb.h) == 0 && core.combobox-highlight(cb.h) == -1
 core.combobox-set-query(cb.h, '')
 t11 = core.combobox-match-count(cb.h) == 3 && core.combobox-highlight(cb.h) == 0
+
 ; 越界匹配下标 -> -1
 t12 = core.combobox-match(cb.h, -1) == -1 && core.combobox-match(cb.h, 9) == -1
 
@@ -112,9 +132,11 @@ t18 = core.combobox-highlight(cb.h) == 2
 
 ; ---- 6. 选中 ----
 core.combobox-choose(cb.h, 1)
-t19 = core.combobox-selected(cb.h) == 1 && core.combobox-query(cb.h) == 'Banana' && (!core.no-has(cb.h, F-OPEN))
+t19 = core.combobox-selected(cb.h) == 1 && core.combobox-query(cb.h) == 'Banana' && ! core.no-has(cb.h, F-OPEN)
+
 ; 选中后查询 = 该选项文本，匹配表跟着变
 t20 = core.combobox-match-count(cb.h) == 1 && core.combobox-match-label(cb.h, 0) == 'Banana'
+
 ; choose-match / apply
 core.combobox-set-query(cb.h, '')
 core.combobox-highlight-set(cb.h, 2)
@@ -155,10 +177,12 @@ core.no-add-child(root-box.h, cb.h)
 core.combobox-set-query(cb.h, '')
 mw, mh = no-scene.cs-measure(cb.h)
 t29 = mh == 4000 && mw == 6400
+
 ; 展开：宽 = 最宽匹配项 + 2*PAD；'Banana'/'Cherry' 6 字 = 7200 -> 9600
 core.select-open(cb.h)
 mw2, mh2 = no-scene.cs-measure(cb.h)
 t30 = mh2 == 4000 && mw2 == 9600
+
 ; 展开后面板行高 = label 的 2400，行距 800
 no-scene.cs-clear()
 no-scene.cs-layout(root-box.h, 0, 0, 40000, 20000)
@@ -173,12 +197,13 @@ t34 = cs-has-text('v')
 t35 = cs-has-text('Apple') && cs-has-text('Banana') && cs-has-text('Cherry')
 ac = no-scene.cs-theme(CS-TH-ACCENT)
 t36 = cs-rect-color-at(fx, no-scene.cs-add(no-scene.cs-add(fy, 4000), 800), fw, 2400, ac)
+
 ; 收起：面板不可见（选项文本消失）
 core.select-close(cb.h)
 no-scene.cs-clear()
 no-scene.cs-layout(root-box.h, 0, 0, 40000, 20000)
 no-scene.cs-paint(root-box.h)
-t37 = (!cs-has-text('Apple')) && cs-has-text('v')
+t37 = ! cs-has-text('Apple') && cs-has-text('v')
 
 ; ---- 11. 命中：展开时点选项 -> 选项句柄；收起 -> 不命中 ----
 core.select-open(cb.h)
@@ -191,6 +216,7 @@ t38 = r1 == core.combobox-option(cb.h, 0)
 py2 = no-scene.cs-add(py1, 3200)
 r2 = no-scene.cs-hit(cb.h, no-scene.cs-add(fx, 1000), no-scene.cs-add(py2, 1200))
 t39 = r2 == core.combobox-option(cb.h, 1)
+
 ; 点字段 -> combobox 自身
 r3 = no-scene.cs-hit(cb.h, no-scene.cs-add(fx, 1000), no-scene.cs-add(fy, 2000))
 t40 = r3 == cb.h
@@ -209,5 +235,10 @@ print('edit={t23}{t24}{t25}{t26}{t27} dis={t28}')
 print('layout={t29}{t30}{t31}{t32}{t33}')
 print('paint={t34}{t35}{t36}{t37} hit={t38}{t39}{t40}{t41}')
 print('all-ok={all-ok}')
-(all-ok) -> { print('ALL COMBOBOX TESTS PASSED') }
-(!all-ok) -> { print('SOME TESTS FAILED') exit(1) }
+all-ok -> {
+    print('ALL COMBOBOX TESTS PASSED')
+}
+! all-ok -> {
+    print('SOME TESTS FAILED')
+    exit(1)
+}

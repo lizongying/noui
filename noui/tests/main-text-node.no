@@ -12,6 +12,7 @@
 ; 退出：ESC / q / 帧数上限（RT-MAX-FRAMES）。
 ; 运行：../bin/no run -cc ./ccwrap.sh tests/main-text-node.no
 ; ============================================================================
+
 # noui/src/app
 
 RT-MAX-FRAMES = 900
@@ -21,12 +22,12 @@ rt-keys = 0
 rt-clicks = 0
 
 ; ---- 片段配色 ----
-TN-C-RED = 0xFF0000FF
-TN-C-GREEN = 0x00FF00FF
-TN-C-BASE = 0x112233FF
+TN-C-RED = 0xff0000ff
+TN-C-GREEN = 0x00ff00ff
+TN-C-BASE = 0x112233ff
 
 ; ---- 重建默认（收尾自检也用它）----
-tn-build-default = (h i64) () {
+tn-build-default = (h i64) {
     core.txn-clear(h)
     core.txn-add(h, 'alpha ', TN-C-RED)
     core.txn-add(h, 'beta', TN-C-GREEN)
@@ -40,8 +41,12 @@ find-text = (t str, x i64, y i64) (yes i64) {
     n = no-scene.cs-scene-count()
     i = 0
     !! {
-        (i >= n) -> { ** }
-        ((no-scene.cs-scene-kind(i) == CS-TEXT) && (no-scene.cs-scene-t(i) == t) && (no-scene.cs-scene-x(i) == x) && (no-scene.cs-scene-y(i) == y)) -> { yes = 1 }
+        i >= n -> {
+            break
+        }
+        no-scene.cs-scene-kind(i) == CS-TEXT && no-scene.cs-scene-t(i) == t && no-scene.cs-scene-x(i) == x && no-scene.cs-scene-y(i) == y -> {
+            yes = 1
+        }
         i = no-scene.cs-inc(i)
     }
     yes = yes
@@ -52,9 +57,15 @@ find-text-color = (t str, x i64, y i64) (c i64) {
     n = no-scene.cs-scene-count()
     i = 0
     !! {
-        (i >= n) -> { ** }
-        (c >= 0) -> { ** }
-        ((no-scene.cs-scene-kind(i) == CS-TEXT) && (no-scene.cs-scene-t(i) == t) && (no-scene.cs-scene-x(i) == x) && (no-scene.cs-scene-y(i) == y)) -> { c = no-scene.cs-scene-c(i) }
+        i >= n -> {
+            break
+        }
+        c >= 0 -> {
+            break
+        }
+        no-scene.cs-scene-kind(i) == CS-TEXT && no-scene.cs-scene-t(i) == t && no-scene.cs-scene-x(i) == x && no-scene.cs-scene-y(i) == y -> {
+            c = no-scene.cs-scene-c(i)
+        }
         i = no-scene.cs-inc(i)
     }
     c = c
@@ -65,8 +76,12 @@ cs-text-count = () (n i64) {
     m = no-scene.cs-scene-count()
     i = 0
     !! {
-        (i >= m) -> { ** }
-        (no-scene.cs-scene-kind(i) == CS-TEXT) -> { n = no-scene.cs-inc(n) }
+        i >= m -> {
+            break
+        }
+        no-scene.cs-scene-kind(i) == CS-TEXT -> {
+            n = no-scene.cs-inc(n)
+        }
         i = no-scene.cs-inc(i)
     }
     n = n
@@ -76,210 +91,249 @@ cs-text-count = () (n i64) {
 ; 初始化
 ; ============================================================================
 ok = app.app-init('noui text-node')
-(ok == 0) -> {
+ok == 0 -> {
+    root = app.app-root()
 
-root = app.app-root()
+    title = label.new-label('noui 阶段71: text-node')
+    hint = label.new-label('a=add l=align x=edit1 c=clear r=rebuild d=disable q quit')
+    stat = label.new-label('')
+    stat2 = label.new-label('')
 
-title = label.new-label('noui 阶段71: text-node')
-hint = label.new-label('a=add l=align x=edit1 c=clear r=rebuild d=disable q quit')
-stat = label.new-label('')
-stat2 = label.new-label('')
+    tx = text-node.new-text-node('plain')
+    tn-build-default(tx.h)
 
-tx = text-node.new-text-node('plain')
-tn-build-default(tx.h)
+    core.no-add-child(root, title.h)
+    core.no-add-child(root, tx.h)
+    core.no-add-child(root, stat.h)
+    core.no-add-child(root, stat2.h)
+    core.no-add-child(root, hint.h)
 
-core.no-add-child(root, title.h)
-core.no-add-child(root, tx.h)
-core.no-add-child(root, stat.h)
-core.no-add-child(root, stat2.h)
-core.no-add-child(root, hint.h)
+    ; ============================================================================
+    ; 主循环
+    ; ============================================================================
+    sc = 0
+    !! {
+        t, mx, my = app.app-poll()
 
-; ============================================================================
-; 主循环
-; ============================================================================
-!! {
-    t, mx, my = app.app-poll()
-
-    (t == 3) -> { app.app-hover(root, app.fx(mx), app.fx(my)) }
-
-    ; ---- 左键：展示件，只计数 ----
-    (t == 2) -> { rt-clicks = no-scene.cs-inc(rt-clicks) }
-
-    ; ---- 键盘 ----
-    (t == 4) -> {
-        k = mx.to-i64()
-
-        (k == 27) -> { APP-QUIT[0] = 1 }
-        (k == 113) -> { APP-QUIT[0] = 1 }
-
-        ; a：追加一个片段
-        (k == 97) -> {
-            n = core.txn-count(tx.h)
-            core.txn-add(tx.h, 'z', 0x4A90E2FF)
+        t == 3 -> {
+            app.app-hover(root, app.fx(mx), app.fx(my))
         }
-        ; l：轮换对齐 0/1/2/3
-        (k == 108) -> {
-            a = core.no-align(tx.h)
-            a = core.ct-rem(no-scene.cs-add(a, 1), 4)
-            tx.set-align(a)
+
+        ; ---- 左键：展示件，只计数 ----
+        t == 2 -> {
+            rt-clicks = no-scene.cs-inc(rt-clicks)
         }
-        ; x：改第 1 段
-        (k == 120) -> {
-            cur = core.txn-run-text(tx.h, 1)
-            (cur == 'BETA!') -> { core.txn-set-run(tx.h, 1, 'beta', TN-C-GREEN) }
-            (cur != 'BETA!') -> { core.txn-set-run(tx.h, 1, 'BETA!', TN-C-GREEN) }
+
+        ; ---- 键盘 ----
+        t == 4 -> {
+            k = mx.to-i64()
+
+            k == 27 -> {
+                APP-QUIT[0] = 1
+            }
+            k == 113 -> {
+                APP-QUIT[0] = 1
+            }
+
+            ; a：追加一个片段
+            k == 97 -> {
+                n = core.txn-count(tx.h)
+                core.txn-add(tx.h, 'z', 0x4a90e2ff)
+            }
+
+            ; l：轮换对齐 0/1/2/3
+            k == 108 -> {
+                a = core.no-align(tx.h)
+                a = core.ct-rem(no-scene.cs-add(a, 1), 4)
+                tx.set-align(a)
+            }
+
+            ; x：改第 1 段
+            k == 120 -> {
+                cur = core.txn-run-text(tx.h, 1)
+                cur == 'BETA!' -> {
+                    core.txn-set-run(tx.h, 1, 'beta', TN-C-GREEN)
+                }
+                cur != 'BETA!' -> {
+                    core.txn-set-run(tx.h, 1, 'BETA!', TN-C-GREEN)
+                }
+            }
+
+            ; c：清空片段（退回标题）
+            k == 99 -> {
+                core.txn-clear(tx.h)
+            }
+
+            ; r：重建默认
+            k == 114 -> {
+                tn-build-default(tx.h)
+            }
+
+            ; d：切换 disabled（写操作应变空操作）
+            k == 100 -> {
+                v = core.no-has(tx.h, F-DISABLED)
+                v != 0 -> {
+                    tx.flag-clear(F-DISABLED)
+                }
+                v == 0 -> {
+                    tx.flag-set(F-DISABLED)
+                }
+            }
+            rt-keys = no-scene.cs-inc(rt-keys)
         }
-        ; c：清空片段（退回标题）
-        (k == 99) -> { core.txn-clear(tx.h) }
-        ; r：重建默认
-        (k == 114) -> { tn-build-default(tx.h) }
-        ; d：切换 disabled（写操作应变空操作）
-        (k == 100) -> {
-            v = core.no-has(tx.h, F-DISABLED)
-            (v != 0) -> { tx.flag-clear(F-DISABLED) }
-            (v == 0) -> { tx.flag-set(F-DISABLED) }
+
+        app.app-quit() -> {
+            break
         }
-        rt-keys = no-scene.cs-inc(rt-keys)
+        app.app-should-quit() -> {
+            break
+        }
+
+        ; ---- 状态 -> 标签 ----
+        cn = core.txn-count(tx.h)
+        al = core.no-align(tx.h)
+        dis = core.no-has(tx.h, F-DISABLED)
+        stat.set-text('runs={cn} align={al} disabled={dis}')
+        cn > 0 -> {
+            stat2.set-text('first={core.txn-run-text(tx, 0)} last={core.txn-run-text(tx, no-scene.cs-sub(cn, 1))}')
+        }
+        cn <= 0 -> {
+            stat2.set-text('no runs')
+        }
+
+        ; ---- 布局 -> 摊平 -> 上屏 ----
+        no-scene.cs-layout(root, 0, 0, app.app-win-wf(), app.app-win-hf())
+        no-scene.cs-clear()
+        no-scene.cs-paint(root)
+        sc = no-scene.cs-scene-count()
+
+        app.app-frame()
+        app.app-delay(16)
+
+        rt-frames = no-scene.cs-inc(rt-frames)
+        RT-MAX-FRAMES > 0 -> {
+            rt-frames >= RT-MAX-FRAMES -> {
+                break
+            }
+        }
     }
 
-    (app.app-quit()) -> { ** }
-    (app.app-should-quit()) -> { ** }
+    ; ============================================================================
+    ; 收尾自检：重建默认（'alpha ' 红 + 'beta' 绿，组件色 0x112233FF，居中），
+    ;   按 cs-rect(tx) 推导坐标。叶子高 = CS-LINE-H(2400)，文本垂直居中 →
+    ;   文本顶 ty = by + (2400-2400)/2 = by。
+    ;   两段宽 4800 + 3200 = 8000；居中起点 x0 = bx + (bw-8000)/2。
+    ;   场景里还有 title / hint / stat / stat2 四条标签文本。
+    ; ============================================================================
+    tx.flag-clear(F-DISABLED)
+    tn-build-default(tx.h)
 
-    ; ---- 状态 -> 标签 ----
-    cn = core.txn-count(tx.h)
-    al = core.no-align(tx.h)
-    dis = core.no-has(tx.h, F-DISABLED)
-    stat.set-text('runs={cn} align={al} disabled={dis}')
-    (cn > 0) -> {
-        stat2.set-text('first={core.txn-run-text(tx, 0)} last={core.txn-run-text(tx, no-scene.cs-sub(cn, 1))}')
-    }
-    (cn <= 0) -> { stat2.set-text('no runs') }
-
-    ; ---- 布局 -> 摊平 -> 上屏 ----
     no-scene.cs-layout(root, 0, 0, app.app-win-wf(), app.app-win-hf())
     no-scene.cs-clear()
     no-scene.cs-paint(root)
-    sc = no-scene.cs-scene-count()
 
-    app.app-frame()
-    app.app-delay(16)
+    lh = 2400
 
-    rt-frames = no-scene.cs-inc(rt-frames)
-    (RT-MAX-FRAMES > 0) -> {
-        (rt-frames >= RT-MAX-FRAMES) -> { ** }
+    bx, by, bw, bh = no-scene.cs-rect(tx.h)
+    tw = no-scene.cs-add(no-scene.cs-text-w('alpha '), no-scene.cs-text-w('beta'))
+    x0 = no-scene.cs-add(bx, no-scene.cs-div(no-scene.cs-sub(bw, tw), 2))
+    x1 = no-scene.cs-add(x0, no-scene.cs-text-w('alpha '))
+
+    c1 = core.txn-count(tx.h) == 2
+    c2 = core.txn-run-text(tx.h, 0) == 'alpha '
+    c3 = core.txn-run-text(tx.h, 1) == 'beta'
+    c4 = core.no-align(tx.h) == 2
+    c5 = find-text-color('alpha ', x0, by) == TN-C-RED
+    c6 = find-text-color('beta', x1, by) == TN-C-GREEN
+    c7 = bh == lh
+    c8 = cs-text-count() == 6
+
+    ; 改第 1 段：宽 3200 -> 4000，整体重新居中
+    core.txn-set-run(tx.h, 1, 'BETA!', TN-C-GREEN)
+    no-scene.cs-clear()
+    no-scene.cs-layout(root, 0, 0, app.app-win-wf(), app.app-win-hf())
+    no-scene.cs-paint(root)
+    bx, by, bw, bh = no-scene.cs-rect(tx.h)
+    tw2 = no-scene.cs-add(no-scene.cs-text-w('alpha '), no-scene.cs-text-w('BETA!'))
+    y0 = no-scene.cs-add(bx, no-scene.cs-div(no-scene.cs-sub(bw, tw2), 2))
+    y1 = no-scene.cs-add(y0, no-scene.cs-text-w('alpha '))
+    c9 = core.txn-run-text(tx.h, 1) == 'BETA!'
+    c10 = find-text-color('BETA!', y1, by) == TN-C-GREEN
+    c11 = find-text-color('beta', y1, by) == -1
+    c12 = cs-text-count() == 6
+
+    ; 片段色 -1 继承组件色
+    core.txn-set-run(tx.h, 0, 'alpha ', -1)
+    no-scene.cs-clear()
+    no-scene.cs-layout(root, 0, 0, app.app-win-wf(), app.app-win-hf())
+    no-scene.cs-paint(root)
+    bx, by, bw, bh = no-scene.cs-rect(tx.h)
+    tw3 = no-scene.cs-add(no-scene.cs-text-w('alpha '), no-scene.cs-text-w('BETA!'))
+    z0 = no-scene.cs-add(bx, no-scene.cs-div(no-scene.cs-sub(bw, tw3), 2))
+    c13 = core.txn-run-color(tx.h, 0) == -1
+    c14 = find-text-color('alpha ', z0, by) == TN-C-BASE
+
+    ; 左对齐：起点回到 bx
+    tx.set-align(0)
+    no-scene.cs-clear()
+    no-scene.cs-layout(root, 0, 0, app.app-win-wf(), app.app-win-hf())
+    no-scene.cs-paint(root)
+    bx, by, bw, bh = no-scene.cs-rect(tx.h)
+    c15 = core.no-align(tx.h) == 0
+    c16 = find-text-color('alpha ', bx, by) == TN-C-BASE
+    c17 = find-text-color('BETA!', no-scene.cs-add(bx, no-scene.cs-text-w('alpha ')), by) == TN-C-GREEN
+
+    ; 清空片段：退回标题单条文本，颜色走组件色
+    core.txn-clear(tx.h)
+    no-scene.cs-clear()
+    no-scene.cs-layout(root, 0, 0, app.app-win-wf(), app.app-win-hf())
+    no-scene.cs-paint(root)
+    bx, by, bw, bh = no-scene.cs-rect(tx.h)
+    p0 = bx
+    c18 = core.txn-count(tx.h) == 0
+    c19 = find-text-color('plain', p0, by) == TN-C-BASE
+    c20 = cs-text-count() == 5
+
+    ; disabled：写片段无效
+    tx.flag-set(F-DISABLED)
+    core.txn-add(tx.h, 'no', 7)
+    core.txn-set-run(tx.h, 0, 'no', 7)
+    core.txn-clear(tx.h)
+    c21 = core.txn-count(tx.h) == 0
+    tx.flag-clear(F-DISABLED)
+
+    ; 重建默认：几何回到最初
+    tn-build-default(tx.h)
+    no-scene.cs-clear()
+    no-scene.cs-layout(root, 0, 0, app.app-win-wf(), app.app-win-hf())
+    no-scene.cs-paint(root)
+    bx, by, bw, bh = no-scene.cs-rect(tx.h)
+    tw = no-scene.cs-add(no-scene.cs-text-w('alpha '), no-scene.cs-text-w('beta'))
+    x0 = no-scene.cs-add(bx, no-scene.cs-div(no-scene.cs-sub(bw, tw), 2))
+    x1 = no-scene.cs-add(x0, no-scene.cs-text-w('alpha '))
+    c22 = find-text-color('alpha ', x0, by) == TN-C-RED
+    c23 = find-text-color('beta', x1, by) == TN-C-GREEN
+
+    fr = rt-frames
+    kk = rt-keys
+    ck = rt-clicks
+    cn5 = core.txn-count(tx.h)
+    print('bye frames={fr} keys={kk} clicks={ck} runs={cn5} w={bw} h={bh}')
+    c1 & c2 & c3 & c4 & c5 & c6 & c7 & c8 & c9 & c10 & c11 & c12 & c13 & c14 & c15 & c16 & c17 & c18 & c19 & c20 & c21 & c22 & c23 -> {
+        print('text-node render OK')
     }
+    ! (c1 & c2 & c3 & c4 & c5 & c6 & c7 & c8 & c9 & c10 & c11 & c12 & c13 & c14 & c15 & c16 & c17 & c18 & c19 & c20 & c21 & c22 & c23) -> {
+        print('FAIL: text-node render mismatch')
+    }
+    sc > 0 -> {
+        print('scene OK')
+    }
+    sc <= 0 -> {
+        print('FAIL: empty scene')
+    }
+
+    app.app-shutdown()
 }
-
-; ============================================================================
-; 收尾自检：重建默认（'alpha ' 红 + 'beta' 绿，组件色 0x112233FF，居中），
-;   按 cs-rect(tx) 推导坐标。叶子高 = CS-LINE-H(2400)，文本垂直居中 →
-;   文本顶 ty = by + (2400-2400)/2 = by。
-;   两段宽 4800 + 3200 = 8000；居中起点 x0 = bx + (bw-8000)/2。
-;   场景里还有 title / hint / stat / stat2 四条标签文本。
-; ============================================================================
-tx.flag-clear(F-DISABLED)
-tn-build-default(tx.h)
-
-no-scene.cs-layout(root, 0, 0, app.app-win-wf(), app.app-win-hf())
-no-scene.cs-clear()
-no-scene.cs-paint(root)
-
-lh = 2400
-
-bx, by, bw, bh = no-scene.cs-rect(tx.h)
-tw = no-scene.cs-add(no-scene.cs-text-w('alpha '), no-scene.cs-text-w('beta'))
-x0 = no-scene.cs-add(bx, no-scene.cs-div(no-scene.cs-sub(bw, tw), 2))
-x1 = no-scene.cs-add(x0, no-scene.cs-text-w('alpha '))
-
-c1 = core.txn-count(tx.h) == 2
-c2 = core.txn-run-text(tx.h, 0) == 'alpha '
-c3 = core.txn-run-text(tx.h, 1) == 'beta'
-c4 = core.no-align(tx.h) == 2
-c5 = find-text-color('alpha ', x0, by) == TN-C-RED
-c6 = find-text-color('beta', x1, by) == TN-C-GREEN
-c7 = bh == lh
-c8 = cs-text-count() == 6
-
-; 改第 1 段：宽 3200 -> 4000，整体重新居中
-core.txn-set-run(tx.h, 1, 'BETA!', TN-C-GREEN)
-no-scene.cs-clear()
-no-scene.cs-layout(root, 0, 0, app.app-win-wf(), app.app-win-hf())
-no-scene.cs-paint(root)
-bx, by, bw, bh = no-scene.cs-rect(tx.h)
-tw2 = no-scene.cs-add(no-scene.cs-text-w('alpha '), no-scene.cs-text-w('BETA!'))
-y0 = no-scene.cs-add(bx, no-scene.cs-div(no-scene.cs-sub(bw, tw2), 2))
-y1 = no-scene.cs-add(y0, no-scene.cs-text-w('alpha '))
-c9 = core.txn-run-text(tx.h, 1) == 'BETA!'
-c10 = find-text-color('BETA!', y1, by) == TN-C-GREEN
-c11 = find-text-color('beta', y1, by) == -1
-c12 = cs-text-count() == 6
-
-; 片段色 -1 继承组件色
-core.txn-set-run(tx.h, 0, 'alpha ', -1)
-no-scene.cs-clear()
-no-scene.cs-layout(root, 0, 0, app.app-win-wf(), app.app-win-hf())
-no-scene.cs-paint(root)
-bx, by, bw, bh = no-scene.cs-rect(tx.h)
-tw3 = no-scene.cs-add(no-scene.cs-text-w('alpha '), no-scene.cs-text-w('BETA!'))
-z0 = no-scene.cs-add(bx, no-scene.cs-div(no-scene.cs-sub(bw, tw3), 2))
-c13 = core.txn-run-color(tx.h, 0) == -1
-c14 = find-text-color('alpha ', z0, by) == TN-C-BASE
-
-; 左对齐：起点回到 bx
-tx.set-align(0)
-no-scene.cs-clear()
-no-scene.cs-layout(root, 0, 0, app.app-win-wf(), app.app-win-hf())
-no-scene.cs-paint(root)
-bx, by, bw, bh = no-scene.cs-rect(tx.h)
-c15 = core.no-align(tx.h) == 0
-c16 = find-text-color('alpha ', bx, by) == TN-C-BASE
-c17 = find-text-color('BETA!', no-scene.cs-add(bx, no-scene.cs-text-w('alpha ')), by) == TN-C-GREEN
-
-; 清空片段：退回标题单条文本，颜色走组件色
-core.txn-clear(tx.h)
-no-scene.cs-clear()
-no-scene.cs-layout(root, 0, 0, app.app-win-wf(), app.app-win-hf())
-no-scene.cs-paint(root)
-bx, by, bw, bh = no-scene.cs-rect(tx.h)
-p0 = bx
-c18 = core.txn-count(tx.h) == 0
-c19 = find-text-color('plain', p0, by) == TN-C-BASE
-c20 = cs-text-count() == 5
-
-; disabled：写片段无效
-tx.flag-set(F-DISABLED)
-core.txn-add(tx.h, 'no', 7)
-core.txn-set-run(tx.h, 0, 'no', 7)
-core.txn-clear(tx.h)
-c21 = core.txn-count(tx.h) == 0
-tx.flag-clear(F-DISABLED)
-
-; 重建默认：几何回到最初
-tn-build-default(tx.h)
-no-scene.cs-clear()
-no-scene.cs-layout(root, 0, 0, app.app-win-wf(), app.app-win-hf())
-no-scene.cs-paint(root)
-bx, by, bw, bh = no-scene.cs-rect(tx.h)
-tw = no-scene.cs-add(no-scene.cs-text-w('alpha '), no-scene.cs-text-w('beta'))
-x0 = no-scene.cs-add(bx, no-scene.cs-div(no-scene.cs-sub(bw, tw), 2))
-x1 = no-scene.cs-add(x0, no-scene.cs-text-w('alpha '))
-c22 = find-text-color('alpha ', x0, by) == TN-C-RED
-c23 = find-text-color('beta', x1, by) == TN-C-GREEN
-
-fr = rt-frames
-kk = rt-keys
-ck = rt-clicks
-cn5 = core.txn-count(tx.h)
-print('bye frames={fr} keys={kk} clicks={ck} runs={cn5} w={bw} h={bh}')
-(c1 & c2 & c3 & c4 & c5 & c6 & c7 & c8 & c9 & c10 & c11 & c12 & c13 & c14 & c15 & c16 & c17 & c18 & c19 & c20 & c21 & c22 & c23) -> {
-    print('text-node render OK')
+ok != 0 -> {
+    print('app-init failed: {ok}')
 }
-(!(c1 & c2 & c3 & c4 & c5 & c6 & c7 & c8 & c9 & c10 & c11 & c12 & c13 & c14 & c15 & c16 & c17 & c18 & c19 & c20 & c21 & c22 & c23)) -> {
-    print('FAIL: text-node render mismatch')
-}
-(sc > 0) -> { print('scene OK') }
-(sc <= 0) -> { print('FAIL: empty scene') }
-
-app.app-shutdown()
-}
-(ok != 0) -> { print('app-init failed: {ok}') }

@@ -228,10 +228,7 @@ build_linux() {
     "$ZIG" cc --target="$target" -c -O1 \
         -I"$WORK/sdl3-src/include" -I"$WORK/sdlttf-src/include" \
         "$W/src/shim/shim.c" -o "$B/shim.o"
-    "$ZIG" cc --target="$target" -c -O1 \
-        -I"$WORK/zlib-src" -I"$B/zlib-build" \
-        "$W/src/shim/img_png.c" -o "$B/img_png.o"
-    "$ZIG" ar rcs "$B/libs/libnoui-shim.a" "$B/shim.o" "$B/img_png.o"
+    "$ZIG" ar rcs "$B/libs/libnoui-shim.a" "$B/shim.o"
 
     make_no_ccwrap_zig "$B/ccwrap" "$target" \
         "$B/libs" "$B/sdl3-build" "$B/ttf-build" \
@@ -334,9 +331,7 @@ build_windows() {
     say "交叉编 noui shim (windows/$arch)"
     "$ZIG" cc --target="$target" -c -O1 -I"$SDL3_INC" -I"$TTF_INC" \
         "$W/src/shim/shim.c" -o "$B/shim.o"
-    "$ZIG" cc --target="$target" -c -O1 -I"$WORK/zlib-src" -I"$B/zlib-build" \
-        "$W/src/shim/img_png.c" -o "$B/img_png.o"
-    "$ZIG" ar rcs "$B/libs/libnoui-shim.a" "$B/shim.o" "$B/img_png.o"
+    "$ZIG" ar rcs "$B/libs/libnoui-shim.a" "$B/shim.o"
 
     make_no_ccwrap_zig "$B/ccwrap" "$target" "$B/libs" "$B/zlib-build"
 
@@ -375,10 +370,7 @@ build_macos_amd64() {
     /usr/bin/clang -arch x86_64 -c -O1 \
         -I"$WORK/sdl3-src/include" -I"$WORK/sdlttf-src/include" \
         "$W/src/shim/shim.c" -o "$B/shim.o"
-    /usr/bin/clang -arch x86_64 -c -O1 \
-        -I"$WORK/zlib-src" -I"$B/zlib-build" \
-        "$W/src/shim/img_png.c" -o "$B/img_png.o"
-    /usr/bin/libtool -static -o "$B/libs/libnoui-shim.a" "$B/shim.o" "$B/img_png.o"
+    /usr/bin/libtool -static -o "$B/libs/libnoui-shim.a" "$B/shim.o"
 
     # Apple clang 认 "-x ir"，无需过滤；静态链接需显式列 SDL3 的 frameworks
     cat > "$B/ccwrap" <<EOF

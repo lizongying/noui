@@ -18,11 +18,12 @@
 ; 运行：cd noui && ../bin/no build -cc ./ccwrap.sh -o dist/no-command tests/no-command.no
 ;       DYLD_LIBRARY_PATH=... SDL_VIDEODRIVER=dummy ./dist/no-command
 ; ============================================================================
+
 # noui/src/components
 
-FG = 0xE8E8F0FF
-ACC = 0x4A90E2FF
-SELB = 0x2A3A5AFF
+FG = 0xe8e8f0ff
+ACC = 0x4a90e2ff
+SELB = 0x2a3a5aff
 
 ROWH = 2800
 VIEWH = 28000
@@ -33,10 +34,16 @@ cp-find-row = (scr i64, want i64) (h i64) {
     i = 0
     n = core.no-children(scr)
     !! {
-        (i >= n) -> { ** }
-        (h >= 0) -> { ** }
+        i >= n -> {
+            break
+        }
+        h >= 0 -> {
+            break
+        }
         r = core.no-child(scr, i)
-        (core.no-command-row-src(r) == want) -> { h = r }
+        core.no-command-row-src(r) == want -> {
+            h = r
+        }
         i = core.ct-inc(i)
     }
     h = h
@@ -96,10 +103,10 @@ s10 = core.no-kind(r0) == C-FORM && core.no-children(r0) == 1 && core.no-sh(r0) 
 lb0 = core.no-child(r0, 0)
 s11 = core.no-kind(lb0) == C-LABEL && core.no-text(lb0) == 'new file'
 s12 = core.no-color(lb0) == ACC && core.no-color(r0) == SELB
-s13 = (core.no-flags(r0) & F-SELECTED) != 0
+s13 = core.no-flags(r0) & F-SELECTED != 0
 s14 = core.no-command-row-src(r0) == 0
 r1 = core.no-child(scr, 1)
-s15 = (core.no-flags(r1) & F-SELECTED) == 0 && core.no-color(core.no-child(r1, 0)) == FG
+s15 = core.no-flags(r1) & F-SELECTED == 0 && core.no-color(core.no-child(r1, 0)) == FG
 s16 = core.no-command-row-src(r1) == 1
 s17 = core.no-command-row-src(core.no-child(scr, 7)) == 7
 
@@ -190,6 +197,7 @@ d1 = core.no-children(p.h) == 2 && m6 == 10
 d2 = core.no-command-input(p.h) == inp && core.no-command-scroll(p.h) == scr
 d3 = core.no-text(inp) == ''
 d4 = core.no-children(scr) == 8
+
 ; 阶段90：命中表区段复用 —— 同查询再次 sync，扁平池不得增长
 cp-len1 = CP-SRC.len()
 m6b = core.no-command-sync(p.h, VIEWH, ROWH, FG, ACC, SELB)

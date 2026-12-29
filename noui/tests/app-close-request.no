@@ -10,6 +10,7 @@
 ;
 ;   ../bin/no run -cc ./ccwrap.sh tests/app-close-request.no
 ; ============================================================================
+
 # noui/src/app
 
 print('=== app-close-request tests ===')
@@ -45,5 +46,9 @@ app.app-shutdown()
 all-ok = r0 && r1 && r2 && r3 && r4 && r5 && r6
 print('init={r0} extra={r1} event={r2} close-one={r3} last-event={r4} last-close={r5} late={r6}')
 print('all-ok={all-ok}')
-(all-ok) -> { print('ALL APP-CLOSE-REQUEST TESTS PASSED') }
-(!all-ok) -> { print('APP-CLOSE-REQUEST TESTS FAILED'); exit(1) }
+all-ok -> {
+    print('ALL APP-CLOSE-REQUEST TESTS PASSED')
+}
+! all-ok -> {
+    print('APP-CLOSE-REQUEST TESTS FAILED'); exit(1) }
+}

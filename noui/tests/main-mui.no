@@ -93,18 +93,18 @@ w5.on-focus('on-appbar-focus')
 
     ; 事件：q / ESC 退出
     t, ex, ey = app.app-poll()
-    ((t == 4) && ((ex == 113.0) || (ex == 27.0))) -> {
+    t == 4 && (ex == 113.0 || ex == 27.0) -> {
         quit = true
     }
-    (app.app-should-quit()) -> {
+    app.app-should-quit() -> {
         quit = true
     }
-    (quit) -> {
+    quit -> {
         break
     }
 
     ; 把 app-poll 事件派发给 MUI 组件（fx: 像素 -> 定点；mods 作 aux）
-    ((t > 0) && (t != 1)) -> {
+    t > 0 && t != 1 -> {
         exf = app.fx(ex)
         eyf = app.fx(ey)
         core.mu-dispatch(t, exf, eyf, app.app-mods(), '')
@@ -112,7 +112,7 @@ w5.on-focus('on-appbar-focus')
 
     ; 推进相位：按钮 ripple 0 -> 1000，约 18 帧 @30fps = 550ms（CSS 同值）
     ph = core.mu-phase(0)
-    (ph < 1000) -> {
+    ph < 1000 -> {
         core.mu-set-phase(0, core.mu-add(ph, 60))
     }
 
@@ -126,7 +126,7 @@ w5.on-focus('on-appbar-focus')
 
         -> frames
     }
-    (frames >= RT-MAX-FRAMES) -> {
+    frames >= RT-MAX-FRAMES -> {
         break
     }
 }
