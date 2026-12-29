@@ -1,5 +1,12 @@
 # noui Release History
 
+## v0.1.21
+
+- chore(deps): bump the pinned Nolang compiler to v0.4.89 (`package.noml`, CI test/release workflows, install docs)
+- refactor(core): replace optional value handlers with inline `??` / `?=` coalescing across app, dv-app, core, mui and no-scene modules, and remove trivial zero-arg global-pool getter wrappers
+- refactor(shim): simplify GPU shim build and migrate PNG decoding to the `noimg` module
+- fix(ci): check out the `../notools/noimg` workspace dependency and expose LLVM tools on PATH for the pure-Go compiler fallback (supersedes v0.1.20, whose release job failed on the missing noimg checkout)
+
 ## v0.1.20
 
 - chore(deps): bump the pinned Nolang compiler to v0.4.89 (`package.noml`, CI test/release workflows, install docs)
