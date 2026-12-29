@@ -31,3 +31,4 @@ Thumbs.db
 .agents/plans/
 .agents/specs/
 .agents/.sync-agents-remote-manifest
+.workspace.noml

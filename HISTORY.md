@@ -1,5 +1,11 @@
 # noui Release History
 
+## v0.1.23
+
+- chore(config): local `.workspace.noml` (gitignored) overrides the committed `workspace.noml` for personal source checkouts, while `noui/package.noml` declares `noimg@github.com/lizongying/notools` as an unversioned prebuilt-AST dependency for CI
+- chore(deps): bump the pinned Nolang compiler to v0.4.90 (supports unversioned AST dependencies; automatically picks the latest release containing `<tool>-ast.zip`)
+- fix(ci): drop the `../notools/noimg` checkout step and keep isolated `workspace.noml` in cross-builds so `noimg` resolves through the AST dependency
+
 ## v0.1.22
 
 - fix(release): isolate the temporary no-GPU `package.noml` with its own `workspace.noml` so `no build` no longer picks up `noui-gpu-shim` from the parent workspace (darwin/amd64, Linux and Windows cross-builds)

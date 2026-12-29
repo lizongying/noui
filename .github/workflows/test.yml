@@ -26,16 +26,11 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      # workspace.noml 将 noimg 指向相邻仓库 '../notools/noimg'；
-      # CI 需检出该仓库，否则编译期报 invalid workspace entry。
-      - name: Checkout noimg workspace dependency
-        run: git clone --depth 1 https://github.com/lizongying/notools.git ../notools
-
       # 固定编译器版本：latest 会让同一份提交在不同时间跑出不同结果
       # （语言后端还在演进），也与 package.noml 的 compiler.version 对齐。
       - uses: ./.github/actions/setup-nolang
         with:
-          version: v0.4.89
+          version: v0.4.90
 
       - name: Install LLVM + SDL3 + TTF (brew)
         run: |
@@ -54,6 +49,7 @@ jobs:
         # 用验收时验证过的并行度 4，不用 runner 的 hw.ncpu（macos-latest 只报 3）。
         env:
           JOBS: 4
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
           # 若 setup-nolang 回退到纯 Go 编译器，其 LLVM 后端需要 PATH 中的 opt/llc
           export PATH="/opt/homebrew/bin:/opt/homebrew/opt/llvm/bin:$PATH"

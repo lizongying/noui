@@ -169,18 +169,15 @@ make_pkg_no_gpu() {
     local src="$1" dst="$2"
     # 临时包需自带 workspace.noml：否则 no build 沿源档回溯到上层工作区的
     # 原始 noui/package.noml，把已移除的 noui-gpu-shim 重新加回 link-libs。
-    local noimg
-    noimg="$(cd "$src/../.." && pwd)/notools/noimg"
+    # noimg 走 package.noml 的预编 AST 依赖，不占 workspace 映射。
     rm -rf "$dst"; cp -R "$src" "$dst"
-    python3 - "$dst/package.noml" "$noimg" <<'PY'
+    python3 - "$dst/package.noml" <<'PY'
 import sys
-p, noimg = sys.argv[1], sys.argv[2]
+p = sys.argv[1]
 s = open(p).read()
 s = s.replace("'noui-gpu-shim', ", "")
 open(p, 'w').write(s)
-open(p.rsplit('/', 1)[0] + '/workspace.noml', 'w').write(
-    "{\n  noui: '/'\n  noimg: '%s'\n}\n" % noimg
-)
+open(p.rsplit('/', 1)[0] + '/workspace.noml', 'w').write("{\n  noui: '/'\n}\n")
 PY
 }
 

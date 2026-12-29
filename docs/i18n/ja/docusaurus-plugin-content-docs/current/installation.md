@@ -22,7 +22,7 @@ no version
 NO=/path/to/no ./scripts/run-noui-tests.sh
 ```
 
-noui はコンパイラバージョン `v0.4.89` に固定されています（`noui/package.noml` を参照）。
+noui はコンパイラバージョン `v0.4.90` に固定されています（`noui/package.noml` を参照）。
 
 ## 2. システム依存
 
