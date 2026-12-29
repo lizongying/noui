@@ -1,5 +1,11 @@
 # noui Release History
 
+## v0.1.20
+
+- chore(deps): bump the pinned Nolang compiler to v0.4.89 (`package.noml`, CI test/release workflows, install docs)
+- refactor(core): replace optional value handlers with inline `??` / `?=` coalescing across app, dv-app, core, mui and no-scene modules, and remove trivial zero-arg global-pool getter wrappers
+- refactor(shim): simplify GPU shim build and migrate PNG decoding to the `noimg` module
+
 ## v0.1.19
 
 - test(ci): give the full-sweep `mui-tokens.no` smoke test its own 360s wall-clock budget (all other tests stay at 180s), fixing the last Test CI timeout on 3-core macOS runners

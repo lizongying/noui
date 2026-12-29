@@ -11,7 +11,7 @@
   output: '/dist'
   compiler: {
     link-libs: ['noui-gpu-shim', 'noui-shim', 'SDL3', 'SDL3_ttf']
-    version: 'v0.4.88'
+    version: 'v0.4.89'
   }
   dependencies: ['noimg']
   category: 'ui'
