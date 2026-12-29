@@ -94,7 +94,7 @@ text-count = () (n i64) {
 ; ============================================================================
 ok = app.app-init('noui shimmer')
 ok == 0 -> {
-    root = app.app-root()
+    root = APP-ROOT[0] ?? 0
 
     shm = shimmer.new-shimmer()
     core.no-add-child(root, shm.h)

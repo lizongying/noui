@@ -140,7 +140,7 @@ cs-text-count = () (n i64) {
 ; ============================================================================
 ok = app.app-init('noui questionnaire')
 ok == 0 -> {
-    root = app.app-root()
+    root = APP-ROOT[0] ?? 0
 
     title = label.new-label('noui 阶段65: questionnaire')
     hint = label.new-label('a=add t=prompt w=answer m=required c=clear r=rebuild d=disable q quit')

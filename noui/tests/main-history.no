@@ -114,7 +114,7 @@ find-rect-color = (x i64, y i64, w i64, ht i64) (c i64) {
 ; ============================================================================
 ok = app.app-init('noui history')
 ok == 0 -> {
-    root = app.app-root()
+    root = APP-ROOT[0] ?? 0
 
     title = label.new-label('noui 阶段60: history')
     hint = label.new-label('a=add b=back f=forward j=jump0 r=rebuild d=disable q quit')

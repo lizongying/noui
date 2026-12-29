@@ -246,68 +246,24 @@ mui-ease = (t i64) (y i64) {
     }
     ((t > 0) && (t < MUI-PHASE-MAX)) -> {
         i = 0
-        y = MUI-EASE-Y[MUI-EASE-N - 1]: {
-            ok -> it
-
-            -> MUI-PHASE-MAX
-        }
+        y = MUI-EASE-Y[MUI-EASE-N - 1] ?? MUI-PHASE-MAX
         !! {
             (i >= MUI-EASE-N - 1) -> {
                 break
             }
-            x1 = MUI-EASE-X[i + 1]: {
-                ok -> it
-
-                -> MUI-PHASE-MAX
-            }
+            x1 = MUI-EASE-X[i + 1] ?? MUI-PHASE-MAX
             (t <= x1) -> {
-                x0 = MUI-EASE-X[i]: {
-                    ok -> it
-
-                    -> 0
-                }
-                y0 = MUI-EASE-Y[i]: {
-                    ok -> it
-
-                    -> 0
-                }
-                y1 = MUI-EASE-Y[i + 1]: {
-                    ok -> it
-
-                    -> MUI-PHASE-MAX
-                }
-                span = x1 - x0: {
-                    ok -> it
-
-                    -> 1
-                }
-                frac = t - x0: {
-                    ok -> it
-
-                    -> 0
-                }
-                dy = y1 - y0: {
-                    ok -> it
-
-                    -> 0
-                }
-                yy = (frac * dy) / span: {
-                    ok -> it
-
-                    -> y0
-                }
-                y = y0 + yy: {
-                    ok -> it
-
-                    -> y0
-                }
+                x0 = MUI-EASE-X[i] ?? 0
+                y0 = MUI-EASE-Y[i] ?? 0
+                y1 = MUI-EASE-Y[i + 1] ?? MUI-PHASE-MAX
+                span = (x1 - x0) ?? 1
+                frac = (t - x0) ?? 0
+                dy = (y1 - y0) ?? 0
+                yy = ((frac * dy) / span) ?? y0
+                y = (y0 + yy) ?? y0
                 break
             }
-            i = i + 1: {
-                ok -> it
-
-                -> i
-            }
+            i = (i + 1) ?? i
         }
     }
 }

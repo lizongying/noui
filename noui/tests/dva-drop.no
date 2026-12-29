@@ -60,9 +60,9 @@ n.drop-zone(0)
 r3 = ! core.no-is-drop(n.h)
 
 ; ---- 2) 默认状态 ----
-r4 = dv-app.dva-drop-active() == ZERO
-r5 = dv-app.dva-drop-target() == -1
-r6 = dv-app.dva-drops() == ZERO && dv-app.dva-drop-hits() == ZERO
+r4 = (DVA-DROP-ACTIVE[0] ?? 0) == ZERO
+r5 = (DVA-DROP-TARGET[0] ?? -1) == -1
+r6 = (DVA-DROPS[0] ?? 0) == ZERO && (DVA-DROP-HITS[0] ?? 0) == ZERO
 
 ; ---- 3) 端到端：BEGIN -> POS(命中) -> POS(命中) -> FILE -> COMPLETE ----
 S = [0, 0, 0, 0, 0]
@@ -75,18 +75,18 @@ app.app-event-push(22); DROP_COMPLETE
 dv-app.dva-run(S, 'drop-e2e', 8)
 r7 = DVA-TST[0] == ONE
 r8 = DVA-TST[1] == 8
-r9 = dv-app.dva-drops() == ONE
+r9 = (DVA-DROPS[0] ?? 0) == ONE
 r10 = S[4] == ONE
-r11 = dv-app.dva-drop-hits() >= ONE
-r12 = dv-app.dva-drop-active() == ZERO && dv-app.dva-drop-target() == -1
+r11 = (DVA-DROP-HITS[0] ?? 0) >= ONE
+r12 = (DVA-DROP-ACTIVE[0] ?? 0) == ZERO && (DVA-DROP-TARGET[0] ?? -1) == -1
 
 ; ---- 4) 没有会话时 COMPLETE 不派发 ----
 S2 = [0, 0, 0, 0, 0]
-c0 = dv-app.dva-drops()
+c0 = (DVA-DROPS[0] ?? 0)
 app.app-event-push(15 + 280 * B256 + 210 * B32); 占位
 app.app-event-push(22); 只有 COMPLETE，没有 BEGIN
 dv-app.dva-run(S2, 'drop-bare', 3)
-r13 = dv-app.dva-drops() == c0 && DVA-TST[0] == ONE
+r13 = (DVA-DROPS[0] ?? 0) == c0 && DVA-TST[0] == ONE
 
 all-ok = r1 && r2 && r3 && r4 && r5 && r6 && r7 && r8 && r9 && r10 && r11 && r12 && r13
 print('zone={r1}{r2}{r3} idle={r4}{r5}{r6} e2e={r7}{r8}{r9}{r10}{r11}{r12} bare={r13}')

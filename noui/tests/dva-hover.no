@@ -223,11 +223,7 @@ dv.dv-clear()
 pt = dv.dv-form(1, -1)
 bt = dv.dv-node(C-BUTTON, 21, 'b', '', 0, 0, 0, dv.dv-on(), pt)
 dv.dv-hover(bt, 0)
-hv = ST2[0]: {
-    ok -> it
-
-    -> 0
-}
+hv = ST2[0] ?? 0
 hv != 0 -> {
     tp = dv.dv-node(C-LABEL, 31, 'hint', '', 0, 0, 0, dv.dv-on-tip(), pt)
     dv.dv-overlay-anchor(tp, 21)
@@ -242,11 +238,7 @@ dv.dv-clear()
 pt2 = dv.dv-form(1, -1)
 bt2 = dv.dv-node(C-BUTTON, 21, 'b', '', 0, 0, 0, dv.dv-on(), pt2)
 dv.dv-hover(bt2, 0)
-hv2 = ST2[0]: {
-    ok -> it
-
-    -> 0
-}
+hv2 = ST2[0] ?? 0
 hv2 != 0 -> {
     tp2 = dv.dv-node(C-LABEL, 31, 'hint', '', 0, 0, 0, dv.dv-on-tip(), pt2)
     dv.dv-overlay-anchor(tp2, 21)

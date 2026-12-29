@@ -32,7 +32,7 @@ ok = app.app-init('noui form')
 ok == 0 -> {
 
     ; ---- 组装组件树 ----
-    root = app.app-root()
+    root = APP-ROOT[0] ?? 0
 
     title = label.new-label('noui form')
     hint = label.new-label('click / type / ESC quit')

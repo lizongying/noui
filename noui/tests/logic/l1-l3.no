@@ -21,11 +21,7 @@ ent-new = (kind i64) (h i64) {
 }
 
 ent-get = (h i64) (v i64) {
-    v = ENT-VALUE[h]: {
-        ok -> it
-
-        -> 0
-    }
+    v = ENT-VALUE[h] ?? 0
 }
 
 ent-set = (h i64, x i64) {
@@ -34,11 +30,7 @@ ent-set = (h i64, x i64) {
 }
 
 ent-dirty = (h i64) (d i64) {
-    d = ENT-DIRTY[h]: {
-        ok -> it
-
-        -> 0
-    }
+    d = ENT-DIRTY[h] ?? 0
 }
 
 ; ---------------------------------------------------------------------------
@@ -83,29 +75,21 @@ el-button = (txt str) (h i64) {
 }
 
 el-add = (parent i64, child i64) {
-    cnt = EL-COUNT[parent]
+    cnt = EL-COUNT[parent] ?? 0
     (cnt == 0) -> {
         EL-HEAD[parent] = CHILD.len()
     }
     CHILD.push(child)
-    new-cnt = cnt + 1: {
-        ok -> it
-
-        -> cnt
-    }
+    new-cnt = (cnt + 1) ?? cnt
     EL-COUNT[parent] = new-cnt
 }
 
 el-child-at = (parent i64, i i64) (c i64) {
     c = -1
-    cnt = EL-COUNT[parent]
+    cnt = EL-COUNT[parent] ?? 0
     (i >= 0 && i < cnt) -> {
         h = EL-HEAD[parent]
-        c = CHILD[h + i]: {
-            ok -> it
-
-            -> -1
-        }
+        c = CHILD[h + i] ?? -1
     }
 }
 

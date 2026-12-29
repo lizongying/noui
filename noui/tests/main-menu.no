@@ -52,7 +52,7 @@ menu-click = (h i64, px i64, py i64) (acted i64) {
 ; ============================================================================
 ok = app.app-init('noui menu')
 ok == 0 -> {
-    root = app.app-root()
+    root = APP-ROOT[0] ?? 0
 
     title = label.new-label('noui 阶段51: native menu')
     hint = label.new-label('click=open/pick; m=toggle; n/p=sel; d=disable; o=toggle2; x=count; q quit')

@@ -93,7 +93,7 @@ text-count = () (n i64) {
 ; ============================================================================
 ok = app.app-init('noui window-border')
 ok == 0 -> {
-    root = app.app-root()
+    root = APP-ROOT[0] ?? 0
 
     box = window-border.new-window-border()
     core.no-add-child(root, box.h)

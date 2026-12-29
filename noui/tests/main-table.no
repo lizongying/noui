@@ -141,7 +141,7 @@ ok == 0 -> {
     HC = no-scene.cs-theme(CS-TH-MUTED)
     SELB = no-scene.cs-theme(CS-TH-TRACK)
 
-    root = app.app-root()
+    root = APP-ROOT[0] ?? 0
     core.no-set-lay(root, L-H)
     core.no-set-gap(root, CS-GAP)
 
@@ -230,7 +230,7 @@ ok == 0 -> {
 
         ; ---- 滚轮 ----
         t == 5 -> {
-            dy = app.app-wheel()
+            dy = APP-WHEEL[0] ?? 0
             dy != 0 -> {
                 hit = no-scene.cs-hit(root, app.fx(mx), app.fx(my))
                 tb-hit-in(hit, T) == 1 -> {

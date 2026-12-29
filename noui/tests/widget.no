@@ -48,16 +48,12 @@ el-alloc = (kind i64, color i64, txt str, parent i64, grow i64) (h i64) {
 }
 
 el-attach = (parent i64, child i64) {
-    cnt = EL-COUNT[parent]
+    cnt = EL-COUNT[parent] ?? 0
     cnt == 0 -> {
         EL-HEAD[parent] = CHILD.len()
     }
     CHILD.push(child)
-    nc = cnt + 1: {
-        ok -> it
-
-        err -> cnt
-    }
+    nc = (cnt + 1) ?? cnt
     EL-COUNT[parent] = nc
 }
 

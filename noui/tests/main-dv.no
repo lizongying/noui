@@ -185,7 +185,7 @@
 # noui/src/dv
 
 ; ---- 状态槽位：一帧状态集中在一个数组池里（规避标量全局写回缺陷）----
-; 帧数与累计调和操作数不再占状态槽 —— dva-run 自己维护（dva-frames() / dva-ops()）。
+; 帧数与累计调和操作数不再占状态槽 —— dva-run 自己维护（DVA-FRAMES[0] / DVA-OPS[0]）。
 DEMO []i64 = with-len(44)
 D-AGREE = 0; 勾选
 D-NOTIFY = 1; 开关
@@ -193,7 +193,7 @@ D-COUNT = 2; 滑杆值
 D-CHOICE = 3; 下拉选中项
 D-SHOW = 4; 条件块开关
 D-LIST = 5; 重复行数（0..3）
-D-CLICKS = 6; 显式命令命中计数（归约命中由 dva-clicks() 统计）
+D-CLICKS = 6; 显式命令命中计数（归约命中由 DVA-CLICKS[0] 统计）
 D-DIALOG = 7; 模态对话框开关（1 = 视图里存在那个叠加层节点）
 D-POP = 8; 锚定浮层开关（1 = 视图里存在那个锚在触发按钮下的浮层节点）
 D-TIP = 9; hover 提示开关（1 = 鼠标正停在 key=19 上，视图里出现那个 tooltip）
@@ -469,16 +469,8 @@ dv-demo-fill-table = () {
         i >= DEMO-SCROLL-N -> {
             break
         }
-        DEMO-TABLE-CELLS[no-scene.cs-mul(i, 2)] = DEMO-SCROLL[i]: {
-            ok -> it
-
-            -> ''
-        }
-        kv = DEMO-SCROLL-KEY[i]: {
-            ok -> it
-
-            -> 0
-        }
+        { DEMO-TABLE-CELLS[no-scene.cs-mul(i, 2)] ?= DEMO-SCROLL[i] }: { -> _ }
+        kv = DEMO-SCROLL-KEY[i] ?? 0
         DEMO-TABLE-CELLS[no-scene.cs-add(no-scene.cs-mul(i, 2), 1)] = kv.to-str()
         i = dv.dv-inc(i)
     }
@@ -557,11 +549,7 @@ DEMO-CMD-SUBMIT = 4; 校验表单提交（阶段 27）：不合格改揭示槽 +
 
 ; 动作命中计数 +1（返回新值，便于打印）
 dv-demo-bump = () (n i64) {
-    c = DEMO[D-CLICKS]: {
-        ok -> it
-
-        -> 0
-    }
+    c = DEMO[D-CLICKS] ?? 0
     n = dv.dv-add(c, 1)
     DEMO[D-CLICKS] = n
 }
@@ -575,11 +563,7 @@ dv-demo-sel-count = () (n i64) {
         i >= DEMO-SEL-N -> {
             break
         }
-        v = DEMO[dv.dv-add(D-SEL0, i)]: {
-            ok -> it
-
-            -> 0
-        }
+        v = DEMO[dv.dv-add(D-SEL0, i)] ?? 0
         v != 0 -> {
             n = dv.dv-inc(n)
         }
@@ -590,11 +574,7 @@ dv-demo-sel-count = () (n i64) {
 ; 选项文案取用（阶段 21）：DEMO-OPTS[i] 是 ?str，要 match 解包。
 ; 右栏单选组和左栏下拉共用这一份选项数据 —— 标签也是数据。
 dv-demo-opt = (i i64) (s str) {
-    s = DEMO-OPTS[i]: {
-        ok -> it
-
-        -> ''
-    }
+    s = DEMO-OPTS[i] ?? ''
 }
 
 ; 顺序表（阶段 26）：mode 槽 -> 混合行表。dv-order-list 内部就是这一套，
@@ -638,66 +618,18 @@ dv-demo-view = () (page i64) {
     dv.dv-clear()
 
     ; 先读状态（下标读统一走 match 解包）
-    ag = DEMO[D-AGREE]: {
-        ok -> it
-
-        -> 0
-    }
-    nt = DEMO[D-NOTIFY]: {
-        ok -> it
-
-        -> 0
-    }
-    ct = DEMO[D-COUNT]: {
-        ok -> it
-
-        -> 0
-    }
-    sh = DEMO[D-SHOW]: {
-        ok -> it
-
-        -> 0
-    }
-    nl = DEMO[D-LIST]: {
-        ok -> it
-
-        -> 0
-    }
-    ck = DEMO[D-CLICKS]: {
-        ok -> it
-
-        -> 0
-    }
-    ch = DEMO[D-CHOICE]: {
-        ok -> it
-
-        -> 0
-    }
-    dl = DEMO[D-DIALOG]: {
-        ok -> it
-
-        -> 0
-    }
-    pp = DEMO[D-POP]: {
-        ok -> it
-
-        -> 0
-    }
-    tp = DEMO[D-TIP]: {
-        ok -> it
-
-        -> 0
-    }
-    tt = DEMO[D-TOAST]: {
-        ok -> it
-
-        -> 0
-    }
-    tab = DEMO[D-TAB]: {
-        ok -> it
-
-        -> 0
-    }
+    ag = DEMO[D-AGREE] ?? 0
+    nt = DEMO[D-NOTIFY] ?? 0
+    ct = DEMO[D-COUNT] ?? 0
+    sh = DEMO[D-SHOW] ?? 0
+    nl = DEMO[D-LIST] ?? 0
+    ck = DEMO[D-CLICKS] ?? 0
+    ch = DEMO[D-CHOICE] ?? 0
+    dl = DEMO[D-DIALOG] ?? 0
+    pp = DEMO[D-POP] ?? 0
+    tp = DEMO[D-TIP] ?? 0
+    tt = DEMO[D-TOAST] ?? 0
+    tab = DEMO[D-TAB] ?? 0
 
     ; 受控输入的字符串状态（dv-bind 的归约目标）
     tx = dv.dv-bound(D-TEXT)
@@ -706,70 +638,30 @@ dv-demo-view = () (page i64) {
     ns = dv-demo-sel-count()
 
     ; 滚动偏移（阶段 23）：页头回显「滚到哪了」—— 几何也是状态
-    so = DEMO[D-SCROLL]: {
-        ok -> it
-
-        -> 0
-    }
+    so = DEMO[D-SCROLL] ?? 0
 
     ; 排序模式（阶段 26）：页头回显「列表按什么顺序显示」—— 顺序也是状态
-    sr = DEMO[D-SORT]: {
-        ok -> it
-
-        -> 0
-    }
+    sr = DEMO[D-SORT] ?? 0
 
     ; 校验表单（阶段 27）：揭示轴 + 成功提交数 —— 页头那行 vsub= 也是状态的函数
-    vsh = DEMO[D-VSHOW]: {
-        ok -> it
-
-        -> 0
-    }
-    vs = DEMO[D-VSUB]: {
-        ok -> it
-
-        -> 0
-    }
+    vsh = DEMO[D-VSHOW] ?? 0
+    vs = DEMO[D-VSUB] ?? 0
 
     ; 左栏滚动偏移（阶段 27）：页头回显「左栏滚到哪了」—— 几何也是状态
-    lco = DEMO[D-LSCROLL]: {
-        ok -> it
-
-        -> 0
-    }
+    lco = DEMO[D-LSCROLL] ?? 0
 
     ; 可拆面板（阶段 29）：页头回显「左屏多宽」—— 分栏位置也是状态
-    dk = DEMO[D-DOCK]: {
-        ok -> it
-
-        -> 0
-    }
+    dk = DEMO[D-DOCK] ?? 0
 
     ; 代码编辑器（阶段30）：页头回显「编辑器滚到哪了」—— 几何也是状态
-    edo = DEMO[D-ED-OFF]: {
-        ok -> it
-
-        -> 0
-    }
+    edo = DEMO[D-ED-OFF] ?? 0
 
     ; 树（阶段 31）：页头回显「选中了哪个节点 / 树滚到哪了」
-    tsl = DEMO[D-TSEL]: {
-        ok -> it
-
-        -> 0
-    }
-    tof = DEMO[D-TOFF]: {
-        ok -> it
-
-        -> 0
-    }
+    tsl = DEMO[D-TSEL] ?? 0
+    tof = DEMO[D-TOFF] ?? 0
 
     ; 命令面板（阶段32）：页头回显「最近执行了哪条命令」—— 命令码也是状态
-    pc = DEMO[D-PAL-CMD]: {
-        ok -> it
-
-        -> 0
-    }
+    pc = DEMO[D-PAL-CMD] ?? 0
 
     page = dv.dv-form(1, -1)
 
@@ -811,11 +703,7 @@ dv-demo-view = () (page i64) {
 
     ; 状态行：违规数每帧重算（纯函数），提交数是状态槽 —— 两者都是状态的函数
     vbd = dv.dv-form-bad(V-SLOTS, V-BASES, V-NS, V-SPARS, V-KINDS, V-PARS, V-NF)
-    vbv = DEMO[D-VSUB]: {
-        ok -> it
-
-        -> 0
-    }
+    vbv = DEMO[D-VSUB] ?? 0
     dv.dv-label(301, format('bad={vbd} submits={vbv}'), vf)
     vsb = dv.dv-node(C-BUTTON, 300, 'submit', '', 0, 0, 0, dv.dv-on(), vf)
     dv.dv-variant(vsb, dv.dv-var-primary()); 变体：主色
@@ -983,11 +871,7 @@ dv-demo-view = () (page i64) {
     }
 
     ; 禁用原因提示：停在禁用的 add row 上 -> 浮层说明「到上限了」
-    tq = DEMO[D-TIP2]: {
-        ok -> it
-
-        -> 0
-    }
+    tq = DEMO[D-TIP2] ?? 0
     tq != 0 -> {
         tip2 = dv.dv-node(C-LABEL, 76, 'at the row cap', '', 0, 0, 0, dv.dv-on-tip(), page)
         dv.dv-overlay-anchor(tip2, 16)
@@ -1198,11 +1082,7 @@ dv-app-click = (S []i64, k i64, act i64, pay i64, nw i64) {
             dv-app.dva-set(S, D-VSHOW, 1)
         }
         bad == 0 -> {
-            vbv = S[D-VSUB]: {
-                ok -> it
-
-                -> 0
-            }
+            vbv = S[D-VSUB] ?? 0
             dv-app.dva-set(S, D-VSUB, dv.dv-inc(vbv))
             dv-app.dva-set(S, D-TOAST, dv.dv-frame()); 复用通知：'saved' 也就是「表单已提交」
         }
@@ -1220,11 +1100,7 @@ dv-app-click = (S []i64, k i64, act i64, pay i64, nw i64) {
     ; 行号由 dv-repeat-items 的 pays 平行数组给出，删除是纯数组操作（dv-rows-del）。
     ; 用专用的 DV-A-ITEM 与「reset」的 DV-A-CLICK 区分开。
     act == DV-A-ITEM -> {
-        nlc = S[D-LIST]: {
-            ok -> it
-
-            -> 0
-        }
+        nlc = S[D-LIST] ?? 0
         nn = dv.dv-rows-del(DEMO-ROWS, nlc, pay)
         nn != nlc -> {
             dv-app.dva-set(S, D-LIST, nn)
@@ -1236,11 +1112,11 @@ dv-app-click = (S []i64, k i64, act i64, pay i64, nw i64) {
     ; 只认 C-SLIDER —— 滚动容器也挂 DV-A-CHANGE（载荷是偏移槽），它的几何在装配层
     ; 的 dva-wheel 里；不拦住的话点一下滚动空白就会把滑杆值写坏。
     act == DV-A-CHANGE -> {
-        live = dv.dv-live-deep(dv-app.dva-root(), k)
+        live = dv.dv-live-deep(APP-ROOT[0] ?? 0, k)
         live >= 0 -> {
             core.no-kind(live) == C-SLIDER -> {
                 rx, ry, rw, rh = no-scene.cs-rect(live)
-                v = core.slider-value-at(live, dv-app.dva-px(), rx, rw)
+                v = core.slider-value-at(live, (DVA-PX[0] ?? 0), rx, rw)
                 dv-app.dva-set(S, D-COUNT, v)
             }
         }
@@ -1282,68 +1158,20 @@ DEMO[D-TOPEN + 1] = 1; src 展开（其余节点默认收起）
 DEMO[D-TSEL] = -1; 没选中任何节点
 dv-app.dva-run(DEMO, 'noui declarative', DEMO-MAX-FRAMES)
 
-fr = dv-app.dva-frames()
-ops = dv-app.dva-ops()
-cks = dv-app.dva-clicks()
-nlr = DEMO[D-LIST]: {
-    ok -> it
-
-    -> 0
-}
+fr = (DVA-FRAMES[0] ?? 0)
+ops = (DVA-OPS[0] ?? 0)
+cks = (DVA-CLICKS[0] ?? 0)
+nlr = DEMO[D-LIST] ?? 0
 nsr = dv-demo-sel-count()
-chr = DEMO[D-CHOICE]: {
-    ok -> it
-
-    -> 0
-}
-tst = DEMO[D-TOAST]: {
-    ok -> it
-
-    -> 0
-}
-scr = DEMO[D-SCROLL]: {
-    ok -> it
-
-    -> 0
-}
-srt = DEMO[D-SORT]: {
-    ok -> it
-
-    -> 0
-}
-vsr = DEMO[D-VSUB]: {
-    ok -> it
-
-    -> 0
-}
-lsc = DEMO[D-LSCROLL]: {
-    ok -> it
-
-    -> 0
-}
-dkr = DEMO[D-DOCK]: {
-    ok -> it
-
-    -> 0
-}
-edor = DEMO[D-ED-OFF]: {
-    ok -> it
-
-    -> 0
-}
-tslr = DEMO[D-TSEL]: {
-    ok -> it
-
-    -> 0
-}
-tofr = DEMO[D-TOFF]: {
-    ok -> it
-
-    -> 0
-}
-pcr = DEMO[D-PAL-CMD]: {
-    ok -> it
-
-    -> 0
-}
+chr = DEMO[D-CHOICE] ?? 0
+tst = DEMO[D-TOAST] ?? 0
+scr = DEMO[D-SCROLL] ?? 0
+srt = DEMO[D-SORT] ?? 0
+vsr = DEMO[D-VSUB] ?? 0
+lsc = DEMO[D-LSCROLL] ?? 0
+dkr = DEMO[D-DOCK] ?? 0
+edor = DEMO[D-ED-OFF] ?? 0
+tslr = DEMO[D-TSEL] ?? 0
+tofr = DEMO[D-TOFF] ?? 0
+pcr = DEMO[D-PAL-CMD] ?? 0
 print('bye frames={fr} ops={ops} clicks={cks} rows={nlr} sel={nsr} pick={chr} tst={tst} scrl={scr} sort={srt} vsub={vsr} lsc={lsc} dock={dkr} edoff={edor} tsel={tslr} toff={tofr} pal={pcr}')

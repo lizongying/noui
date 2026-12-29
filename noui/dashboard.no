@@ -112,11 +112,7 @@ db-switch-lang = () {
     nxt >= DB-LANGS.len() -> {
         nxt = 0
     }
-    lang = DB-LANGS[nxt]: {
-        ok -> it
-
-        -> 'zh'
-    }
+    lang = DB-LANGS[nxt] ?? 'zh'
     i18n.i18n-locale(lang)
     i = 0
     n = DB-T-H.len()
@@ -124,17 +120,9 @@ db-switch-lang = () {
         i >= n -> {
             break
         }
-        h = DB-T-H[i]: {
-            ok -> it
-
-            -> -1
-        }
+        h = DB-T-H[i] ?? -1
         h >= 0 -> {
-            k = DB-T-K[i]: {
-                ok -> it
-
-                -> ''
-            }
+            k = DB-T-K[i] ?? ''
             core.no-set-text(h, i18n.i18n-t(k))
         }
         i = no-scene.cs-inc(i)
@@ -240,7 +228,7 @@ ok = app.app-init('noui · component dashboard')
 ok == 0 -> {
     sdl.noui-window-set-resizable(1)
     sdl.noui-window-set-size(1000, 720)
-    root = app.app-root()
+    root = APP-ROOT[0] ?? 0
     app.app-set-bg(0x14141cff)
     root-scroll = scroll.new-scroll()
 
@@ -802,7 +790,7 @@ ok == 0 -> {
     app.app-event-push(5 + 0 * 256 + 0 * 4294967296 + 1 * 72057594037927936)
     wt, wex, wey = app.app-poll()
     wt == 5 -> {
-        wd = app.app-wheel()
+        wd = APP-WHEEL[0] ?? 0
         wstep = no-scene.cs-mul(wd, -2400)
         woff = no-scene.cs-add(core.no-value(root-scroll.h), wstep)
         wmax = core.no-scroll-max(root-scroll.h)
@@ -820,12 +808,12 @@ ok == 0 -> {
     scroll.set-value(0)
 
     ; 自检：注入 L 键（108）验证语言切换 + 文本刷新
-    print('lang before=' - i18n.i18n-current())
+    print('lang before=' - (L-CUR[0] ?? ''))
     app.app-event-push(4 + 108 * 256)
     kt, kx, ky = app.app-poll()
     kt == 4 -> {
         db-switch-lang()
-        print('lang after=' - i18n.i18n-current() - ' title=' - i18n.i18n-t('title'))
+        print('lang after=' - (L-CUR[0] ?? '') - ' title=' - i18n.i18n-t('title'))
         print('ui title=' - core.no-text(title.h) - ' ui hint=' - core.no-text(hint.h))
     }
     i18n.i18n-locale('zh')
@@ -862,7 +850,7 @@ ok == 0 -> {
 
             ; 滚轮：真正改 scroll 偏移（布局侧 off = no-value(scroll)）
             t == 5 -> {
-                d = app.app-wheel()
+                d = APP-WHEEL[0] ?? 0
                 DB-WHEEL = d
                 step = no-scene.cs-mul(d, -2400)
                 off0 = core.no-value(root-scroll.h)

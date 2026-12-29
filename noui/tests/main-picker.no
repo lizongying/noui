@@ -38,7 +38,7 @@ g-dp-h = 0
 ; ============================================================================
 ok = app.app-init('noui picker')
 ok == 0 -> {
-    root = app.app-root()
+    root = APP-ROOT[0] ?? 0
 
     title = label.new-label('noui 阶段47: color-picker / date-picker')
     hint = label.new-label('click color=hue cycle, date=next month; o/d/y keys; q quit')

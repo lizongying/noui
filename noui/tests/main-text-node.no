@@ -92,7 +92,7 @@ cs-text-count = () (n i64) {
 ; ============================================================================
 ok = app.app-init('noui text-node')
 ok == 0 -> {
-    root = app.app-root()
+    root = APP-ROOT[0] ?? 0
 
     title = label.new-label('noui 阶段71: text-node')
     hint = label.new-label('a=add l=align x=edit1 c=clear r=rebuild d=disable q quit')

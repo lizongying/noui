@@ -107,15 +107,6 @@ cs-set-radius = (r i64) {
     CS-RADIUS[0] = r
 }
 
-cs-get-radius = () (r i64) {
-    rv = CS-RADIUS[0]: {
-        ok -> it
-
-        -> 0
-    }
-    r = rv
-}
-
 CS-HOVER = 0x5aa0f2ff
 CS-WHITE = 0xffffffff
 CS-FIELD = 0x1e1e28ff
@@ -144,11 +135,7 @@ CS-TH-DANGER = 8
 ; 默认值延迟填充：被导入模块的「顶层下标写入」不会执行（main 作用域才执行），
 ; 所以默认值在第一次读 / 写主题时由本函数铺好。
 cs-theme-init = () {
-    v = CS-TH-INIT[0]: {
-        ok -> it
-
-        -> 0
-    }
+    v = CS-TH-INIT[0] ?? 0
     v == 0 -> {
         CS-TH[0] = 0x1e1e28ff
         CS-TH[1] = 0xffffffff
@@ -166,12 +153,7 @@ cs-theme-init = () {
 ; 主题读 / 写 / 复位（声明式：调色板也是数据）
 cs-theme = (slot i64) (c i64) {
     cs-theme-init()
-    v = CS-TH[slot]: {
-        ok -> it
-
-        -> 0
-    }
-    c = v
+    c = CS-TH[slot] ?? 0
 }
 
 cs-theme-set = (slot i64, c i64) {
@@ -216,30 +198,15 @@ cs-var-color = (h i64, kind i64) (c i64) {
 ; 算术辅助（解包溢出 option）
 ; ============================================================================
 cs-add = (a i64, b i64) (r i64) {
-    x = a + b: {
-        ok -> it
-
-        -> a
-    }
-    r = x
+    r = (a + b) ?? a
 }
 
 cs-sub = (a i64, b i64) (r i64) {
-    x = a - b: {
-        ok -> it
-
-        -> a
-    }
-    r = x
+    r = (a - b) ?? a
 }
 
 cs-inc = (a i64) (r i64) {
-    x = a + 1: {
-        ok -> it
-
-        -> a
-    }
-    r = x
+    r = (a + 1) ?? a
 }
 
 cs-div = (a i64, b i64) (r i64) {
@@ -247,21 +214,11 @@ cs-div = (a i64, b i64) (r i64) {
         r = 0
         return
     }
-    x = a / b: {
-        ok -> it
-
-        -> 0
-    }
-    r = x
+    r = (a / b) ?? 0
 }
 
 cs-mul = (a i64, b i64) (r i64) {
-    x = a * b: {
-        ok -> it
-
-        -> 0
-    }
-    r = x
+    r = (a * b) ?? 0
 }
 
 ; ============================================================================
@@ -340,26 +297,10 @@ cs-ensure = (h i64) {
 }
 
 cs-rect = (h i64) (x i64, y i64, w i64, ht i64) {
-    x = CS-LX[h]: {
-        ok -> it
-
-        -> 0
-    }
-    y = CS-LY[h]: {
-        ok -> it
-
-        -> 0
-    }
-    w = CS-LW[h]: {
-        ok -> it
-
-        -> 0
-    }
-    ht = CS-LH[h]: {
-        ok -> it
-
-        -> 0
-    }
+    x = CS-LX[h] ?? 0
+    y = CS-LY[h] ?? 0
+    w = CS-LW[h] ?? 0
+    ht = CS-LH[h] ?? 0
 }
 
 cs-set-layout = (h i64, x i64, y i64, w i64, ht i64) {
@@ -690,11 +631,7 @@ cs-find-key = (k i64) (h i64) {
         i >= n -> {
             break
         }
-        x = NO-KEY[i]: {
-            ok -> it
-
-            -> -1
-        }
+        x = NO-KEY[i] ?? -1
         x == k -> {
             h = i
             break
@@ -755,34 +692,14 @@ cs-memo-get = (h i64) (w i64, ht i64, hit i64) {
     w = 0
     ht = 0
     hit = 0
-    d = CS-DEPTH[0]: {
-        ok -> it
-
-        -> 0
-    }
+    d = CS-DEPTH[0] ?? 0
     d > 0 && h >= 0 -> {
         h < CS-MSN.len() -> {
-            sn = CS-MSN[h]: {
-                ok -> it
-
-                -> -1
-            }
-            g = CS-GEN[0]: {
-                ok -> it
-
-                -> 0
-            }
+            sn = CS-MSN[h] ?? -1
+            g = CS-GEN[0] ?? 0
             sn == g -> {
-                cw = CS-MW[h]: {
-                    ok -> it
-
-                    -> 0
-                }
-                chh = CS-MH[h]: {
-                    ok -> it
-
-                    -> 0
-                }
+                cw = CS-MW[h] ?? 0
+                chh = CS-MH[h] ?? 0
                 w = cw
                 ht = chh
                 hit = 1
@@ -793,11 +710,7 @@ cs-memo-get = (h i64) (w i64, ht i64, hit i64) {
 
 ; 缓存写：布局期外不写（否则单测 / 适配层现算的结果会污染下一次布局）。
 cs-memo-put = (h i64, w i64, ht i64) {
-    d = CS-DEPTH[0]: {
-        ok -> it
-
-        -> 0
-    }
+    d = CS-DEPTH[0] ?? 0
     d > 0 && h >= 0 -> {
         !! {
             CS-MW.len() > h -> {
@@ -807,26 +720,10 @@ cs-memo-put = (h i64, w i64, ht i64) {
             CS-MH.push(0)
             CS-MSN.push(0)
         }
-        g = CS-GEN[0]: {
-            ok -> it
-
-            -> 0
-        }
-        CS-MW[h]: {
-            ok -> it = w
-
-            -> _
-        }
-        CS-MH[h]: {
-            ok -> it = ht
-
-            -> _
-        }
-        CS-MSN[h]: {
-            ok -> it = g
-
-            -> _
-        }
+        g = CS-GEN[0] ?? 0
+        { CS-MW[h] ?= w }: { -> _ }
+        { CS-MH[h] ?= ht }: { -> _ }
+        { CS-MSN[h] ?= g }: { -> _ }
     }
 }
 
@@ -834,11 +731,7 @@ cs-memo-put = (h i64, w i64, ht i64) {
 cs-measure = (h i64) (w i64, ht i64) {
     mw, mh, mhit = cs-memo-get(h)
     mhit == 1 -> {
-        c = CS-MHIT[0]: {
-            ok -> it
-
-            -> 0
-        }
+        c = CS-MHIT[0] ?? 0
         CS-MHIT[0] = cs-inc(c)
         w = mw
         ht = mh
@@ -847,17 +740,9 @@ cs-measure = (h i64) (w i64, ht i64) {
 
         ; 计数只统计「布局期内真正算的」—— 布局外现算不计入，
         ; 否则诊断数字会被适配层 / 单测的临时测量污染。
-        d = CS-DEPTH[0]: {
-            ok -> it
-
-            -> 0
-        }
+        d = CS-DEPTH[0] ?? 0
         d > 0 -> {
-            c2 = CS-MCALL[0]: {
-                ok -> it
-
-                -> 0
-            }
+            c2 = CS-MCALL[0] ?? 0
             CS-MCALL[0] = cs-inc(c2)
         }
         w, ht = cs-measure-calc(h)
@@ -866,22 +751,6 @@ cs-measure = (h i64) (w i64, ht i64) {
 }
 
 ; 上一次顶层布局里：真正计算的次数 / 命中缓存的次数（诊断 / 回归）
-cs-measure-calls = () (n i64) {
-    n = CS-MCALL[0]: {
-        ok -> it
-
-        -> 0
-    }
-}
-
-cs-measure-hits = () (n i64) {
-    n = CS-MHIT[0]: {
-        ok -> it
-
-        -> 0
-    }
-}
-
 cs-measure-calc = (h i64) (w i64, ht i64) {
     kind = core.no-kind(h)
     n = cs-child-count(h)
@@ -2190,28 +2059,16 @@ cs-layout-overlay = (h i64, x i64, y i64, w i64, ht i64) {
 ; 布局入口：顶层调用递增测量缓存代次，递归调用共享同一代。
 ; 深度只用于「是不是在布局里」，不进缓存 key。
 cs-layout = (h i64, x i64, y i64, w i64, ht i64) {
-    d = CS-DEPTH[0]: {
-        ok -> it
-
-        -> 0
-    }
+    d = CS-DEPTH[0] ?? 0
     d == 0 -> {
-        g = CS-GEN[0]: {
-            ok -> it
-
-            -> 0
-        }
+        g = CS-GEN[0] ?? 0
         CS-GEN[0] = cs-inc(g)
         CS-MCALL[0] = 0
         CS-MHIT[0] = 0
     }
     CS-DEPTH[0] = cs-inc(d)
     cs-layout-inner(h, x, y, w, ht)
-    d2 = CS-DEPTH[0]: {
-        ok -> it
-
-        -> 1
-    }
+    d2 = CS-DEPTH[0] ?? 1
     CS-DEPTH[0] = cs-sub(d2, 1)
 }
 
@@ -2443,7 +2300,7 @@ cs-emit-rect = (x i64, y i64, w i64, ht i64, color i64) {
     ; 描边）min(w,ht) < 2*r，保持 CS-RECT，否则圆角近似会把 1px 线画没。
     kd = CS-RECT
     rad = 0
-    r0 = cs-get-radius()
+    r0 = (CS-RADIUS[0] ?? 0)
     mn = w
     ht < mn -> {
         mn = ht
@@ -5133,159 +4990,75 @@ cs-scene-count = () (n i64) {
 }
 
 cs-scene-kind = (i i64) (v i64) {
-    x = CS-KIND[i]: {
-        ok -> it
-
-        -> 0
-    }
-    v = x
+    v = CS-KIND[i] ?? 0
 }
 
 cs-scene-x = (i i64) (v i64) {
-    x = CS-SX[i]: {
-        ok -> it
-
-        -> 0
-    }
+    x = CS-SX[i] ?? 0
     v = x
 }
 
 cs-scene-y = (i i64) (v i64) {
-    x = CS-SY[i]: {
-        ok -> it
-
-        -> 0
-    }
-    v = x
+    v = CS-SY[i] ?? 0
 }
 
 cs-scene-w = (i i64) (v i64) {
-    x = CS-SW[i]: {
-        ok -> it
-
-        -> 0
-    }
-    v = x
+    v = CS-SW[i] ?? 0
 }
 
 cs-scene-h = (i i64) (v i64) {
-    x = CS-SH[i]: {
-        ok -> it
-
-        -> 0
-    }
-    v = x
+    v = CS-SH[i] ?? 0
 }
 
 cs-scene-c = (i i64) (v i64) {
-    x = CS-SC[i]: {
-        ok -> it
-
-        -> 0
-    }
-    v = x
+    v = CS-SC[i] ?? 0
 }
 
 cs-scene-t = (i i64) (v str) {
-    x = CS-ST[i]: {
-        ok -> it
-
-        -> ''
-    }
-    v = x
+    v = CS-ST[i] ?? ''
 }
 
 ; 阶段78：图片指令的纹理 id（非图片指令为 -1）
 cs-scene-si = (i i64) (v i64) {
-    x = CS-SI[i]: {
-        ok -> it
-
-        -> -1
-    }
-    v = x
+    v = CS-SI[i] ?? -1
 }
 
 ; 阶段81：附加参数 getter（不适用范围返回 0）
 cs-scene-sr = (i i64) (v i64) {
-    x = CS-SR[i]: {
-        ok -> it
-
-        -> 0
-    }
-    v = x
+    v = CS-SR[i] ?? 0
 }
 
 cs-scene-sd = (i i64) (v i64) {
-    x = CS-SD[i]: {
-        ok -> it
-
-        -> 0
-    }
-    v = x
+    v = CS-SD[i] ?? 0
 }
 
 cs-scene-sa = (i i64) (v i64) {
-    x = CS-SA[i]: {
-        ok -> it
-
-        -> 0
-    }
-    v = x
+    v = CS-SA[i] ?? 0
 }
 
 cs-scene-sf = (i i64) (v i64) {
-    x = CS-SF[i]: {
-        ok -> it
-
-        -> 0
-    }
-    v = x
+    v = CS-SF[i] ?? 0
 }
 
 ; 阶段23：指令裁剪（CF=0 不裁剪；否则 CX/CY/CW/CH 为定点矩形）
 cs-scene-cf = (i i64) (v i64) {
-    x = CS-CF[i]: {
-        ok -> it
-
-        -> 0
-    }
-    v = x
+    v = CS-CF[i] ?? 0
 }
 
 cs-scene-cx = (i i64) (v i64) {
-    x = CS-CX[i]: {
-        ok -> it
-
-        -> 0
-    }
-    v = x
+    v = CS-CX[i] ?? 0
 }
 
 cs-scene-cy = (i i64) (v i64) {
-    x = CS-CY[i]: {
-        ok -> it
-
-        -> 0
-    }
-    v = x
+    v = CS-CY[i] ?? 0
 }
 
 cs-scene-cw = (i i64) (v i64) {
-    x = CS-CW[i]: {
-        ok -> it
-
-        -> 0
-    }
-    v = x
+    v = CS-CW[i] ?? 0
 }
 
 cs-scene-ch = (i i64) (v i64) {
-    x = CS-CH[i]: {
-        ok -> it
-
-        -> 0
-    }
-    v = x
+    v = CS-CH[i] ?? 0
 }
 
 ; ============================================================================

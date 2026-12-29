@@ -29,7 +29,7 @@ ok = app.app-init('noui input')
 ok == 0 -> {
 
     ; ---- 组装组件树 ----
-    root = app.app-root()
+    root = APP-ROOT[0] ?? 0
 
     title = label.new-label('noui input: rich text / syntax highlight')
     hint = label.new-label('click field, type, <- -> move, backspace, p highlight, r reset, q quit')

@@ -31,7 +31,7 @@ ok = app.app-init('noui combobox')
 ok == 0 -> {
 
     ; ---- 组装组件树 ----
-    root = app.app-root()
+    root = APP-ROOT[0] ?? 0
 
     title = label.new-label('noui combobox: filterable dropdown')
     hint = label.new-label('click field opens; type filters; up/down move; enter picks; esc closes; c clear; r reset; q quit')

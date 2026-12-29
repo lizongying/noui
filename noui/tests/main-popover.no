@@ -127,7 +127,7 @@ cs-text-count = () (n i64) {
 ; ============================================================================
 ok = app.app-init('noui popover')
 ok == 0 -> {
-    root = app.app-root()
+    root = APP-ROOT[0] ?? 0
 
     title = label.new-label('noui 阶段64: popover')
     hint = label.new-label('o=open s=side a=add t=title l=line0 c=clear r=rebuild d=disable q quit')

@@ -142,22 +142,10 @@ SY []i64 = with-len(4)
 SY[0] = 1
 SY[1] = 0
 SY[2] = 7
-FY = dv.dv-sel-flags(SY, 0, 3)
-q0 = FY[0]: {
-    ok -> it
-
-    -> 0
-}
-q1 = FY[1]: {
-    ok -> it
-
-    -> 0
-}
-q2 = FY[2]: {
-    ok -> it
-
-    -> 0
-}
+FY []i64 = dv.dv-sel-flags(SY, 0, 3)
+q0 = FY[0] ?? 0
+q1 = FY[1] ?? 0
+q2 = FY[2] ?? 0
 r10 = FY.len() == 3 && q0 == dv.dv-on-sel() && q1 == dv.dv-on() && q2 == dv.dv-on-sel()
 
 ; 负数长度 -> 空数组
@@ -165,12 +153,8 @@ FN = dv.dv-sel-flags(SY, 0, -1)
 r11 = FN.len() == 0
 
 ; 槽位越界（slot0=2 取第 3 项 = 槽 4，池里没有）-> dv-arr-get 给 0 -> dv-on()
-FO = dv.dv-sel-flags(SY, 2, 3)
-q3 = FO[2]: {
-    ok -> it
-
-    -> 0
-}
+FO []i64 = dv.dv-sel-flags(SY, 2, 3)
+q3 = FO[2] ?? 0
 r12 = q3 == dv.dv-on()
 
 ; ============================================================================

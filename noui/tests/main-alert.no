@@ -39,7 +39,7 @@ ok = app.app-init('noui alert')
 ok == 0 -> {
 
     ; ---- 组装组件树 ----
-    root = app.app-root()
+    root = APP-ROOT[0] ?? 0
 
     title = label.new-label('noui 阶段44: message / alert / notification')
     hint = label.new-label('click alert x to close; l msg level; t alert level; c closable; n ntf level; , drain; . reset; r reset; q quit')

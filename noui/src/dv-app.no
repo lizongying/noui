@@ -11,16 +11,16 @@
 ;   dv-app-click  = (S []i64, k i64, act i64, pay i64, nw i64) ()  归约之外的事件侧动作
 ;
 ; 计数器（模块全局，dva-run 结束后应用可打印）：
-;   dva-frames() / dva-ops() / dva-clicks()
+;   DVA-FRAMES[0] / DVA-OPS[0] / DVA-CLICKS[0]
 ;
 ; 主指针语义（阶段83）：dva-press(S, root, px, py) 是「按下」的唯一入口，
-; 鼠标左键 / 手指 / 压感笔共用；接触方式用 dva-touch()（1 = 手指或笔按着）
-; 与 app-pressure() 暴露给组件。
+; 鼠标左键 / 手指 / 压感笔共用；接触方式用 DVA-TOUCH[0]（1 = 手指或笔按着）
+; 与 APP-PRESS[0] 暴露给组件。
 ;
 ; 拖放（阶段84）：放置区用 no-drop-zone(h, 1) 标记（F-DROP）。
-;   dva-drop-active()  是否处于拖放会话（DROP_BEGIN..COMPLETE）
-;   dva-drop-target()  当前落点 key（-1 = 悬空在放置区外）
-;   dva-drop-hits()    POS 命中放置区的次数；dva-drops() 完成派发次数
+;   DVA-DROP-ACTIVE[0]  是否处于拖放会话（DROP_BEGIN..COMPLETE）
+;   DVA-DROP-TARGET[0]  当前落点 key（-1 = 悬空在放置区外）
+;   DVA-DROP-HITS[0]    POS 命中放置区的次数；DVA-DROPS[0] 完成派发次数
 ; 放下时走 dv-app-click(S, k, DV-A-DROP, 0, nw)：视图据 act 区分点击与拖放，
 ; 文件 / 文本用 app-drop() 取（读完即空）。
 ;
@@ -73,102 +73,9 @@ DVA-DROPS = [0]
 DVA-AZ = 'abcdefghijklmnopqrstuvwxyz'
 DVA-DIG = '0123456789'
 
-dva-frames = () (n i64) {
-    n = DVA-FRAMES[0]: {
-        ok -> it
-
-        -> 0
-    }
-}
-
-dva-ops = () (n i64) {
-    n = DVA-OPS[0]: {
-        ok -> it
-
-        -> 0
-    }
-}
-
-dva-clicks = () (n i64) {
-    n = DVA-CLICKS[0]: {
-        ok -> it
-
-        -> 0
-    }
-}
-
-; 事件回调里要拿活组件树根（配合 dv-live-deep）
-dva-root = () (h i64) {
-    h = app.app-root()
-}
-
-; 阶段83：当前接触方式是不是手指 / 笔（1 = 是，0 = 普通指针或没按）。
-; 与 dva-press 配对使用：按下置位、抬起清零。
-dva-touch = () (yes i64) {
-    yes = DVA-TOUCH[0]: {
-        ok -> it
-
-        -> 0
-    }
-}
-
-; ---- 阶段84：拖放状态只读 getter（视图渲染时可直接查）----
-dva-drop-active = () (yes i64) {
-    yes = DVA-DROP-ACTIVE[0]: {
-        ok -> it
-
-        -> 0
-    }
-}
-
-dva-drop-target = () (k i64) {
-    k = DVA-DROP-TARGET[0]: {
-        ok -> it
-
-        -> -1
-    }
-}
-
-dva-drop-hits = () (n i64) {
-    n = DVA-DROP-HITS[0]: {
-        ok -> it
-
-        -> 0
-    }
-}
-
-dva-drops = () (n i64) {
-    n = DVA-DROPS[0]: {
-        ok -> it
-
-        -> 0
-    }
-}
-
-; 最近一次点击 / 移动的定点坐标（事件回调里做几何换算用）
-dva-px = () (x i64) {
-    x = DVA-PX[0]: {
-        ok -> it
-
-        -> 0
-    }
-}
-
-dva-py = () (y i64) {
-    y = DVA-PY[0]: {
-        ok -> it
-
-        -> 0
-    }
-}
-
-; 状态池写入：S 是数组参数，只能 place-match（同 dv-apply 的写法）
+; 状态池写入：S 是数组参数，失败时忽略（越界不写）
 dva-set = (S []i64, i i64, v i64) {
-    S[i]: {
-        ok -> it = v
-
-        -> _
-    }
+    { S[i] ?= v }: { -> _ }
 }
 
 ; ---------------------------------------------------------------------------
@@ -265,11 +172,7 @@ dva-focus = (hit i64) {
     ; 阶段32：命中在命令面板里 -> 面板自己收键盘，不把焦点交给面板内的输入框
     pk = dva-pal-find(hit)
     pk >= 0 -> {
-        fh0 = DVA-FOCUS[0]: {
-            ok -> it
-
-            -> -1
-        }
+        fh0 = DVA-FOCUS[0] ?? -1
         fh0 >= 0 -> {
             core.input-focus(fh0, false)
         }
@@ -282,11 +185,7 @@ dva-focus = (hit i64) {
 }
 
 dva-focus-raw = (hit i64) {
-    fh = DVA-FOCUS[0]: {
-        ok -> it
-
-        -> -1
-    }
+    fh = DVA-FOCUS[0] ?? -1
     h = hit
     core.no-has(h, F-DISABLED) -> {
         h = -1
@@ -353,11 +252,7 @@ dva-focus-cand = (root i64, v i64) (h i64) {
 ; 派发 -> 归约 -> 事件回调路径。输入框 / 编辑器等无 dv-act 的组件不受影响
 ; （Enter 不误触发布局外的东西）。无焦点时什么都不做。
 dva-default-submit = (S []i64, root i64) {
-    fh = DVA-FOCUS[0]: {
-        ok -> it
-
-        -> -1
-    }
+    fh = DVA-FOCUS[0] ?? -1
     fh < 0 -> return
     k = core.no-key(fh)
     act, pay = dv.dv-dispatch(k)
@@ -370,23 +265,11 @@ dva-default-submit = (S []i64, root i64) {
 }
 
 dva-focus-step = (root i64, dir i64) {
-    pk = DVA-PAL-FOCUS[0]: {
-        ok -> it
-
-        -> -1
-    }
+    pk = DVA-PAL-FOCUS[0] ?? -1
     pk >= 0 -> return
-    ek = DVA-EDIT-FOCUS[0]: {
-        ok -> it
-
-        -> -1
-    }
+    ek = DVA-EDIT-FOCUS[0] ?? -1
     ek >= 0 -> return
-    fh = DVA-FOCUS[0]: {
-        ok -> it
-
-        -> -1
-    }
+    fh = DVA-FOCUS[0] ?? -1
     n = dv.dv-node-count()
 
     ; 当前焦点在候选序列里的序号（找不到 = -1）
@@ -456,11 +339,7 @@ dva-focus-step = (root i64, dir i64) {
 
 ; 键盘喂给当前焦点输入框：退格 / 空格 / 数字 / 小写字母
 dva-keyboard = (kk i64) {
-    fh = DVA-FOCUS[0]: {
-        ok -> it
-
-        -> -1
-    }
+    fh = DVA-FOCUS[0] ?? -1
     fh >= 0 -> {
         core.no-has(fh, F-FOCUSED) -> {
             kk == 8 -> {
@@ -493,11 +372,7 @@ dva-keyboard = (kk i64) {
 ;   ESC = 关面板；退格 = 查询串退一格；可打印 ASCII = 追加进查询串。
 ; 语义（游标 / 查询串 / 关面板）全在 dv 侧，装配层只做按键归类。
 dva-pal-keyboard = (S []i64, kk i64) {
-    pk = DVA-PAL-FOCUS[0]: {
-        ok -> it
-
-        -> -1
-    }
+    pk = DVA-PAL-FOCUS[0] ?? -1
     pk >= 0 -> {
         kk == ED-K-UP -> {
             dv.dv-pal-move(pk, -1)
@@ -535,11 +410,7 @@ dva-pal-keyboard = (S []i64, kk i64) {
 ; 键盘喂给焦点代码编辑器（阶段30）：key -> 视图节点 -> 编辑槽 -> dv-edit-key。
 ; 语义（退格 / 回车 / Tab / 方向键 / 可打印 ASCII）全在 dv 侧，装配层只做寻址。
 dva-edit-keyboard = (kk i64) {
-    ek = DVA-EDIT-FOCUS[0]: {
-        ok -> it
-
-        -> -1
-    }
+    ek = DVA-EDIT-FOCUS[0] ?? -1
     ek >= 0 -> {
         v = dv.dv-node-by-key(ek)
         v >= 0 -> {
@@ -561,11 +432,7 @@ dva-edit-keyboard = (kk i64) {
 dva-type = (s str) {
     n = s.len()
     n == 0 -> return
-    pk = DVA-PAL-FOCUS[0]: {
-        ok -> it
-
-        -> -1
-    }
+    pk = DVA-PAL-FOCUS[0] ?? -1
     pk >= 0 -> {
         i = 0
         !! {
@@ -577,11 +444,7 @@ dva-type = (s str) {
         }
     }
     pk < 0 -> {
-        fh = DVA-FOCUS[0]: {
-            ok -> it
-
-            -> -1
-        }
+        fh = DVA-FOCUS[0] ?? -1
         fh >= 0 -> {
             i = 0
             !! {
@@ -593,11 +456,7 @@ dva-type = (s str) {
             }
         }
         fh < 0 -> {
-            ek = DVA-EDIT-FOCUS[0]: {
-                ok -> it
-
-                -> -1
-            }
+            ek = DVA-EDIT-FOCUS[0] ?? -1
             ek >= 0 -> {
                 v = dv.dv-node-by-key(ek)
                 v >= 0 -> {
@@ -625,26 +484,10 @@ dva-clipboard-hit = (h i64, px i64, py i64) (used i64) {
     used = 0
     h < 0 -> return
     core.no-kind(h) != C-CLIPBOARD -> return
-    x = NO-X[h]: {
-        ok -> it
-
-        -> -1
-    }
-    y = NO-Y[h]: {
-        ok -> it
-
-        -> -1
-    }
-    w = NO-W[h]: {
-        ok -> it
-
-        -> -1
-    }
-    ht = NO-H[h]: {
-        ok -> it
-
-        -> -1
-    }
+    x = NO-X[h] ?? -1
+    y = NO-Y[h] ?? -1
+    w = NO-W[h] ?? -1
+    ht = NO-H[h] ?? -1
     x < 0 || y < 0 || w <= 0 || ht <= 0 -> return
     cw = 2400
     bx = no-scene.cs-sub(no-scene.cs-sub(no-scene.cs-add(x, w), 1200), cw)
@@ -674,11 +517,7 @@ dva-last-ensure = (slot i64) {
 }
 
 dva-last-get = (slot i64) (s str) {
-    s = DVA-BIND-LAST[slot]: {
-        ok -> it
-
-        -> ''
-    }
+    s = DVA-BIND-LAST[slot] ?? ''
 }
 
 ; 字符串池就是 dv 侧的 DV-BIND-T（应用用 dv-bound / dv-bound-set 读写）
@@ -744,11 +583,7 @@ dva-sync-binds = (root i64) {
 ; UI = f(state)，视图再据此决定是否建一个锚在该节点上的 tooltip / hover-card。
 ; 值没变就不写，避免无谓的状态变更（写状态 = 通知应用「状态变了」）。
 dva-sync-hover = (S []i64) {
-    hk = DVA-HIT[0]: {
-        ok -> it
-
-        -> -1
-    }
+    hk = DVA-HIT[0] ?? -1
     n = dv.dv-node-count()
     i = 0
     !! {
@@ -763,11 +598,7 @@ dva-sync-hover = (S []i64) {
                     v = 1
                 }
             }
-            cur = S[slot]: {
-                ok -> it
-
-                -> 0
-            }
+            cur = S[slot] ?? 0
             cur != v -> {
                 dva-set(S, slot, v)
             }
@@ -785,9 +616,8 @@ dva-sync-hover = (S []i64) {
 ; 与滑杆同一模式：语义在视图上，换算在事件侧。
 dva-wheel = (S []i64, root i64) (moved i64) {
     moved = 0
-    dy = app.app-wheel()
-    hit = no-scene.cs-hit(root, dva-px(), dva-py())
-    sh = hit
+    dy = APP-WHEEL[0] ?? 0
+    sh = no-scene.cs-hit(root, (DVA-PX[0] ?? 0), (DVA-PY[0] ?? 0))
     !! {
         sh < 0 -> {
             break
@@ -801,11 +631,7 @@ dva-wheel = (S []i64, root i64) (moved i64) {
         a5, p5 = dv.dv-dispatch(core.no-key(sh))
         a5 == DV-A-CHANGE -> {
             lim = core.no-scroll-max(sh)
-            cur = S[p5]: {
-                ok -> it
-
-                -> 0
-            }
+            cur = S[p5] ?? 0
             st = core.no-value2(sh)
             nv = dv.dv-clamp(dv.dv-add(cur, no-scene.cs-mul(dy, st)), 0, lim)
             nv != cur -> {
@@ -869,11 +695,7 @@ dva-drag-down = (S []i64, root i64, px i64, py i64) (grabbed i64) {
 ; 夹紧到视图声明的 [value, value2]，写回状态槽。返回是否真的动了。
 dva-drag-move = (S []i64, px i64, py i64) (moved i64) {
     moved = 0
-    d = DVA-DRAG[0]: {
-        ok -> it
-
-        -> -1
-    }
+    d = DVA-DRAG[0] ?? -1
     d >= 0 -> {
         a7, p7 = dv.dv-dispatch(core.no-key(d))
         a7 == DV-A-CHANGE -> {
@@ -888,11 +710,7 @@ dva-drag-move = (S []i64, px i64, py i64) (moved i64) {
                     nv = no-scene.cs-sub(py, y0)
                 }
                 nv = dv.dv-clamp(nv, core.no-value(d), core.no-value2(d))
-                cur = S[p7]: {
-                    ok -> it
-
-                    -> 0
-                }
+                cur = S[p7] ?? 0
                 nv != cur -> {
                     dva-set(S, p7, nv)
                     moved = 1
@@ -909,20 +727,12 @@ dva-drag-up = () {
 }
 
 ; 当前抓握的容器句柄（-1 = 没在拖）。测试与调试用。
-dva-drag-of = () (h i64) {
-    h = DVA-DRAG[0]: {
-        ok -> it
-
-        -> -1
-    }
-}
-
 ; ============================================================================
 ; 阶段83：主指针按下 —— 鼠标左键 / 手指 / 压感笔共用这一条路径。
 ;
 ; 「按下去意味着什么」仍然由视图的 dv-act 决定，这里只做几何与派发：
 ; 拖分栏优先（间隙命中不算点击），否则命中 -> 焦点 -> 视图动作 -> 归约。
-; 接触方式（压力、触摸标记）不改变语义，只通过 dva-touch / app-pressure()
+; 接触方式（压力、触摸标记）不改变语义，只通过 DVA-TOUCH[0] / APP-PRESS[0]
 ; 让组件有机会区分「手写笔在画」和「鼠标在点」。
 ; ============================================================================
 dva-press = (S []i64, root i64, px i64, py i64) {
@@ -954,7 +764,7 @@ dva-press = (S []i64, root i64, px i64, py i64) {
 ; ============================================================================
 dva-run = (S []i64, title str, max-frames i64) {
     r = app.app-init(title)
-    root = app.app-root()
+    root = APP-ROOT[0] ?? 0
 
     ; 主题底色接上窗口（声明式主题的最后一块：连窗口背景也是数据）
     app.app-set-bg(no-scene.cs-theme(CS-TH-BG))
@@ -972,8 +782,8 @@ dva-run = (S []i64, title str, max-frames i64) {
 
         ; ---- 事件源窗口对齐：多窗口镜像时，命中测试 / 布局尺寸必须跟随产生
         ; 该事件的窗口。app-frame 末尾已把 APP-WIN-* 对齐回主窗，所以这里按
-        ; app-event-window() 再对齐一次；否则次窗的输入会拿主窗几何去命中。 ----
-        ew = app.app-event-window()
+        ; APP-EVENT-WIN[0] 再对齐一次；否则次窗的输入会拿主窗几何去命中。 ----
+        ew = APP-EVENT-WIN[0] ?? 0
         ew > 0 && ew != APP-WIN-ID[0] -> {
             aok = app.app-window-attach(ew)
             aok != 0 -> {
@@ -994,7 +804,7 @@ dva-run = (S []i64, title str, max-frames i64) {
 
         ; ---- 主指针按下：鼠标左键 / 手指 / 压感笔共用一条路径（阶段83）----
         ; 「点击意味着什么」由视图节点的 dv-act 数据决定，循环里没有 key 的
-        ; if-else 链；接触方式只通过 DVA-TOUCH / app-pressure() 暴露给组件。
+        ; if-else 链；接触方式只通过 DVA-TOUCH / APP-PRESS[0] 暴露给组件。
         t == 2 -> {
             dva-press(S, root, app.fx(mx), app.fx(my))
         }
@@ -1106,27 +916,19 @@ dva-run = (S []i64, title str, max-frames i64) {
         ; 而且它排在最前 —— 面板开着时整段键盘归它（过滤、导航、执行、ESC 关闭）。
         t == 4 -> {
             kk = mx.to-i64()
-            pk = DVA-PAL-FOCUS[0]: {
-                ok -> it
-
-                -> -1
-            }
+            pk = DVA-PAL-FOCUS[0] ?? -1
             pk >= 0 -> {
                 dva-pal-keyboard(S, kk)
             }
             pk < 0 -> {
 
                 ; 阶段77：Tab / Shift-Tab 焦点遍历。编辑器聚焦时保留 Tab 缩进语义，
-                ; 所以只在「非编辑器」时拦截；Shift 标记来自 app-shift()。
+                ; 所以只在「非编辑器」时拦截；Shift 标记来自 APP-SHIFT[0]。
                 kk == 9 -> {
-                    ek0 = DVA-EDIT-FOCUS[0]: {
-                        ok -> it
-
-                        -> -1
-                    }
+                    ek0 = DVA-EDIT-FOCUS[0] ?? -1
                     ek0 < 0 -> {
                         dir = 1
-                        app.app-shift() == 1 -> {
+                        (APP-SHIFT[0] ?? 0) == 1 -> {
                             dir = -1
                         }
                         dva-focus-step(root, dir)
@@ -1138,11 +940,7 @@ dva-run = (S []i64, title str, max-frames i64) {
                     ; 但编辑器聚焦时 Enter 是换行 —— 必须先判焦点再决定去向：
                     ; dva-default-submit 在无组件焦点时首行就 return，老代码里
                     ; Enter 永远到不了 dva-edit-keyboard(13)。
-                    fh = DVA-FOCUS[0]: {
-                        ok -> it
-
-                        -> -1
-                    }
+                    fh = DVA-FOCUS[0] ?? -1
                     fh >= 0 -> {
                         kk == 13 -> {
                             dva-default-submit(S, root)
@@ -1152,11 +950,7 @@ dva-run = (S []i64, title str, max-frames i64) {
                         }
                     }
                     fh < 0 -> {
-                        ek = DVA-EDIT-FOCUS[0]: {
-                            ok -> it
-
-                            -> -1
-                        }
+                        ek = DVA-EDIT-FOCUS[0] ?? -1
                         ek >= 0 -> {
                             dva-edit-keyboard(kk)
                         }
@@ -1205,11 +999,7 @@ dva-run = (S []i64, title str, max-frames i64) {
         pk2 = dv.dv-pal-open-key(S)
         DVA-PAL-FOCUS[0] = pk2
         pk2 >= 0 -> {
-            fh2 = DVA-FOCUS[0]: {
-                ok -> it
-
-                -> -1
-            }
+            fh2 = DVA-FOCUS[0] ?? -1
             fh2 >= 0 -> {
                 core.input-focus(fh2, false)
             }
@@ -1228,7 +1018,7 @@ dva-run = (S []i64, title str, max-frames i64) {
         ; 布局已定：重算命中并缓存，供下一帧的 hover 状态同步（鼠标没动也要刷新，
         ; 因为布局可能变了 —— 例如 tooltip 出现把别的东西挤开）
         DVA-MOUSE[0] == 1 -> {
-            DVA-HIT[0] = no-scene.cs-hit(root, dva-px(), dva-py())
+            DVA-HIT[0] = no-scene.cs-hit(root, (DVA-PX[0] ?? 0), (DVA-PY[0] ?? 0))
         }
         no-scene.cs-clear()
         no-scene.cs-paint(root)
@@ -1240,11 +1030,7 @@ dva-run = (S []i64, title str, max-frames i64) {
     }
 
     ; 收尾：释放焦点、松手（阶段29）、关窗
-    fh = DVA-FOCUS[0]: {
-        ok -> it
-
-        -> -1
-    }
+    fh = DVA-FOCUS[0] ?? -1
     fh >= 0 -> {
         core.input-focus(fh, false)
     }

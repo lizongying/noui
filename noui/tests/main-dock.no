@@ -116,7 +116,7 @@ ok == 0 -> {
     ACC = no-scene.cs-theme(CS-TH-ACCENT)
     SELB = no-scene.cs-theme(CS-TH-TRACK)
 
-    root = app.app-root()
+    root = APP-ROOT[0] ?? 0
     core.no-set-lay(root, L-H)
     core.no-set-gap(root, CS-GAP)
 
@@ -259,12 +259,7 @@ ok == 0 -> {
         core.no-set-text(DLAB2, 'drag: {dr}')
         sn = '-'
         dk-sel >= 0 -> {
-            q = NAMES[dk-sel]: {
-                ok -> it
-
-                -> '-'
-            }
-            sn = q
+            sn = NAMES[dk-sel] ?? '-'
         }
         core.no-set-text(DLAB3, 'sel: {sn}')
         core.no-set-text(DLAB4, 'seam: 12px wide')

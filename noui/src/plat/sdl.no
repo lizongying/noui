@@ -350,16 +350,8 @@ win-attach = (slot i64) {
         CURREN[0] = 0
         return
     }
-    w = WINS[slot]: {
-        ok -> it
-
-        -> 0
-    }
-    r = RENS[slot]: {
-        ok -> it
-
-        -> 0
-    }
+    w = WINS[slot] ?? 0
+    r = RENS[slot] ?? 0
     CURWIN[0] = w
     CURREN[0] = r
 }
@@ -418,11 +410,7 @@ noui-init = () (ok i32) {
     QUIT[0] = 0
     _ = _noui-signal-take()
     FRAMES[0] = 0
-    ti = TCINIT[0]: {
-        ok -> it
-
-        -> 0
-    }
+    ti = TCINIT[0] ?? 0
     ti == 0 -> {
         i <- [0..256): {
             TC-SLOT[i] = -1
@@ -928,11 +916,7 @@ tcache-clear = () {
 
 tcache-purge-slot = (slot i64) {
     i <- [0..256): {
-        s = TC-SLOT[i]: {
-            ok -> it
-
-            -> -1
-        }
+        s = TC-SLOT[i] ?? -1
         s == slot -> tcache-drop(i)
     }
 }
@@ -1380,11 +1364,7 @@ noui-drop-take = () (s str) {
 }
 
 noui-should-quit = () (yes i32) {
-    q = QUIT[0]: {
-        ok -> it
-
-        -> 0
-    }
+    q = QUIT[0] ?? 0
     q != 0 -> yes = 1
     sp = _noui-signal-pending()
     sp != 0 -> yes = 1

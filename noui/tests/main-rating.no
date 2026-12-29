@@ -47,7 +47,7 @@ ok = app.app-init('noui rating')
 ok == 0 -> {
 
     ; ---- 组装组件树 ----
-    root = app.app-root()
+    root = APP-ROOT[0] ?? 0
 
     title = label.new-label('noui 阶段43: slider 下限 / rating / pagination / empty')
     hint = label.new-label('click stars/pager/slider; a d stars; z x page; s w slider; e empty desc; r reset; q quit')

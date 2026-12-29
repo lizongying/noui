@@ -30,7 +30,7 @@ rt-applied = 0
 ; ============================================================================
 ok = app.app-init('noui window ext')
 ok == 0 -> {
-    root = app.app-root()
+    root = APP-ROOT[0] ?? 0
 
     title = label.new-label('noui 阶段52: window ext')
     hint = label.new-label('t=title r=resizable f=fullscreen x=maximize a=top b=border o=opacity =/-=size m=on/off q quit')

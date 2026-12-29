@@ -177,7 +177,7 @@ cs-text-count = () (n i64) {
 ; ============================================================================
 ok = app.app-init('noui inspector')
 ok == 0 -> {
-    root = app.app-root()
+    root = APP-ROOT[0] ?? 0
 
     title = label.new-label('noui 阶段61: inspector')
     hint = label.new-label('a=add-field t=target e=erase r=rebuild d=disable q quit')

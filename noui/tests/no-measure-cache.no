@@ -32,17 +32,17 @@ core.no-add-child(b.h, tb.h)
 
 ; 布局前直接量：现算，不建缓存
 w0, h0 = no-scene.cs-measure(ta.h)
-r0 = w0 > 0 && h0 > 0 && no-scene.cs-measure-calls() == 0 && no-scene.cs-measure-hits() == 0
+r0 = w0 > 0 && h0 > 0 && (CS-MCALL[0] ?? 0) == 0 && (CS-MHIT[0] ?? 0) == 0
 
 ; 一次布局：应有命中，计算次数受控（5 个节点，重复测量被记忆化吸收）
 no-scene.cs-layout(root-box.h, 0, 0, 80000, 60000)
-calls1 = no-scene.cs-measure-calls()
-hits1 = no-scene.cs-measure-hits()
+calls1 = (CS-MCALL[0] ?? 0)
+hits1 = (CS-MHIT[0] ?? 0)
 r1 = hits1 > 0 && calls1 > 0 && calls1 <= 8
 
 ; 同一棵树再布局：仍然是「算几次 + 命中多次」，不会退化成每次全量重算
 no-scene.cs-layout(root-box.h, 0, 0, 80000, 60000)
-r2 = no-scene.cs-measure-hits() > 0 && no-scene.cs-measure-calls() <= 8
+r2 = (CS-MHIT[0] ?? 0) > 0 && (CS-MCALL[0] ?? 0) <= 8
 
 ; 布局外改文本：下一次测量必须读到新尺寸（缓存不跨布局、不污染现算）
 ta.set-text('a much longer piece of text')

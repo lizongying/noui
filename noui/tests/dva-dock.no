@@ -152,7 +152,7 @@ gy = no-scene.cs-add(ayr, 6000)
 gx = no-scene.cs-add(no-scene.cs-add(axr, awr), 600)
 
 g1 = dv-app.dva-drag-down(ST, root-d.h, gx, gy)
-r19 = g1 == 1 && dv-app.dva-drag-of() == ddr
+r19 = g1 == 1 && (DVA-DRAG[0] ?? -1) == ddr
 
 ; px = 20000 -> 左屏宽 = 20000 - 2400 = 17600
 m1 = dv-app.dva-drag-move(ST, 20000, gy)
@@ -169,7 +169,7 @@ r22 = m3 == 1 && ST[DK-SLOT] == DK-MAX
 ; 松手后再移动：不动
 dv-app.dva-drag-up()
 m4 = dv-app.dva-drag-move(ST, 20000, gy)
-r23 = m4 == 0 && ST[DK-SLOT] == DK-MAX && dv-app.dva-drag-of() == -1
+r23 = m4 == 0 && ST[DK-SLOT] == DK-MAX && (DVA-DRAG[0] ?? -1) == -1
 
 ; 面板内部不抓（命中的是面板，不是 dock）
 g2 = dv-app.dva-drag-down(ST, root-d.h, no-scene.cs-add(axr, 6000), gy)

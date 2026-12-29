@@ -32,4 +32,4 @@ dv-app-click = (S []i64, k i64, act i64, pay i64, nw i64) {
 
 dv-app.dva-run(STATE, 'noui / noml ui tree', RT-MAX-FRAMES)
 
-print('bye frames=' - dv-app.dva-frames().to-str())
+print('bye frames=' - (DVA-FRAMES[0] ?? 0).to-str())

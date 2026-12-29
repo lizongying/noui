@@ -25,9 +25,9 @@ r6 = app.col-r(0x50c878ff) == 0x50 && app.col-g(0x50c878ff) == 0xc8 && app.col-b
 
 ; ---- 底色读写 ----
 app.app-set-bg(0x101018ff)
-r7 = app.app-bg() == 0x101018ff
+r7 = APP-BGC[0] ?? 0x1e1e28ff == 0x101018ff
 app.app-set-bg(0x1e1e28ff)
-r8 = app.app-bg() == 0x1e1e28ff
+r8 = APP-BGC[0] ?? 0x1e1e28ff == 0x1e1e28ff
 
 ; ---- 退出标志初值 ----
 r9 = ! app.app-quit()

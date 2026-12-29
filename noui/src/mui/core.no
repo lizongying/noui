@@ -250,27 +250,15 @@ ML-CUR = [0]
 
 ; ---------- 定点算术包装（内部解包 ?i64，返回 i64）----------
 mu-add = (a i64, b i64) (r i64) {
-    r = a + b: {
-        ok -> it
-
-        -> a
-    }
+    r = (a + b) ?? a
 }
 
 mu-sub = (a i64, b i64) (r i64) {
-    r = a - b: {
-        ok -> it
-
-        -> a
-    }
+    r = (a - b) ?? a
 }
 
 mu-mul = (a i64, b i64) (r i64) {
-    r = a * b: {
-        ok -> it
-
-        -> a
-    }
+    r = (a * b) ?? a
 }
 
 mu-div = (a i64, b i64) (r i64) {
@@ -278,11 +266,7 @@ mu-div = (a i64, b i64) (r i64) {
         r = 0
     }
     (b != 0) -> {
-        r = a / b: {
-            ok -> it
-
-            -> 0
-        }
+        r = (a / b) ?? 0
     }
 }
 
@@ -296,131 +280,67 @@ mu-dbl = (a i64) (r i64) {
 
 ; ---------- 解包 getter ----------
 mu-kind = (h i64) (v i64) {
-    v = MU-KIND[h]: {
-        ok -> it
-
-        -> 0
-    }
+    v = MU-KIND[h] ?? 0
 }
 
 mu-text = (h i64) (s str) {
-    s = MU-TEXT[h]: {
-        ok -> it
-
-        -> ''
-    }
+    s = MU-TEXT[h] ?? ''
 }
 
 mu-text2 = (h i64) (s str) {
-    s = MU-TEXT2[h]: {
-        ok -> it
-
-        -> ''
-    }
+    s = MU-TEXT2[h] ?? ''
 }
 
 mu-role = (h i64) (v i64) {
-    v = MU-ROLE[h]: {
-        ok -> it
-
-        -> MR-PRIMARY
-    }
+    v = MU-ROLE[h] ?? MR-PRIMARY
 }
 
 mu-var = (h i64) (v i64) {
-    v = MU-VAR[h]: {
-        ok -> it
-
-        -> MV-CONTAINED
-    }
+    v = MU-VAR[h] ?? MV-CONTAINED
 }
 
 mu-size = (h i64) (v i64) {
-    v = MU-SIZE[h]: {
-        ok -> it
-
-        -> MS-MEDIUM
-    }
+    v = MU-SIZE[h] ?? MS-MEDIUM
 }
 
 mu-state = (h i64) (v i64) {
-    v = MU-STATE[h]: {
-        ok -> it
-
-        -> 0
-    }
+    v = MU-STATE[h] ?? 0
 }
 
 mu-flag2 = (h i64) (v i64) {
-    v = MU-FLAG2[h]: {
-        ok -> it
-
-        -> 0
-    }
+    v = MU-FLAG2[h] ?? 0
 }
 
 mu-phase = (h i64) (v i64) {
-    v = MU-PHASE[h]: {
-        ok -> it
-
-        -> 0
-    }
+    v = MU-PHASE[h] ?? 0
 }
 
 mu-val = (h i64) (v i64) {
-    v = MU-VAL[h]: {
-        ok -> it
-
-        -> 0
-    }
+    v = MU-VAL[h] ?? 0
 }
 
 mu-color = (h i64) (v i64) {
-    v = MU-COLOR[h]: {
-        ok -> it
-
-        -> 0
-    }
+    v = MU-COLOR[h] ?? 0
 }
 
 mu-x = (h i64) (v i64) {
-    v = MU-X[h]: {
-        ok -> it
-
-        -> 0
-    }
+    v = MU-X[h] ?? 0
 }
 
 mu-y = (h i64) (v i64) {
-    v = MU-Y[h]: {
-        ok -> it
-
-        -> 0
-    }
+    v = MU-Y[h] ?? 0
 }
 
 mu-w = (h i64) (v i64) {
-    v = MU-W[h]: {
-        ok -> it
-
-        -> 0
-    }
+    v = MU-W[h] ?? 0
 }
 
 mu-h = (h i64) (v i64) {
-    v = MU-H[h]: {
-        ok -> it
-
-        -> 0
-    }
+    v = MU-H[h] ?? 0
 }
 
 mu-parent = (h i64) (v i64) {
-    v = MU-PARENT[h]: {
-        ok -> it
-
-        -> -1
-    }
+    v = MU-PARENT[h] ?? -1
 }
 
 ; ---------- 分配 ----------
@@ -635,16 +555,8 @@ mu-prop-find = (h i64, key str) (idx i64) {
         (i >= n) -> {
             break
         }
-        oh = PP-H[i]: {
-            ok -> it
-
-            -> -1
-        }
-        k = PP-K[i]: {
-            ok -> it
-
-            -> ''
-        }
+        oh = PP-H[i] ?? -1
+        k = PP-K[i] ?? ''
         ((oh == h) && (k == key)) -> {
             idx = i
             break
@@ -657,12 +569,7 @@ mu-prop-i = (h i64, key str, def i64) (v i64) {
     v = def
     idx = mu-prop-find(h, key)
     (idx >= 0) -> {
-        x = PP-I[idx]: {
-            ok -> it
-
-            -> def
-        }
-        v = x
+        v = PP-I[idx] ?? def
     }
 }
 
@@ -670,12 +577,7 @@ mu-prop-s = (h i64, key str, def str) (v str) {
     v = def
     idx = mu-prop-find(h, key)
     (idx >= 0) -> {
-        x = PP-S[idx]: {
-            ok -> it
-
-            -> def
-        }
-        v = x
+        v = PP-S[idx] ?? def
     }
 }
 
@@ -683,11 +585,7 @@ mu-prop-b = (h i64, key str, def bool) (on bool) {
     on = def
     idx = mu-prop-find(h, key)
     (idx >= 0) -> {
-        x = PP-I[idx]: {
-            ok -> it
-
-            -> 0
-        }
+        x = PP-I[idx] ?? 0
         on = (x != 0)
     }
 }
@@ -1237,16 +1135,8 @@ mu-listener-find = (h i64, name str) (idx i64) {
         (i >= n) -> {
             break
         }
-        oh = EH[i]: {
-            ok -> it
-
-            -> -1
-        }
-        en = EN[i]: {
-            ok -> it
-
-            -> ''
-        }
+        oh = EH[i] ?? -1
+        en = EN[i] ?? ''
         ((oh == h) && (en == name)) -> {
             idx = i
             break
@@ -1281,11 +1171,7 @@ mu-listening = (h i64, name str) (yes bool) {
     idx = mu-listener-find(h, name)
     yes = false
     (idx >= 0) -> {
-        oh = EH[idx]: {
-            ok -> it
-
-            -> -1
-        }
+        oh = EH[idx] ?? -1
         yes = (oh == h)
     }
 }
@@ -1294,12 +1180,7 @@ mu-handler-tag = (h i64, name str) (tag str) {
     tag = ''
     idx = mu-listener-find(h, name)
     (idx >= 0) -> {
-        v = ET[idx]: {
-            ok -> it
-
-            -> ''
-        }
-        tag = v
+        tag = ET[idx] ?? ''
     }
 }
 
@@ -1397,72 +1278,38 @@ mu-event-clear = () {
 ; 取第 i 条事件的字段（只读）
 mu-event-h = (i i64) (h i64) {
     h = -1
-    x = EQ-H[i]: {
-        ok -> it
-
-        -> -1
-    }
-    h = x
+    h = EQ-H[i] ?? -1
 }
 
 mu-event-name = (i i64) (name str) {
     name = ''
-    x = EQ-N[i]: {
-        ok -> it
-
-        -> ''
-    }
-    name = x
+    name = EQ-N[i] ?? ''
 }
 
 mu-event-tag = (i i64) (tag str) {
     tag = ''
-    x = EQ-T[i]: {
-        ok -> it
-
-        -> ''
-    }
-    tag = x
+    tag = EQ-T[i] ?? ''
 }
 
 mu-event-k = (i i64) (k i64) {
     k = 0
-    x = EQ-K[i]: {
-        ok -> it
-
-        -> 0
-    }
-    k = x
+    k = EQ-K[i] ?? 0
 }
 
 mu-event-v = (i i64) (v i64) {
     v = 0
-    x = EQ-V[i]: {
-        ok -> it
-
-        -> 0
-    }
-    v = x
+    v = EQ-V[i] ?? 0
 }
 
 mu-event-text = (i i64) (txt str) {
     txt = ''
-    x = EQ-S[i]: {
-        ok -> it
-
-        -> ''
-    }
-    txt = x
+    txt = EQ-S[i] ?? ''
 }
 
 ; 取并推进游标；返回 -1 表示已取完
 mu-event-drain = () (i i64) {
     i = -1
-    cur = EQ-CUR[0]: {
-        ok -> it
-
-        -> 0
-    }
+    cur = EQ-CUR[0] ?? 0
     (cur < mu-event-count()) -> {
         i = cur
         EQ-CUR[0] = mu-add(cur, 1)
@@ -1504,11 +1351,7 @@ mu-dispatch = (t i64, px i64, py i64, aux i64, txt str) {
 
     ; 移动：hover enter/leave 转移（框架语义，强制投递以驱动 hover 视觉）
     (t == 3) -> {
-        prev = MU-HOVER[0]: {
-            ok -> it
-
-            -> -1
-        }
+        prev = MU-HOVER[0] ?? -1
         ((prev >= 0) && (prev != h)) -> {
             mu-fire-force(prev, ME-MOUSE-LEAVE, px, py, aux, 0, '')
         }
@@ -1550,11 +1393,7 @@ mu-dispatch = (t i64, px i64, py i64, aux i64, txt str) {
         }
     }
     ((t == 4) || (t == 12)) -> {
-        ft = MU-FOCUS[0]: {
-            ok -> it
-
-            -> -1
-        }
+        ft = MU-FOCUS[0] ?? -1
         target = ft
         ((target < 0) && (h >= 0)) -> {
             target = h
@@ -1569,11 +1408,7 @@ mu-dispatch = (t i64, px i64, py i64, aux i64, txt str) {
         }
     }
     (t == 7) -> {
-        ft = MU-FOCUS[0]: {
-            ok -> it
-
-            -> -1
-        }
+        ft = MU-FOCUS[0] ?? -1
         (ft >= 0) -> {
             mu-fire(ft, ME-INPUT, px, py, aux, 0, txt)
             mu-fire(ft, ME-CHANGE, px, py, aux, 0, txt)
@@ -1588,20 +1423,8 @@ mu-dispatch = (t i64, px i64, py i64, aux i64, txt str) {
 
 ; ---------- 全局时钟 ----------
 mu-tick = () {
-    t = MU-TICK[0]: {
-        ok -> it
-
-        -> 0
-    }
+    t = MU-TICK[0] ?? 0
     MU-TICK[0] = mu-add(t, 1)
-}
-
-mu-tick-value = () (t i64) {
-    t = MU-TICK[0]: {
-        ok -> it
-
-        -> 0
-    }
 }
 
 mu-reset-clock = () {
@@ -3963,11 +3786,7 @@ mu-method-count-h = (h i64) (n i64) {
         (i >= ML-N.len()) -> {
             break
         }
-        mh = ML-H[i]: {
-            ok -> it
-
-            -> -1
-        }
+        mh = ML-H[i] ?? -1
         (mh == h) -> {
             n = mu-add(n, 1)
         }
@@ -3985,11 +3804,7 @@ mu-method-clear = () {
 }
 
 mu-method-drain = () (i i64) {
-    i = ML-CUR[0]: {
-        ok -> it
-
-        -> -1
-    }
+    i = ML-CUR[0] ?? -1
     (i >= ML-N.len()) -> {
         i = -1
     }
@@ -3999,43 +3814,23 @@ mu-method-drain = () (i i64) {
 }
 
 mu-method-h = (i i64) (h i64) {
-    h = ML-H[i]: {
-        ok -> it
-
-        -> -1
-    }
+    h = ML-H[i] ?? -1
 }
 
 mu-method-name = (i i64) (name str) {
-    name = ML-N[i]: {
-        ok -> it
-
-        -> ''
-    }
+    name = ML-N[i] ?? ''
 }
 
 mu-method-i = (i i64) (v i64) {
-    v = ML-I[i]: {
-        ok -> it
-
-        -> 0
-    }
+    v = ML-I[i] ?? 0
 }
 
 mu-method-s = (i i64) (s str) {
-    s = ML-S[i]: {
-        ok -> it
-
-        -> ''
-    }
+    s = ML-S[i] ?? ''
 }
 
 mu-method-b = (i i64) (on bool) {
-    x = ML-B[i]: {
-        ok -> it
-
-        -> 0
-    }
+    x = ML-B[i] ?? 0
     on = (x != 0)
 }
 
@@ -4110,11 +3905,7 @@ mu-method-effect = (h i64, name str, iv i64, sv str, on bool) {
             }
             (name == MN-BLUR) -> {
                 mu-set-focus(h, false)
-                ft = MU-FOCUS[0]: {
-                    ok -> it
-
-                    -> -1
-                }
+                ft = MU-FOCUS[0] ?? -1
                 (ft == h) -> {
                     MU-FOCUS[0] = -1
                 }
@@ -4468,11 +4259,7 @@ cal-wd = (yr i64, mo i64, dd i64) (wd i64) {
     (mo < 3) -> {
         yy = mu-sub(yr, 1)
     }
-    ti = CAL-WDAY[mo - 1]: {
-        ok -> it
-
-        -> 0
-    }
+    ti = CAL-WDAY[mo - 1] ?? 0
     s = mu-add(yy, mu-add(mu-div(yy, 4), mu-add(mu-sub(mu-div(yy, 400), mu-div(yy, 100)), mu-add(ti, dd))))
     w = s % 7
     (w < 0) -> {

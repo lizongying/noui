@@ -123,7 +123,7 @@ cs-text-count = () (n i64) {
 ; ============================================================================
 ok = app.app-init('noui title-bar')
 ok == 0 -> {
-    root = app.app-root()
+    root = APP-ROOT[0] ?? 0
 
     title = label.new-label('noui 阶段67: title-bar')
     hint = label.new-label('a=add b=button0 t=title c=clear r=rebuild d=disable q quit')

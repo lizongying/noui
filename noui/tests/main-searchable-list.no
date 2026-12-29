@@ -150,7 +150,7 @@ cs-text-count = () (n i64) {
 ; ============================================================================
 ok = app.app-init('noui searchable-list')
 ok == 0 -> {
-    root = app.app-root()
+    root = APP-ROOT[0] ?? 0
 
     title = label.new-label('noui 阶段66: searchable-list')
     hint = label.new-label('a=add f=query n=next p=prev c=clear r=rebuild d=disable q quit')

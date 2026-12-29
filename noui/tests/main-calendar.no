@@ -37,16 +37,12 @@ cal.on-date-change('on-cal-date')
         break
     }
     t > 0 && t != 1 -> {
-        core.mu-dispatch(t, app.fx(ex), app.fx(ey), app.app-mods(), '')
+        core.mu-dispatch(t, app.fx(ex), app.fx(ey), APP-MODS[0] ?? 0, '')
     }
     core.mu-render()
     app.app-frame()
     app.app-delay(16)
-    frames = frames + 1: {
-        ok -> it
-
-        -> frames
-    }
+    frames = (frames + 1) ?? frames
     frames >= RT-MAX-FRAMES -> {
         break
     }

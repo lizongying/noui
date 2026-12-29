@@ -668,65 +668,32 @@ no-count = () (n i64) {
 
 ; getter：类型 / 文本 / 数值 / flag
 no-kind = (h i64) (k i64) {
-    v = NO-KIND[h]: {
-        ok -> it
-
-        -> 0
-    }
-    k = v
+    k = NO-KIND[h] ?? 0
 }
 
 no-text = (h i64) (s str) {
-    s = NO-TEXT[h]: {
-        ok -> it
-
-        -> ''
-    }
+    s = NO-TEXT[h] ?? ''
 }
 
 no-text2 = (h i64) (s str) {
-    s = NO-TEXT2[h]: {
-        ok -> it
-
-        -> ''
-    }
+    s = NO-TEXT2[h] ?? ''
 }
 
 no-value = (h i64) (v i64) {
-    x = NO-VALUE[h]: {
-        ok -> it
-
-        -> 0
-    }
-    v = x
+    v = NO-VALUE[h] ?? 0
 }
 
 no-value2 = (h i64) (v i64) {
-    x = NO-VALUE2[h]: {
-        ok -> it
-
-        -> 0
-    }
-    v = x
+    v = NO-VALUE2[h] ?? 0
 }
 
 no-flags = (h i64) (f i64) {
-    x = NO-FLAGS[h]: {
-        ok -> it
-
-        -> 0
-    }
-    f = x
+    f = NO-FLAGS[h] ?? 0
 }
 
 ; 阶段23：父句柄（滚轮命中要顺着链向外找滚动容器）；-1 = 没有父
 no-parent-of = (h i64) (v i64) {
-    x = NO-PARENT[h]: {
-        ok -> it
-
-        -> -1
-    }
-    v = x
+    v = NO-PARENT[h] ?? -1
 }
 
 no-valid = (h i64) (ok bool) {
@@ -740,41 +707,21 @@ no-has = (h i64, bit i64) (yes bool) {
 
 ; 渲染层用的只读 getter（下标读统一走 match 解包，保持 vet 干净）
 no-color = (h i64) (c i64) {
-    v = NO-COLOR[h]: {
-        ok -> it
-
-        -> 0
-    }
-    c = v
+    c = NO-COLOR[h] ?? 0
 }
 
 no-children = (h i64) (n i64) {
-    v = NO-COUNT[h]: {
-        ok -> it
-
-        -> 0
-    }
-    n = v
+    n = NO-COUNT[h] ?? 0
 }
 
 ; 子链表在 CHILD-IDX 中的起始槽位（声明式调和器做 key→slot 映射时用）
 no-head = (h i64) (v i64) {
-    x = NO-HEAD[h]: {
-        ok -> it
-
-        -> -1
-    }
-    v = x
+    v = NO-HEAD[h] ?? -1
 }
 
 ; 声明式 key 读写（调和器据此跨帧复用组件对象）
 no-key = (h i64) (v i64) {
-    x = NO-KEY[h]: {
-        ok -> it
-
-        -> -1
-    }
-    v = x
+    v = NO-KEY[h] ?? -1
 }
 
 no-set-key = (h i64, k i64) {
@@ -784,77 +731,37 @@ no-set-key = (h i64, k i64) {
 }
 
 no-value3 = (h i64) (v i64) {
-    x = NO-VALUE3[h]: {
-        ok -> it
-
-        -> 0
-    }
-    v = x
+    v = NO-VALUE3[h] ?? 0
 }
 
 ; 布局提示读写（声明式视图层 dv-lay 的落点；no-scene 布局时消费）
 no-lay = (h i64) (v i64) {
-    x = NO-LAY[h]: {
-        ok -> it
-
-        -> 0
-    }
-    v = x
+    v = NO-LAY[h] ?? 0
 }
 
 no-gap = (h i64) (v i64) {
-    x = NO-GAP[h]: {
-        ok -> it
-
-        -> 0
-    }
-    v = x
+    v = NO-GAP[h] ?? 0
 }
 
 no-pad = (h i64) (v i64) {
-    x = NO-PAD[h]: {
-        ok -> it
-
-        -> 0
-    }
-    v = x
+    v = NO-PAD[h] ?? 0
 }
 
 ; 尺寸 / 文本对齐提示读写（dv-size / dv-align 的落点）
 no-sw = (h i64) (v i64) {
-    x = NO-SW[h]: {
-        ok -> it
-
-        -> 0
-    }
-    v = x
+    v = NO-SW[h] ?? 0
 }
 
 no-sh = (h i64) (v i64) {
-    x = NO-SH[h]: {
-        ok -> it
-
-        -> 0
-    }
-    v = x
+    v = NO-SH[h] ?? 0
 }
 
 no-align = (h i64) (v i64) {
-    x = NO-ALIGN[h]: {
-        ok -> it
-
-        -> 0
-    }
-    v = x
+    v = NO-ALIGN[h] ?? 0
 }
 
 no-var = (h i64) (v i64) {
-    x = NO-VAR[h]: {
-        ok -> it
-
-        -> 0
-    }
-    v = x
+    v = NO-VAR[h] ?? 0
 }
 
 ; 通用 setter
@@ -933,12 +840,7 @@ no-set-var = (h i64, v i64) {
 ; 锚定浮层的锚点 key（-1 = 无锚点）。no-scene 布局时按 key 反查锚点活节点矩形，
 ; 把浮层放在锚点下方（贴边时翻到上方）并夹紧在父矩形内；锚点找不到则退化为居中。
 no-anchor = (h i64) (v i64) {
-    x = NO-ANCHOR[h]: {
-        ok -> it
-
-        -> -1
-    }
-    v = x
+    v = NO-ANCHOR[h] ?? -1
 }
 
 no-set-anchor = (h i64, k i64) {
@@ -949,12 +851,7 @@ no-set-anchor = (h i64, k i64) {
 
 ; 阶段23：滚动容器的最大偏移（布局阶段算，事件侧拿它夹紧滚轮）
 no-scroll-max = (h i64) (v i64) {
-    x = NO-SCROLL-MAX[h]: {
-        ok -> it
-
-        -> 0
-    }
-    v = x
+    v = NO-SCROLL-MAX[h] ?? 0
 }
 
 no-set-scroll-max = (h i64, v i64) {
@@ -965,12 +862,7 @@ no-set-scroll-max = (h i64, v i64) {
 
 ; 阶段24：声明内容高的读写（虚拟列表用；0 = 没声明 -> 布局实测子节点）
 no-scroll-content = (h i64) (v i64) {
-    x = NO-SCROLL-CONTENT[h]: {
-        ok -> it
-
-        -> 0
-    }
-    v = x
+    v = NO-SCROLL-CONTENT[h] ?? 0
 }
 
 no-set-scroll-content = (h i64, v i64) {
@@ -981,12 +873,7 @@ no-set-scroll-content = (h i64, v i64) {
 
 ; 阶段24：首个挂载子的**绝对行号**（虚拟列表用；0 = 顺序排，兼容实测模式）
 no-scroll-start = (h i64) (v i64) {
-    x = NO-SCROLL-START[h]: {
-        ok -> it
-
-        -> 0
-    }
-    v = x
+    v = NO-SCROLL-START[h] ?? 0
 }
 
 no-set-scroll-start = (h i64, v i64) {
@@ -1034,44 +921,23 @@ no-is-drop = (h i64) (yes bool) {
 ; 父子挂载（用于容器类组件）
 no-add-child = (parent i64, child i64) {
     (parent < 0 || child < 0) -> return
-    cnt = NO-COUNT[parent]
+    cnt = NO-COUNT[parent] ?? 0
     (cnt == 0) -> {
         NO-HEAD[parent] = CHILD-IDX.len()
     }
     CHILD-IDX.push(child)
-    nc = cnt + 1: {
-        ok -> it
-
-        -> cnt
-    }
+    nc = (cnt + 1) ?? cnt
     NO-COUNT[parent] = nc
     NO-PARENT[child] = parent
 }
 
 no-child = (parent i64, i i64) (c i64) {
     c = -1
-    cnt = NO-COUNT[parent]: {
-        ok -> it
-
-        -> 0
-    }
+    cnt = NO-COUNT[parent] ?? 0
     (i >= 0 && i < cnt) -> {
-        hd = NO-HEAD[parent]: {
-            ok -> it
-
-            -> -1
-        }
-        s = hd + i: {
-            ok -> it
-
-            -> -1
-        }
-        v = CHILD-IDX[s]: {
-            ok -> it
-
-            -> -1
-        }
-        c = v
+        hd = NO-HEAD[parent] ?? -1
+        s = (hd + i) ?? -1
+        c = CHILD-IDX[s] ?? -1
     }
 }
 
@@ -1081,16 +947,8 @@ no-child = (parent i64, i i64) (c i64) {
 no-detach = (parent i64, child i64) (ok bool) {
     ok = false
     (parent >= 0 && child >= 0) -> {
-        cnt = NO-COUNT[parent]: {
-            ok -> it
-
-            -> 0
-        }
-        hd = NO-HEAD[parent]: {
-            ok -> it
-
-            -> -1
-        }
+        cnt = NO-COUNT[parent] ?? 0
+        hd = NO-HEAD[parent] ?? -1
         (cnt > 0 && hd >= 0) -> {
             pos = -1
             i = 0
@@ -1098,26 +956,13 @@ no-detach = (parent i64, child i64) (ok bool) {
                 (i >= cnt) -> {
                     break
                 }
-                s = hd + i: {
-                    ok -> it
-
-                    -> -1
-                }
-                v = CHILD-IDX[s]: {
-                    ok -> it
-
-                    -> -1
-                }
+                s = (hd + i) ?? -1
+                v = CHILD-IDX[s] ?? -1
                 (v == child) -> {
                     pos = s
                     break
                 }
-                ni = i + 1: {
-                    ok -> it
-
-                    -> i
-                }
-                i = ni
+                i = (i + 1) ?? i
             }
             (pos >= 0) -> {
 
@@ -1126,34 +971,18 @@ no-detach = (parent i64, child i64) (ok bool) {
                 last = CHILD-IDX.len()
                 j = pos
                 !! {
-                    nj = j + 1: {
-                        ok -> it
-
-                        -> j
-                    }
+                    nj = (j + 1) ?? j
                     (nj >= last) -> {
                         break
                     }
-                    v = CHILD-IDX[nj]: {
-                        ok -> it
-
-                        -> -1
-                    }
+                    v = CHILD-IDX[nj] ?? -1
                     CHILD-IDX[j] = v
                     j = nj
                 }
                 nl = CHILD-IDX.len()
-                keep = nl - 1: {
-                    ok -> it
-
-                    -> nl
-                }
+                keep = (nl - 1) ?? nl
                 CHILD-IDX.truncate(keep)
-                nc = cnt - 1: {
-                    ok -> it
-
-                    -> 0
-                }
+                nc = (cnt - 1) ?? 0
                 NO-COUNT[parent] = nc
                 NO-PARENT[child] = -1
                 n = NO-KIND.len()
@@ -1162,25 +991,12 @@ no-detach = (parent i64, child i64) (ok bool) {
                     (p >= n) -> {
                         break
                     }
-                    hp = NO-HEAD[p]: {
-                        ok -> it
-
-                        -> -1
-                    }
+                    hp = NO-HEAD[p] ?? -1
                     (hp > pos) -> {
-                        nh = hp - 1: {
-                            ok -> it
-
-                            -> hp
-                        }
+                        nh = (hp - 1) ?? hp
                         NO-HEAD[p] = nh
                     }
-                    np = p + 1: {
-                        ok -> it
-
-                        -> p
-                    }
-                    p = np
+                    p = (p + 1) ?? p
                 }
                 ok = true
             }
@@ -1250,11 +1066,7 @@ no-sprite = (img i64) (h i64) {
 }
 
 no-img-of = (h i64) (img i64) {
-    img = NO-IMG[h]: {
-        ok -> it
-
-        -> -1
-    }
+    img = NO-IMG[h] ?? -1
 }
 
 ; B 表单
@@ -1616,22 +1428,13 @@ button-release = (h i64) {
 button-click = (h i64) {
     disabled = NO-FLAGS[h] & F-DISABLED
     (disabled != 0) -> return
-    cnt = NO-VALUE[h]
-    n = cnt + 1: {
-        ok -> it
-
-        -> cnt
-    }
+    cnt = NO-VALUE[h] ?? 0
+    n = (cnt + 1) ?? cnt
     NO-VALUE[h] = n
 }
 
 button-clicks = (h i64) (n i64) {
-    x = NO-VALUE[h]: {
-        ok -> it
-
-        -> 0
-    }
-    n = x
+    n = NO-VALUE[h] ?? 0
 }
 
 ; ---- 2. Input ----
@@ -1650,11 +1453,7 @@ input-clear = (h i64) {
 }
 
 input-value = (h i64) (s str) {
-    s = NO-TEXT[h]: {
-        ok -> it
-
-        -> ''
-    }
+    s = NO-TEXT[h] ?? ''
 }
 
 ; ---- 阶段38：光标（字节下标）与定点编辑 ----
@@ -1681,11 +1480,7 @@ input-move = (h i64, d i64) {
 input-insert = (h i64, ch str) {
     disabled = NO-FLAGS[h] & F-DISABLED
     (disabled != 0) -> return
-    txt = NO-TEXT[h]: {
-        ok -> it
-
-        -> ''
-    }
+    txt = NO-TEXT[h] ?? ''
     car = input-caret(h)
     n = txt.len-bytes()
     (car < 0) -> {
@@ -1726,11 +1521,7 @@ input-backspace = (h i64) {
     (disabled != 0) -> return
     car = input-caret(h)
     (car > 0) -> {
-        txt = NO-TEXT[h]: {
-            ok -> it
-
-            -> ''
-        }
+        txt = NO-TEXT[h] ?? ''
         n = txt.len-bytes()
         (car <= n) -> {
             pre-o = txt.slice-bytes(0, ct-sub(car, 1)).to-str()
@@ -1759,11 +1550,7 @@ input-delete = (h i64) {
     disabled = NO-FLAGS[h] & F-DISABLED
     (disabled != 0) -> return
     car = input-caret(h)
-    txt = NO-TEXT[h]: {
-        ok -> it
-
-        -> ''
-    }
+    txt = NO-TEXT[h] ?? ''
     n = txt.len-bytes()
     (car < n) -> {
         pre-o = txt.slice-bytes(0, car).to-str()
@@ -2179,11 +1966,7 @@ otp-cur-set = (h i64, i i64) {
 ; 取定长码：短了补空格，长了截断（渲染 / 命中都按这个长度算）
 otp-code = (h i64) (s str) {
     n = otp-slots(h)
-    s = OT-CODE[h]: {
-        ok -> it
-
-        -> ''
-    }
+    s = OT-CODE[h] ?? ''
     nb = s.len-bytes()
     !! {
         (nb >= n) -> {
@@ -2598,16 +2381,12 @@ select-close = (h i64) {
 
 select-add-option = (h i64, label str) (idx i64) {
     opt = no-label(label)
-    cnt = NO-COUNT[h]
+    cnt = NO-COUNT[h] ?? 0
     (cnt == 0) -> {
         NO-HEAD[h] = CHILD-IDX.len()
     }
     CHILD-IDX.push(opt)
-    nc = cnt + 1: {
-        ok -> it
-
-        -> cnt
-    }
+    nc = (cnt + 1) ?? cnt
     NO-COUNT[h] = nc
     idx = NO-COUNT[h] - 1
 }
@@ -2617,36 +2396,23 @@ select-choose = (h i64, idx i64) {
         NO-VALUE[h] = idx
         NO-FLAGS[h] = NO-FLAGS[h] & (0xffffffff ^ F-OPEN)
         c = CHILD-IDX[NO-HEAD[h] + idx]
-        NO-TEXT[h] = NO-TEXT[c]: {
-            ok -> it
-
-            -> ''
-        }
+        { NO-TEXT[h] ?= NO-TEXT[c] }: { -> _ }
     }
 }
 
 select-selected = (h i64) (idx i64) {
-    x = NO-VALUE[h]: {
-        ok -> it
-
-        -> 0
-    }
-    idx = x
+    idx = NO-VALUE[h] ?? 0
 }
 
 ; ---- 7. Tab ----
 tab-add = (h i64, title str) (idx i64) {
     t = no-label(title)
-    cnt = NO-COUNT[h]
+    cnt = NO-COUNT[h] ?? 0
     (cnt == 0) -> {
         NO-HEAD[h] = CHILD-IDX.len()
     }
     CHILD-IDX.push(t)
-    nc = cnt + 1: {
-        ok -> it
-
-        -> cnt
-    }
+    nc = (cnt + 1) ?? cnt
     NO-COUNT[h] = nc
     idx = NO-COUNT[h] - 1
     (NO-VALUE[h] < 0) -> {
@@ -2655,12 +2421,7 @@ tab-add = (h i64, title str) (idx i64) {
 }
 
 tab-active = (h i64) (idx i64) {
-    x = NO-VALUE[h]: {
-        ok -> it
-
-        -> 0
-    }
-    idx = x
+    idx = NO-VALUE[h] ?? 0
 }
 
 tab-select = (h i64, idx i64) {
@@ -2672,16 +2433,8 @@ tab-select = (h i64, idx i64) {
 tab-next = (h i64) {
     n = NO-COUNT[h]
     (n > 0) -> {
-        v = NO-VALUE[h]: {
-            ok -> it
-
-            -> 0
-        }
-        i = v + 1: {
-            ok -> it
-
-            -> 0
-        }
+        v = NO-VALUE[h] ?? 0
+        i = (v + 1) ?? 0
         (i >= n) -> {
             i = 0
         }
@@ -2694,12 +2447,7 @@ tab-prev = (h i64) {
     (n > 0) -> {
         i = NO-VALUE[h] - 1
         (i < 0) -> {
-            m = n - 1: {
-                ok -> it
-
-                -> 0
-            }
-            i = m
+            i = (n - 1) ?? 0
         }
         NO-VALUE[h] = i
     }
@@ -2763,16 +2511,8 @@ slider-range = (h i64, lo i64, hi i64) {
 }
 
 slider-set = (h i64, v i64) {
-    lo = NO-VALUE3[h]: {
-        ok -> it
-
-        -> 0
-    }
-    hi = NO-VALUE2[h]: {
-        ok -> it
-
-        -> 0
-    }
+    lo = NO-VALUE3[h] ?? 0
+    hi = NO-VALUE2[h] ?? 0
     x = v
     (x < lo) -> {
         x = lo
@@ -2784,26 +2524,10 @@ slider-set = (h i64, v i64) {
 }
 
 slider-step = (h i64, dir i64) {
-    lo = NO-VALUE3[h]: {
-        ok -> it
-
-        -> 0
-    }
-    hi = NO-VALUE2[h]: {
-        ok -> it
-
-        -> 0
-    }
-    cur = NO-VALUE[h]: {
-        ok -> it
-
-        -> 0
-    }
-    x = cur + dir: {
-        ok -> it
-
-        -> 0
-    }
+    lo = NO-VALUE3[h] ?? 0
+    hi = NO-VALUE2[h] ?? 0
+    cur = NO-VALUE[h] ?? 0
+    x = (cur + dir) ?? 0
     (x < lo) -> {
         x = lo
     }
@@ -2814,12 +2538,7 @@ slider-step = (h i64, dir i64) {
 }
 
 slider-value = (h i64) (v i64) {
-    x = NO-VALUE[h]: {
-        ok -> it
-
-        -> 0
-    }
-    v = x
+    v = NO-VALUE[h] ?? 0
 }
 
 ; ============================================================================
@@ -2846,12 +2565,7 @@ ct-get = (a []i64, i i64) (v i64) {
     v = 0
     (i >= 0) -> {
         (i < a.len()) -> {
-            x = a[i]: {
-                ok -> it
-
-                -> 0
-            }
-            v = x
+            v = a[i] ?? 0
         }
     }
 }
@@ -2859,61 +2573,32 @@ ct-get = (a []i64, i i64) (v i64) {
 ct-set = (a []i64, i i64, v i64) {
     (i >= 0) -> {
         (i < a.len()) -> {
-            a[i]: {
-                ok -> it = v
-
-                -> _
-            }
+            { a[i] ?= v }: { -> _ }
         }
     }
 }
 
 ct-add = (a i64, b i64) (v i64) {
-    x = a + b: {
-        ok -> it
-
-        -> 0
-    }
-    v = x
+    v = (a + b) ?? 0
 }
 
 ct-sub = (a i64, b i64) (v i64) {
-    x = a - b: {
-        ok -> it
-
-        -> 0
-    }
-    v = x
+    v = (a - b) ?? 0
 }
 
 ct-inc = (a i64) (v i64) {
-    x = a + 1: {
-        ok -> it
-
-        -> a
-    }
-    v = x
+    v = (a + 1) ?? a
 }
 
 ct-mul = (a i64, b i64) (v i64) {
-    x = a * b: {
-        ok -> it
-
-        -> 0
-    }
-    v = x
+    v = (a * b) ?? 0
 }
 
 ; 整数除法（components.no 不能 import no-scene，所以自己带一份；除数 <= 0 给 0）
 ct-div = (a i64, b i64) (v i64) {
     v = 0
     (b > 0) -> {
-        x = a / b: {
-            ok -> it
-
-            -> 0
-        }
-        v = x
+        v = (a / b) ?? 0
     }
     v = v
 }
@@ -2974,36 +2659,20 @@ ct-not = (a i64) (v i64) {
 
 ; ---- slider：对称的 min / max 读取器（渲染层改走它们，别再直读 NO-VALUE3/2）----
 slider-min = (h i64) (lo i64) {
-    lo = NO-VALUE3[h]: {
-        ok -> it
-
-        -> 0
-    }
+    lo = NO-VALUE3[h] ?? 0
 }
 
 slider-max = (h i64) (hi i64) {
-    hi = NO-VALUE2[h]: {
-        ok -> it
-
-        -> 0
-    }
+    hi = NO-VALUE2[h] ?? 0
 }
 
 ; ---- rating：VALUE = 当前星数，VALUE2 = 满分 ----
 rating-max = (h i64) (m i64) {
-    m = NO-VALUE2[h]: {
-        ok -> it
-
-        -> 0
-    }
+    m = NO-VALUE2[h] ?? 0
 }
 
 rating-value = (h i64) (v i64) {
-    v = NO-VALUE[h]: {
-        ok -> it
-
-        -> 0
-    }
+    v = NO-VALUE[h] ?? 0
 }
 
 rating-set = (h i64, v i64) {
@@ -3041,19 +2710,11 @@ rating-hit = (h i64, px i64, py i64, x i64, y i64, w i64, ht i64) (r i64) {
 
 ; ---- pagination：VALUE = 当前页（1 起），VALUE2 = 总页数 ----
 pagination-total = (h i64) (n i64) {
-    n = NO-VALUE2[h]: {
-        ok -> it
-
-        -> 0
-    }
+    n = NO-VALUE2[h] ?? 0
 }
 
 pagination-page = (h i64) (p i64) {
-    p = NO-VALUE[h]: {
-        ok -> it
-
-        -> 0
-    }
+    p = NO-VALUE[h] ?? 0
 }
 
 ; 页码夹到 [1, total]（total <= 0 按 1 页）
@@ -3179,11 +2840,7 @@ lv-progress-h = () (h i64) {
 
 ; ---- message：VALUE = level ----
 msg-level = (h i64) (lv i64) {
-    lv = NO-VALUE[h]: {
-        ok -> it
-
-        -> 0
-    }
+    lv = NO-VALUE[h] ?? 0
 }
 
 msg-set-level = (h i64, lv i64) {
@@ -3194,11 +2851,7 @@ msg-set-level = (h i64, lv i64) {
 
 ; ---- alert：VALUE = level，VALUE3 = closable（1 = 画关闭钮）----
 alert-closable = (h i64) (c i64) {
-    c = NO-VALUE3[h]: {
-        ok -> it
-
-        -> 0
-    }
+    c = NO-VALUE3[h] ?? 0
 }
 
 alert-set-closable = (h i64, c i64) {
@@ -3236,19 +2889,11 @@ alert-hit = (h i64, px i64, py i64, x i64, y i64, w i64, ht i64) (r i64) {
 ; ---- notification：VALUE = level，VALUE2 = 总时长，VALUE3 = 剩余 ----
 ; 时长单位任意（渲染只用比值），demo 里按「秒」用
 ntf-timeout = (h i64) (t i64) {
-    t = NO-VALUE2[h]: {
-        ok -> it
-
-        -> 0
-    }
+    t = NO-VALUE2[h] ?? 0
 }
 
 ntf-remain = (h i64) (t i64) {
-    t = NO-VALUE3[h]: {
-        ok -> it
-
-        -> 0
-    }
+    t = NO-VALUE3[h] ?? 0
 }
 
 ntf-set-timeout = (h i64, t i64) {
@@ -3304,11 +2949,7 @@ bb-tail = () (s i64) {
 }
 
 bubble-pos = (h i64) (p i64) {
-    p = NO-VALUE[h]: {
-        ok -> it
-
-        -> 0
-    }
+    p = NO-VALUE[h] ?? 0
 }
 
 bubble-set-pos = (h i64, p i64) {
@@ -3324,11 +2965,7 @@ bubble-set-pos = (h i64, p i64) {
 }
 
 speech-lang = (h i64) (l str) {
-    l = NO-TEXT2[h]: {
-        ok -> it
-
-        -> ''
-    }
+    l = NO-TEXT2[h] ?? ''
 }
 
 speech-set-lang = (h i64, l str) {
@@ -3363,11 +3000,7 @@ att-gap = () (g i64) {
 }
 
 att-name = (h i64) (s str) {
-    s = NO-TEXT[h]: {
-        ok -> it
-
-        -> ''
-    }
+    s = NO-TEXT[h] ?? ''
 }
 
 att-set-name = (h i64, s str) {
@@ -3377,11 +3010,7 @@ att-set-name = (h i64, s str) {
 }
 
 att-size = (h i64) (n i64) {
-    n = NO-VALUE[h]: {
-        ok -> it
-
-        -> 0
-    }
+    n = NO-VALUE[h] ?? 0
 }
 
 att-set-size = (h i64, n i64) {
@@ -3428,11 +3057,7 @@ clip-copy-w = () (w i64) {
 }
 
 clip-content = (h i64) (s str) {
-    s = NO-TEXT[h]: {
-        ok -> it
-
-        -> ''
-    }
+    s = NO-TEXT[h] ?? ''
 }
 
 clip-set-content = (h i64, s str) {
@@ -3455,11 +3080,7 @@ ip-seg = (h i64, i i64) (s str) {
     n = ip-count(h)
     ((i >= 0) && (i < n)) -> {
         b = ct-get(IP-SBASE, h)
-        s = IP-SEG[ct-add(b, i)]: {
-            ok -> it
-
-            -> ''
-        }
+        s = IP-SEG[ct-add(b, i)] ?? ''
     }
     s = s
 }
@@ -3576,11 +3197,7 @@ bc-join = (h i64) (s str) {
 ;   NO-VALUE2 = 占位条行数（夹 0..8）
 ;   NO-VALUE3 = 行距（下限 800，与场景的 CS-GAP 同源，这里抄字面量）
 sk-lines = (h i64) (n i64) {
-    n = NO-VALUE2[h]: {
-        ok -> it
-
-        -> 0
-    }
+    n = NO-VALUE2[h] ?? 0
     (n < 0) -> {
         n = 0
     }
@@ -3594,11 +3211,7 @@ sk-set-lines = (h i64, n i64) {
 }
 
 sk-gap = (h i64) (g i64) {
-    g = NO-VALUE3[h]: {
-        ok -> it
-
-        -> 800
-    }
+    g = NO-VALUE3[h] ?? 800
     (g < 800) -> {
         g = 800
     }
@@ -3614,11 +3227,7 @@ sk-set-gap = (h i64, g i64) {
 }
 
 sk-phase = (h i64) (p i64) {
-    p = NO-VALUE[h]: {
-        ok -> it
-
-        -> 0
-    }
+    p = NO-VALUE[h] ?? 0
     (p < 0) -> {
         p = 0
     }
@@ -3660,11 +3269,7 @@ cp-gap = () (g i64) {
 }
 
 cp-color = (h i64) (c i64) {
-    c = NO-COLOR[h]: {
-        ok -> it
-
-        -> 0
-    }
+    c = NO-COLOR[h] ?? 0
 }
 
 cp-red = (h i64) (n i64) {
@@ -3731,11 +3336,7 @@ cp-set-color = (h i64, c i64) {
 }
 
 cp-hue = (h i64) (n i64) {
-    n = NO-VALUE[h]: {
-        ok -> it
-
-        -> 0
-    }
+    n = NO-VALUE[h] ?? 0
 }
 
 ; 由 RGB 反算 hue（0..359）。max == min 时给 0。
@@ -3876,27 +3477,15 @@ cp-hex = (h i64) (s str) {
 
 ; ---- date-picker：VALUE = 年，VALUE2 = 月（1..12），VALUE3 = 日 ----
 dp-year = (h i64) (n i64) {
-    n = NO-VALUE[h]: {
-        ok -> it
-
-        -> 0
-    }
+    n = NO-VALUE[h] ?? 0
 }
 
 dp-month = (h i64) (n i64) {
-    n = NO-VALUE2[h]: {
-        ok -> it
-
-        -> 0
-    }
+    n = NO-VALUE2[h] ?? 0
 }
 
 dp-day = (h i64) (n i64) {
-    n = NO-VALUE3[h]: {
-        ok -> it
-
-        -> 0
-    }
+    n = NO-VALUE3[h] ?? 0
 }
 
 ; 闰年：是 = 1，否 = 0
@@ -4092,11 +3681,7 @@ hl-set-lang = (h i64, s str) {
 }
 
 hl-tab = (h i64) (n i64) {
-    n = NO-VALUE[h]: {
-        ok -> it
-
-        -> 0
-    }
+    n = NO-VALUE[h] ?? 0
 }
 
 hl-set-tab = (h i64, n i64) {
@@ -4271,11 +3856,7 @@ th-set-name = (h i64, s str) {
 }
 
 th-mode = (h i64) (n i64) {
-    n = NO-VALUE[h]: {
-        ok -> it
-
-        -> 0
-    }
+    n = NO-VALUE[h] ?? 0
 }
 
 th-set-mode = (h i64, m i64) {
@@ -4285,11 +3866,7 @@ th-set-mode = (h i64, m i64) {
 }
 
 th-density = (h i64) (n i64) {
-    n = NO-VALUE2[h]: {
-        ok -> it
-
-        -> 1
-    }
+    n = NO-VALUE2[h] ?? 1
 }
 
 th-set-density = (h i64, d i64) {
@@ -4299,11 +3876,7 @@ th-set-density = (h i64, d i64) {
 }
 
 th-accent = (h i64) (c i64) {
-    c = NO-COLOR[h]: {
-        ok -> it
-
-        -> 0
-    }
+    c = NO-COLOR[h] ?? 0
 }
 
 th-set-accent = (h i64, c i64) {
@@ -4900,11 +4473,7 @@ ch-set-name = (h i64, s i64, v str) {
 
 ; ---- chart：值轴上限（NO-VALUE2）----
 ch-max = (h i64) (m i64) {
-    raw = NO-VALUE2[h]: {
-        ok -> it
-
-        -> 0
-    }
+    raw = NO-VALUE2[h] ?? 0
 
     ; 0 = 没设过（构造函数给的就是 0）→ 默认 100
     (raw <= 0) -> {
@@ -5084,12 +4653,7 @@ pl-set-y = (h i64, i i64, val i64) {
 }
 
 cs-neg = (a i64) (v i64) {
-    x = 0 - a: {
-        ok -> it
-
-        -> 0
-    }
-    v = x
+    v = (0 - a) ?? 0
 }
 
 ; ---- plot：数据包围盒 ----
@@ -6004,12 +5568,7 @@ ED-C-NUM = 0xf2c14eff
 ed-byte-at = (s str, i i64) (b i64) {
     b = 0
     (i >= 0) -> {
-        x = s.byte(i): {
-            ok -> it
-
-            -> 0
-        }
-        b = x
+        b = s.byte(i) ?? 0
     }
     b = b
 }
@@ -6018,12 +5577,7 @@ ed-arr-get-s = (a []str, i i64) (v str) {
     v = ''
     (i >= 0) -> {
         (i < a.len()) -> {
-            x = a[i]: {
-                ok -> it
-
-                -> ''
-            }
-            v = x
+            v = a[i] ?? ''
         }
     }
     v = v
@@ -6039,11 +5593,7 @@ ed-arr-set-s = (a []str, i i64, v str) {
         a.push('')
     }
     (i >= 0) -> {
-        a[i]: {
-            ok -> it = v
-
-            -> _
-        }
+        { a[i] ?= v }: { -> _ }
     }
 }
 
@@ -6323,11 +5873,7 @@ no-editor-clamp = (h i64) {
     }
     ln = ''
     (l < n) -> {
-        ln = ED-LINES[l]: {
-            ok -> it
-
-            -> ''
-        }
+        ln = ED-LINES[l] ?? ''
     }
     (c < 0) -> {
         c = 0
@@ -6378,11 +5924,7 @@ no-editor-text = () (s str) {
         (i > 0) -> {
             s.push-str('\n')
         }
-        x = ED-LINES[i]: {
-            ok -> it
-
-            -> ''
-        }
+        x = ED-LINES[i] ?? ''
         s.push-str(x)
         i = ct-inc(i)
     }
@@ -6425,11 +5967,7 @@ no-editor-del-line = (at i64) {
             break
         }
         (i != at) -> {
-            x = ED-LINES[i]: {
-                ok -> it
-
-                -> ''
-            }
+            x = ED-LINES[i] ?? ''
             ED-KEEP.push(x)
         }
         i = ct-inc(i)
@@ -6441,11 +5979,7 @@ no-editor-del-line = (at i64) {
         (j >= m) -> {
             break
         }
-        y = ED-KEEP[j]: {
-            ok -> it
-
-            -> ''
-        }
+        y = ED-KEEP[j] ?? ''
         ED-LINES.push(y)
         j = ct-inc(j)
     }
@@ -6462,11 +5996,7 @@ no-editor-ins-line = (at i64, s str) {
         (i == at) -> {
             ED-KEEP.push(s)
         }
-        x = ED-LINES[i]: {
-            ok -> it
-
-            -> ''
-        }
+        x = ED-LINES[i] ?? ''
         ED-KEEP.push(x)
         i = ct-inc(i)
     }
@@ -6480,11 +6010,7 @@ no-editor-ins-line = (at i64, s str) {
         (j >= m) -> {
             break
         }
-        y = ED-KEEP[j]: {
-            ok -> it
-
-            -> ''
-        }
+        y = ED-KEEP[j] ?? ''
         ED-LINES.push(y)
         j = ct-inc(j)
     }
@@ -6497,11 +6023,7 @@ no-editor-insert = (h i64, ch str) {
     n = ED-LINES.len()
     (l >= 0) -> {
         (l < n) -> {
-            a = ED-LINES[l]: {
-                ok -> it
-
-                -> ''
-            }
+            a = ED-LINES[l] ?? ''
             (c < 0) -> {
                 c = 0
             }
@@ -6540,11 +6062,7 @@ no-editor-backspace = (h i64) {
     n = ED-LINES.len()
     (l >= 0) -> {
         (l < n) -> {
-            a = ED-LINES[l]: {
-                ok -> it
-
-                -> ''
-            }
+            a = ED-LINES[l] ?? ''
             (c > 0) -> {
                 pre-o = a.slice-bytes(0, ct-sub(c, 1)).to-str()
                 pre str = ''
@@ -6566,11 +6084,7 @@ no-editor-backspace = (h i64) {
             }
             (c <= 0) -> {
                 (l > 0) -> {
-                    pa = ED-LINES[ct-sub(l, 1)]: {
-                        ok -> it
-
-                        -> ''
-                    }
+                    pa = ED-LINES[ct-sub(l, 1)] ?? ''
                     pl = pa.len-bytes()
                     pa.push-str(a)
                     ed-arr-set-s(ED-LINES, ct-sub(l, 1), pa)
@@ -6591,11 +6105,7 @@ no-editor-enter = (h i64) {
     n = ED-LINES.len()
     (l >= 0) -> {
         (l < n) -> {
-            a = ED-LINES[l]: {
-                ok -> it
-
-                -> ''
-            }
+            a = ED-LINES[l] ?? ''
             (c < 0) -> {
                 c = 0
             }
@@ -6649,11 +6159,7 @@ no-editor-move = (h i64, dl i64, dc i64) {
             back = 0
             (l > 0) -> {
                 l = ct-sub(l, 1)
-                pl = ED-LINES[l]: {
-                    ok -> it
-
-                    -> ''
-                }
+                pl = ED-LINES[l] ?? ''
                 nc = pl.len-bytes()
                 back = 1
             }
@@ -6665,11 +6171,7 @@ no-editor-move = (h i64, dl i64, dc i64) {
         ; 前进检查必须用**当前行**的长度：上面 back 分支可能已经把 l 减了一行，
         ; 还拿旧行的 ln 比就会把「跨到上一行末尾」误判成「越过行尾」又跳回去
         ; （声明式 dv-edit-move 有同样的存量缺陷，见 §5.28）。
-        cln = ED-LINES[l]: {
-            ok -> it
-
-            -> ''
-        }
+        cln = ED-LINES[l] ?? ''
         (nc > cln.len-bytes()) -> {
 
             ; 跨到下一行行首；已经在最后一行才夹到行尾。
@@ -6694,11 +6196,7 @@ no-editor-move = (h i64, dl i64, dc i64) {
             nl = ct-sub(n, 1)
         }
         (nl >= 0) -> {
-            nln = ED-LINES[nl]: {
-                ok -> it
-
-                -> ''
-            }
+            nln = ED-LINES[nl] ?? ''
             (c > nln.len-bytes()) -> {
                 c = nln.len-bytes()
             }
@@ -6818,11 +6316,7 @@ no-editor-row-body = (h i64, row i64, i i64, gutter i64, rowh i64, fg i64, muted
     ; 文本
     line = ''
     (i < ED-LINES.len()) -> {
-        line = ED-LINES[i]: {
-            ok -> it
-
-            -> ''
-        }
+        line = ED-LINES[i] ?? ''
     }
     cur = 0
     (ct-get(ED-L, h) == i) -> {
@@ -7089,11 +6583,7 @@ tb-arr-set = (a []i64, i i64, v i64) {
         a.push(0)
     }
     (i >= 0) -> {
-        a[i]: {
-            ok -> it = v
-
-            -> _
-        }
+        { a[i] ?= v }: { -> _ }
     }
 }
 
@@ -7140,11 +6630,7 @@ no-table-set-cell = (r i64, c i64, s str) {
                         TB-CELL.push('')
                     }
                     i = ct-add(ct-mul(r, cols), c)
-                    TB-CELL[i]: {
-                        ok -> it = s
-
-                        -> _
-                    }
+                    { TB-CELL[i] ?= s }: { -> _ }
                 }
             }
         }
@@ -7557,32 +7043,14 @@ no-dock-up = () {
 
 ; 选项个数
 select-option-count = (h i64) (n i64) {
-    x = NO-COUNT[h]: {
-        ok -> it
-
-        -> 0
-    }
-    n = x
+    n = NO-COUNT[h] ?? 0
 }
 
 ; 第 i 个选项的组件句柄（越界返回 -1）
 select-option = (h i64, i i64) (c i64) {
-    head = NO-HEAD[h]: {
-        ok -> it
-
-        -> -1
-    }
-    hi = head + i: {
-        ok -> it
-
-        -> -1
-    }
-    x = CHILD-IDX[hi]: {
-        ok -> it
-
-        -> -1
-    }
-    c = x
+    head = NO-HEAD[h] ?? -1
+    hi = (head + i) ?? -1
+    c = CHILD-IDX[hi] ?? -1
 }
 
 ; 反查：给定选项句柄，返回它的下标（不存在返回 -1）
@@ -7600,12 +7068,7 @@ select-index-of = (h i64, c i64) (idx i64) {
             idx = i
             break
         }
-        ni = i + 1: {
-            ok -> it
-
-            -> i
-        }
-        i = ni
+        i = (i + 1) ?? i
     }
 }
 
@@ -7843,16 +7306,8 @@ input-set = (h i64, s str) {
 ; slider：给定像素 x（组件内局部坐标）反算值域上的取值
 ; lo/hi 取自 NO-VALUE3 / NO-VALUE2，与 slider-range 一致
 slider-value-at = (h i64, px i64, x i64, w i64) (v i64) {
-    lo = NO-VALUE3[h]: {
-        ok -> it
-
-        -> 0
-    }
-    hi = NO-VALUE2[h]: {
-        ok -> it
-
-        -> 0
-    }
+    lo = NO-VALUE3[h] ?? 0
+    hi = NO-VALUE2[h] ?? 0
     (hi <= lo) -> {
         v = lo
         return
@@ -7861,38 +7316,17 @@ slider-value-at = (h i64, px i64, x i64, w i64) (v i64) {
         v = lo
         return
     }
-    d = px - x: {
-        ok -> it
-
-        -> 0
-    }
+    d = (px - x) ?? 0
     (d < 0) -> {
         d = 0
     }
     (d > w) -> {
         d = w
     }
-    r = hi - lo: {
-        ok -> it
-
-        -> 0
-    }
-    m = d * r: {
-        ok -> it
-
-        -> 0
-    }
-    q = m / w: {
-        ok -> it
-
-        -> 0
-    }
-    a = lo + q: {
-        ok -> it
-
-        -> lo
-    }
-    v = a
+    r = (hi - lo) ?? 0
+    m = (d * r) ?? 0
+    q = (m / w) ?? 0
+    v = (lo + q) ?? lo
 }
 
 ; ============================================================================
@@ -8580,11 +8014,7 @@ cr-set-slide = (h i64, i i64, s str) {
 
 ; 当前张（越界回落 0）
 cr-current = (h i64) (idx i64) {
-    idx = NO-VALUE[h]: {
-        ok -> it
-
-        -> 0
-    }
+    idx = NO-VALUE[h] ?? 0
     n = ct-get(CR-N, h)
     ((idx < 0) || (idx >= n)) -> {
         idx = 0
@@ -8848,11 +8278,7 @@ hst-set-entry = (h i64, i i64, s str) {
 
 ; 当前下标（越界回落 0；空池也是 0）
 hst-index = (h i64) (idx i64) {
-    idx = NO-VALUE[h]: {
-        ok -> it
-
-        -> 0
-    }
+    idx = NO-VALUE[h] ?? 0
     n = ct-get(HST-N, h)
     ((idx < 0) || (idx >= n)) -> {
         idx = 0
@@ -9089,11 +8515,7 @@ ms-clear = (h i64) {
 
 ; ---- 「输入中」标记（夹 0 / 1，负数归 0）----
 ms-typing = (h i64) (v i64) {
-    v = NO-VALUE[h]: {
-        ok -> it
-
-        -> 0
-    }
+    v = NO-VALUE[h] ?? 0
     (v != 0) -> {
         v = 1
     }
@@ -9199,11 +8621,7 @@ pv-gap = () (g i64) {
 }
 
 pv-open = (h i64) (v i64) {
-    v = NO-VALUE[h]: {
-        ok -> it
-
-        -> 0
-    }
+    v = NO-VALUE[h] ?? 0
     (v != 0) -> {
         v = 1
     }
@@ -9223,11 +8641,7 @@ pv-set-open = (h i64, v i64) {
 }
 
 pv-side = (h i64) (s i64) {
-    s = NO-VALUE2[h]: {
-        ok -> it
-
-        -> 0
-    }
+    s = NO-VALUE2[h] ?? 0
 }
 
 pv-set-side = (h i64, s i64) {
@@ -9359,19 +8773,9 @@ qa-answered = (h i64) (n i64) {
             break
         }
         (ed-arr-get-s(QA-ANS, ct-add(b, i)).len() > 0) -> {
-            nn = n + 1: {
-                ok -> it
-
-                -> n
-            }
-            n = nn
+            n = (n + 1) ?? n
         }
-        ni = i + 1: {
-            ok -> it
-
-            -> i
-        }
-        i = ni
+        i = (i + 1) ?? i
     }
     n = n
 }
@@ -9384,17 +8788,8 @@ qa-progress = (h i64) (p i64) {
     }
     (cnt > 0) -> {
         a = qa-answered(h)
-        t1 = a * 100: {
-            ok -> it
-
-            -> 0
-        }
-        t2 = t1 / cnt: {
-            ok -> it
-
-            -> 0
-        }
-        p = t2
+        t1 = (a * 100) ?? 0
+        p = (t1 / cnt) ?? 0
     }
     p = p
 }
@@ -9414,12 +8809,7 @@ qa-complete = (h i64) (v i64) {
                 v = 0
             }
         }
-        ni = i + 1: {
-            ok -> it
-
-            -> i
-        }
-        i = ni
+        i = (i + 1) ?? i
     }
     v = v
 }
@@ -9575,12 +8965,7 @@ sl-refresh = (h i64) {
             SL-MATCH.push(i)
             ct-set(SL-MN, h, ct-inc(ct-get(SL-MN, h)))
         }
-        ni = i + 1: {
-            ok -> it
-
-            -> i
-        }
-        i = ni
+        i = (i + 1) ?? i
     }
 
     ; 高亮夹紧：没匹配 = -1；越界收回末尾
@@ -9606,12 +8991,7 @@ sl-match = (h i64, j i64) (i i64) {
     i = -1
     mn = ct-get(SL-MN, h)
     ((j >= 0) && (j < mn)) -> {
-        v = SL-MATCH[ct-add(ct-get(SL-MBASE, h), j)]: {
-            ok -> it
-
-            -> -1
-        }
-        i = v
+        i = SL-MATCH[ct-add(ct-get(SL-MBASE, h), j)] ?? -1
     }
     i = i
 }
@@ -9656,11 +9036,7 @@ sl-select-next = (h i64) {
             ct-set(SL-CUR, h, 0)
         }
         (cur >= 0) -> {
-            nc = cur + 1: {
-                ok -> it
-
-                -> cur
-            }
+            nc = (cur + 1) ?? cur
             (nc >= mn) -> {
                 nc = ct-sub(mn, 1)
             }
@@ -9682,11 +9058,7 @@ sl-select-prev = (h i64) {
             ct-set(SL-CUR, h, ct-sub(mn, 1))
         }
         (cur >= 0) -> {
-            pc = cur - 1: {
-                ok -> it
-
-                -> cur
-            }
+            pc = (cur - 1) ?? cur
             (pc < 0) -> {
                 pc = 0
             }
@@ -9898,11 +9270,7 @@ tlb-select-prev = (h i64) {
         ct-set(TLB-CUR, h, ct-sub(n, 1))
     }
     (cur >= 0) -> {
-        pc = cur - 1: {
-            ok -> it
-
-            -> cur
-        }
+        pc = (cur - 1) ?? cur
         (pc < 0) -> {
             pc = ct-sub(n, 1)
         }
@@ -10414,11 +9782,7 @@ shm-set-color = (h i64, c i64) {
 
 ; 相位 0..100（getter 夹紧；0 = 不扫，与 sk-phase 同语义）
 shm-phase = (h i64) (p i64) {
-    p = NO-VALUE[h]: {
-        ok -> it
-
-        -> 0
-    }
+    p = NO-VALUE[h] ?? 0
     (p < 0) -> {
         p = 0
     }

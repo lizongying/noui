@@ -30,7 +30,7 @@ ok = app.app-init('noui otp')
 ok == 0 -> {
 
     ; ---- 组装组件树 ----
-    root = app.app-root()
+    root = APP-ROOT[0] ?? 0
 
     title = label.new-label('noui otp: 6 / 4 digit code inputs')
     hint = label.new-label('click a cell; type digits; bksp / del; arrows move; c clear; r reset; q quit')

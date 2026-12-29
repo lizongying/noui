@@ -23,11 +23,7 @@ check = (ok bool, msg str) {
     }
     ! ok -> {
         print('FAIL ' - msg)
-        FAILS = FAILS + 1: {
-            ok -> it
-
-            -> FAILS
-        }
+        FAILS = (FAILS + 1) ?? FAILS
     }
 }
 

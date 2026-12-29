@@ -61,7 +61,7 @@ find-text-color = (t str, x i64, y i64) (c i64) {
 ; ============================================================================
 ok = app.app-init('noui description-list')
 ok == 0 -> {
-    root = app.app-root()
+    root = APP-ROOT[0] ?? 0
 
     title = label.new-label('noui 阶段55: description-list')
     hint = label.new-label('a=add c=clear r=rebuild v=rewrite d=disable q quit')

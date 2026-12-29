@@ -31,8 +31,7 @@
 # noui/src/components/root
 
 dv-app-view = () (page i64) {
-    t = dv.dv-form(1, -1)
-    page = t
+    page = dv.dv-form(1, -1)
 }
 
 dv-app-reduce = (S []i64, k i64) (nw i64) {

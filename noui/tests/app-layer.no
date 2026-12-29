@@ -36,18 +36,9 @@ keymap-resolve = (key i64) (a i64) {
     (i < n) {
         k = KM-KEY[i]
         k == key -> {
-            a = KM-ACTION[i]: {
-                ok -> it
-
-                -> A-NONE
-            }
+            a = KM-ACTION[i] ?? A-NONE
         }
-        ni = i + 1: {
-            ok -> it
-
-            -> i
-        }
-        i = ni
+        i = (i + 1) ?? i
     }
 }
 
@@ -84,12 +75,7 @@ focus-cycle = (dir i64) (h i64) {
             e == FOCUS-ID -> {
                 idx = j
             }
-            nj = j + 1: {
-                ok -> it
-
-                -> j
-            }
-            j = nj
+            j = (j + 1) ?? j
         }
 
         ; 环形步进，处理负数取模
@@ -100,11 +86,7 @@ focus-cycle = (dir i64) (h i64) {
         next >= n -> {
             next = 0
         }
-        h = FOCUS-RING[next]: {
-            ok -> it
-
-            -> -1
-        }
+        h = FOCUS-RING[next] ?? -1
         FOCUS-ID = h
     }
 }
@@ -127,11 +109,7 @@ ctx-set-int = (slot i64, v i64) {
 }
 
 ctx-get = (slot i64) (v i64) {
-    v = CTX[slot]: {
-        ok -> it
-
-        -> 0
-    }
+    v = CTX[slot] ?? 0
 }
 
 ; ctx-begin：一帧的状态写入（坐标先由顶层转成定点 i64）

@@ -60,7 +60,7 @@ find-text-color = (t str, x i64, y i64) (c i64) {
 ; ============================================================================
 ok = app.app-init('noui breadcrumb')
 ok == 0 -> {
-    root = app.app-root()
+    root = APP-ROOT[0] ?? 0
 
     title = label.new-label('noui 阶段53: breadcrumb')
     hint = label.new-label('a=append c=clear b=rebuild s=separator d=disable q quit')

@@ -22,11 +22,7 @@
 FAILS = 0
 
 add = (a i64, b i64) (r i64) {
-    r = a + b: {
-        ok -> it
-
-        -> a
-    }
+    r = (a + b) ?? a
 }
 
 check = (pass bool, label str) {
@@ -35,11 +31,7 @@ check = (pass bool, label str) {
     }
     ! pass -> {
         print('FAIL ' - label)
-        FAILS = FAILS + 1: {
-            ok -> it
-
-            -> FAILS
-        }
+        FAILS = (FAILS + 1) ?? FAILS
     }
 }
 
@@ -52,17 +44,9 @@ count-color = (c i64) (n i64) {
             break
         }
         no-scene.cs-scene-c(i) == c -> {
-            n = n + 1: {
-                ok -> it
-
-                -> n
-            }
+            n = (n + 1) ?? n
         }
-        i = i + 1: {
-            ok -> it
-
-            -> i
-        }
+        i = (i + 1) ?? i
     }
 }
 
@@ -75,17 +59,9 @@ count-kind = (k i64) (n i64) {
             break
         }
         no-scene.cs-scene-kind(i) == k -> {
-            n = n + 1: {
-                ok -> it
-
-                -> n
-            }
+            n = (n + 1) ?? n
         }
-        i = i + 1: {
-            ok -> it
-
-            -> i
-        }
+        i = (i + 1) ?? i
     }
 }
 
@@ -191,11 +167,7 @@ ix = 0
             found-e = true
         }
     }
-    ix = ix + 1: {
-        ok -> it
-
-        -> ix
-    }
+    ix = (ix + 1) ?? ix
 }
 check(found-s, 'startIcon emits text glyph')
 check(found-e, 'endIcon emits text glyph')

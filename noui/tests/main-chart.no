@@ -67,7 +67,7 @@ pl-fill = (h i64, n i64, seed i64) {
 ; ============================================================================
 ok = app.app-init('noui chart')
 ok == 0 -> {
-    root = app.app-root()
+    root = APP-ROOT[0] ?? 0
 
     title = label.new-label('noui 阶段50: chart + plot')
     hint = label.new-label('click chart=max cycle; click plot=points cycle; c=series; r=refill; -/+ scale; q quit')

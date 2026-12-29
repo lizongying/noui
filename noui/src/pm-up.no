@@ -4,12 +4,7 @@ add = (v i64) {
 }
 
 get = (i i64) (v i64) {
-    k = BUF[i]
-    v = k: {
-        ok -> it
-
-        -> 0
-    }
+    v = BUF[i] ?? 0
 }
 
 len = () (n i64) {

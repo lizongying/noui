@@ -32,7 +32,7 @@ ok = app.app-init('noui number')
 ok == 0 -> {
 
     ; ---- 组装组件树 ----
-    root = app.app-root()
+    root = APP-ROOT[0] ?? 0
 
     title = label.new-label('noui number: number input / stepper / search')
     hint = label.new-label('click to focus; stepper buttons +/-; search right end clears; r reset, q quit')

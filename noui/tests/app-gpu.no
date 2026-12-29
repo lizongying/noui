@@ -22,15 +22,15 @@
 print('=== app-gpu tests ===')
 
 ; ---- 1) 开关与状态 ----
-r1 = app.app-gpu-mode() == 0
+r1 = (APP-GPU[0] ?? 0) == 0
 r2 = app.app-gpu-active() == 0
 
 app.app-use-gpu(1)
-r3 = app.app-gpu-mode() == 1
+r3 = (APP-GPU[0] ?? 0) == 1
 r4 = app.app-gpu-active() == 0
 
 app.app-use-gpu(0)
-r5 = app.app-gpu-mode() == 0
+r5 = (APP-GPU[0] ?? 0) == 0
 
 ; ---- 2) 颜色通道拆解：0xRRGGBBAA，alpha 是最低字节 ----
 c = 0x2a2a38ff

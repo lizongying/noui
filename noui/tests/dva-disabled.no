@@ -131,27 +131,15 @@ liy = dv.dv-live-deep(root-f.h, 40)
 liw = dv.dv-live-deep(root-f.h, 41)
 DVA-FOCUS[0] = -1
 dv-app.dva-focus(liy)
-fz = DVA-FOCUS[0]: {
-    ok -> it
-
-    -> -1
-}
+fz = DVA-FOCUS[0] ?? -1
 r16 = fz == -1
 dv-app.dva-focus(liw)
-fh = DVA-FOCUS[0]: {
-    ok -> it
-
-    -> -1
-}
+fh = DVA-FOCUS[0] ?? -1
 r17 = fh == liw
 
 ; 交回空白（禁用节点 -> 释放焦点）
 dv-app.dva-focus(liy)
-fh2 = DVA-FOCUS[0]: {
-    ok -> it
-
-    -> -1
-}
+fh2 = DVA-FOCUS[0] ?? -1
 r18 = fh2 == -1
 
 ; ============================================================================

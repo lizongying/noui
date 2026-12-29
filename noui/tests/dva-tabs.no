@@ -201,11 +201,7 @@ root-e = root.new-root()
 ST2[D-TAB-SLOT] = 0
 
 ; 第一帧：active=0，页面内容挂 key=200
-av = ST2[D-TAB-SLOT]: {
-    ok -> it
-
-    -> 0
-}
+av = ST2[D-TAB-SLOT] ?? 0
 dv.dv-clear()
 pe = dv.dv-form(1, -1)
 pg = dv.dv-tabs(pe, av, D-TAB-SLOT, LB, D-TAB-BASE)
@@ -225,11 +221,7 @@ ne = dv.dv-apply(ST2, kk)
 r23 = kk == 102 && act2 == DV-A-SET && ne == 1 && ST2[D-TAB-SLOT] == 1
 
 ; 第二帧：active=1 -> 换内容子树（200 删、201 建），标题条与容器同 key 复用
-av2 = ST2[D-TAB-SLOT]: {
-    ok -> it
-
-    -> 0
-}
+av2 = ST2[D-TAB-SLOT] ?? 0
 dv.dv-clear()
 pe2 = dv.dv-form(1, -1)
 pg2 = dv.dv-tabs(pe2, av2, D-TAB-SLOT, LB, D-TAB-BASE)
@@ -241,11 +233,7 @@ r25 = dv.dv-live-deep(root-e.h, 201) >= 0 && dv.dv-live-deep(root-e.h, 200) == -
 ; 再点第三个标题 -> 内容再换（202），标题条仍然复用
 act3, pay3 = dv.dv-dispatch(103)
 dv.dv-apply(ST2, 103)
-av3 = ST2[D-TAB-SLOT]: {
-    ok -> it
-
-    -> 0
-}
+av3 = ST2[D-TAB-SLOT] ?? 0
 dv.dv-clear()
 pe3 = dv.dv-form(1, -1)
 pg3 = dv.dv-tabs(pe3, av3, D-TAB-SLOT, LB, D-TAB-BASE)

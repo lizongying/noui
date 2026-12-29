@@ -258,7 +258,7 @@ dv-app.dva-pal-keyboard(ST, 13)
 c31 = ST[D-CMD]
 o31 = ST[D-OPEN]
 k31 = P-ACTS[1]
-cl31 = dv-app.dva-clicks()
+cl31 = (DVA-CLICKS[0] ?? 0)
 r31 = c31 == k31 && o31 == 0 && cl31 == 1
 
 ; 可打印字符进查询串（面板自己收键盘，不需要先点输入框）

@@ -56,11 +56,7 @@ SAMPLE = 'let n = 10\n; 命令式代码编辑器（阶段 34）\nfn sum(a i64, b
 
 ; 视口高：窗口高 - root 上下内边距
 ed-viewh = () (v i64) {
-    v = app.app-win-hf() - 2 * CS-PAD: {
-        ok -> it
-
-        -> 60000
-    }
+    v = (app.app-win-hf() - 2 * CS-PAD) ?? 60000
     v < 2400 -> {
         v = 60000
     }
@@ -122,7 +118,7 @@ ok == 0 -> {
     ACC = no-scene.cs-theme(CS-TH-ACCENT)
     OK = no-scene.cs-theme(CS-TH-OK)
 
-    root = app.app-root()
+    root = APP-ROOT[0] ?? 0
     core.no-set-lay(root, L-H)
     core.no-set-gap(root, CS-GAP)
 
@@ -190,17 +186,13 @@ ok == 0 -> {
 
         ; ---- 滚轮 ----
         t == 5 -> {
-            dy = app.app-wheel()
+            dy = APP-WHEEL[0] ?? 0
             dy != 0 -> {
                 hit = no-scene.cs-hit(root, app.fx(mx), app.fx(my))
                 ed-hit-in(hit, ED) == 1 -> {
                     lim = core.no-scroll-max(ED)
                     cur = core.no-value(ED)
-                    nv = cur + dy * 3200: {
-                        ok -> it
-
-                        -> cur
-                    }
+                    nv = (cur + dy * 3200) ?? cur
                     nv < 0 -> {
                         nv = 0
                     }

@@ -30,7 +30,7 @@ ok = app.app-init('noui textarea')
 ok == 0 -> {
 
     ; ---- 组装组件树 ----
-    root = app.app-root()
+    root = APP-ROOT[0] ?? 0
 
     title = label.new-label('noui textarea: multiline value')
     hint = label.new-label('click field, type, enter, arrows move, bksp / del, r reset, q quit')

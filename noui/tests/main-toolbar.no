@@ -127,7 +127,7 @@ cs-text-count = () (n i64) {
 ; ============================================================================
 ok = app.app-init('noui toolbar')
 ok == 0 -> {
-    root = app.app-root()
+    root = APP-ROOT[0] ?? 0
 
     title = label.new-label('noui 阶段68: toolbar')
     hint = label.new-label('a=add n=next p=prev x=item0 c=clear r=rebuild d=disable q quit')

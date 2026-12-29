@@ -152,7 +152,7 @@ cs-text-count = () (n i64) {
 ; ============================================================================
 ok = app.app-init('noui message-scroller')
 ok == 0 -> {
-    root = app.app-root()
+    root = APP-ROOT[0] ?? 0
 
     title = label.new-label('noui 阶段62: message-scroller')
     hint = label.new-label('a=add t=typing c=clear r=rebuild d=disable q quit')

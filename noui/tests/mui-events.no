@@ -26,11 +26,7 @@ check = (pass bool, label str) {
     }
     ! pass -> {
         print('FAIL ' - label)
-        FAILS = FAILS + 1: {
-            ok -> it
-
-            -> FAILS
-        }
+        FAILS = (FAILS + 1) ?? FAILS
     }
 }
 
@@ -43,17 +39,9 @@ count-name = (name str) (n i64) {
             break
         }
         core.mu-event-name(i) == name -> {
-            n = n + 1: {
-                ok -> it
-
-                -> n
-            }
+            n = (n + 1) ?? n
         }
-        i = i + 1: {
-            ok -> it
-
-            -> i
-        }
+        i = (i + 1) ?? i
     }
 }
 

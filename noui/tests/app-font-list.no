@@ -87,14 +87,14 @@ sdl.noui-font-cands-clear()
 
 ; ---- 6) 集成：app-init 用默认候选；路径 / 可用性一致；reopen 保持可用 ----
 app.app-init('font-list')
-rdy = app.app-font-ready()
+rdy = APP-FONT[0] ?? 0
 pp = app.app-font-path()
 r5a = pp != '' == (rdy != ZERO)
 sz = app.app-font-size()
 r5b = sz > 0.0 || rdy == ZERO
 rok = app.app-font-reopen()
 r5c = rdy == ZERO || rok != ZERO
-r5d = app.app-font-ready() == rdy
+r5d = (APP-FONT[0] ?? 0) == rdy
 r5 = r5a && r5b && r5c && r5d
 app.app-shutdown()
 

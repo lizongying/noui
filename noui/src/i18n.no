@@ -37,15 +37,6 @@ i18n-locale = (lang str) {
 }
 
 ; 当前语言代码（'' = 未设置）
-i18n-current = () (lang str) {
-    got = L-CUR[0]: {
-        ok -> it
-
-        -> ''
-    }
-    lang = got
-}
-
 ; 设置回退语言（默认空串 = 不回退）
 i18n-default = (lang str) {
     L-DEF[0] = lang
@@ -67,11 +58,7 @@ i18n-t = (key str) (out str) {
             break
         }
         L-K[i] == key && L-OF[i] == L-CUR[0] -> {
-            got = L-V[i]: {
-                ok -> it
-
-                -> key
-            }
+            got = L-V[i] ?? key
             out = got
         }
         i = no-scene.cs-inc(i)
@@ -83,11 +70,7 @@ i18n-t = (key str) (out str) {
                 break
             }
             L-K[i] == key && L-OF[i] == L-DEF[0] -> {
-                got = L-V[i]: {
-                    ok -> it
-
-                    -> key
-                }
+                got = L-V[i] ?? key
                 out = got
             }
             i = no-scene.cs-inc(i)

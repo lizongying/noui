@@ -107,7 +107,7 @@ w5.on-focus('on-appbar-focus')
     t > 0 && t != 1 -> {
         exf = app.fx(ex)
         eyf = app.fx(ey)
-        core.mu-dispatch(t, exf, eyf, app.app-mods(), '')
+        core.mu-dispatch(t, exf, eyf, APP-MODS[0] ?? 0, '')
     }
 
     ; 推进相位：按钮 ripple 0 -> 1000，约 18 帧 @30fps = 550ms（CSS 同值）
@@ -121,11 +121,7 @@ w5.on-focus('on-appbar-focus')
     app.app-frame()
     app.app-delay(16)
 
-    frames = frames + 1: {
-        ok -> it
-
-        -> frames
-    }
+    frames = (frames + 1) ?? frames
     frames >= RT-MAX-FRAMES -> {
         break
     }

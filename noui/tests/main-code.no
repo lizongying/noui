@@ -39,7 +39,7 @@ g-th-h = 0
 ; ============================================================================
 ok = app.app-init('noui code')
 ok == 0 -> {
-    root = app.app-root()
+    root = APP-ROOT[0] ?? 0
 
     title = label.new-label('noui 阶段48: highlighter / theme')
     hint = label.new-label('click code=tab cycle, theme=mode; c/m/d keys; q quit')

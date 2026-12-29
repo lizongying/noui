@@ -81,16 +81,8 @@ t-fill = () {
         T-GRP[i] = i / 10
         T-C0[i] = format('row {i}')
         T-C1[i] = format('k{i}')
-        T-CELLS[no-scene.cs-mul(i, 2)] = T-C0[i]: {
-            ok -> it
-
-            -> ''
-        }
-        T-CELLS[no-scene.cs-add(no-scene.cs-mul(i, 2), 1)] = T-C1[i]: {
-            ok -> it
-
-            -> ''
-        }
+        { T-CELLS[no-scene.cs-mul(i, 2)] ?= T-C0[i] }: { -> _ }
+        { T-CELLS[no-scene.cs-add(no-scene.cs-mul(i, 2), 1)] ?= T-C1[i] }: { -> _ }
         i = dv.dv-inc(i)
     }
 }

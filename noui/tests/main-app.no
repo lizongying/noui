@@ -71,11 +71,7 @@ app-draw-scene = () {
         yf = y.to-f64() / 100.0
         k == CS-TEXT -> {
             t = no-scene.cs-scene-t(i)
-            fv = APP-FONT[0]: {
-                ok -> it
-
-                -> 0
-            }
+            fv = APP-FONT[0] ?? 0
             fv == 1 -> {
                 sdl.noui-font-draw(xf, yf, col-r(c), col-g(c), col-b(c), 255, t)
             }
@@ -186,20 +182,10 @@ count = 0
             cyf = fx(cy)
             hh = no-scene.cs-hit(root-box.h, cxf, cyf)
             hh == minus.h -> {
-                nc = count - 1: {
-                    ok -> it
-
-                    -> count
-                }
-                count = nc
+                count = (count - 1) ?? count
             }
             hh == plus.h -> {
-                nc = count + 1: {
-                    ok -> it
-
-                    -> count
-                }
-                count = nc
+                count = (count + 1) ?? count
             }
             hh == chk.h -> {
                 core.no-has(chk.h, F-CHECKED) -> {

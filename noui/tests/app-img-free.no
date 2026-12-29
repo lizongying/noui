@@ -34,11 +34,7 @@ bad = 0
 i <- [0..100): {
     x = app.app-img-load('tests/fixtures/dot.png')
     x <= 0 -> {
-        bad = bad + 1: {
-            ok -> it
-
-            -> bad
-        }
+        bad = (bad + 1) ?? bad
     }
     x > 0 -> {
         app.app-img-free(x)

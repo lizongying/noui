@@ -50,7 +50,7 @@ df-load = (d i64, i i64) {
 ; ============================================================================
 ok = app.app-init('noui diff')
 ok == 0 -> {
-    root = app.app-root()
+    root = APP-ROOT[0] ?? 0
 
     title = label.new-label('noui 阶段49: diff')
     hint = label.new-label('click diff=sample cycle; 0/1/2=select; r=swap; q quit')
@@ -85,8 +85,7 @@ ok == 0 -> {
             hit = no-scene.cs-hit(root, px, py)
 
             hit == df.h -> {
-                ns = core.ct-rem(no-scene.cs-inc(rt-sample), 3)
-                rt-sample = ns
+                rt-sample = core.ct-rem(no-scene.cs-inc(rt-sample), 3)
                 df-load(df.h, rt-sample)
             }
             rt-clicks = no-scene.cs-inc(rt-clicks)

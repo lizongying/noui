@@ -1271,12 +1271,10 @@ noui-gpu-frame = () {
         qbuf = 0
         tbuf = 0
         qn > 0 -> {
-            qb = _noui-gpu-upload-verts(dev, cb, QV as *byte, QV.len())
-            qbuf = qb
+            qbuf = _noui-gpu-upload-verts(dev, cb, QV as *byte, QV.len())
         }
         tn > 0 -> {
-            tb = _noui-gpu-upload-verts(dev, cb, TV as *byte, TV.len())
-            tbuf = tb
+            tbuf = _noui-gpu-upload-verts(dev, cb, TV as *byte, TV.len())
         }
         cr ?= CLEAR[0]
         cg ?= CLEAR[1]

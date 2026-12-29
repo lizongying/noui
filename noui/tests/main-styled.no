@@ -93,22 +93,22 @@ text-count = () (n i64) {
 ; ============================================================================
 ok = app.app-init('noui styled')
 ok == 0 -> {
-    root = app.app-root()
+    root-h = APP-ROOT[0] ?? 0
 
     box = styled.new-styled()
     inner = label.new-label('inner panel')
     core.no-add-child(box.h, inner.h)
-    core.no-add-child(root, box.h)
+    core.no-add-child(root-h, box.h)
 
     title = label.new-label('noui 阶段73: styled')
     hint = label.new-label('b=bg c=border w=width d=disable r=rebuild q quit')
     stat = label.new-label('')
     stat2 = label.new-label('kind=styled inner=label')
 
-    core.no-add-child(root, title.h)
-    core.no-add-child(root, stat.h)
-    core.no-add-child(root, stat2.h)
-    core.no-add-child(root, hint.h)
+    core.no-add-child(root-h, title.h)
+    core.no-add-child(root-h, stat.h)
+    core.no-add-child(root-h, stat2.h)
+    core.no-add-child(root-h, hint.h)
 
     ; 空盒对照（独立的 root，不受主场景排版影响）
     root2 = root.new-root()
@@ -123,7 +123,7 @@ ok == 0 -> {
         t, mx, my = app.app-poll()
 
         t == 3 -> {
-            app.app-hover(root, app.fx(mx), app.fx(my))
+            app.app-hover(root-h, app.fx(mx), app.fx(my))
         }
 
         ; ---- 左键：展示件，只计数 ----
@@ -218,10 +218,10 @@ ok == 0 -> {
         stat2.set-text('component=0x2A2A3A')
 
         ; ---- 布局 -> 摊平 -> 上屏 ----
-        no-scene.cs-layout(root, 0, 0, app.app-win-wf(), app.app-win-hf())
+        no-scene.cs-layout(root-h, 0, 0, app.app-win-wf(), app.app-win-hf())
         no-scene.cs-layout(root2.h, 0, 0, app.app-win-wf(), app.app-win-hf())
         no-scene.cs-clear()
-        no-scene.cs-paint(root)
+        no-scene.cs-paint(root-h)
         no-scene.cs-paint(root2.h)
         sc = no-scene.cs-scene-count()
 
@@ -243,9 +243,9 @@ ok == 0 -> {
     ; ============================================================================
     sty-build-default(box.h)
     no-scene.cs-clear()
-    no-scene.cs-layout(root, 0, 0, app.app-win-wf(), app.app-win-hf())
+    no-scene.cs-layout(root-h, 0, 0, app.app-win-wf(), app.app-win-hf())
     no-scene.cs-layout(root2.h, 0, 0, app.app-win-wf(), app.app-win-hf())
-    no-scene.cs-paint(root)
+    no-scene.cs-paint(root-h)
     no-scene.cs-paint(root2.h)
 
     bx, by, bw, bh = no-scene.cs-rect(box.h)
@@ -260,9 +260,9 @@ ok == 0 -> {
     core.sty-set-border(box.h, STY-BC-A)
     core.sty-set-border-w(box.h, 100)
     no-scene.cs-clear()
-    no-scene.cs-layout(root, 0, 0, app.app-win-wf(), app.app-win-hf())
+    no-scene.cs-layout(root-h, 0, 0, app.app-win-wf(), app.app-win-hf())
     no-scene.cs-layout(root2.h, 0, 0, app.app-win-wf(), app.app-win-hf())
-    no-scene.cs-paint(root)
+    no-scene.cs-paint(root-h)
     no-scene.cs-paint(root2.h)
     c6 = find-rect-color(bx, by, bw, bh) == STY-BG-A
     c7 = find-rect-color(bx, by, bw, 100) == STY-BC-A
@@ -274,9 +274,9 @@ ok == 0 -> {
     ; 只给厚度、把色撤回 -> 不画框
     core.sty-set-border(box.h, -1)
     no-scene.cs-clear()
-    no-scene.cs-layout(root, 0, 0, app.app-win-wf(), app.app-win-hf())
+    no-scene.cs-layout(root-h, 0, 0, app.app-win-wf(), app.app-win-hf())
     no-scene.cs-layout(root2.h, 0, 0, app.app-win-wf(), app.app-win-hf())
-    no-scene.cs-paint(root)
+    no-scene.cs-paint(root-h)
     no-scene.cs-paint(root2.h)
     c12 = find-rect-color(bx, by, bw, 100) == -1
     c13 = find-rect-color(bx, by, bw, bh) == STY-BG-A
@@ -285,9 +285,9 @@ ok == 0 -> {
     core.sty-set-border(box.h, STY-BC-A)
     core.sty-set-border-w(box.h, 0)
     no-scene.cs-clear()
-    no-scene.cs-layout(root, 0, 0, app.app-win-wf(), app.app-win-hf())
+    no-scene.cs-layout(root-h, 0, 0, app.app-win-wf(), app.app-win-hf())
     no-scene.cs-layout(root2.h, 0, 0, app.app-win-wf(), app.app-win-hf())
-    no-scene.cs-paint(root)
+    no-scene.cs-paint(root-h)
     no-scene.cs-paint(root2.h)
     c14 = find-rect-color(bx, by, bw, 100) == -1
 
@@ -306,9 +306,9 @@ ok == 0 -> {
     c18 = core.sty-border(box.h) == STY-BC-A
     c19 = core.sty-border-w(box.h) == 100
     no-scene.cs-clear()
-    no-scene.cs-layout(root, 0, 0, app.app-win-wf(), app.app-win-hf())
+    no-scene.cs-layout(root-h, 0, 0, app.app-win-wf(), app.app-win-hf())
     no-scene.cs-layout(root2.h, 0, 0, app.app-win-wf(), app.app-win-hf())
-    no-scene.cs-paint(root)
+    no-scene.cs-paint(root-h)
     no-scene.cs-paint(root2.h)
     c20 = find-rect-color(bx, by, bw, bh) == STY-BG-A
     c21 = find-rect-color(bx, by, bw, 100) == STY-BC-A
@@ -317,9 +317,9 @@ ok == 0 -> {
     ; reset 后回到组件色 / 无边框
     sty-build-default(box.h)
     no-scene.cs-clear()
-    no-scene.cs-layout(root, 0, 0, app.app-win-wf(), app.app-win-hf())
+    no-scene.cs-layout(root-h, 0, 0, app.app-win-wf(), app.app-win-hf())
     no-scene.cs-layout(root2.h, 0, 0, app.app-win-wf(), app.app-win-hf())
-    no-scene.cs-paint(root)
+    no-scene.cs-paint(root-h)
     no-scene.cs-paint(root2.h)
     c22 = find-rect-color(bx, by, bw, bh) == STY-COMPONENT
     c23 = find-rect-color(bx, by, bw, 100) == -1

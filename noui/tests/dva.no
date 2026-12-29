@@ -100,11 +100,11 @@ r16 = core.input-value(lin) == 'a0'
 DVA-FRAMES[0] = 0
 DVA-OPS[0] = 0
 DVA-CLICKS[0] = 0
-r17 = dv-app.dva-frames() == 0 && dv-app.dva-ops() == 0 && dv-app.dva-clicks() == 0
+r17 = (DVA-FRAMES[0] ?? 0) == 0 && (DVA-OPS[0] ?? 0) == 0 && (DVA-CLICKS[0] ?? 0) == 0
 DVA-FRAMES[0] = 900
 DVA-OPS[0] = 38
 DVA-CLICKS[0] = 7
-r18 = dv-app.dva-frames() == 900 && dv-app.dva-ops() == 38 && dv-app.dva-clicks() == 7
+r18 = (DVA-FRAMES[0] ?? 0) == 900 && (DVA-OPS[0] ?? 0) == 38 && (DVA-CLICKS[0] ?? 0) == 7
 
 print('U input-kind={r1}{r2}{r3}{r4}{r5}{r6}')
 print('V focus={r7}{r8}{r9}{r10}{r11}{r12}')

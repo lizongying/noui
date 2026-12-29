@@ -104,7 +104,7 @@ sh-build-default = (h i64) {
 ; ============================================================================
 ok = app.app-init('noui sheet')
 ok == 0 -> {
-    root = app.app-root()
+    root = APP-ROOT[0] ?? 0
 
     title = label.new-label('noui 阶段70: sheet')
     hint = label.new-label('o=open s=side t=title d=disable r=reset q quit')

@@ -40,11 +40,7 @@ entity-new = (kind i64) (h i64) {
 entity-valid = (h i64) (valid bool) {
     valid = false
     h >= 0 && h < G-KIND.len() -> {
-        k = G-KIND[h]: {
-            ok -> it
-
-            -> 0
-        }
+        k = G-KIND[h] ?? 0
         valid = k != 0
     }
 }
@@ -53,11 +49,7 @@ entity-valid = (h i64) (valid bool) {
 entity-i0 = (h i64) (v i64) {
     v = 0
     entity-valid(h) -> {
-        v = G-I0[h]: {
-            ok -> it
-
-            -> 0
-        }
+        v = G-I0[h] ?? 0
     }
 }
 
@@ -65,11 +57,7 @@ entity-i0 = (h i64) (v i64) {
 entity-i1 = (h i64) (v i64) {
     v = 0
     entity-valid(h) -> {
-        v = G-I1[h]: {
-            ok -> it
-
-            -> 0
-        }
+        v = G-I1[h] ?? 0
     }
 }
 
@@ -77,11 +65,7 @@ entity-i1 = (h i64) (v i64) {
 entity-s0 = (h i64) (v str) {
     v = ''
     entity-valid(h) -> {
-        v = G-S0[h]: {
-            ok -> it
-
-            -> ''
-        }
+        v = G-S0[h] ?? ''
     }
 }
 
@@ -146,11 +130,7 @@ entity-emit = (target i64, event i64) (n i64) {
     i <- [0..G-SUB-TARGET.len()): {
         G-SUB-ACTIVE[i] == 1 && G-SUB-TARGET[i] == target && G-SUB-EVENT[i] == event -> {
             entity-set-i0(G-SUB-OBSERVER[i], event)
-            n = n + 1: {
-                ok -> it
-
-                -> n
-            }
+            n = (n + 1) ?? n
         }
     }
 }
@@ -173,11 +153,7 @@ entity-unobserve = (target i64, observer i64, event i64) (n i64) {
     i <- [0..G-SUB-TARGET.len()): {
         G-SUB-ACTIVE[i] == 1 && G-SUB-TARGET[i] == target && G-SUB-OBSERVER[i] == observer && G-SUB-EVENT[i] == event -> {
             G-SUB-ACTIVE[i] = 0
-            n = n + 1: {
-                ok -> it
-
-                -> n
-            }
+            n = (n + 1) ?? n
         }
     }
 }
@@ -203,11 +179,7 @@ entity-sub-count = () (n i64) {
     n = 0
     i <- [0..G-SUB-ACTIVE.len()): {
         G-SUB-ACTIVE[i] == 1 -> {
-            n = n + 1: {
-                ok -> it
-
-                -> n
-            }
+            n = (n + 1) ?? n
         }
     }
 }

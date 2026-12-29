@@ -123,11 +123,7 @@ ST []i64 = with-len(2)
 
 mk-page = () (p i64) {
     dv.dv-clear()
-    show = ST[D-SHOW]: {
-        ok -> it
-
-        -> 0
-    }
+    show = ST[D-SHOW] ?? 0
     p = dv.dv-form(1, -1)
     dv.dv-field(V-K0, V-E0, 0, 'name', 'your name', show, V-SPARS, V-KINDS, V-PARS, 0, 2, V-MSGS, p)
     dv.dv-field(V-K1, V-E1, 1, 'age', '18-99', show, V-SPARS, V-KINDS, V-PARS, 2, 3, V-MSGS, p)

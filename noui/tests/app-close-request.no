@@ -2,7 +2,7 @@
 ; 关窗请求回归（阶段90）—— shim 事件 25 + app-handle-close
 ;
 ; 钉住：多窗口时点窗口红叉不再被丢弃（旧代码落进 default 直接 return 0），
-; 应用能按 app-event-window() 关掉**那一扇**窗；关完还有窗就不退出，关到
+; 应用能按 APP-EVENT-WIN[0] 关掉**那一扇**窗；关完还有窗就不退出，关到
 ; 一扇不剩才返回「该退出」。单窗口语义不变（shim 仍发类型 1 的 QUIT）。
 ;
 ; 事件用 app-event-push 注入（dummy 驱动不会自己产生关窗事件）；
@@ -24,7 +24,7 @@ r1 = w2 > 0 && app.app-window-count() == 2
 ; 类型 25 的关窗请求：注入 -> 轮询应原样取出，来源窗 = 最后 attach 的次窗
 app.app-event-push(25)
 t1, x1, y1 = app.app-poll()
-r2 = t1 == 25 && app.app-event-window() == w2
+r2 = t1 == 25 && (APP-EVENT-WIN[0] ?? 0) == w2
 
 ; 关掉这一扇：还剩一窗，不该退出
 q1 = app.app-handle-close()

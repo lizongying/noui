@@ -151,11 +151,7 @@ check = (pass bool, label str) {
     }
     ! pass -> {
         print('FAIL ' - label)
-        FAILS = FAILS + 1: {
-            ok -> it
-
-            -> FAILS
-        }
+        FAILS = (FAILS + 1) ?? FAILS
     }
 }
 
@@ -235,11 +231,7 @@ i = 0
             rip = no-scene.cs-scene-sr(i)
         }
     }
-    i = i + 1: {
-        ok -> it
-
-        -> i
-    }
+    i = (i + 1) ?? i
 }
 check(rip > 0, 'ripple(phase=450) radius > 0')
 check(rip < 1825, 'ripple(phase=450) radius < half of 36.5px')
@@ -321,17 +313,9 @@ si = 0
     }
     sk = no-scene.cs-scene-kind(si)
     sk < 1 || sk > 6 -> {
-        bad = bad + 1: {
-            ok -> it
-
-            -> bad
-        }
+        bad = (bad + 1) ?? bad
     }
-    si = si + 1: {
-        ok -> it
-
-        -> si
-    }
+    si = (si + 1) ?? si
 }
 check(bad == 0, 'all emitted scene kinds valid (1..6)')
 

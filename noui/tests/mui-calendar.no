@@ -19,11 +19,7 @@ check = (ok bool, msg str) {
     }
     ! ok -> {
         print('FAIL ' - msg)
-        FAILS = FAILS + 1: {
-            ok -> it
-
-            -> FAILS
-        }
+        FAILS = (FAILS + 1) ?? FAILS
     }
 }
 
@@ -39,11 +35,7 @@ scene-has-text = (t str) (yes bool) {
             yes = true
             break
         }
-        i = i + 1: {
-            ok -> it
-
-            -> i
-        }
+        i = (i + 1) ?? i
     }
 }
 
@@ -56,17 +48,9 @@ scene-count-color = (c i64) (n i64) {
             break
         }
         no-scene.cs-scene-c(i) == c -> {
-            n = n + 1: {
-                ok -> it
-
-                -> n
-            }
+            n = (n + 1) ?? n
         }
-        i = i + 1: {
-            ok -> it
-
-            -> i
-        }
+        i = (i + 1) ?? i
     }
 }
 

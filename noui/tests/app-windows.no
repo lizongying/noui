@@ -38,7 +38,7 @@ app.app-frame()
 r8 = true
 
 ; 事件窗口查询：还没 poll 过，值应在 [0, count] 内
-ew = app.app-event-window()
+ew = APP-EVENT-WIN[0] ?? 0
 r9 = ew >= 0 && ew <= app.app-window-count()
 
 ; 关掉副窗

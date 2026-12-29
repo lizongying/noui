@@ -4,16 +4,16 @@
 ; 命令式写法：大写全局状态 + 函数封装 + 定点 i64 坐标（值 = 像素 * 100）。
 ; 入口文件只需四步：
 ;   app-init('title')        初始化 SDL / 窗口 / 字体 / 根组件（0=成功）
-;   no-add-child(app-root(), ...)   组装组件树
+;   no-add-child(APP-ROOT[0] ?? 0, ...)   组装组件树
 ;   cs-layout / cs-paint / app-frame  布局 -> 摊平 -> 上屏
 ;   app-poll + app-quit + app-should-quit  事件泵与退出
 ;
 ; 对外 API：
 ;   app-init(title) (ok i64)        初始化；0 成功，-1 失败
-;   app-root() (h i64)              根组件句柄
-;   app-set-bg(c) / app-bg()        窗口底色（0xRRGGBBAA）
-;   app-win-w() / app-win-h()       窗口像素尺寸
-;   app-win-wf() / app-win-hf()     窗口定点尺寸
+;   APP-ROOT[0] ?? 0 (h i64)              根组件句柄
+;   app-set-bg(c) / APP-BGC[0] ?? 0x1e1e28ff        窗口底色（0xRRGGBBAA）
+;   APP-WIN-W / APP-WIN-H       窗口像素尺寸
+;   APP-WIN-WF / APP-WIN-HF     窗口定点尺寸
 ;   app-draw-scene()                cs-paint 结果逐条送 SDL
 ;   app-frame()                     begin_frame + draw_scene + end_frame
 ;   app-poll() (t, x, y)            取一个事件（t=0 无；1 退出 2/8/10 左/右/中按下
@@ -21,18 +21,18 @@
 ;                                   12 key-up 13..15 触摸 16..18/23 笔 19..22/24 拖放
 ;                                   25 关窗请求（多窗口；单窗口仍发 1）
 ;                                   26 左键双击（第二次按下，取代 2；坐标同鼠标））
-;                                   t==4/12 时 x = 完整 SDL 键码，修饰键见 app-mods()
+;                                   t==4/12 时 x = 完整 SDL 键码，修饰键见 APP-MODS[0] ?? 0
 ;                                   aux：鼠标 / 键盘事件是修饰键位图；触摸 / 笔是压力量化（0..255）
 ;   app-event-decode(e) (t,x,y,aux)   纯解码（供合成事件单测，不碰平台）
 ;   app-is-mods(t)/app-is-contact(t)   aux 含义分类：修饰键 / 接触压力（纯函数）
 ;   app-event-push(e i64)             注入打包事件到轮询队列（测试 / demo，阶段83）
-;   app-mods()/app-pressure()         最近事件的修饰键位图 / 触摸笔压力（0..255）
+;   APP-MODS[0] ?? 0/APP-PRESS[0] ?? 0         最近事件的修饰键位图 / 触摸笔压力（0..255）
 ;   app-drop() (s str)                取最近一次拖放的路径 / 文本（读完即空，配合 t==19/24）
 ;   app-display-scale()/scale1000()   窗口 DPI 缩放
 ;   app-draw-round-rect/-shadow/-image-rot  圆角矩形 / 投影 / 旋转翻转图片
 ;   app-img-load/-wh/-w/-h/-pixel/-free      图片加载 / 尺寸 / 像素读回 / 释放
 ;   app-handle-close()              处理关窗请求（t==25）；返回 1 表示该退出
-;   app-font-open(path,size) / app-font-ready()  字体初始化（后端无关）/ 是否可用
+;   app-font-open(path,size) / APP-FONT[0] ?? 0  字体初始化（后端无关）/ 是否可用
 ;   阶段85：app-font-add/clear-cands/cand/cand-count  候选清单（空则内置默认；
 ;           状态存在 C shim，Nolang 只按序尝试）
 ;           app-font-try-all(fs) / app-font-defaults-count/default-at
@@ -74,15 +74,6 @@ app-use-gpu = (on i64) {
     APP-GPU[0] = on
 }
 
-app-gpu-mode = () (on i64) {
-    x = APP-GPU[0]: {
-        ok -> it
-
-        -> 0
-    }
-    on = x
-}
-
 ; GPU 设备是否已初始化（0=没有；用于测试与诊断）
 app-gpu-active = () (yes i64) {
     yes = gpu.noui-gpu-active()
@@ -111,11 +102,7 @@ app-gpu-active = () (yes i64) {
 ; 声明一条候选，返回 1 = 收下（清单 C 侧动态增长，没有条数上限；
 ; 空串被拒、只在 C 侧扩容失败时返回 0）。
 app-font-add = (path str) (ok i64) {
-    isgpu = APP-GPU[0]: {
-        ok -> it
-
-        -> 0
-    }
+    isgpu = APP-GPU[0] ?? 0
     isgpu != 0 -> {
         ok = gpu.noui-gpu-font-cands-add(path)
     }
@@ -125,11 +112,7 @@ app-font-add = (path str) (ok i64) {
 }
 
 app-font-clear-cands = () {
-    isgpu = APP-GPU[0]: {
-        ok -> it
-
-        -> 0
-    }
+    isgpu = APP-GPU[0] ?? 0
     isgpu != 0 -> {
         gpu.noui-gpu-font-cands-clear()
     }
@@ -139,11 +122,7 @@ app-font-clear-cands = () {
 }
 
 app-font-cand-count = () (n i64) {
-    isgpu = APP-GPU[0]: {
-        ok -> it
-
-        -> 0
-    }
+    isgpu = APP-GPU[0] ?? 0
     isgpu != 0 -> {
         n = gpu.noui-gpu-font-cands-count()
     }
@@ -153,11 +132,7 @@ app-font-cand-count = () (n i64) {
 }
 
 app-font-cand = (i i64) (p str) {
-    isgpu = APP-GPU[0]: {
-        ok -> it
-
-        -> 0
-    }
+    isgpu = APP-GPU[0] ?? 0
     isgpu != 0 -> {
         p = gpu.noui-gpu-font-cands-at(i)
     }
@@ -167,11 +142,7 @@ app-font-cand = (i i64) (p str) {
 }
 
 app-font-defaults-count = () (n i64) {
-    isgpu = APP-GPU[0]: {
-        ok -> it
-
-        -> 0
-    }
+    isgpu = APP-GPU[0] ?? 0
     isgpu != 0 -> {
         n = gpu.noui-gpu-font-defaults-count()
     }
@@ -181,11 +152,7 @@ app-font-defaults-count = () (n i64) {
 }
 
 app-font-default-at = (i i64) (p str) {
-    isgpu = APP-GPU[0]: {
-        ok -> it
-
-        -> 0
-    }
+    isgpu = APP-GPU[0] ?? 0
     isgpu != 0 -> {
         p = gpu.noui-gpu-font-defaults-at(i)
     }
@@ -195,11 +162,7 @@ app-font-default-at = (i i64) (p str) {
 }
 
 app-font-open = (path str, size f64) (ok i64) {
-    isgpu = APP-GPU[0]: {
-        ok -> it
-
-        -> 0
-    }
+    isgpu = APP-GPU[0] ?? 0
     isgpu != 0 -> {
         ok = gpu.noui-gpu-font-init(path, size)
     }
@@ -242,11 +205,7 @@ app-font-try-all = (fs f64) (ok i64) {
 
 ; 最近一次成功的字体路径（'' = 还没成功过）与字号
 app-font-path = () (p str) {
-    isgpu = APP-GPU[0]: {
-        ok -> it
-
-        -> 0
-    }
+    isgpu = APP-GPU[0] ?? 0
     isgpu != 0 -> {
         p = gpu.noui-gpu-font-path()
     }
@@ -256,11 +215,7 @@ app-font-path = () (p str) {
 }
 
 app-font-size = () (s f64) {
-    isgpu = APP-GPU[0]: {
-        ok -> it
-
-        -> 0
-    }
+    isgpu = APP-GPU[0] ?? 0
     isgpu != 0 -> {
         s = gpu.noui-gpu-font-size()
     }
@@ -272,11 +227,7 @@ app-font-size = () (s f64) {
 ; 当前字体 em box 逻辑高 ×100（与 scene 定点一致）。按后端分派；两后端都
 ; 无字体时返回 0，app-text-vdy 据此走回退值。
 app-font-line-h100 = () (h i64) {
-    isgpu = APP-GPU[0]: {
-        ok -> it
-
-        -> 0
-    }
+    isgpu = APP-GPU[0] ?? 0
     isgpu != 0 -> {
         h = gpu.noui-gpu-font-line-h100()
     }
@@ -303,11 +254,7 @@ app-text-vdy = () (dy i64) {
 ; 阶段90：软件后端文字纹理缓存条数（诊断 / 回归用）。GPU 后端有自己的
 ; 文字缓存，这里返回 0（不假装有同一个计数器）。
 app-text-cache-count = () (n i64) {
-    isgpu = APP-GPU[0]: {
-        ok -> it
-
-        -> 0
-    }
+    isgpu = APP-GPU[0] ?? 0
     n = 0
     isgpu == 0 -> {
         n = sdl.noui-text-cache-count()
@@ -318,11 +265,7 @@ app-text-cache-count = () (n i64) {
 ; scale1000 原样传给 C（C 内部保证 >= 1）；没有已知路径时返回 0，调用方保持现状。
 ; GPU 后端重开会顺带清掉文字纹理缓存（字号变了，旧纹理不能复用）。
 app-font-reopen = () (ok i64) {
-    isgpu = APP-GPU[0]: {
-        ok -> it
-
-        -> 0
-    }
+    isgpu = APP-GPU[0] ?? 0
     sz = app-scale1000().to-f64()
     isgpu != 0 -> {
         ok = gpu.noui-gpu-font-reopen(sz)
@@ -333,11 +276,7 @@ app-font-reopen = () (ok i64) {
 }
 
 app-scale1000 = () (v i64) {
-    isgpu = APP-GPU[0]: {
-        ok -> it
-
-        -> 0
-    }
+    isgpu = APP-GPU[0] ?? 0
     isgpu != 0 -> {
         v = gpu.noui-gpu-display-scale1000()
     }
@@ -347,20 +286,12 @@ app-scale1000 = () (v i64) {
 }
 
 ; 字体是否可用（1=TTF 渲染；0=回退 DebugText / 跳过文本）
-app-font-ready = () (yes i64) {
-    yes = APP-FONT[0]: {
-        ok -> it
-
-        -> 0
-    }
-}
-
 ; ============================================================================
 ; 阶段80：多窗口
 ;
 ; 语义：shim 维护窗口注册表，全局 g_window/g_renderer 指向「当前 attach」的
 ; 窗口。既有 setter/getter/绘制函数因此逐窗复用。所有窗口共享同一份 Scene
-; （镜像渲染），布局常量跟随各窗自己的尺寸。事件流用 app-event-window() 区分
+; （镜像渲染），布局常量跟随各窗自己的尺寸。事件流用 APP-EVENT-WIN[0] ?? 0 区分
 ; 来源窗口。GPU 后端目前只有单窗，create-extra 在 GPU 模式返回 0。
 ; ============================================================================
 app-window-count = () (n i64) {
@@ -368,11 +299,7 @@ app-window-count = () (n i64) {
 }
 
 app-window-create-extra = (title str, w i32, h i32) (id i64) {
-    isgpu = APP-GPU[0]: {
-        ok -> it
-
-        -> 0
-    }
+    isgpu = APP-GPU[0] ?? 0
     isgpu != 0 -> {
         print('GPU backend is single-window; extra window refused')
         id = 0
@@ -387,11 +314,7 @@ app-window-create-extra = (title str, w i32, h i32) (id i64) {
 app-window-close = (id i64) (ok i64) {
     ok = sdl.noui-window-close(id)
     ok != 0 -> {
-        cur = APP-WIN-ID[0]: {
-            ok -> it
-
-            -> 1
-        }
+        cur = APP-WIN-ID[0] ?? 1
         cur == id -> {
 
             ; 不能想当然置 1：稀疏槽位下 id 1 可能早被关掉（如存活的是 2 和 3）。
@@ -406,7 +329,7 @@ app-window-close = (id i64) (ok i64) {
 ; 纯逻辑能被单测直接调（不必真去点窗口红叉）。
 app-handle-close = () (quit i64) {
     quit = 0
-    id = app-event-window()
+    id = APP-EVENT-WIN[0] ?? 0
     id > 0 -> {
         ok = app-window-close(id)
         ok == 0 -> {
@@ -430,15 +353,6 @@ app-window-attach = (id i64) (ok i64) {
 }
 
 ; 最近一次事件所属窗口（1 基；0=未知 / 非窗口事件）
-app-event-window = () (id i64) {
-    x = APP-EVENT-WIN[0]: {
-        ok -> it
-
-        -> 0
-    }
-    id = x
-}
-
 APP-WIN-W = 560
 APP-WIN-H = 420
 APP-WIN-WF = 56000
@@ -478,26 +392,8 @@ pxi = (v i64) (r i32) {
 ; ============================================================================
 ; 状态读写
 ; ============================================================================
-app-root = () (h i64) {
-    x = APP-ROOT[0]: {
-        ok -> it
-
-        -> 0
-    }
-    h = x
-}
-
 app-set-bg = (c i64) {
     APP-BGC[0] = c
-}
-
-app-bg = () (c i64) {
-    x = APP-BGC[0]: {
-        ok -> it
-
-        -> 0x1e1e28ff
-    }
-    c = x
 }
 
 app-win-w = () (w i64) {
@@ -517,11 +413,7 @@ app-win-hf = () (h i64) {
 }
 
 app-quit = () (yes bool) {
-    x = APP-QUIT[0]: {
-        ok -> it
-
-        -> 0
-    }
+    x = APP-QUIT[0] ?? 0
     yes = x != 0
 }
 
@@ -544,11 +436,7 @@ app-init = (title str) (ok i64) {
     APP-SHIFT[0] = 0
     v = sdl.noui-version()
     print('noui on SDL {v}')
-    isgpu = APP-GPU[0]: {
-        ok -> it
-
-        -> 0
-    }
+    isgpu = APP-GPU[0] ?? 0
     isgpu != 0 -> {
 
         ; 阶段79：SDL_GPU 后端。设备/窗口都走 GPU shim，失败要清理掉半初始化的设备
@@ -613,11 +501,7 @@ app-init = (title str) (ok i64) {
 app-shutdown = () {
 
     ; 只清自己那条路径：两个 quit 都会 SDL_Quit，双调没有意义
-    isgpu = APP-GPU[0]: {
-        ok -> it
-
-        -> 0
-    }
+    isgpu = APP-GPU[0] ?? 0
     isgpu != 0 -> {
         gpu.noui-gpu-quit()
     }
@@ -627,11 +511,7 @@ app-shutdown = () {
 }
 
 app-delay = (ms i32) {
-    isgpu = APP-GPU[0]: {
-        ok -> it
-
-        -> 0
-    }
+    isgpu = APP-GPU[0] ?? 0
     isgpu != 0 -> {
         gpu.noui-gpu-delay(ms)
     }
@@ -734,42 +614,10 @@ app-is-contact = (t i64) (yes i64) {
 }
 
 ; 最近一次滚轮事件的有符号增量（格子数，上滚为负）
-app-wheel = () (d i64) {
-    d = APP-WHEEL[0]: {
-        ok -> it
-
-        -> 0
-    }
-}
-
 ; 最近一次键盘事件是否带 Shift（阶段77；仅 t==4/12 的同一轮里有效）
-app-shift = () (yes i64) {
-    yes = APP-SHIFT[0]: {
-        ok -> it
-
-        -> 0
-    }
-}
-
 ; 最近一次事件的修饰键位图（bit0 Shift / bit1 Ctrl / bit2 Alt / bit3 Meta）。
 ; 鼠标与键盘事件有效；仅同一轮里可读。
-app-mods = () (m i64) {
-    m = APP-MODS[0]: {
-        ok -> it
-
-        -> 0
-    }
-}
-
 ; 最近一次触摸 / 笔事件的压力量化（0..255）；非压力事件为 0
-app-pressure = () (p i64) {
-    p = APP-PRESS[0]: {
-        ok -> it
-
-        -> 0
-    }
-}
-
 ; 窗口 DPI 缩放（1.0 = 无缩放；查询失败回退 1.0）
 app-display-scale = () (sc f64) {
     v = app-display-scale1000()
@@ -866,11 +714,7 @@ app-clipboard-paste = () (s str) {
 ; 加载 PNG 建纹理；成功返回 id（>0），失败（文件不存在 / 解码失败）返回 0。
 ; 阶段82：两个后端的纹理注册表各自独立，加载口必须跟着当前后端走。
 app-img-load = (path str) (id i64) {
-    isgpu = APP-GPU[0]: {
-        ok -> it
-
-        -> 0
-    }
+    isgpu = APP-GPU[0] ?? 0
     isgpu != 0 -> {
         id = gpu.noui-gpu-img-load(path)
     }
@@ -880,11 +724,7 @@ app-img-load = (path str) (id i64) {
 }
 
 app-img-wh = (id i64) (wh i64) {
-    isgpu = APP-GPU[0]: {
-        ok -> it
-
-        -> 0
-    }
+    isgpu = APP-GPU[0] ?? 0
     isgpu != 0 -> {
         wh = gpu.noui-gpu-tex-size(id)
     }
@@ -909,11 +749,7 @@ app-img-h = (id i64) (h i64) {
 ; 失败（GPU 后端 / 越界 / 无效 id）统一返回 0，与 img-load / img-w 的失败约定一致
 ; （shim 侧 noui_img_pixel 对非法输入返回 0）。
 app-img-pixel = (id i64, x i32, y i32) (rgba i64) {
-    isgpu = APP-GPU[0]: {
-        ok -> it
-
-        -> 0
-    }
+    isgpu = APP-GPU[0] ?? 0
     rgba = 0
     isgpu == 0 -> {
         rgba = sdl.noui-img-pixel(id, x, y)
@@ -925,11 +761,7 @@ app-img-pixel = (id i64, x i32, y i32) (rgba i64) {
 ; 软件后端立即销毁 surface + 各窗缓存纹理；GPU 后端走帧末延迟释放——
 ; 本帧已入队的绘制 op 仍持有该 id，立即释放会让那条绘制静默消失。
 app-img-free = (id i64) (ok i64) {
-    isgpu = APP-GPU[0]: {
-        ok -> it
-
-        -> 0
-    }
+    isgpu = APP-GPU[0] ?? 0
     ok = 0
     isgpu != 0 -> {
         ok = gpu.noui-gpu-img-release(id)
@@ -999,11 +831,7 @@ app-window-apply = (h i64) {
 
     ; 阶段52 补齐：两个后端各有一套出口。GPU 模式下 shim.c 的 g_window 为 NULL，
     ; 软件后端那套 setter 全是空转，所以必须按后端分派，而不是一味跳过。
-    isgpu = APP-GPU[0]: {
-        ok -> it
-
-        -> 0
-    }
+    isgpu = APP-GPU[0] ?? 0
     isgpu != 0 -> {
         app-window-push-gpu(h)
     }
@@ -1034,11 +862,7 @@ app-window-apply-all = () {
 
 ; 真窗口标题（供 demo / 断言读回）
 app-window-title = () (t str) {
-    isgpu = APP-GPU[0]: {
-        ok -> it
-
-        -> 0
-    }
+    isgpu = APP-GPU[0] ?? 0
     isgpu != 0 -> {
         t = gpu.noui-gpu-window-get-title()
     }
@@ -1049,11 +873,7 @@ app-window-title = () (t str) {
 
 ; 真窗口像素尺寸（宽、高）
 app-window-size = () (w i64, h i64) {
-    isgpu = APP-GPU[0]: {
-        ok -> it
-
-        -> 0
-    }
+    isgpu = APP-GPU[0] ?? 0
     wh = 0
     isgpu != 0 -> {
         wh = gpu.noui-gpu-window-get-size()
@@ -1073,11 +893,7 @@ app-window-size = () (w i64, h i64) {
 
 ; 真窗口 SDL 标志位（用 APP-WF-* 常量判位）
 app-window-flags = () (f i64) {
-    isgpu = APP-GPU[0]: {
-        ok -> it
-
-        -> 0
-    }
+    isgpu = APP-GPU[0] ?? 0
     isgpu != 0 -> {
         f = gpu.noui-gpu-window-get-flags()
     }
@@ -1091,11 +907,7 @@ app-window-flags = () (f i64) {
 ; ============================================================================
 app-hover = (root i64, px i64, py i64) (h i64) {
     hh = no-scene.cs-hit(root, px, py)
-    prev = APP-HOVER[0]: {
-        ok -> it
-
-        -> -1
-    }
+    prev = APP-HOVER[0] ?? -1
     prev >= 0 -> {
         prev != hh -> {
             core.no-flag-clear(prev, F-HOVERED)
@@ -1120,11 +932,7 @@ app-draw-scene = () {
 
     ; 阶段82：GPU 后端的四边形 / 纹理 / 圆角 / 投影 / 裁剪（阶段86）都有对应出口，
     ; 指令顺序即 z 序，两个后端一致。
-    isgpu = APP-GPU[0]: {
-        ok -> it
-
-        -> 0
-    }
+    isgpu = APP-GPU[0] ?? 0
     i <- [0..n): {
         k = no-scene.cs-scene-kind(i)
         x = no-scene.cs-scene-x(i)
@@ -1171,11 +979,7 @@ app-draw-scene = () {
             }
             isgpu == 0 -> {
                 t = no-scene.cs-scene-t(i)
-                fv = APP-FONT[0]: {
-                    ok -> it
-
-                    -> 0
-                }
+                fv = APP-FONT[0] ?? 0
                 fv == 1 -> {
                     sdl.noui-font-draw(xf, tyf, col-r(c), col-g(c), col-b(c), col-a(c), t)
                 }
@@ -1298,11 +1102,7 @@ app-sync-window-size = () {
 
     ; 阶段79：GPU 后端的真窗口在 gpu shim 里，shim.c 的 g_window 是 NULL，
     ; 取尺寸要走 gpu.noui-gpu-window-get-size。
-    isgpu = APP-GPU[0]: {
-        ok -> it
-
-        -> 0
-    }
+    isgpu = APP-GPU[0] ?? 0
     wh = 0
     isgpu != 0 -> {
         wh = gpu.noui-gpu-window-get-size()
@@ -1326,11 +1126,7 @@ app-sync-window-size = () {
 app-frame = () {
 
     ; 先回到主窗（创建副窗会把 attach 带走），再跟真窗口尺寸对齐，最后推 C-WINDOW-EXT
-    main0 = APP-WIN-ID[0]: {
-        ok -> it
-
-        -> 1
-    }
+    main0 = APP-WIN-ID[0] ?? 1
     main0 > 0 -> {
         sdl.noui-window-attach(main0)
     }
@@ -1338,18 +1134,10 @@ app-frame = () {
 
     ; 阶段52：把挂载的 C-WINDOW-EXT 推到真窗口，显式尺寸覆盖上面的对齐结果
     app-window-apply-all()
-    c = APP-BGC[0]: {
-        ok -> it
-
-        -> 0x1e1e28ff
-    }
+    c = APP-BGC[0] ?? 0x1e1e28ff
 
     ; 阶段79：GPU 后端没有 SDL_Render，清屏/present 换成 set-clear + frame
-    isgpu = APP-GPU[0]: {
-        ok -> it
-
-        -> 0
-    }
+    isgpu = APP-GPU[0] ?? 0
     isgpu != 0 -> {
         gpu.noui-gpu-set-clear(col-r(c), col-g(c), col-b(c), 255)
         app-draw-scene()
@@ -1377,11 +1165,7 @@ app-frame = () {
 
     ; 回主窗，保持「当前窗 = 主窗」的既有语义；补一次尺寸对齐，
     ; 否则 APP-WIN-* 停留在最后画的那扇窗上，下一帧布局 / 命中会用错尺寸。
-    main = APP-WIN-ID[0]: {
-        ok -> it
-
-        -> 1
-    }
+    main = APP-WIN-ID[0] ?? 1
     main > 0 && sdl.noui-window-alive(main) == 1 -> {
         sdl.noui-window-attach(main)
         app-sync-window-size()

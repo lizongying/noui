@@ -38,7 +38,7 @@ g-sp-h = 0
 ; ============================================================================
 ok = app.app-init('noui bubble')
 ok == 0 -> {
-    root = app.app-root()
+    root = APP-ROOT[0] ?? 0
 
     title = label.new-label('noui 阶段45: bubble / speech')
     hint = label.new-label('click bubble to flip side; click speech to toggle lang; l/r bubble side; g/h lang; q quit')

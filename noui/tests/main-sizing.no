@@ -90,7 +90,7 @@ find-rect-color = (x i64, y i64, w i64, ht i64) (c i64) {
 ; ============================================================================
 ok = app.app-init('noui sizing')
 ok == 0 -> {
-    root = app.app-root()
+    root = APP-ROOT[0] ?? 0
 
     title = label.new-label('noui 阶段72: sizing')
     hint = label.new-label('1/2=size a/z=wide m=min x=max d=disable r=rebuild q quit')

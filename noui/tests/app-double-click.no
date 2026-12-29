@@ -24,14 +24,14 @@ r0 = ok == 0
 e = 26 + 210 * B256 + 120 * B32 + 3 * B56
 app.app-event-push(e)
 t, x, y = app.app-poll()
-m = app.app-mods()
+m = APP-MODS[0] ?? 0
 r1 = t == 26 && x == 210.0 && y == 120.0
 r2 = m == 3
 
 ; 无修饰键的双击：aux=0，仍应解出类型与坐标
 app.app-event-push(26 + 5 * B256 + 9 * B32)
 t2, x2, y2 = app.app-poll()
-m2 = app.app-mods()
+m2 = APP-MODS[0] ?? 0
 r3 = t2 == 26 && x2 == 5.0 && y2 == 9.0 && m2 == 0
 
 app.app-shutdown()

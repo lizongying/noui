@@ -32,7 +32,7 @@
 ;   b = dv-button(3, '确定', r)
 ;   dv-act(b, DV-A-CLICK, DEMO-CMD-OK)  ; 动作 + 应用层自定义载荷
 ;   dv-repeat-labels-n(r, 80, ROWS, n) ; 列表：行数由状态决定
-;   dv-render(app-root(), r)           ; 调和进活组件树
+;   dv-render(APP-ROOT[0] ?? 0, r)           ; 调和进活组件树
 ;   ; 事件侧：hit = cs-hit(root, x, y) -> dv-dispatch(no-key(hit))
 ;
 ; 命名约束：模块级数据一律大写；计数器走数组槽，规避标量全局写回缺陷。
@@ -214,21 +214,11 @@ DV-F-PASS = 128; 非模态叠加层（tooltip / hover-card / 通知）：仍最�
 ; 算术 / 数组辅助
 ; ============================================================================
 dv-inc = (a i64) (r i64) {
-    x = a + 1: {
-        ok -> it
-
-        -> a
-    }
-    r = x
+    r = (a + 1) ?? a
 }
 
 dv-add = (a i64, b i64) (r i64) {
-    x = a + b: {
-        ok -> it
-
-        -> a
-    }
-    r = x
+    r = (a + b) ?? a
 }
 
 ; 注意：填充值必须是 -1（「未匹配」哨兵），不能是 0 —— 否则被推出来的空槽
@@ -245,23 +235,14 @@ dv-ensure = (a []i64, n i64) {
 dv-arr-set = (a []i64, i i64, v i64) {
     ni = dv-inc(i)
     dv-ensure(a, ni)
-    a[i]: {
-        ok -> it = v
-
-        -> _
-    }
+    { a[i] ?= v }: { -> _ }
 }
 
 dv-arr-get = (a []i64, i i64) (v i64) {
     v = 0
     i >= 0 -> {
         i < a.len() -> {
-            x = a[i]: {
-                ok -> it
-
-                -> 0
-            }
-            v = x
+            v = a[i] ?? 0
         }
     }
 }
@@ -271,12 +252,7 @@ dv-arr-getm = (a []i64, i i64) (v i64) {
     v = -1
     i >= 0 -> {
         i < a.len() -> {
-            x = a[i]: {
-                ok -> it
-
-                -> -1
-            }
-            v = x
+            v = a[i] ?? -1
         }
     }
 }
@@ -285,12 +261,7 @@ dv-arr-get-s = (a []str, i i64) (v str) {
     v = ''
     i >= 0 -> {
         i < a.len() -> {
-            x = a[i]: {
-                ok -> it
-
-                -> ''
-            }
-            v = x
+            v = a[i] ?? ''
         }
     }
 }
@@ -631,19 +602,11 @@ dv-bind = (h i64, slot i64, max i64) {
 ; 数组参数只能 place-match 写，这里直接操作模块全局，读写都走 match 解包。
 DV-BIND-T []str = with-len(0)
 dv-bound = (slot i64) (s str) {
-    s = DV-BIND-T[slot]: {
-        ok -> it
-
-        -> ''
-    }
+    s = DV-BIND-T[slot] ?? ''
 }
 
 dv-bound-set = (slot i64, s str) {
-    DV-BIND-T[slot]: {
-        ok -> it = s
-
-        -> _
-    }
+    { DV-BIND-T[slot] ?= s }: { -> _ }
 }
 
 dv-bind-t-count = () (n i64) {
@@ -665,12 +628,7 @@ dv-bound-cap = (s str, max i64) (r str) {
     r = s
     max > 0 -> {
         s.len() > max -> {
-            sl = s.slice(0, max)
-            r = sl: {
-                ok -> it
-
-                -> s
-            }
+            r = s.slice(0, max) ?? s
         }
     }
 }
@@ -700,27 +658,11 @@ dv-hot-dispatch = (keycode i64) (act i64, pay i64, vkey i64) {
         act != 0 -> {
             break
         }
-        k = DV-HOT-KEY[i]: {
-            ok -> it
-
-            -> -1
-        }
+        k = DV-HOT-KEY[i] ?? -1
         k == keycode -> {
-            a = DV-HOT-ACT[i]: {
-                ok -> it
-
-                -> 0
-            }
-            p = DV-HOT-PAY[i]: {
-                ok -> it
-
-                -> 0
-            }
-            vk = DV-HOT-VKEY[i]: {
-                ok -> it
-
-                -> -1
-            }
+            a = DV-HOT-ACT[i] ?? 0
+            p = DV-HOT-PAY[i] ?? 0
+            vk = DV-HOT-VKEY[i] ?? -1
 
             ; 目标节点被禁用 -> 不触发（阶段 18）。
             ; 注意 DV-HOT-VKEY 存的是**声明式 key**（dva-run 要拿它当动作目标），
@@ -828,62 +770,34 @@ dv-apply = (S []i64, k i64) (n i64) {
         pl = dv-act-payload(v)
         val = dv-value(v)
         a == DV-A-SET -> {
-            S[pl]: {
-                ok -> it = val
-
-                -> _
-            }
+            { S[pl] ?= val }: { -> _ }
             n = dv-inc(n)
         }
         a == DV-A-TOGGLE -> {
-            cur = S[pl]: {
-                ok -> it
-
-                -> 0
-            }
+            cur = S[pl] ?? 0
             nv = 0
             cur == 0 -> {
                 nv = 1
             }
-            S[pl]: {
-                ok -> it = nv
-
-                -> _
-            }
+            { S[pl] ?= nv }: { -> _ }
             n = dv-inc(n)
         }
         a == DV-A-DELTA -> {
-            cur = S[pl]: {
-                ok -> it
-
-                -> 0
-            }
+            cur = S[pl] ?? 0
             hi = dv-value2(v)
             nv = dv-clamp(dv-add(cur, val), 0, hi)
-            S[pl]: {
-                ok -> it = nv
-
-                -> _
-            }
+            { S[pl] ?= nv }: { -> _ }
             n = dv-inc(n)
         }
 
         ; 选中并收起（阶段 21）：一次要写两个槽 —— 选中下标 + 清展开槽。
         ; value = 选中下标，value2 = 展开槽（< 0 = 没有展开槽，只写选中）。
         a == DV-A-CHOOSE -> {
-            S[pl]: {
-                ok -> it = val
-
-                -> _
-            }
+            { S[pl] ?= val }: { -> _ }
             n = dv-inc(n)
             c2 = dv-value2(v)
             c2 >= 0 -> {
-                S[c2]: {
-                    ok -> it = 0
-
-                    -> _
-                }
+                { S[c2] ?= 0 }: { -> _ }
                 n = dv-inc(n)
             }
         }
@@ -898,11 +812,7 @@ dv-apply = (S []i64, k i64) (n i64) {
                     i >= cnt -> {
                         break
                     }
-                    S[dv-add(pl, i)]: {
-                        ok -> it = val
-
-                        -> _
-                    }
+                    { S[dv-add(pl, i)] ?= val }: { -> _ }
                     i = dv-inc(i)
                 }
                 n = dv-add(n, cnt)
@@ -911,19 +821,11 @@ dv-apply = (S []i64, k i64) (n i64) {
 
         ; 执行命令并收起面板（阶段32）：S[payload] = value（命令码），S[value2] = 0（开关槽）。
         a == DV-A-RUN -> {
-            S[pl]: {
-                ok -> it = val
-
-                -> _
-            }
+            { S[pl] ?= val }: { -> _ }
             n = dv-inc(n)
             c2 = dv-value2(v)
             c2 >= 0 -> {
-                S[c2]: {
-                    ok -> it = 0
-
-                    -> _
-                }
+                { S[c2] ?= 0 }: { -> _ }
                 n = dv-inc(n)
             }
         }
@@ -1471,11 +1373,7 @@ dv-repeat-labels-n = (parent i64, key0 i64, texts []str, n i64) (h i64) {
         i >= lim -> {
             break
         }
-        t = texts[i]: {
-            ok -> it
-
-            -> ''
-        }
+        t = texts[i] ?? ''
         f = dv-on()
         nh = dv-node(C-LABEL, dv-add(key0, i), t, '', 0, 0, 0, f, parent)
         i == 0 -> {
@@ -1515,11 +1413,7 @@ dv-repeat-items-f = (parent i64, key0 i64, n i64, kind i64, texts []str, values 
         i >= lim -> {
             break
         }
-        t = texts[i]: {
-            ok -> it
-
-            -> ''
-        }
+        t = texts[i] ?? ''
         v = 0
         i < mv -> {
             v = dv-arr-get(values, i)
@@ -1580,11 +1474,7 @@ dv-repeat-at = (parent i64, key0 i64, start i64, count i64, kind i64, texts []st
         t = ''
         idx >= 0 -> {
             idx < m -> {
-                t = texts[idx]: {
-                    ok -> it
-
-                    -> ''
-                }
+                t = texts[idx] ?? ''
             }
         }
         v = dv-arr-get(values, idx)
@@ -1694,11 +1584,7 @@ dv-repeat-mapped = (parent i64, key0 i64, start i64, count i64, kind i64, idxs [
         idx >= m -> {
             idx = no-scene.cs-sub(m, 1)
         }
-        t = texts[idx]: {
-            ok -> it
-
-            -> ''
-        }
+        t = texts[idx] ?? ''
         v = dv-arr-get(values, idx)
         a = dv-arr-get(acts, idx)
         p = dv-arr-get(pays, idx)
@@ -1769,11 +1655,7 @@ dv-filter-map = (qslot i64, n i64, texts []str, idxs []i64) (m i64) {
         i >= lim -> {
             break
         }
-        t = texts[i]: {
-            ok -> it
-
-            -> ''
-        }
+        t = texts[i] ?? ''
         hit = 0
         t.to-lower().index(ql) >= 0 -> {
             hit = 1
@@ -2009,21 +1891,13 @@ dv-repeat-plan = (parent i64, key0 i64, hkey0 i64, start i64, count i64, kind i6
         c = icolor
         key = dv-add(key0, idx)
         hdr != 0 -> {
-            t = names[idx]: {
-                ok -> it
-
-                -> ''
-            }
+            t = names[idx] ?? ''
             f = dv-disabled()
             c = hcolor
             key = dv-add(hkey0, idx)
         }
         hdr == 0 -> {
-            t = texts[idx]: {
-                ok -> it
-
-                -> ''
-            }
+            t = texts[idx] ?? ''
             v = dv-arr-get(vals, idx)
             a = dv-arr-get(acts, idx)
             p = dv-arr-get(pays, idx)
@@ -2162,16 +2036,8 @@ dv-rule-check = (v str, spars []str, kinds []i64, pars []i64, base i64, n i64) (
             break
         }
         bi = no-scene.cs-add(base, i)
-        k = kinds[bi]: {
-            ok -> it
-
-            -> 0
-        }
-        p = pars[bi]: {
-            ok -> it
-
-            -> 0
-        }
+        k = kinds[bi] ?? 0
+        p = pars[bi] ?? 0
         bad = 0
         k == DV-R-REQ -> {
             t.empty() -> {
@@ -2238,11 +2104,7 @@ dv-rule-check = (v str, spars []str, kinds []i64, pars []i64, base i64, n i64) (
             }
         }
         k == DV-R-HAS -> {
-            sub = spars[p]: {
-                ok -> it
-
-                -> ''
-            }
+            sub = spars[p] ?? ''
             t.index(sub) < 0 -> {
                 bad = 1
             }
@@ -2263,11 +2125,7 @@ dv-rule-check = (v str, spars []str, kinds []i64, pars []i64, base i64, n i64) (
 dv-rule-msg = (code i64, msgs []str) (s str) {
     s = ''
     code > 0 -> {
-        s = msgs[no-scene.cs-sub(code, 1)]: {
-            ok -> it
-
-            -> ''
-        }
+        s = msgs[no-scene.cs-sub(code, 1)] ?? ''
     }
     s = s
 }
@@ -2282,21 +2140,9 @@ dv-form-bad = (slots []i64, bases []i64, ns []i64, spars []str, kinds []i64, par
         i >= nf -> {
             break
         }
-        sl = slots[i]: {
-            ok -> it
-
-            -> 0
-        }
-        bs = bases[i]: {
-            ok -> it
-
-            -> 0
-        }
-        nn = ns[i]: {
-            ok -> it
-
-            -> 0
-        }
+        sl = slots[i] ?? 0
+        bs = bases[i] ?? 0
+        nn = ns[i] ?? 0
         c = dv-rule-check(dv-bound(sl), spars, kinds, pars, bs, nn)
         c != 0 -> {
             bad = dv-inc(bad)
@@ -2399,11 +2245,7 @@ dv-table-rows = (parent i64, key0 i64, hkey0 i64, ckey0 i64, start i64, count i6
             idx >= k -> {
                 idx = dv-add(k, -1)
             }
-            t = names[idx]: {
-                ok -> it
-
-                -> ''
-            }
+            t = names[idx] ?? ''
             nh = dv-node(C-LABEL, dv-add(hkey0, idx), t, '', hcolor, 0, 0, dv-disabled(), parent)
             dv-size(nh, tw, rowh)
         }
@@ -2514,16 +2356,8 @@ dv-rows-del = (texts []str, n i64, i i64) (nn i64) {
             j >= dv-add(n, -1) -> {
                 break
             }
-            nx = texts[dv-add(j, 1)]: {
-                ok -> it
-
-                -> ''
-            }
-            texts[j]: {
-                ok -> it = nx
-
-                -> _
-            }
+            nx = texts[dv-add(j, 1)] ?? ''
+            { texts[j] ?= nx }: { -> _ }
             j = dv-inc(j)
         }
         nn = dv-add(n, -1)
@@ -2565,11 +2399,7 @@ dv-tabs = (parent i64, active i64, slot i64, labels []str, base i64) (page i64) 
         i >= n -> {
             break
         }
-        lt = labels[i]: {
-            ok -> it
-
-            -> ''
-        }
+        lt = labels[i] ?? ''
         f = dv-on()
         i == a -> {
             f = dv-on-sel()
@@ -2603,26 +2433,14 @@ dv-tabs = (parent i64, active i64, slot i64, labels []str, base i64) (page i64) 
 ;     选中下标走 value -> NO-VALUE（cs-paint-select 的选项高亮读它）。
 dv-select-from = (S []i64, parent i64, key i64, selslot i64, openslot i64, labels []str, ph str, base i64) (h i64) {
     n = labels.len()
-    sel = S[selslot]: {
-        ok -> it
-
-        -> -1
-    }
-    opn = S[openslot]: {
-        ok -> it
-
-        -> 0
-    }
+    sel = S[selslot] ?? -1
+    opn = S[openslot] ?? 0
 
     ; 越界 / 未选都当「空文案」，别让字段显示成莫名的一项
     t = ''
     sel >= 0 -> {
         sel < n -> {
-            t = labels[sel]: {
-                ok -> it
-
-                -> ''
-            }
+            t = labels[sel] ?? ''
         }
     }
     f = dv-on()
@@ -2636,11 +2454,7 @@ dv-select-from = (S []i64, parent i64, key i64, selslot i64, openslot i64, label
         i >= n -> {
             break
         }
-        lt = labels[i]: {
-            ok -> it
-
-            -> ''
-        }
+        lt = labels[i] ?? ''
         hi = dv-node(C-LABEL, dv-add(base, dv-add(i, 1)), lt, '', 0, i, openslot, dv-on(), h)
         dv-act(hi, DV-A-CHOOSE, selslot)
         i = dv-inc(i)
@@ -3317,11 +3131,7 @@ dv-live-deep = (live i64, k i64) (h i64) {
         done != 0 -> {
             break
         }
-        cur = DV-QUEUE[qi]: {
-            ok -> it
-
-            -> -1
-        }
+        cur = DV-QUEUE[qi] ?? -1
         cur >= 0 -> {
             f = dv-live-by-key(cur, k)
             f >= 0 -> {
@@ -3602,12 +3412,7 @@ dv-c-num = () (c i64) {
 dv-byte-at = (s str, i i64) (b i64) {
     b = 0
     i >= 0 -> {
-        x = s.byte(i): {
-            ok -> it
-
-            -> 0
-        }
-        b = x
+        b = s.byte(i) ?? 0
     }
     b
 }
@@ -3622,11 +3427,7 @@ dv-arr-set-s = (a []str, i i64, v str) {
         a.push('')
     }
     i >= 0 -> {
-        a[i]: {
-            ok -> it = v
-
-            -> _
-        }
+        { a[i] ?= v }: { -> _ }
     }
 }
 
@@ -3893,11 +3694,7 @@ dv-edit-join = () (s str) {
         i > 0 -> {
             s.push-str('\n')
         }
-        x = DV-ED-LINES[i]: {
-            ok -> it
-
-            -> ''
-        }
+        x = DV-ED-LINES[i] ?? ''
         s.push-str(x)
         i = dv-inc(i)
     }
@@ -3914,11 +3711,7 @@ dv-edit-del-line = (at i64) {
             break
         }
         i != at -> {
-            x = DV-ED-LINES[i]: {
-                ok -> it
-
-                -> ''
-            }
+            x = DV-ED-LINES[i] ?? ''
             DV-ED-KEEP.push(x)
         }
         i = dv-inc(i)
@@ -3930,11 +3723,7 @@ dv-edit-del-line = (at i64) {
         j >= m -> {
             break
         }
-        y = DV-ED-KEEP[j]: {
-            ok -> it
-
-            -> ''
-        }
+        y = DV-ED-KEEP[j] ?? ''
         DV-ED-LINES.push(y)
         j = dv-inc(j)
     }
@@ -3951,11 +3740,7 @@ dv-edit-ins-line = (at i64, s str) {
         i == at -> {
             DV-ED-KEEP.push(s)
         }
-        x = DV-ED-LINES[i]: {
-            ok -> it
-
-            -> ''
-        }
+        x = DV-ED-LINES[i] ?? ''
         DV-ED-KEEP.push(x)
         i = dv-inc(i)
     }
@@ -3969,11 +3754,7 @@ dv-edit-ins-line = (at i64, s str) {
         j >= m -> {
             break
         }
-        y = DV-ED-KEEP[j]: {
-            ok -> it
-
-            -> ''
-        }
+        y = DV-ED-KEEP[j] ?? ''
         DV-ED-LINES.push(y)
         j = dv-inc(j)
     }
@@ -3997,11 +3778,7 @@ dv-edit-set = (slot i64) {
     }
     ln = ''
     l < n -> {
-        ln = DV-ED-LINES[l]: {
-            ok -> it
-
-            -> ''
-        }
+        ln = DV-ED-LINES[l] ?? ''
     }
     c < 0 -> {
         c = 0
@@ -4021,11 +3798,7 @@ dv-edit-insert = (slot i64, ch str) {
     n = DV-ED-LINES.len()
     l >= 0 -> {
         l < n -> {
-            a = DV-ED-LINES[l]: {
-                ok -> it
-
-                -> ''
-            }
+            a = DV-ED-LINES[l] ?? ''
             c < 0 -> {
                 c = 0
             }
@@ -4066,11 +3839,7 @@ dv-edit-backspace = (slot i64) {
     n = DV-ED-LINES.len()
     l >= 0 -> {
         l < n -> {
-            a = DV-ED-LINES[l]: {
-                ok -> it
-
-                -> ''
-            }
+            a = DV-ED-LINES[l] ?? ''
             c > 0 -> {
                 pre-o = a.slice-bytes(0, no-scene.cs-sub(c, 1)).to-str()
                 pre str = ''
@@ -4092,11 +3861,7 @@ dv-edit-backspace = (slot i64) {
             }
             c <= 0 -> {
                 l > 0 -> {
-                    pa = DV-ED-LINES[no-scene.cs-sub(l, 1)]: {
-                        ok -> it
-
-                        -> ''
-                    }
+                    pa = DV-ED-LINES[no-scene.cs-sub(l, 1)] ?? ''
                     pl = pa.len-bytes()
                     pa.push-str(a)
                     dv-arr-set-s(DV-ED-LINES, no-scene.cs-sub(l, 1), pa)
@@ -4119,11 +3884,7 @@ dv-edit-enter = (slot i64) {
     n = DV-ED-LINES.len()
     l >= 0 -> {
         l < n -> {
-            a = DV-ED-LINES[l]: {
-                ok -> it
-
-                -> ''
-            }
+            a = DV-ED-LINES[l] ?? ''
             c < 0 -> {
                 c = 0
             }
@@ -4170,11 +3931,7 @@ dv-edit-move = (slot i64, dl i64, dc i64) {
         l = 0
     }
     dc != 0 -> {
-        ln = DV-ED-LINES[l]: {
-            ok -> it
-
-            -> ''
-        }
+        ln = DV-ED-LINES[l] ?? ''
         nc = no-scene.cs-add(c, dc)
         nc < 0 -> {
 
@@ -4184,11 +3941,7 @@ dv-edit-move = (slot i64, dl i64, dc i64) {
             back = 0
             l > 0 -> {
                 l = no-scene.cs-sub(l, 1)
-                pl = DV-ED-LINES[l]: {
-                    ok -> it
-
-                    -> ''
-                }
+                pl = DV-ED-LINES[l] ?? ''
                 nc = pl.len-bytes()
                 back = 1
             }
@@ -4220,11 +3973,7 @@ dv-edit-move = (slot i64, dl i64, dc i64) {
             nl = no-scene.cs-sub(n, 1)
         }
         nl >= 0 -> {
-            nln = DV-ED-LINES[nl]: {
-                ok -> it
-
-                -> ''
-            }
+            nln = DV-ED-LINES[nl] ?? ''
             c > nln.len-bytes() -> {
                 c = nln.len-bytes()
             }
@@ -4471,11 +4220,7 @@ dv-code-editor = (S []i64, key i64, tslot i64, offslot i64, step i64, viewh i64,
         }
         line = ''
         i < n -> {
-            line = DV-ED-LINES[i]: {
-                ok -> it
-
-                -> ''
-            }
+            line = DV-ED-LINES[i] ?? ''
         }
         cur = 0
         i == cl -> {
@@ -4761,11 +4506,7 @@ dv-pal-reset = (pk i64) {
 dv-pal-close = (S []i64, pk i64) {
     o = dv-arr-get(DV-PAL-OPEN, pk)
     o >= 0 -> {
-        S[o]: {
-            ok -> it = 0
-
-            -> _
-        }
+        { S[o] ?= 0 }: { -> _ }
     }
 }
 
@@ -4811,11 +4552,7 @@ dv-command-palette = (S []i64, key i64, openslot i64, qslot i64, offslot i64, cm
     now = dv-arr-get(S, openslot)
     was != now -> {
         dv-arr-set(DV-PAL-CUR, key, 0)
-        S[offslot]: {
-            ok -> it = 0
-
-            -> _
-        }
+        { S[offslot] ?= 0 }: { -> _ }
     }
     dv-arr-set(DV-PAL-WAS, key, now)
     now != 0 -> {

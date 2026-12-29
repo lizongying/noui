@@ -72,26 +72,10 @@ r5 = core.input-value(lin) == 'a0 中😀'
 ; ============================================================================
 ; 几何要等布局 pass 才写进 NO-X/Y/W/H（与真实主循环一致）
 no-scene.cs-layout(root-box.h, 0, 0, app.app-win-wf(), app.app-win-hf())
-x = NO-X[lcb]: {
-    ok -> it
-
-    -> -1
-}
-y = NO-Y[lcb]: {
-    ok -> it
-
-    -> -1
-}
-w = NO-W[lcb]: {
-    ok -> it
-
-    -> -1
-}
-ht = NO-H[lcb]: {
-    ok -> it
-
-    -> -1
-}
+x = NO-X[lcb] ?? -1
+y = NO-Y[lcb] ?? -1
+w = NO-W[lcb] ?? -1
+ht = NO-H[lcb] ?? -1
 cw = 2400
 bx = no-scene.cs-sub(no-scene.cs-sub(no-scene.cs-add(x, w), 1200), cw)
 by = no-scene.cs-add(y, no-scene.cs-div(no-scene.cs-sub(ht, cw), 2))

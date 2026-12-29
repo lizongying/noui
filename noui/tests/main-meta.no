@@ -43,7 +43,7 @@ g-ip-h = 0
 ; ============================================================================
 ok = app.app-init('noui meta')
 ok == 0 -> {
-    root = app.app-root()
+    root = APP-ROOT[0] ?? 0
 
     title = label.new-label('noui 阶段46: attachment / clipboard / index-path')
     hint = label.new-label('click attachment=size, clipboard=content, index-path=add/clear; a/c/i/x; q quit')

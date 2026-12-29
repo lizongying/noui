@@ -108,7 +108,7 @@ ok == 0 -> {
     core.no-command-add('run task', 11)
     core.no-command-add('build project', 12)
 
-    root = app.app-root()
+    root = APP-ROOT[0] ?? 0
     core.no-set-lay(root, L-H)
     core.no-set-gap(root, CS-GAP)
 
@@ -189,17 +189,13 @@ ok == 0 -> {
 
         ; ---- 滚轮：指针在面板内才滚 ----
         t == 5 -> {
-            dy = app.app-wheel()
+            dy = APP-WHEEL[0] ?? 0
             dy != 0 -> {
                 cp-open == 1 -> {
                     hit = no-scene.cs-hit(root, app.fx(mx), app.fx(my))
                     cp-hit-in(hit, panel) == 1 -> {
                         cur = core.no-command-off(panel)
-                        nv = cur + dy * CP-STEP: {
-                            ok -> it
-
-                            -> cur
-                        }
+                        nv = (cur + dy * CP-STEP) ?? cur
                         nv < 0 -> {
                             nv = 0
                         }

@@ -91,19 +91,11 @@ tree-move = (dir i64) {
         }
         j = no-scene.cs-inc(j)
     }
-    t = cur + dir: {
-        ok -> it
-
-        -> cur
-    }
+    t = (cur + dir) ?? cur
     t < 0 -> {
         t = 0
     }
-    hi = n - 1: {
-        ok -> it
-
-        -> 0
-    }
+    hi = (n - 1) ?? 0
     t > hi -> {
         t = hi
     }
@@ -143,7 +135,7 @@ ok == 0 -> {
     MUT = no-scene.cs-theme(CS-TH-MUTED)
     ACC = no-scene.cs-theme(CS-TH-ACCENT)
 
-    root = app.app-root()
+    root = APP-ROOT[0] ?? 0
     core.no-set-lay(root, L-H)
     core.no-set-gap(root, CS-GAP)
 
@@ -244,17 +236,13 @@ ok == 0 -> {
 
         ; ---- 滚轮 ----
         t == 5 -> {
-            dy = app.app-wheel()
+            dy = APP-WHEEL[0] ?? 0
             dy != 0 -> {
                 hit = no-scene.cs-hit(root, app.fx(mx), app.fx(my))
                 hit-in(hit, SC) == 1 -> {
                     lim = core.no-scroll-max(SC)
                     cur = core.no-value(SC)
-                    nv = cur + dy * 3200: {
-                        ok -> it
-
-                        -> cur
-                    }
+                    nv = (cur + dy * 3200) ?? cur
                     nv < 0 -> {
                         nv = 0
                     }

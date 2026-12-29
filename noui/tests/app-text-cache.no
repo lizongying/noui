@@ -19,7 +19,7 @@
 print('=== app-text-cache tests ===')
 
 ok = app.app-init('tcache')
-r0 = ok == 0 && app.app-font-ready() == 1
+r0 = ok == 0 && (APP-FONT[0] ?? 0) == 1
 c0 = app.app-text-cache-count()
 
 ; 同一串 20 帧：只占一条

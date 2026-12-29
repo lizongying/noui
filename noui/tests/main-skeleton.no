@@ -61,7 +61,7 @@ find-rect-color = (x i64, y i64, w i64, ht i64) (c i64) {
 ; ============================================================================
 ok = app.app-init('noui skeleton')
 ok == 0 -> {
-    root = app.app-root()
+    root = APP-ROOT[0] ?? 0
 
     title = label.new-label('noui 阶段54: skeleton')
     hint = label.new-label('l/L=lines g=gap p=phase a=auto d=disable q quit')

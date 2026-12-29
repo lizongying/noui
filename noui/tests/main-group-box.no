@@ -173,7 +173,7 @@ find-rect-color = (x i64, y i64, w i64, ht i64) (c i64) {
 ; ============================================================================
 ok = app.app-init('noui group-box')
 ok == 0 -> {
-    root = app.app-root()
+    root = APP-ROOT[0] ?? 0
 
     title = label.new-label('noui 阶段59: group-box')
     hint = label.new-label('t=title a=add-line r=rebuild h=horiz d=disable q quit')
