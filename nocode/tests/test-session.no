@@ -1,0 +1,79 @@
+; test-session.no —— 会话保存与恢复
+
+# nocode/src/util
+# nocode/src/theme
+# nocode/src/buf
+# nocode/src/ws
+# nocode/src/session
+# std/fs
+# std/os
+# std/env
+# std/time
+
+FAILS = 0
+check = (ok bool, msg str) {
+    ok -> {
+        print('PASS ' - msg)
+    }
+    ! ok -> {
+        print('FAIL ' - msg)
+        FAILS = FAILS + 1: {
+            ok -> it
+
+            -> FAILS
+        }
+    }
+}
+
+BASE = '/tmp/nocode-session-test-' - time.now-ms().to-str()
+os.mkdir(BASE, 511)
+HOME0 = BASE - '/home'
+os.mkdir(HOME0, 511)
+env.set('HOME', HOME0)
+
+ROOT = BASE - '/ws'
+os.mkdir(ROOT, 511)
+A = ROOT - '/a.no'
+B = ROOT - '/b.txt'
+fs.write-str(A, 'hello world\nsecond line')
+fs.write-str(B, 'bbb')
+
+ws.init(ROOT)
+ws.open(A)
+buf.set-cursor(5)
+ws.open(B)
+buf.set-cursor(2)
+check(ws.tab-count() == 3, 'three tabs before save')
+session.save(ROOT)
+check(fs.exists(session.sess-path(ROOT)), 'session file written')
+
+; 清空后恢复
+ws.init(ROOT)
+check(ws.tab-count() == 1, 'fresh workspace has one untitled')
+restored = session.load(ROOT)
+check(restored == 2, 'restored two files')
+ia = ws.find-tab(A)
+ib = ws.find-tab(B)
+check(ia >= 0 && ib >= 0, 'both files reopened')
+check(ws.active() == ib, 'active tab restored to b')
+check(buf.cursor() == 2, 'active cursor restored')
+ws.switch-to(ia)
+check(buf.cursor() == 5, 'inactive cursor restored')
+ws.switch-to(ib)
+check(buf.text() == 'bbb', 'file content restored')
+
+; 保存后删除文件再恢复：缺失文件跳过
+fs.remove(ROOT - '/b.txt')
+ws.init(ROOT)
+restored2 = session.load(ROOT)
+check(restored2 == 1, 'missing file skipped')
+check(ws.find-tab(A) >= 0, 'remaining file restored')
+
+; 无会话文件时 load 不报错
+os.mkdir(BASE - '/ws2', 511)
+ws.init(BASE - '/ws2')
+check(session.load(BASE - '/ws2') == 0, 'no session returns 0')
+
+session.clear(ROOT)
+session.clear(BASE - '/ws2')
+print('FAILS=' - FAILS.to-str())

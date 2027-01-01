@@ -1,0 +1,234 @@
+# nocode/src/buf
+# nocode/src/hl
+# nocode/src/theme
+
+FAILS = 0
+check = (ok bool, msg str) {
+    ok -> {
+        print('PASS ' - msg)
+    }
+    ! ok -> {
+        print('FAIL ' - msg)
+        FAILS = FAILS + 1: {
+            ok -> it
+
+            -> FAILS
+        }
+    }
+}
+
+check(hl.lang-of('a/b.no') == 1, 'lang no')
+check(hl.lang-of('a/b.rs') == 2, 'lang rs')
+check(hl.lang-of('a/b.json') == 3, 'lang json')
+check(hl.lang-of('a/b.md') == 4, 'lang md')
+check(hl.lang-of('a/b.txt') == 0, 'lang plain')
+check(hl.lang-name(1) == 'Nolang', 'lang name')
+
+; Nolang：关键字 / 函数调用 / 字符串 / 注释
+hl.lex(1, 'x = add(1, 2) ; 注释')
+print('seg nolang=' - hl.hl-count().to-str())
+check(hl.hl-count() > 0, 'nolang segs')
+
+; 注释片应含 '; 注释'
+found-com = false
+found-kw = false
+found-fn = false
+i = 0
+(0 < hl.hl-count()) {
+    s = hl.hl-text(i)
+    c = hl.hl-color(i)
+    c == theme.th(theme.CX-COMMENT) && s.contains(';') -> {
+        found-com = true
+    }
+    s == 'let' -> {
+        found-kw = true
+    }
+    s == 'add' && c == theme.th(theme.CX-FUNC) -> {
+        found-fn = true
+    }
+    i = i + 1: {
+        ok -> it
+
+        -> i
+    }
+    i >= hl.hl-count() -> {
+        break
+    }
+}
+check(found-com, 'nolang comment')
+check(found-fn, 'nolang fn call')
+
+; 关键字
+hl.lex(1, 'let x = 1')
+check(hl.hl-text(0) == 'let' && hl.hl-color(0) == theme.th(theme.CX-KEYWORD), 'nolang keyword')
+hl.lex(1, 'let x: str = \'a\'')
+check(hl.hl-count() > 0, 'nolang str')
+
+; 拼接恢复
+out = ''
+j = 0
+(0 < hl.hl-count()) {
+    out = out - hl.hl-text(j)
+    j = j + 1: {
+        ok -> it
+
+        -> j
+    }
+    j >= hl.hl-count() -> {
+        break
+    }
+}
+check(out == 'let x: str = \'a\'', 'markdown concat roundtrip')
+
+; Rust
+hl.lex(2, 'fn main() { let v: Vec<i64> = Vec::new(); }')
+check(hl.hl-count() > 0, 'rust segs')
+out2 = ''
+j2 = 0
+(0 < hl.hl-count()) {
+    out2 = out2 - hl.hl-text(j2)
+    j2 = j2 + 1: {
+        ok -> it
+
+        -> j2
+    }
+    j2 >= hl.hl-count() -> {
+        break
+    }
+}
+check(out2 == 'fn main() { let v: Vec<i64> = Vec::new(); }', 'rust roundtrip')
+
+; JSON
+hl.lex(3, '{"key": true, "n": 12}')
+check(hl.hl-count() > 0, 'json segs')
+kf = false
+k = 0
+(0 < hl.hl-count()) {
+    hl.hl-text(k) == '"key"' && hl.hl-color(k) == theme.th(theme.CX-PROP) -> {
+        kf = true
+    }
+    k = k + 1: {
+        ok -> it
+
+        -> k
+    }
+    k >= hl.hl-count() -> {
+        break
+    }
+}
+check(kf, 'json key colored as prop')
+
+; Markdown
+hl.lex(4, '# Title')
+check(hl.hl-count() == 1 && hl.hl-color(0) == theme.th(theme.CX-FUNC), 'md heading')
+hl.lex(4, 'text `code` tail')
+out3 = ''
+j3 = 0
+(0 < hl.hl-count()) {
+    out3 = out3 - hl.hl-text(j3)
+    j3 = j3 + 1: {
+        ok -> it
+
+        -> j3
+    }
+    j3 >= hl.hl-count() -> {
+        break
+    }
+}
+check(out3 == 'text `code` tail', 'md roundtrip')
+
+; ---- 跨行状态：Rust 块注释 ----
+s1 = hl.lex-st(2, 'let a = 1; /* start', 0)
+check(s1 == 1, 'rust block comment continues')
+lc1 = hl.hl-count()
+check(lc1 > 0 && hl.hl-color(lc1 - 1) == theme.th(theme.CX-COMMENT), 'rust block comment colored')
+s2 = hl.lex-st(2, 'still comment', 1)
+check(s2 == 1, 'rust block comment mid')
+s3 = hl.lex-st(2, 'end */ x = 1', 1)
+check(s3 == 0, 'rust block comment ends')
+check(hl.hl-color(0) == theme.th(theme.CX-COMMENT), 'rust comment prefix colored')
+s4 = hl.lex-st(2, 's = "a /* b";', 0)
+check(s4 == 0, 'string ignores block open')
+
+; ---- 跨行状态：Markdown 围栏 ----
+m1 = hl.lex-st(4, '```', 0)
+check(m1 == 2, 'md fence opens')
+m2 = hl.lex-st(4, 'let x = 1', 2)
+check(m2 == 2 && hl.hl-color(0) == theme.th(theme.CX-STRING), 'md fence body color')
+m3 = hl.lex-st(4, '```', 2)
+check(m3 == 0, 'md fence closes')
+m4 = hl.lex-st(4, '# Heading', 0)
+check(m4 == 0 && hl.hl-color(0) == theme.th(theme.CX-FUNC), 'md heading after fence')
+
+; ---- state-at 缓存（依赖 buf 版本）----
+buf.reset('/* a\nb\n*/ x = 1')
+check(hl.state-at(2, 0) == 0, 'state line 0')
+check(hl.state-at(2, 1) == 1, 'state line 1 in comment')
+check(hl.state-at(2, 2) == 1, 'state line 2 starts comment')
+check(hl.state-at(2, 3) == 0, 'state past end')
+
+; ---- 跨行状态：Nolang 块注释 ;; ... ;; ----
+n1 = hl.lex-st(1, ';;', 0)
+check(n1 == 3, 'nolang block comment opens')
+check(hl.hl-count() == 1 && hl.hl-color(0) == theme.th(theme.CX-COMMENT), 'nolang block comment start colored')
+n2 = hl.lex-st(1, 'still comment let x = 1', 3)
+check(n2 == 3, 'nolang block comment continues')
+check(hl.hl-count() == 1 && hl.hl-color(0) == theme.th(theme.CX-COMMENT), 'nolang block comment body colored')
+n3 = hl.lex-st(1, 'x = 1 ;;', 3)
+check(n3 == 0, 'nolang block comment closes')
+check(hl.hl-text(0) == 'x = 1 ;;' && hl.hl-color(0) == theme.th(theme.CX-COMMENT), 'nolang block comment end colored')
+n4 = hl.lex-st(1, ';; not a block', 0)
+check(n4 == 0, 'nolang ;; with text stays line comment')
+n5 = hl.lex-st(1, '  ;;   ', 0)
+check(n5 == 3, 'nolang indented ;; opens block comment')
+n6 = hl.lex-st(1, ';; end ;;', 3)
+check(n6 == 0, 'nolang block comment opens and closes same line')
+
+; ---- 跨行状态：Nolang 反引号原始字符串 ----
+r1 = hl.lex-st(1, 'txt = `', 0)
+check(r1 == 4, 'nolang raw string opens')
+r2 = hl.lex-st(1, 'let x = 1 ; not comment', 4)
+check(r2 == 4, 'nolang raw string continues')
+check(hl.hl-count() == 1 && hl.hl-color(0) == theme.th(theme.CX-STRING), 'nolang raw string body colored')
+r2b = hl.lex-st(1, '', 4)
+check(r2b == 4, 'nolang raw string blank line keeps state')
+r3 = hl.lex-st(1, '`', 4)
+check(r3 == 0, 'nolang raw string closes')
+check(hl.hl-color(0) == theme.th(theme.CX-STRING), 'nolang raw string closing tick colored')
+r4 = hl.lex-st(1, '  ` let y = 2', 4)
+check(r4 == 0, 'nolang raw string closes with code after')
+check(hl.hl-text(0) == '  `' && hl.hl-color(0) == theme.th(theme.CX-STRING), 'nolang raw string closing prefix')
+found-kw2 = false
+k2 = 0
+(k2 < hl.hl-count()) {
+    hl.hl-text(k2) == 'let' && hl.hl-color(k2) == theme.th(theme.CX-KEYWORD) -> {
+        found-kw2 = true
+    }
+    k2 = k2 + 1: {
+        ok -> it
+
+        -> k2
+    }
+    k2 >= hl.hl-count() -> {
+        break
+    }
+}
+check(found-kw2, 'nolang code after raw string close highlighted')
+r5 = hl.lex-st(1, '`inline`', 0)
+check(r5 == 0 && hl.hl-count() == 1 && hl.hl-text(0) == '`inline`' && hl.hl-color(0) == theme.th(theme.CX-STRING), 'nolang single-line raw tick kept')
+r6 = hl.lex-st(1, 's = \'; not comment\'', 0)
+check(r6 == 0 && hl.hl-color(hl.hl-count() - 1) == theme.th(theme.CX-STRING), 'nolang quote string ignores semicolon')
+
+; ---- state-at：Nolang 多行状态（依赖 buf 版本）----
+buf.reset(';;\ncomment here\ntail ;;\nx = 1\n\ntxt = `\nline a\nline b\n`\nafter')
+check(hl.state-at(1, 0) == 0, 'nolang state line 0')
+check(hl.state-at(1, 1) == 3, 'nolang state line 1 in block comment')
+check(hl.state-at(1, 2) == 3, 'nolang state line 2 starts block comment end')
+check(hl.state-at(1, 3) == 0, 'nolang state line 3 after block comment')
+check(hl.state-at(1, 5) == 0, 'nolang state line 5 raw string opener')
+check(hl.state-at(1, 6) == 4, 'nolang state line 6 in raw string')
+check(hl.state-at(1, 7) == 4, 'nolang state line 7 in raw string')
+check(hl.state-at(1, 8) == 4, 'nolang state line 8 raw string closing')
+check(hl.state-at(1, 9) == 0, 'nolang state line 9 after raw string')
+
+print('FAILS=' - FAILS.to-str())

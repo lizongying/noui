@@ -1,0 +1,160 @@
+; session.no —— 会话恢复：退出时保存打开的文件标签与光标位置，
+; 下次在同一工作区启动且未指定文件时恢复。
+;
+; 存储位置：$HOME/.config/nocode/sessions/<hash(root)>.sess
+; 仅保存磁盘上仍存在的文件（未命名/已删除/草稿跳过）。
+
+# nocode/src/util
+# nocode/src/ws
+# std/fs
+# std/env
+# std/os
+
+SR-HEADER = 'NC-SESSION-1'
+SR-EMPTY = false
+
+hash-root = (s str) (h i64) {
+    h = 7
+    n = s.len()
+    i = 0
+    (i < n) {
+        b = util.char-byte(s, i)
+        h = util.rem(util.add(util.mul(h, 31), b), 1000000007)
+        i = util.add(i, 1)
+    }
+}
+
+sess-dir = () (d str) {
+    home = env.get-with-default('HOME', '/tmp')
+    base = home - '/.config'
+    d1 = base - '/nocode'
+    d2 = d1 - '/sessions'
+    mk-parent(base)
+    mk-parent(d1)
+    mk-parent(d2)
+    d = d2
+}
+
+; 创建目录（父目录须已存在）
+mk-parent = (p str) {
+    ! fs.is-dir(p) -> {
+        _ = os.mkdir(p, 493)
+    }
+}
+
+sess-path = (r str) (p str) {
+    d = sess-dir()
+    p = d - '/' - hash-root(r).to-str() - '.sess'
+}
+
+; 保存当前工作区会话
+save = (r str) {
+    ws.store-active()
+    n = ws.tab-count()
+    recs = ''
+    cnt = 0
+    active-path = ''
+    ai = ws.active()
+    ai >= 0 && ai < n -> {
+        active-path = ws.tab-path(ai)
+    }
+    i = 0
+    (i < n) {
+        p = ws.tab-path(i)
+        keep = p != '' && fs.exists(p) && fs.is-file(p)
+        keep -> {
+            recs = recs - p - '\n' - ws.tab-cursor(i).to-str() - '\n' - ws.tab-anchor(i).to-str() - '\n'
+            cnt = util.add(cnt, 1)
+        }
+        i = util.add(i, 1)
+    }
+    data = SR-HEADER - '\n' - active-path - '\n' - cnt.to-str() - '\n' - recs
+    sp = sess-path(r)
+    fs.write-str(sp, data)
+}
+
+; 读取会话文件：返回 (ok, active-path, cnt, paths, curs, anchors)
+parse-session = (data str) (ok bool, active str, cnt i64, paths []str, curs []i64, anchors []i64) {
+    ok = false
+    active = ''
+    cnt = 0
+    paths = with-len(0)
+    curs = with-len(0)
+    anchors = with-len(0)
+    lines = util.split-lines(data)
+    lines.len() < 3 -> return
+    (lines[0] ?? '') != SR-HEADER -> return
+    active = lines[1] ?? ''
+    c = (lines[2] ?? '0').to-i64(): {
+        ok -> it
+
+        -> 0
+    }
+    cnt = c
+    idx = 3
+    i = 0
+    (i < c) {
+        util.add(idx, 2) >= lines.len() -> {
+            break
+        }
+        paths.push(lines[idx] ?? '')
+        cv = (lines[util.add(idx, 1)] ?? '0').to-i64(): {
+            ok -> it
+
+            -> 0
+        }
+        av = (lines[util.add(idx, 2)] ?? '0').to-i64(): {
+            ok -> it
+
+            -> 0
+        }
+        curs.push(cv)
+        anchors.push(av)
+        idx = util.add(idx, 3)
+        i = util.add(i, 1)
+    }
+    cnt = paths.len()
+    ok = true
+}
+
+; 恢复会话（仅当存在会话文件且至少一个可恢复标签）
+load = (r str) (restored i64) {
+    restored = 0
+    sp = sess-path(r)
+    ! fs.exists(sp) -> return
+    data = fs.read-str(sp): {
+        ok -> it
+
+        -> ''
+    }
+    ok, active, cnt, paths, curs, anchors = parse-session(data)
+    ! ok -> return
+    i = 0
+    (i < cnt) {
+        p = paths[i] ?? ''
+        p != '' && fs.exists(p) && fs.is-file(p) -> {
+            ws.open(p)
+            ws.store-active(); 把刚打开的初始状态存一下（光标随后覆盖）
+            idx = ws.active()
+            cv = curs[i] ?? 0
+            av = anchors[i] ?? 0
+            ws.set-tab-cursor(idx, cv, av)
+            restored = util.add(restored, 1)
+        }
+        i = util.add(i, 1)
+    }
+    restored > 0 -> {
+        ai = ws.find-tab(active)
+        ai >= 0 -> {
+            ws.switch-to(ai)
+        }
+    }
+}
+
+; 清空会话（测试/重置用）
+clear = (r str) {
+    sp = sess-path(r)
+    fs.exists(sp) -> {
+        fs.remove(sp)
+    }
+}

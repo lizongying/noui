@@ -162,7 +162,7 @@ chip.auto-focus = (on bool) {
     core.mu-set-prop-b(.h, MP-AUTO-FOCUS, on)
 }
 
-chip.select = (on bool) {
+chip.selectable = (on bool) {
     core.mu-set-prop-b(.h, MP-SELECT, on)
 }
 

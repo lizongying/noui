@@ -1,0 +1,19 @@
+; 问题 2（真 bug）：顶层全局字符串拼接初始化，在函数内读回空串
+; 期望：top=[/tmp/x/c1] 且 R1=[/tmp/x/c1]
+; 实际（v0.4.95-dirty）：top=[/tmp/x/c1] 但 R1=[]（函数内读到空串）
+; 运行：no run compiler-issues/02-global-string-concat-empty.no
+;
+; 说明：顶层直接打印 R1 正常，说明初始化值存在；但另一函数读取 R1 时
+; 得到的是空串占位（疑似函数内对可拼接全局的引用未绑定到折叠后的常量，
+; 或初始化顺序使函数体先于常量求值？）。规避：相关常量写成完整字符串字面量。
+; 该缺陷曾导致 nocode/tests 中 R1 = BASE - '/c1' 的常量在函数内读回 ''。
+
+BASE = '/tmp/x'
+R1 = BASE - '/c1'
+
+show = () {
+    print('R1=[' - R1 - ']')
+}
+
+print('top=[' - R1 - ']')
+show()

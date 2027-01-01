@@ -3,7 +3,7 @@
 ;
 ; 架构约束（实测）：Nolang MIR 后端无法在函数内访问全局 vec，
 ; 故所有 UI 状态用标量全局变量 + 顶层主循环管理；纯计算用函数（只读标量参数）。
-; 平台层用 C shim 摊平 SDL3（底层 Metal/Vulkan），FFI 只传标量/str。
+; 平台层通过 #{c} FFI 直连 SDL3（底层 Metal/Vulkan），配合 #{cstruct} 按布局传递结构体。
 ; ============================================================================
 
 ; ---- 平台实现（纯 Nolang 模块） ----
@@ -73,7 +73,7 @@ evt-y = (e i64) (y f64) {
 ; ============================================================================
 count = 0
 hover = BTN-NONE
-cursor-hand = 0
+cursor-hand i32 = 0
 align-mode = ALIGN-LEFT-TOP
 mx = 0.0
 my = 0.0
@@ -108,7 +108,7 @@ ok == 0 -> {
     return
 }
 
-; 阶段6：加载 TTF 字体（HarfBuzz shaping）；失败则 shim 回退 DebugText
+; 阶段6：加载 TTF 字体（HarfBuzz shaping）；失败则平台层回退 DebugText
 font-ok = sdl.noui-font-init('/System/Library/Fonts/Supplemental/Arial.ttf', 20.0)
 print('font shaping: {font-ok}')
 
@@ -167,7 +167,7 @@ sdl.noui-window-set-resizable(1)
             }
 
             ; 指针：悬停在 -/+ 上显示小手，离开恢复箭头。只在状态翻转时调 FFI
-            want-hand = 0
+            want-hand i32 = 0
             hover == BTN-MINUS -> {
                 want-hand = 1
             }

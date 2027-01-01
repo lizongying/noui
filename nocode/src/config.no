@@ -1,0 +1,179 @@
+; config.no —— 全局设置持久化（$HOME/.config/nocode/config.json）
+;
+; 字段：
+;   theme   : 'one-dark' | 'one-light'（默认 one-dark）
+;   recent  : [路径, ...]（最近打开的文件，最新在前，最多 CF-MAX-RECENT 条）
+;   rainbow : '1' | '0'（彩虹括号，默认开启）
+; 复用 std/json 解析/序列化、std/fs 读写、std/env 定位 HOME。
+; 主题切换后由调用方调 app.app-set-bg(theme.th(theme.CT-BG)) 刷新窗口底色。
+
+# nocode/src/util
+# nocode/src/theme
+# std/fs
+# std/env
+# std/os
+# std/json
+
+CF-RECENT []str = with-len(0)
+CF-MAX-RECENT = 12
+
+; 彩虹括号开关：1 开 / 0 关
+CF-RAINBOW = [1]
+
+; 创建目录（父目录须已存在）
+mk-parent = (p str) {
+    ! fs.is-dir(p) -> {
+        _ = os.mkdir(p, 493)
+    }
+}
+
+cfg-dir = () (d str) {
+    home = env.get-with-default('HOME', '/tmp')
+    base = home - '/.config'
+    d1 = base - '/nocode'
+    mk-parent(base)
+    mk-parent(d1)
+    d = d1
+}
+
+cfg-path = () (p str) {
+    p = cfg-dir() - '/config.json'
+}
+
+; ---- 最近文件（内存态）----
+
+recent-count = () (n i64) {
+    n = CF-RECENT.len()
+}
+
+recent = (i i64) (s str) {
+    s = ''
+    i >= 0 && i < CF-RECENT.len() -> {
+        s = CF-RECENT[i] ?? ''
+    }
+}
+
+; 记录到最前（去重、截断 CF-MAX-RECENT）；不自动落盘
+add-recent = (p str) {
+    p == '' -> return
+    tmp []str = with-len(0)
+    tmp.push(p)
+    n = CF-RECENT.len()
+    i = 0
+    (i < n && tmp.len() < CF-MAX-RECENT) {
+        v = CF-RECENT[i] ?? ''
+        v != '' && v != p -> {
+            tmp.push(v)
+        }
+        i = util.add(i, 1)
+    }
+    CF-RECENT.clear()
+    j = 0
+    (j < tmp.len()) {
+        CF-RECENT.push(tmp[j] ?? '')
+        j = util.add(j, 1)
+    }
+}
+
+clear-recent = () {
+    CF-RECENT.clear()
+}
+
+; 彩虹括号是否开启（默认开）
+rainbow-enabled = () (yes bool) {
+    yes = (CF-RAINBOW[0] ?? 1) != 0
+}
+
+; 切换彩虹括号并立即落盘，返回新的状态名
+toggle-rainbow = () (s str) {
+    v = CF-RAINBOW[0] ?? 1
+    v != 0 -> {
+        CF-RAINBOW[0] = 0
+        s = '关'
+    }
+    v == 0 -> {
+        CF-RAINBOW[0] = 1
+        s = '开'
+    }
+    save()
+}
+
+; ---- 落盘 / 读取 ----
+
+; 保存配置（主题 + 最近文件 + 彩虹括号）
+save = () (ok bool) {
+    ok = false
+    j = json.new()
+    _s1 = j.set-str('theme', theme.name())
+    rb = '0'
+    (CF-RAINBOW[0] ?? 1) != 0 -> {
+        rb = '1'
+    }
+    _s0 = j.set-str('rainbow', rb)
+    a = json.new()
+    n = CF-RECENT.len()
+    i = 0
+    (i < n) {
+        _s2 = a.arr-push-str(CF-RECENT[i] ?? '')
+        i = util.add(i, 1)
+    }
+    _s3 = j.set-key('recent', a)
+    s = j.stringify()
+    fs.write-str(cfg-path(), s - '\n')
+    ok = true
+}
+
+; 读取配置并应用主题与最近文件；无配置文件时返回 false 且不改动状态
+load = () (ok bool) {
+    ok = false
+    p = cfg-path()
+    ! fs.exists(p) -> return
+    data = fs.read-str(p): {
+        ok -> it
+
+        -> ''
+    }
+    data == '' -> return
+    j = json.parse(data): {
+        ok -> it
+
+        -> json.new()
+    }
+    tn = j.get-str('theme') ?? ''
+    tn != '' -> {
+        _s = theme.set-by-name(tn)
+    }
+    rv = j.get-str('rainbow') ?? ''
+    rv == '0' -> {
+        CF-RAINBOW[0] = 0
+    }
+    rv == '1' -> {
+        CF-RAINBOW[0] = 1
+    }
+    r = j.get('recent') ?? json.new()
+    n = r.arr-len()
+    CF-RECENT.clear()
+    i = 0
+    (i < n && CF-RECENT.len() < CF-MAX-RECENT) {
+        e = r.arr-get(i) ?? json.new()
+        v = e.str() ?? ''
+        v != '' -> {
+            CF-RECENT.push(v)
+        }
+        i = util.add(i, 1)
+    }
+    ok = true
+}
+
+; 切换主题并立即落盘，返回新主题名
+toggle-theme = () (s str) {
+    s = theme.toggle()
+    save()
+}
+
+; 重置内存状态（测试用；不改磁盘）
+reset = () {
+    CF-RECENT.clear()
+    CF-RAINBOW[0] = 1
+    theme.set-mode(0)
+}

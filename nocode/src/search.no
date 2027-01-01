@@ -1,0 +1,768 @@
+; search.no —— 工作区文本搜索（后台线程执行，UI 每帧非阻塞轮询结果）
+;
+; 线程模型参考 calendar：main.no 在 awy 组内 `th { search.search-bg-loop() }`
+; 起一条独立 OS 线程；主线程每帧 search.pump() 用 recv-timeout(0) 读取结果。
+; 请求/结果经 chan[str]（带代数 tag 以丢弃过期结果）。退出时 search.shutdown()
+; 关闭请求通道，后台 recv 返回 nil 后自然退出，组尾 pthread_join 回收。
+
+# nocode/src/util
+# nocode/src/theme
+# nocode/src/ws
+# nocode/src/buf
+# nocode/src/view
+# nocode/src/rx
+# nocode/src/watch
+# nocode/src/frame
+# std/fs
+# noui/src/app
+
+add = (a i64, b i64) (r i64) {
+    r = util.add(a, b)
+}
+
+sub = (a i64, b i64) (r i64) {
+    r = util.sub(a, b)
+}
+
+mul = (a i64, b i64) (r i64) {
+    r = util.mul(a, b)
+}
+
+div = (a i64, b i64) (r i64) {
+    r = util.idiv(a, b)
+}
+
+; ---- 通道与状态 ----
+SR-REQ chan[str] = with-cap(64)
+SR-RES chan[str] = with-cap(1024)
+
+SR-OPEN = [0]
+SR-QUERY = [
+    '',
+]
+SR-GEN = [0]
+SR-RUNNING = [0]
+SR-CASE = [0]
+SR-REGEX = [0]
+SR-WORD = [0]
+
+; 替换：SR-REPL 替换文本；SR-FOCUS 0=查询框 1=替换框；SR-REPLACING 后台替换进行中；
+; SR-RGEN 替换请求代数；SR-INFO 待 UI 取走的完成提示（已替换 N 处）
+SR-REPL = [
+    '',
+]
+SR-FOCUS = [0]
+SR-REPLACING = [0]
+SR-RGEN = [0]
+SR-INFO = [
+    '',
+]
+
+SR-R-PATH []str = with-len(0)
+SR-R-LINE []i64 = with-len(0)
+SR-R-TEXT []str = with-len(0)
+SR-R-LABEL []str = with-len(0)
+
+SR-SEL = [0]
+SR-TOP = [0]
+
+; ---- 后台线程 ----
+
+; 相对工作区根目录的显示路径
+rel-root = (p str, root str) (rel str) {
+    rel = p
+    rn = root.len-bytes()
+    rn > 0 && p.starts-with(root) -> {
+        rel = util.slice-b(p, rn, p.len-bytes())
+        rel.len-bytes() > 0 && util.byte-at(rel, 0) == 47 -> {
+            rel = util.slice-b(rel, 1, rel.len-bytes())
+        }
+    }
+}
+
+skip-file = (p str) (skip bool) {
+    skip = false
+    p.index('/.') >= 0 -> {
+        skip = true
+    }
+    p.index('/node_modules/') >= 0 -> {
+        skip = true
+    }
+    p.index('/target/') >= 0 -> {
+        skip = true
+    }
+    p.index('/dist/') >= 0 -> {
+        skip = true
+    }
+}
+
+; 替换一行中的全部匹配：返回 (新行, 替换次数)
+line-replace = (lo-line str, q str, repl str, cs bool, use-rx bool, ww bool, ci bool) (out str, cnt i64) {
+    out = lo-line
+    cnt = 0
+    q == '' -> return
+    lo-total = lo-line.len()
+    use-rx -> {
+        out = ''
+        from = 0
+        finished = false
+        (! finished) {
+            from > lo-total -> {
+                finished = true
+                continue
+            }
+            s, e = rx.rx-find(q, lo-line, from, ci, ww)
+            s < 0 -> {
+                out = out - util.slice(lo-line, from, lo-total)
+                finished = true
+                continue
+            }
+            out = out - util.slice(lo-line, from, s) - repl
+            cnt = add(cnt, 1)
+            e > s -> {
+                from = e
+                continue
+            }
+
+            ; 零宽匹配：复制一个码点并前进，避免死循环
+            s < lo-total -> {
+                out = out - util.slice(lo-line, s, add(s, 1))
+                from = add(s, 1)
+                continue
+            }
+            from = add(s, 1)
+        }
+    }
+    ! use-rx -> {
+        out = ''
+        src = lo-line
+        needle = q
+        ! cs -> {
+            src = lo-line.to-lower()
+            needle = q.to-lower()
+        }
+        total = src.len()
+        from = 0
+        finished2 = false
+        (! finished2) {
+            from > total -> {
+                finished2 = true
+                continue
+            }
+            rest = util.slice(src, from, total)
+            rel = rest.index(needle)
+            rel < 0 -> {
+                out = out - util.slice(lo-line, from, lo-total)
+                finished2 = true
+                continue
+            }
+            pos = add(from, rel)
+            out = out - util.slice(lo-line, from, pos) - repl
+            cnt = add(cnt, 1)
+            from = add(pos, needle.len())
+        }
+    }
+}
+
+; 处理一次搜索请求：parts = op(S) \n gen \n query \n root \n flags(3 位: 大小写/正则/整词 各 0|1) \n repl
+run-search = (parts []str) {
+    g = parts[1] ?? '0'
+    q = parts[2] ?? ''
+    root = parts[3] ?? '.'
+    flags = parts[4] ?? '000'
+    cs = (flags[0] ?? '0') == '1'
+    use-rx = (flags[1] ?? '0') == '1'
+    ww = (flags[2] ?? '0') == '1'
+    ci = ! cs
+    use-rx = use-rx || ww
+    tag = g - '|'
+    q == '' -> {
+        _ = SR-RES.send(tag - 'D')
+        return
+    }
+    ql = q.to-lower()
+    files = fs.walk(root)
+    n = files.len()
+    total = 0
+    fi = 0
+    (fi < n && total < 500) {
+        p = files[fi] ?? ''
+        fi = add(fi, 1)
+        ok-file = ! skip-file(p)
+        ok-file && ! fs.is-dir(p) -> {
+            content = fs.read-str(p): {
+                ok -> it
+
+                -> ''
+            }
+            size = content.len-bytes()
+            size > 0 && size < 2000000 -> {
+                lines = util.split-lines(content)
+                li = 0
+                (li < lines.len() && total < 500) {
+                    lo-raw = lines[li] ?? ''
+                    hit = false
+                    use-rx -> {
+                        s, e = rx.rx-find(q, lo-raw, 0, ci, ww)
+                        hit = s >= 0
+                    }
+                    ! use-rx -> {
+                        raw2 = lo-raw
+                        needle = q
+                        ! cs -> {
+                            raw2 = lo-raw.to-lower()
+                            needle = q.to-lower()
+                        }
+                        hit = raw2.index(needle) >= 0
+                    }
+                    hit -> {
+                        rel = rel-root(p, root)
+                        ln = add(li, 1)
+                        label = rel - ':' - ln.to-str() - '  ' - lo-raw
+                        msg = tag - p - '\n' - ln.to-str() - '\n' - label
+                        _ = SR-RES.send(msg)
+                        total = add(total, 1)
+                    }
+                    li = add(li, 1)
+                }
+            }
+        }
+    }
+    _ = SR-RES.send(tag - 'D')
+}
+
+; 处理一次替换请求：逐文件逐行替换并写回磁盘；完成后把总数与改动文件列表发回 UI
+; 消息形状：tag + 'X' + '\n' + 替换总数 + '\n' + 改动文件（换行分隔）
+run-replace = (parts []str) {
+    g = parts[1] ?? '0'
+    q = parts[2] ?? ''
+    root = parts[3] ?? '.'
+    flags = parts[4] ?? '000'
+    repl = parts[5] ?? ''
+    cs = (flags[0] ?? '0') == '1'
+    use-rx = (flags[1] ?? '0') == '1'
+    ww = (flags[2] ?? '0') == '1'
+    ci = ! cs
+    use-rx = use-rx || ww
+    tag = g - '|'
+    q == '' -> {
+        _ = SR-RES.send(tag - 'X' - '\n' - '0' - '\n')
+        return
+    }
+    files = fs.walk(root)
+    n = files.len()
+    total = 0
+    changed = ''
+    fi = 0
+    (fi < n) {
+        p = files[fi] ?? ''
+        fi = add(fi, 1)
+        ok-file = ! skip-file(p)
+        ok-file && ! fs.is-dir(p) -> {
+            content = fs.read-str(p): {
+                ok -> it
+
+                -> ''
+            }
+            size = content.len-bytes()
+            size > 0 && size < 2000000 -> {
+                sep = '\n'
+                content.index('\r\n') >= 0 -> {
+                    sep = '\r\n'
+                }
+                raw-lines = util.split-lines(content)
+                out = ''
+                fc = 0
+                li = 0
+                (li < raw-lines.len()) {
+                    lo-line = util.strip-cr(raw-lines[li] ?? '')
+                    nl, c0 = line-replace(lo-line, q, repl, cs, use-rx, ww, ci)
+                    fc = add(fc, c0)
+                    li > 0 -> {
+                        out = out - sep
+                    }
+                    out = out - nl
+                    li = add(li, 1)
+                }
+                fc > 0 -> {
+                    fs.write-str(p, out)
+                    total = add(total, fc)
+                    changed == '' -> {
+                        changed = p
+                    }
+                    changed != '' && changed.index(p) < 0 -> {
+                        changed = changed - '\n' - p
+                    }
+                }
+            }
+        }
+    }
+    _ = SR-RES.send(tag - 'X' - '\n' - total.to-str() - '\n' - changed)
+}
+
+search-bg-loop = () {
+    done = false
+    (! done) {
+        u = SR-REQ.recv()
+        u: {
+            ok -> {
+                parts = util.split(it, '\n')
+                op = parts[0] ?? 'S'
+                op == 'R' -> {
+                    run-replace(parts)
+                }
+                op != 'R' -> {
+                    run-search(parts)
+                }
+            }
+
+            -> {
+                done = true
+            }
+        }
+    }
+}
+
+; UI 退出前调用：关闭请求通道，让后台线程退出
+shutdown = () {
+    SR-REQ.close()
+}
+
+; ---- UI 侧操作 ----
+
+is-open = () (yes bool) {
+    v = SR-OPEN[0] ?? 0
+    yes = v != 0
+}
+
+open = () {
+    SR-OPEN[0] = 1
+    SR-FOCUS[0] = 0
+    SR-INFO[0] = ''
+}
+
+close = () {
+    SR-OPEN[0] = 0
+    (SR-REPLACING[0] ?? 0) == 0 -> {
+        SR-RUNNING[0] = 0
+    }
+}
+
+query = () (s str) {
+    s = SR-QUERY[0] ?? ''
+}
+
+replace-text = () (s str) {
+    s = SR-REPL[0] ?? ''
+}
+
+; 当前输入焦点：0 查询框 / 1 替换框
+focus = () (v i64) {
+    v = SR-FOCUS[0] ?? 0
+}
+
+set-focus = (v i64) {
+    SR-FOCUS[0] = v
+    frame.mark()
+}
+
+is-replacing = () (yes bool) {
+    v = SR-REPLACING[0] ?? 0
+    yes = v != 0
+}
+
+; 取走并清空后台替换完成提示（UI tick 用它弹 toast）
+take-info = () (s str) {
+    s = SR-INFO[0] ?? ''
+    s != '' -> {
+        SR-INFO[0] = ''
+    }
+}
+
+is-running = () (yes bool) {
+    v = SR-RUNNING[0] ?? 0
+    yes = v != 0
+}
+
+result-count = () (n i64) {
+    n = SR-R-PATH.len()
+}
+
+result-path = (i i64) (s str) {
+    s = SR-R-PATH[i] ?? ''
+}
+
+result-line = (i i64) (v i64) {
+    v = SR-R-LINE[i] ?? 0
+}
+
+result-label = (i i64) (s str) {
+    s = SR-R-LABEL[i] ?? ''
+}
+
+sel = () (v i64) {
+    v = SR-SEL[0] ?? 0
+}
+
+set-sel = (v i64) {
+    SR-SEL[0] = v
+}
+
+top = () (v i64) {
+    v = SR-TOP[0] ?? 0
+}
+
+case-sens = () (yes bool) {
+    yes = (SR-CASE[0] ?? 0) != 0
+}
+
+regex-mode = () (yes bool) {
+    yes = (SR-REGEX[0] ?? 0) != 0
+}
+
+whole-word = () (yes bool) {
+    yes = (SR-WORD[0] ?? 0) != 0
+}
+
+flag-str = () (s str) {
+    a = '0'
+    b = '0'
+    c = '0'
+    case-sens() -> {
+        a = '1'
+    }
+    regex-mode() -> {
+        b = '1'
+    }
+    whole-word() -> {
+        c = '1'
+    }
+    s = a - b - c
+}
+
+; 切换选项并重跑当前查询
+set-option = (which i64) {
+    which == 1 -> {
+        v = SR-CASE[0] ?? 0
+        v == 0 -> {
+            SR-CASE[0] = 1
+        }
+        v != 0 -> {
+            SR-CASE[0] = 0
+        }
+    }
+    which == 2 -> {
+        v = SR-REGEX[0] ?? 0
+        v == 0 -> {
+            SR-REGEX[0] = 1
+        }
+        v != 0 -> {
+            SR-REGEX[0] = 0
+        }
+    }
+    which == 3 -> {
+        v = SR-WORD[0] ?? 0
+        v == 0 -> {
+            SR-WORD[0] = 1
+        }
+        v != 0 -> {
+            SR-WORD[0] = 0
+        }
+    }
+    q = query()
+    q != '' -> {
+        start(q)
+    }
+}
+
+clear-results = () {
+    SR-R-PATH.clear()
+    SR-R-LINE.clear()
+    SR-R-TEXT.clear()
+    SR-R-LABEL.clear()
+    SR-SEL[0] = 0
+    SR-TOP[0] = 0
+}
+
+; 启动一次搜索（新代数，清空旧结果）；后台替换进行中时忽略，避免跨代丢完成消息
+start = (q str) {
+    (SR-REPLACING[0] ?? 0) != 0 -> return
+    SR-QUERY.clear()
+    SR-QUERY.push(q)
+    clear-results()
+    g = add(SR-GEN[0] ?? 0, 1)
+    SR-GEN[0] = g
+    SR-RUNNING[0] = 1
+    _ = SR-REQ.send('S\n' - g.to-str() - '\n' - q - '\n' - ws.root() - '\n' - flag-str() - '\n')
+}
+
+; 启动工作区替换（后台线程逐文件替换写盘；完成后 UI 重载已打开标签并刷新结果）
+replace-all = () (ok bool) {
+    ok = false
+    (SR-REPLACING[0] ?? 0) != 0 -> return
+    q = query()
+    q == '' -> return
+    g = add(SR-GEN[0] ?? 0, 1)
+    SR-GEN[0] = g
+    SR-RGEN[0] = g
+    SR-RUNNING[0] = 1
+    SR-REPLACING[0] = 1
+    SR-INFO[0] = ''
+    clear-results()
+    _ = SR-REQ.send('R\n' - g.to-str() - '\n' - q - '\n' - ws.root() - '\n' - flag-str() - '\n' - replace-text())
+    ok = true
+}
+
+; 重载被替换修改且已打开的标签，并更新 watch 基线
+reload-open = (lo-path str) {
+    lo-path == '' -> return
+    ti = ws.find-tab(lo-path)
+    ti < 0 -> return
+    tx = fs.read-str(lo-path) ?? ''
+    ws.reload-external(ti, tx)
+    watch.note(lo-path)
+    ti == ws.active() -> {
+        view.clamp()
+        view.ensure-visible()
+    }
+}
+
+type-text = (s str) {
+    focus() == 1 -> {
+        SR-REPL[0] = replace-text() - s
+        frame.mark()
+        return
+    }
+    start(util.concat(query(), s))
+}
+
+backspace = () {
+    focus() == 1 -> {
+        r = replace-text()
+        r.len() == 0 -> return
+        SR-REPL[0] = util.slice(r, 0, sub(r.len(), 1))
+        frame.mark()
+        return
+    }
+    q = query()
+    q.len() == 0 -> return
+    start(util.slice(q, 0, sub(q.len(), 1)))
+}
+
+; 把一条结果消息并入结果表
+add-result = (path str, ln i64, label str) {
+    SR-R-PATH.push(path)
+    SR-R-LINE.push(ln)
+    SR-R-TEXT.push('')
+    SR-R-LABEL.push(label)
+    frame.mark()
+}
+
+; 每帧调用：非阻塞读取最多 256 条
+pump = () {
+    g = (SR-GEN[0] ?? 0).to-str()
+    i = 0
+    (i < 256) {
+        msg = SR-RES.recv-timeout(0) ?? ''
+        msg == '' -> {
+            break
+        }
+        cont = false
+        bar = msg.index('|')
+        bar > 0 -> {
+            mg = util.slice(msg, 0, bar)
+            mg == g -> {
+                rest = util.slice(msg, add(bar, 1), msg.len())
+                rest == 'D' -> {
+                    SR-RUNNING[0] = 0
+                    frame.mark()
+                }
+                rest.starts-with('X\n') -> {
+                    fields = util.split(rest, '\n')
+                    nrep = 0
+                    fields.len() > 1 -> {
+                        f1 = fields[1] ?? '0'
+                        nrep = f1.to-i64() ?? 0
+                    }
+                    nfile = 0
+                    kf = 2
+                    (kf < fields.len()) {
+                        fp = fields[kf] ?? ''
+                        fp != '' -> {
+                            nfile = add(nfile, 1)
+                            reload-open(fp)
+                        }
+                        kf = add(kf, 1)
+                    }
+                    SR-REPLACING[0] = 0
+                    SR-RUNNING[0] = 0
+                    nrep > 0 -> {
+                        SR-INFO[0] = '已替换 ' - nrep.to-str() - ' 处（' - nfile.to-str() - ' 个文件）'
+                    }
+                    nrep == 0 -> {
+                        SR-INFO[0] = '没有可替换的匹配'
+                    }
+                    frame.mark()
+                    q0 = query()
+                    q0 != '' -> {
+                        start(q0)
+                    }
+                    cont = true
+                }
+                rest != 'D' && ! rest.starts-with('X\n') -> {
+                    fields = util.split(rest, '\n')
+                    fp = fields[0] ?? ''
+                    fl = fields[1] ?? '0'
+                    fln = fl.to-i64() ?? 1
+                    flabel = fields[2] ?? ''
+                    add-result(fp, fln, flabel)
+                    cont = true
+                }
+            }
+        }
+        ! cont -> {
+            break
+        }
+        i = add(i, 1)
+    }
+}
+
+; 在当前结果列表上移动选中项（用于键盘上下）
+move = (delta i64) {
+    n = result-count()
+    n == 0 -> return
+    v = add(sel(), delta)
+    v < 0 -> {
+        v = sub(n, 1)
+    }
+    v >= n -> {
+        v = 0
+    }
+    SR-SEL[0] = v
+    clamp-top()
+}
+
+clamp-top = () {
+    n = result-count()
+    rows = vis-rows()
+    s = sel()
+    t = SR-TOP[0] ?? 0
+    s < t -> {
+        t = s
+    }
+    s >= add(t, rows) -> {
+        t = sub(add(s, 1), rows)
+    }
+    max-t = sub(n, rows)
+    max-t < 0 -> {
+        max-t = 0
+    }
+    t > max-t -> {
+        t = max-t
+    }
+    t < 0 -> {
+        t = 0
+    }
+    SR-TOP[0] = t
+}
+
+; ---- 几何 ----
+
+SB-IN-H = 6600
+SB-REPL-Y = 3400
+SB-ROW-H = 3000
+SB-CHIP-W = 4600
+SB-CHIP-GAP = 500
+
+box-w = () (v i64) {
+    v = util.min2(86000, sub(app.app-win-wf(), 4800))
+    v < 30000 -> {
+        v = 30000
+    }
+}
+
+box-h = () (v i64) {
+    eh = sub(view.ge-editor-h(), 3600)
+    v = util.min2(56000, eh)
+    v < 12000 -> {
+        v = 12000
+    }
+}
+
+box-x = () (v i64) {
+    v = add(view.ge-editor-x(), div(sub(view.ge-editor-w(), box-w()), 2))
+}
+
+box-y = () (v i64) {
+    v = add(view.ge-editor-y(), 1800)
+}
+
+list-y = () (v i64) {
+    v = add(box-y(), SB-IN-H)
+}
+
+vis-rows = () (n i64) {
+    n = div(sub(sub(box-h(), SB-IN-H), 600), SB-ROW-H)
+    n < 1 -> {
+        n = 1
+    }
+}
+
+; 选项 chip 的 x（索引 1 大小写 / 2 正则 / 3 整词），从输入框右侧排布
+chip-x = (which i64) (v i64) {
+    k = sub(which, 1)
+    right = sub(add(box-x(), box-w()), 15200)
+    v = add(right, mul(k, 5100))
+}
+
+; 命中：-1 框外；0 输入框；101 大小写 102 正则 103 整词；>=1 结果行（显示行号+1）
+hit = (x i64, y i64) (code i64) {
+    code = -1
+    bx = box-x()
+    by = box-y()
+    bw = box-w()
+    bh = box-h()
+    x < bx || x >= add(bx, bw) -> return
+    y < by || y >= add(by, bh) -> return
+    code = 0
+    y < list-y() -> {
+        y >= add(by, 600) && y < add(by, 600 + 2400) -> {
+            k = 1
+            (k <= 3) {
+                cx = chip-x(k)
+                x >= cx && x < add(cx, SB-CHIP-W) -> {
+                    code = add(100, k)
+                    return
+                }
+                k = add(k, 1)
+            }
+            return
+        }
+        y >= add(by, SB-REPL-Y) && y < add(by, SB-REPL-Y + 2400) -> {
+            code = 4
+        }
+        return
+    }
+    rel = sub(y, list-y())
+    row = div(rel, SB-ROW-H)
+    i = add(top(), row)
+    i < result-count() -> {
+        code = add(row, 1)
+    }
+}
+
+; 打开第 i 条结果：跳转到文件对应行
+open-result = (i i64) {
+    n = result-count()
+    i < 0 || i >= n -> return
+    p = result-path(i)
+    ln = result-line(i)
+    close()
+    p != '' -> {
+        ws.open(p)
+        view.reset()
+        buf.goto-line(ln)
+        view.center-line(sub(ln, 1))
+        view.ensure-visible()
+    }
+}

@@ -1,0 +1,24 @@
+; 问题 1（真 bug）：str.bytes() 借用视图悬空——源字符串在视图元素读取前被 str_free
+; 期望：len=5 v=104
+; 实际（v0.4.95-dirty, macOS arm64）：len=5 v=0
+; 运行：no run compiler-issues/01-str-bytes-view-dangling.no
+;
+; 根因（-v 生成的 .ll 可见）：s = 'hello' 经 str_from_const 堆分配；
+; bs = s.bytes() 构造 %vec{len=5, cap=0, data=s.data} 零拷贝借用视图。
+; 编译器把 s 的 str_free 插在视图元素读取（bounds check 与 load i8）之前——
+; 因为 s 的最后一次「直接」使用是 s.bytes()；随后 bs[0] 经悬空 data 指针读，
+; 得到 0（而非 104）。bs.len() 仍是 5（长度在构造视图时已复制）。
+;
+; 对照见 01b-str-bytes-view-control.no（to-bytes() 拷贝 / 参数传入均正常）。
+; 该缺陷曾导致 nocode/src/brackets.no 的括号扫描读到全 0（改用 to-bytes() 规避）。
+
+probe = () (out i64) {
+    s = 'hello'
+    bs = s.bytes()
+    n = bs.len()
+    v = bs[0] ?? 99
+    print('len=' - n.to-str() - ' v=' - v.to-str())
+    out = v
+}
+
+probe()

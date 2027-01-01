@@ -4,6 +4,8 @@ sidebar_position: 2
 
 # Changelog
 
+> **Historical note (2027-01-01)**: the C shim (`noui/src/shim/`, `build-shims.sh`) has been removed; all platform code now lives in `noui/src/plat/*.no` (`#{c}` FFI / `#{cstruct}` / `fn`/`fn!` callbacks). References to shim below are historical stage records, not the current implementation.
+
 This page collects Nolang release records for each version, kept consistent with the root `HISTORY.md`.
 
 

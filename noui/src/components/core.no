@@ -113,7 +113,7 @@ C-WINDOW-EXT = 98
 C-SEARCHABLE-LIST = 99
 C-INDEX-PATH = 100
 
-; 阶段78：图片 / 精灵。NO-IMG[h] 存 shim 侧纹理 id（<=0 = 未加载）。
+; 阶段78：图片 / 精灵。NO-IMG[h] 存平台层纹理 id（<=0 = 未加载）。
 ; 尺寸不另开池：加载后 app-img-w/h 能查到，命令式用 no-set-sw/sh 压固定点尺寸。
 C-SPRITE = 101
 
@@ -5897,7 +5897,7 @@ no-editor-set-text = (h i64, t str) (n i64) {
         (i >= ncp) -> {
             break
         }
-        ch = t.slice(i, ct-inc(i))
+        ch = t.slice(i, ct-inc(i)) ?? ''
         (ch == '\n') -> {
             ED-LINES.push(cur)
             cur = ''
@@ -6241,7 +6241,7 @@ no-editor-key = (h i64, kk i64) {
     (kk >= 32) -> {
         (kk <= 126) -> {
             i0 = ct-sub(kk, 32)
-            ch = ED-PRINT.slice(i0, ct-inc(i0))
+            ch = ED-PRINT.slice(i0, ct-inc(i0)) ?? ''
             no-editor-insert(h, ch)
         }
     }

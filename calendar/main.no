@@ -1,13 +1,16 @@
+#{native}
+
 ; ============================================================================
 ; calendar —— 照根目录 calendar.html 的 Nolang native 实现（独立 package）
 ;
 ; 运行：cd <workspace> && no run -cc ./noui/ccwrap.sh calendar
 ; 无头：SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy NOUI_MAX_FRAMES=900 ...
 ; 退出：ESC / q / 关窗；交互运行不限时。设置了 NOUI_MAX_FRAMES(>0) 时
-;       由本入口自计数到第 N 帧退出（无头测试用；不依赖 shim 的 renderer 帧闸）。
+;       由本入口自计数到第 N 帧退出（无头测试用；不依赖平台层的 renderer 帧闸）。
 ; ============================================================================
 
 # std/env
+# std/os
 # calendar/src/theme
 # calendar/src/dt
 # calendar/src/evstore
@@ -18,9 +21,6 @@
 # noui/src/app
 # noui/src/no-scene
 # noui/src/plat/sdl
-
-#{c}
-_noui-set-text-input-area = (x i64, y i64, w i64, h i64)
 
 ; NOUI_MAX_FRAMES > 0 作为自计数帧上限（0 = 不限时）。
 ; 放在函数里读，避免模块级链式调用 codegen 失败。
@@ -35,17 +35,17 @@ frame-limit = () (n i64) {
 }
 
 MAX-FRAMES = frame-limit()
-frames = 0
-quit = false
-last-focus = -1
+CAL-FRAMES = 0
+CAL-QUIT = false
+CAL-LAST-FOCUS = -1
 LAST-SEL-KEY = ''
 
 WEATHER-CITY = env.get-with-default('NOUI_WEATHER_CITY', 'Beijing')
 WEATHER-SKIP = env.get-with-default('NOUI_WEATHER', '0')
 
 ; NOUI_WEATHER=1 时跳过网络请求（离线 / 无头）。
-; 首次取数时 Nolang 派生独立后台进程（std/process + std/ipc），子进程内用
-; std/http 取 Open-Meteo CSV；主循环每帧非阻塞 weather-poll 收结果。
+; awy 组内用 th 起独立后台线程调用 std/http 的 http.get，主线程继续跑 UI；
+; 主线程每帧非阻塞 weather-poll 收结果。
 refresh-weather = () {
     (WEATHER-SKIP == '1') -> {
         return
@@ -64,98 +64,113 @@ sync-selection = () {
     }
 }
 
-; 在 SDL 初始化前 fork 后台取数进程，避免子进程继承 SDL/渲染线程状态。
+; 后台线程与 UI 同进程，退出时组尾要 pthread_join；给 HTTP 请求设超时上限，
+; 避免网络卡住时退出无限等待（默认 30s）。
 (WEATHER-SKIP != '1') -> {
-    weather.weather-init()
+    _ = os.set-env('NO_HTTP_TIMEOUT', '5')
 }
 
-app.app-init('日曆')
-sdl.noui-window-set-size(1000, 640)
-app.app-set-bg(theme.CT-BACKGROUND)
+ui-loop = () {
+    app.app-init('日曆')
+    sdl.noui-window-set-size(1000, 640)
+    app.app-set-bg(theme.CT-BACKGROUND)
 
-; 照 HTML：today = 2026-12-18（示例固定，保证对照可复现）
-state.st-set-today(2026, 12, 18)
-evstore.ev-seed(state.TY, state.TM, state.TD)
-state.st-select(2026, 12, 18)
+    ; 照 HTML：today = 2026-12-18（示例固定，保证对照可复现）
+    state.st-set-today(2026, 12, 18)
+    evstore.ev-seed(state.TY, state.TM, state.TD)
+    state.st-select(2026, 12, 18)
 
-; 左栏底部天气：默认拉取选中日期（今天）的预报；NOUI_WEATHER=1 可跳过（离线/无头）。
-refresh-weather()
-LAST-SEL-KEY = dt.dt-key(state.SY, state.SM, state.SD)
+    ; 左栏底部天气：默认拉取选中日期（今天）的预报；NOUI_WEATHER=1 可跳过（离线/无头）。
+    refresh-weather()
+    LAST-SEL-KEY = dt.dt-key(state.SY, state.SM, state.SD)
 
-!! {
-    t, ex, ey = app.app-poll()
+    !! {
+        t, ex, ey = app.app-poll()
 
-    ; 退出事件（点窗口 X / SIGINT 转 QUIT）：显式置 quit，双保险。
-    (t == 1) -> {
-        quit = true
-    }
-    (t == 7) -> {
-        s = app.app-text()
-        ((state.INPUT-FOCUS == 60)) -> {
-            state.st-append-title(s)
+        ; 退出事件（点窗口 X / SIGINT 转 CAL-QUIT）：显式置 CAL-QUIT，双保险。
+        (t == 1) -> {
+            CAL-QUIT = true
         }
-        ((state.INPUT-FOCUS == 61)) -> {
-            state.st-append-time(s)
+        (t == 7) -> {
+            s = app.app-text()
+            ((state.INPUT-FOCUS == 60)) -> {
+                state.st-append-title(s)
+            }
+            ((state.INPUT-FOCUS == 61)) -> {
+                state.st-append-time(s)
+            }
+        }
+        (t == 4) -> {
+            q = hit.ht-key(ex.to-i64())
+            (q) -> {
+                CAL-QUIT = true
+            }
+        }
+        (t == 3) -> {
+            px = app.fx(ex)
+            py = app.fx(ey)
+            r = hit.ht-region(px, py)
+            state.st-set-hover(r)
+
+            ; 可交互区域（按钮 / 日期格 / 输入框 / 删除）显示小手，空白处箭头。
+            cp i32 = 0
+            (r != 0) -> {
+                cp = 1
+            }
+            sdl.noui-set-cursor(cp)
+        }
+        (t == 2) -> {
+            px = app.fx(ex)
+            py = app.fx(ey)
+            r = hit.ht-region(px, py)
+            hit.ht-down(r)
+        }
+        (t == 6) -> {
+            state.st-set-press(0)
+        }
+        (app.app-should-quit()) -> {
+            CAL-QUIT = true
+        }
+        (CAL-QUIT) -> {
+            break
+        }
+
+        ; 输入法候选窗跟随当前焦点输入框（焦点变化时才重设，避免每帧抖动）。
+        (state.INPUT-FOCUS != CAL-LAST-FOCUS) -> {
+            iax, iay, iaw, iah = hit.ht-input-area(state.INPUT-FOCUS)
+            sdl.noui-set-text-input-area(iax, iay, iaw, iah)
+            CAL-LAST-FOCUS = state.INPUT-FOCUS
+        }
+        sync-selection()
+
+        ; 非阻塞：后台线程取完才在某一帧更新天气，主循环不等待网络。
+        weather.weather-poll()
+        paint.mc-paint()
+        app.app-frame()
+        app.app-delay(16)
+        CAL-FRAMES = CAL-FRAMES + 1: {
+            ok -> it
+
+            -> CAL-FRAMES
+        }
+        ((MAX-FRAMES > 0) && (CAL-FRAMES >= MAX-FRAMES)) -> {
+            break
         }
     }
-    (t == 4) -> {
-        q = hit.ht-key(ex.to-i64())
-        (q) -> {
-            quit = true
-        }
-    }
-    (t == 3) -> {
-        px = app.fx(ex)
-        py = app.fx(ey)
-        r = hit.ht-region(px, py)
-        state.st-set-hover(r)
 
-        ; 可交互区域（按钮 / 日期格 / 输入框 / 删除）显示小手，空白处箭头。
-        cp = 0
-        (r != 0) -> {
-            cp = 1
-        }
-        sdl.noui-set-cursor(cp)
-    }
-    (t == 2) -> {
-        px = app.fx(ex)
-        py = app.fx(ey)
-        r = hit.ht-region(px, py)
-        hit.ht-down(r)
-    }
-    (t == 6) -> {
-        state.st-set-press(0)
-    }
-    (app.app-should-quit()) -> {
-        quit = true
-    }
-    (quit) -> {
-        break
-    }
-
-    ; 输入法候选窗跟随当前焦点输入框（焦点变化时才重设，避免每帧抖动）。
-    (state.INPUT-FOCUS != last-focus) -> {
-        iax, iay, iaw, iah = hit.ht-input-area(state.INPUT-FOCUS)
-        _noui-set-text-input-area(iax, iay, iaw, iah)
-        last-focus = state.INPUT-FOCUS
-    }
-    sync-selection()
-
-    ; 非阻塞：后台线程取完才在某一帧更新天气，主循环不等待网络。
-    weather.weather-poll()
-    paint.mc-paint()
-    app.app-frame()
-    app.app-delay(16)
-    frames = frames + 1: {
-        ok -> it
-
-        -> frames
-    }
-    ((MAX-FRAMES > 0) && (frames >= MAX-FRAMES)) -> {
-        break
-    }
+    ; 必须在 ui-loop 返回前关闭请求通道：后台线程 recv 返回 nil 后结束，
+    ; awy 组尾的 pthread_join 才不会永远等待。
+    weather.weather-shutdown()
+    app.app-quit()
 }
 
-weather.weather-shutdown()
-app.app-quit()
-print('bye frames=' - frames.to-str())
+(WEATHER-SKIP != '1') -> {
+    awy {
+        th { weather.weather-bg-loop() }
+        ui-loop()
+    }
+}
+(WEATHER-SKIP == '1') -> {
+    ui-loop()
+}
+print('bye CAL-FRAMES=' - CAL-FRAMES.to-str())

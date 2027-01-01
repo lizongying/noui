@@ -32,7 +32,7 @@ r2 = point-in-rect(340.0, 220.0, BTN2-X, BTN2-Y, BTN-W, BTN-H)
 r3 = point-in-rect(10.0, 10.0, BTN1-X, BTN1-Y, BTN-W, BTN-H)
 r4 = point-in-rect(240.0, 220.0, BTN1-X, BTN1-Y, BTN-W, BTN-H)
 
-; --- 事件解码（shim 编码：type | x<<8 | y<<32） ---
+; --- 事件解码（平台层编码：type | x<<8 | y<<32） ---
 e1 = 2 | 340 << 8 | 220 << 32
 r5 = evt-type(e1) == 2
 r6 = evt-x(e1) == 340.0

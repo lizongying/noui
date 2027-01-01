@@ -182,7 +182,7 @@ image_list_item_bar_inst.auto-focus = (on bool) {
     core.mu-set-prop-b(.h, MP-AUTO-FOCUS, on)
 }
 
-image_list_item_bar_inst.select = (on bool) {
+image_list_item_bar_inst.selectable = (on bool) {
     core.mu-set-prop-b(.h, MP-SELECT, on)
 }
 

@@ -39,7 +39,7 @@
 # noui/src/mui/slider
 # noui/src/mui/rating
 # noui/src/mui/input
-# noui/src/mui/select
+# noui/src/mui/selectbox
 # noui/src/mui/autocomplete
 # noui/src/mui/button-group
 # noui/src/mui/toggle-button

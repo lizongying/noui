@@ -1,0 +1,247 @@
+; fold.no —— 代码折叠（按缩进块）
+;
+; 规则：非空行之后存在更深缩进的非空行 → 可折叠到该块最后一个更深缩进行。
+; 折叠后块内行不参与绘制与坐标映射（行号仍显示真实行号）。
+; 折叠状态按文档维度保存，切换/重载标签时清空。
+; 缩进 / 空行 / 缩进块终点来自 syntax 的增量结构缓存（编辑后就地增量更新，
+; 不再每次调用从该行向下扫描）。
+
+# nocode/src/util
+# nocode/src/buf
+# nocode/src/syntax
+
+FD-LINES []i64 = with-len(0)
+
+; 外部（LSP foldingRange）提供的折叠范围：起点 -> 终点；由 inp 在响应到达时灌入
+FD-X-START []i64 = with-len(0)
+FD-X-END []i64 = with-len(0)
+FD-X-ON = [0]
+
+clear = () {
+    FD-LINES.clear()
+    ext-clear()
+}
+
+; 开始替换外部折叠范围
+ext-begin = () {
+    FD-X-START.clear()
+    FD-X-END.clear()
+    FD-X-ON[0] = 1
+}
+
+ext-add = (s i64, e i64) {
+    e > s -> {
+        FD-X-START.push(s)
+        FD-X-END.push(e)
+    }
+}
+
+ext-clear = () {
+    FD-X-START.clear()
+    FD-X-END.clear()
+    FD-X-ON[0] = 0
+}
+
+; 某行的外部折叠终点（没有返回 -1）
+ext-end = (lo-line i64) (e i64) {
+    e = -1
+    FD-X-ON[0] == 0 -> return
+    n = FD-X-START.len()
+    i = 0
+    (i < n) {
+        (FD-X-START[i] ?? -1) == lo-line -> {
+            ee = FD-X-END[i] ?? -1
+            ee > e -> {
+                e = ee
+            }
+        }
+        i = util.add(i, 1)
+    }
+}
+
+; 行首缩进宽度（tab 记 4；来自 syntax 缓存）
+line-indent = (lo-line i64) (n i64) {
+    n = syntax.indent-of(lo-line)
+}
+
+is-blank = (lo-line i64) (yes bool) {
+    yes = syntax.blank(lo-line)
+}
+
+; 行 line 折叠时隐藏到的最后一行（不折叠返回 line）
+fold-end = (lo-line i64) (end i64) {
+    end = lo-line
+    lc = buf.line-count()
+    lo-line < 0 || lo-line >= lc -> return
+
+    ; 缩进块终点（syntax 增量缓存）
+    se = syntax.fold-end-of(lo-line)
+    se > end -> {
+        end = se
+    }
+
+    ; 合并 LSP 折叠范围（花括号块，未缩进代码也能折叠）
+    xe = ext-end(lo-line)
+    xe > end -> {
+        end = xe
+    }
+}
+
+foldable = (lo-line i64) (yes bool) {
+    yes = fold-end(lo-line) > lo-line
+}
+
+is-folded = (lo-line i64) (yes bool) {
+    yes = false
+    n = FD-LINES.len()
+    i = 0
+    (i < n) {
+        v = FD-LINES[i] ?? -1
+        v == lo-line -> {
+            yes = true
+            break
+        }
+        v > lo-line -> {
+            break
+        }
+        i = util.add(i, 1)
+    }
+}
+
+; 行是否被某个折叠块隐藏
+hidden = (lo-line i64) (yes bool) {
+    yes = false
+    n = FD-LINES.len()
+    i = 0
+    (i < n) {
+        s = FD-LINES[i] ?? -1
+        s >= 0 && s < lo-line -> {
+            e = fold-end(s)
+            lo-line <= e -> {
+                yes = true
+                break
+            }
+        }
+        i = util.add(i, 1)
+    }
+}
+
+; 展开包含 line 的折叠块
+unfold-containing = (lo-line i64) {
+    n = FD-LINES.len()
+    i = 0
+    (i < n) {
+        s = FD-LINES[i] ?? -1
+        s >= 0 && s < lo-line -> {
+            e = fold-end(s)
+            lo-line <= e -> {
+                FD-LINES.remove(i)
+                return
+            }
+        }
+        i = util.add(i, 1)
+    }
+}
+
+; 折叠/展开某行
+toggle = (lo-line i64) {
+    lc = buf.line-count()
+    lo-line < 0 || lo-line >= lc -> return
+    is-folded(lo-line) -> {
+        n = FD-LINES.len()
+        i = 0
+        (i < n) {
+            v = FD-LINES[i] ?? -1
+            v == lo-line -> {
+                FD-LINES.remove(i)
+                return
+            }
+            i = util.add(i, 1)
+        }
+        return
+    }
+    ! foldable(lo-line) -> return
+    end = fold-end(lo-line)
+
+    ; 插入保持升序
+    n = FD-LINES.len()
+    pos = n
+    i = 0
+    (i < n) {
+        v = FD-LINES[i] ?? -1
+        v > lo-line -> {
+            pos = i
+            break
+        }
+        i = util.add(i, 1)
+    }
+    FD-LINES.insert(pos, lo-line)
+
+    ; 光标落在隐藏区时移到折叠起点行首
+    cl = buf.cursor-line()
+    cl > lo-line && cl <= end -> {
+        buf.set-cursor(buf.line-start(lo-line))
+    }
+}
+
+unfold-all = () {
+    FD-LINES.clear()
+}
+
+; 当前可见行数
+visible-count = () (n i64) {
+    lc = buf.line-count()
+    n = 0
+    i = 0
+    (i < lc) {
+        n = util.add(n, 1)
+        is-folded(i) -> {
+            i = util.add(fold-end(i), 1)
+            continue
+        }
+        i = util.add(i, 1)
+    }
+}
+
+; 缓冲行号 -> 可视行号（隐藏行映射到其折叠起点所在行）
+row-of-line = (lo-line i64) (row i64) {
+    lc = buf.line-count()
+    row = 0
+    i = 0
+    (i < lc && i < lo-line) {
+        is-folded(i) -> {
+            e = fold-end(i)
+            lo-line <= e -> {
+                return
+            }
+            i = util.add(e, 1)
+            row = util.add(row, 1)
+            continue
+        }
+        row = util.add(row, 1)
+        i = util.add(i, 1)
+    }
+}
+
+; 可视行号 -> 缓冲行号（越界返回 -1）
+line-at-row = (row i64) (lo-line i64) {
+    lo-line = -1
+    row < 0 -> return
+    lc = buf.line-count()
+    r = 0
+    i = 0
+    (i < lc) {
+        r == row -> {
+            lo-line = i
+            return
+        }
+        f = is-folded(i)
+        f -> {
+            i = util.add(fold-end(i), 1)
+        }
+        ! f -> {
+            i = util.add(i, 1)
+        }
+        r = util.add(r, 1)
+    }
+}

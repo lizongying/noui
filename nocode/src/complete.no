@@ -1,0 +1,412 @@
+; complete.no —— 编辑器补全浮层（本地单词候选 + LSP 语义候选）
+;
+; 触发：在编辑器内连续输入单词字符（前缀长度 >= 2）时由 inp 调 refresh()，
+; 从光标附近 ±CM-SPAN 行的文档文本中收集以该前缀开头的标识符候选（去重，最多 CM-MAX 条），
+; 并同时向 LSP 请求语义补全（textDocument/completion）；响应到达后由 poll() 采纳，
+; 用服务端候选（带 detail / 插入文本 / 替换范围）覆盖本地候选。
+; 交互：Up/Down 选择，Tab/Enter 接受，Esc 关闭，鼠标点击候选行接受。
+; 纯状态 + 几何，绘制见 paint.paint-complete()。
+
+# nocode/src/util
+# nocode/src/theme
+# nocode/src/buf
+# nocode/src/view
+# nocode/src/ws
+# nocode/src/lspc
+# noui/src/app
+
+CM-OPEN = [0]
+CM-SEL = [0]
+CM-PREFIX = [
+    '',
+]
+CM-START = [0]
+CM-VER = [-1]
+CM-TAB = [-1]
+CM-MAX = 12
+CM-SPAN = 300
+CM-MIN-PREFIX = 2
+CM-ROW-H = 2800
+
+CM-ITEMS []str = with-len(0)
+CM-DETAIL []str = with-len(0)
+CM-INSERT []str = with-len(0)
+CM-RS []i64 = with-len(0)
+CM-RE []i64 = with-len(0)
+
+; LSP 补全请求上下文：已消费的响应代 / 请求前缀 / 文档修订 / 标签
+CM-LSP-GEN = [-1]
+CM-LSP-PRE = [
+    '',
+]
+CM-LSP-REV = [-1]
+CM-LSP-TAB = [-1]
+
+is-open = () (yes bool) {
+    v = CM-OPEN[0] ?? 0
+    yes = v != 0
+}
+
+sel = () (v i64) {
+    v = CM-SEL[0] ?? 0
+}
+
+set-sel = (v i64) {
+    CM-SEL[0] = v
+}
+
+prefix = () (s str) {
+    s = CM-PREFIX[0] ?? ''
+}
+
+start = () (v i64) {
+    v = CM-START[0] ?? 0
+}
+
+item-count = () (n i64) {
+    n = CM-ITEMS.len()
+}
+
+item = (i i64) (s str) {
+    s = CM-ITEMS[i] ?? ''
+}
+
+; 单词字符判定（按字节：ASCII 字母数字下划线或非 ASCII）
+is-wb = (b i64) (yes bool) {
+    yes = b >= 48 && b <= 57 || b >= 65 && b <= 90 || b >= 97 && b <= 122 || b == 95 || b >= 128
+}
+
+detail = (i i64) (s str) {
+    s = CM-DETAIL[i] ?? ''
+}
+
+add-full = (label str, det str, ins str, rs i64, re i64) {
+    CM-ITEMS.len() >= CM-MAX -> return
+    dup = false
+    k = 0
+    (k < CM-ITEMS.len()) {
+        old = CM-ITEMS[k] ?? ''
+        old == label -> {
+            dup = true
+            break
+        }
+        k = util.add(k, 1)
+    }
+    ! dup -> {
+        CM-ITEMS.push(label)
+        CM-DETAIL.push(det)
+        CM-INSERT.push(ins)
+        CM-RS.push(rs)
+        CM-RE.push(re)
+    }
+}
+
+add-cand = (cand str) {
+    add-full(cand, '', cand, -1, -1)
+}
+
+; 收集光标上下 CM-SPAN 行内以 prefix 开头的更长标识符
+collect = (pre str) {
+    cur = buf.cursor-line()
+    lc = buf.line-count()
+    lo = util.sub(cur, CM-SPAN)
+    lo < 0 -> {
+        lo = 0
+    }
+    hi = util.add(cur, CM-SPAN)
+    hi >= lc -> {
+        hi = util.sub(lc, 1)
+    }
+    plen = pre.len-bytes()
+    li = lo
+    (li <= hi) {
+        lo-line = buf.line-text(li)
+        n = lo-line.len-bytes()
+        i = 0
+        (i < n) {
+            b = util.byte-at(lo-line, i)
+            w = is-wb(b)
+            ! w -> {
+                i = util.add(i, 1)
+            }
+            w -> {
+                j = util.add(i, 1)
+                (j < n) {
+                    bj = util.byte-at(lo-line, j)
+                    wj = is-wb(bj)
+                    ! wj -> {
+                        break
+                    }
+                    j = util.add(j, 1)
+                }
+                wl = util.sub(j, i)
+                wl > plen -> {
+                    cand = util.slice-b(lo-line, i, j)
+                    ok = cand.starts-with(pre)
+                    ok -> {
+                        add-cand(cand)
+                    }
+                }
+                i = j
+            }
+        }
+        li = util.add(li, 1)
+    }
+}
+
+; 关闭补全浮层
+close = () {
+    CM-OPEN[0] = 0
+    CM-ITEMS.clear()
+    CM-DETAIL.clear()
+    CM-INSERT.clear()
+    CM-RS.clear()
+    CM-RE.clear()
+    CM-PREFIX[0] = ''
+    CM-LSP-PRE[0] = ''
+}
+
+; 刷新：立即显示本地单词候选，并请求 LSP 语义补全（响应由 poll 采纳）
+refresh = () {
+    cur = buf.cursor()
+    lo-line = buf.line-text(buf.cursor-line())
+    col = buf.cursor-col()
+    i = col
+    (i > 0) {
+        ok = util.is-word-char(lo-line, util.sub(i, 1))
+        ! ok -> {
+            break
+        }
+        i = util.sub(i, 1)
+    }
+    pre = util.slice(lo-line, i, col)
+    plen = pre.len()
+    CM-ITEMS.clear()
+    CM-DETAIL.clear()
+    CM-INSERT.clear()
+    CM-RS.clear()
+    CM-RE.clear()
+    CM-OPEN[0] = 0
+    plen == 0 -> {
+        close()
+        return
+    }
+    CM-LSP-PRE[0] = pre
+    CM-LSP-REV[0] = buf.revision()
+    CM-LSP-TAB[0] = ws.active()
+    lspc.request-completion()
+
+    plen >= CM-MIN-PREFIX -> {
+        collect(pre)
+    }
+    CM-PREFIX[0] = pre
+    CM-START[0] = util.sub(cur, plen)
+    CM-SEL[0] = 0
+    CM-VER[0] = buf.revision()
+    CM-TAB[0] = ws.active()
+    CM-ITEMS.len() > 0 -> {
+        CM-OPEN[0] = 1
+    }
+
+    ; 已消费代：后续 LSP 响应到达（cm-gen 递增）时由 poll 采纳
+    CM-LSP-GEN[0] = lspc.cm-gen()
+}
+
+; 采纳 LSP 语义候选（inp.tick 在 lspc.pump 后调用）
+poll = () {
+    g = lspc.cm-gen()
+    last = CM-LSP-GEN[0] ?? -1
+    g == last -> return
+    CM-LSP-GEN[0] = g
+    pre = CM-LSP-PRE[0] ?? ''
+    pre == '' -> return
+    rev = CM-LSP-REV[0] ?? -1
+    tab = CM-LSP-TAB[0] ?? -1
+    same = rev == buf.revision() && tab == ws.active()
+    ! same -> return
+    buf.has-sel() -> return
+
+    ; 光标前单词仍须等于请求前缀，否则视为过期响应
+    lo-line = buf.line-text(buf.cursor-line())
+    col = buf.cursor-col()
+    i = col
+    (i > 0) {
+        ok = util.is-word-char(lo-line, util.sub(i, 1))
+        ! ok -> {
+            break
+        }
+        i = util.sub(i, 1)
+    }
+    cur-pre = util.slice(lo-line, i, col)
+    cur-pre == pre -> {
+        st = util.sub(buf.cursor(), pre.len())
+        fill-lsp(pre, st)
+    }
+}
+
+; 用最近一次 LSP 响应填充候选（服务端返回全量，按当前前缀过滤）
+fill-lsp = (pre str, st i64) {
+    CM-ITEMS.clear()
+    CM-DETAIL.clear()
+    CM-INSERT.clear()
+    CM-RS.clear()
+    CM-RE.clear()
+    n = lspc.cm-count()
+    i = 0
+    (i < n && CM-ITEMS.len() < CM-MAX) {
+        label = lspc.cm-label(i)
+        label != '' -> {
+            hit = label.starts-with(pre)
+            ! hit -> {
+                ins0 = lspc.cm-insert(i)
+                ins0 != '' -> {
+                    hit = ins0.starts-with(pre)
+                }
+            }
+            hit -> {
+                ins = lspc.cm-insert(i)
+                ins == '' -> {
+                    ins = label
+                }
+                add-full(label, lspc.cm-detail(i), ins, lspc.cm-rs(i), lspc.cm-re(i))
+            }
+        }
+        i = util.add(i, 1)
+    }
+    CM-ITEMS.len() > 0 -> {
+        CM-PREFIX[0] = pre
+        CM-START[0] = st
+        CM-SEL[0] = 0
+        CM-OPEN[0] = 1
+        CM-VER[0] = buf.revision()
+        CM-TAB[0] = ws.active()
+    }
+    CM-ITEMS.len() == 0 -> {
+        close()
+    }
+}
+
+; 手动打开（Ctrl+Space）：强制尝试刷新
+open = () {
+    refresh()
+}
+
+; 文档修订号 / 活动标签变化时自动收起（撤销、粘贴、切换标签等）
+check = () {
+    is-open() -> {
+        v = CM-VER[0] ?? -1
+        t = CM-TAB[0] ?? -1
+        dirty = v != buf.revision() || t != ws.active()
+        dirty -> {
+            close()
+        }
+    }
+}
+
+move = (delta i64) {
+    n = CM-ITEMS.len()
+    n <= 0 -> return
+    s = util.add(sel(), delta)
+    s < 0 -> {
+        s = util.sub(n, 1)
+    }
+    s >= n -> {
+        s = 0
+    }
+    CM-SEL[0] = s
+}
+
+accept = () {
+    ! is-open() -> return
+    idx = sel()
+    it = item(idx)
+    it != '' -> {
+        ins = CM-INSERT[idx] ?? it
+        ins == '' -> {
+            ins = it
+        }
+
+        ; 统一按「前缀起点..光标」替换（服务端 textEdit 的 range 在索引未就绪时可能是零宽，
+        ; 用它反而会留下旧前缀；前缀替换对本地与 LSP 候选都成立）
+        st = start()
+        cur = buf.cursor()
+        buf.replace-range(st, cur, ins, 1)
+        e = util.add(st, ins.len())
+        buf.set-cursor-anchor(e, e)
+        view.ensure-visible()
+    }
+    close()
+}
+
+; ---- 几何（定点 px×100）----
+
+row-h = () (v i64) {
+    v = CM-ROW-H
+}
+
+box-w = () (w i64) {
+    m = 0
+    i = 0
+    (i < CM-ITEMS.len()) {
+        tw = app.app-text-width(CM-ITEMS[i] ?? '')
+        tw > m -> {
+            m = tw
+        }
+        i = util.add(i, 1)
+    }
+    w = util.add(m, 2400)
+    w < 18000 -> {
+        w = 18000
+    }
+    w > 40000 -> {
+        w = 40000
+    }
+}
+
+box-h = () (h i64) {
+    h = util.mul(CM-ROW-H, CM-ITEMS.len())
+}
+
+box-x = () (x i64) {
+    cx, cy, cw, ch = view.caret-rect()
+    w = box-w()
+    x = cx
+    maxx = util.sub(app.app-win-wf(), util.add(w, 600))
+    x > maxx -> {
+        x = maxx
+    }
+    x < 600 -> {
+        x = 600
+    }
+}
+
+box-y = () (y i64) {
+    cx, cy, cw, ch = view.caret-rect()
+    bh = box-h()
+    y = util.add(cy, util.add(theme.GE-LINE-H, 100))
+    maxy = util.sub(app.app-win-hf(), util.add(bh, 600))
+    y > maxy -> {
+        y = util.sub(cy, util.add(bh, 100))
+    }
+    y < 0 -> {
+        y = 0
+    }
+}
+
+; 命中：-1 在浮层外；0 框内空白；>=1 第 row 项（1-based）
+hit = (px i64, py i64) (code i64) {
+    code = -1
+    ! is-open() -> return
+    bx = box-x()
+    by = box-y()
+    bw = box-w()
+    bh = box-h()
+    px < bx || px >= util.add(bx, bw) -> return
+    py < by || py >= util.add(by, bh) -> return
+    code = 0
+    rel = util.sub(py, by)
+    row = util.idiv(rel, CM-ROW-H)
+    row < item-count() -> {
+        code = util.add(row, 1)
+    }
+}

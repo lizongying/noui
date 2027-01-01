@@ -1,21 +1,20 @@
 #!/usr/bin/env bash
 # 交叉编译 noui demo —— 6 平台矩阵（对齐 notools）：
-#   darwin/arm64   macOS 原生（brew SDL3 动态库 + GPU shim/MSL）
+#   darwin/arm64   macOS 原生（brew SDL3 动态库 + MSL GPU 后端）
 #   darwin/amd64   Apple clang -arch x86_64 + 源码静态库（Metal framework）
 #   linux/amd64    zig 交叉 + 源码静态库（dummy/offscreen）
 #   linux/arm64    zig 交叉 + 源码静态库（dummy/offscreen）
 #   windows/amd64  zig 交叉 + SDL3/ttf 官方 mingw 预编译包
 #   windows/arm64  zig 交叉 + SDL3/ttf 官方 VC.zip arm64 库（MSVC COFF）
 #
-# 背景：noui demo 直接调 SDL3/SDL3_ttf 的 C shim，不是纯 Nolang 程序，
-# 不能像 notools 那样用 build-nolang action 直接交叉。GPU 后端是 macOS/MSL
-# 专属，只有 darwin/arm64 带 GPU shim，其余平台用临时 package.noml 去掉
-# noui-gpu-shim 链接（走 SDL_Render 回退后端）。
+# 背景：noui demo 通过 #{c} FFI 直连 SDL3/SDL3_ttf，平台层全部在 Nolang
+# (noui/src/plat/*.no)，不能像 notools 那样用 build-nolang action 直接交叉。
+# 交叉平台用临时 package.noml + workspace.noml 隔离宿主工作区配置。
 #
 # 产物（相对 noui/dist/）：
 #   noui-demo-{darwin-arm64,darwin-amd64,linux-amd64,linux-arm64,
 #              windows-amd64.exe,windows-arm64.exe}-<ver>
-#   libnoui-shim.a / libnoui-gpu-shim.a（macOS arm64 原生）
+#   SDL3/SDL3_ttf 由 ccwrap 注入；平台层纯 Nolang
 #   SDL3-windows-{amd64,arm64}.dll / SDL3_ttf-windows-{amd64,arm64}.dll
 #
 # 关键坑（都经本地实测）：
@@ -164,19 +163,15 @@ EOF
     chmod +x "$out"
 }
 
-# 临时 package.noml：去掉 GPU shim 链接（GPU 仅 darwin/arm64 可用）
-make_pkg_no_gpu() {
+# 临时 package.noml + workspace.noml：隔离宿主工作区配置
+make_isolated_pkg() {
     local src="$1" dst="$2"
     # 临时包需自带 workspace.noml：否则 no build 沿源档回溯到上层工作区的
-    # 原始 noui/package.noml，把已移除的 noui-gpu-shim 重新加回 link-libs。
-    # noimg 走 package.noml 的预编 AST 依赖，不占 workspace 映射。
+    # 原始 noui/package.noml。noimg 走 package.noml 的预编 AST 依赖，不占 workspace 映射。
     rm -rf "$dst"; cp -R "$src" "$dst"
     python3 - "$dst/package.noml" <<'PY'
 import sys
 p = sys.argv[1]
-s = open(p).read()
-s = s.replace("'noui-gpu-shim', ", "")
-open(p, 'w').write(s)
 open(p.rsplit('/', 1)[0] + '/workspace.noml', 'w').write("{\n  noui: '/'\n}\n")
 PY
 }
@@ -211,7 +206,7 @@ build_sdl_stack_from_source() {
 }
 
 # ─────────────────────────────────────────────────────────────────────────────
-# Linux（amd64 / arm64）：源码交叉全套 + shim + demo
+# Linux（amd64 / arm64）：源码交叉全套 + demo
 # ─────────────────────────────────────────────────────────────────────────────
 build_linux() {
     local arch="$1"
@@ -228,27 +223,20 @@ build_linux() {
     fetch_sdl3_src; fetch_sdlttf_src; fetch_zlib_src
     build_sdl_stack_from_source "$B" -DCMAKE_TOOLCHAIN_FILE="$TC" -DSDL_UNIX_CONSOLE_BUILD=ON
 
-    say "交叉编 noui shim (linux/$arch)"
-    mkdir -p "$B/libs"
-    "$ZIG" cc --target="$target" -c -O1 \
-        -I"$WORK/sdl3-src/include" -I"$WORK/sdlttf-src/include" \
-        "$W/src/shim/shim.c" -o "$B/shim.o"
-    "$ZIG" ar rcs "$B/libs/libnoui-shim.a" "$B/shim.o"
-
     make_no_ccwrap_zig "$B/ccwrap" "$target" \
         "$B/libs" "$B/sdl3-build" "$B/ttf-build" \
         "$B/ttf-build/external/freetype" "$B/ttf-build/external/harfbuzz" "$B/zlib-build"
 
-    say "编 linux/$arch demo（临时去掉 GPU shim 链接）"
+    say "编 linux/$arch demo（隔离包）"
     local pkg="$B/pkg"
-    make_pkg_no_gpu "$W" "$pkg"
+    make_isolated_pkg "$W" "$pkg"
     ( cd "$pkg" && no build -cc "$B/ccwrap" -target "$target" \
         -o "$DIST/noui-demo-linux-$arch-$VER" . )
     file "$DIST/noui-demo-linux-$arch-$VER"
 }
 
 # ─────────────────────────────────────────────────────────────────────────────
-# Windows（amd64 / arm64）：预编译库 + zig 交叉 shim + demo
+# Windows（amd64 / arm64）：预编译库 + zig 交叉 + demo
 #   amd64: mingw 包（libSDL3.dll.a → libSDL3.a 别名）
 #   arm64: VC.zip（lib/arm64/SDL3.lib → libSDL3.a 别名）
 # ─────────────────────────────────────────────────────────────────────────────
@@ -333,16 +321,11 @@ build_windows() {
     cmake --build "$B/zlib-build" --target zlibstatic -j4 >/dev/null
     [ -f "$B/zlib-build/libzlibstatic.a" ] && cp "$B/zlib-build/libzlibstatic.a" "$B/zlib-build/libz.a"
 
-    say "交叉编 noui shim (windows/$arch)"
-    "$ZIG" cc --target="$target" -c -O1 -I"$SDL3_INC" -I"$TTF_INC" \
-        "$W/src/shim/shim.c" -o "$B/shim.o"
-    "$ZIG" ar rcs "$B/libs/libnoui-shim.a" "$B/shim.o"
-
     make_no_ccwrap_zig "$B/ccwrap" "$target" "$B/libs" "$B/zlib-build"
 
-    say "编 windows/$arch demo（临时去掉 GPU shim 链接）"
+    say "编 windows/$arch demo（隔离包）"
     local pkg="$B/pkg"
-    make_pkg_no_gpu "$W" "$pkg"
+    make_isolated_pkg "$W" "$pkg"
     ( cd "$pkg" && no build -cc "$B/ccwrap" -target "$target" \
         -o "$DIST/noui-demo-windows-$arch-$VER.exe" . )
     file "$DIST/noui-demo-windows-$arch-$VER.exe"
@@ -350,13 +333,12 @@ build_windows() {
 
 # ─────────────────────────────────────────────────────────────────────────────
 # macOS
-#   arm64: 原生 build-shims.sh + brew SDL3 动态库（含 GPU shim/MSL）
-#   amd64: Apple clang -arch x86_64 + 源码静态库 + frameworks（去 GPU shim）
+#   arm64: 原生构建 + brew SDL3 动态库（MSL 着色器随源码走）
+#   amd64: Apple clang -arch x86_64 + 源码静态库 + frameworks
 # ─────────────────────────────────────────────────────────────────────────────
 build_macos_arm64() {
-    say "编 macOS/arm64 demo（原生，含 GPU shim）"
+    say "编 macOS/arm64 demo（原生）"
     export PATH="/opt/homebrew/bin:/opt/homebrew/opt/llvm/bin:$PATH"
-    ( cd "$W" && ./build-shims.sh )
     ( cd "$W" && no build -cc "$W/ccwrap.sh" -o "$DIST/noui-demo-darwin-arm64-$VER" . )
     file "$DIST/noui-demo-darwin-arm64-$VER"
 }
@@ -370,13 +352,6 @@ build_macos_amd64() {
         -DCMAKE_OSX_ARCHITECTURES=x86_64 \
         -DCMAKE_C_COMPILER=/usr/bin/clang -DCMAKE_CXX_COMPILER=/usr/bin/clang++
 
-    say "编 darwin/amd64 shim"
-    mkdir -p "$B/libs"
-    /usr/bin/clang -arch x86_64 -c -O1 \
-        -I"$WORK/sdl3-src/include" -I"$WORK/sdlttf-src/include" \
-        "$W/src/shim/shim.c" -o "$B/shim.o"
-    /usr/bin/libtool -static -o "$B/libs/libnoui-shim.a" "$B/shim.o"
-
     # Apple clang 认 "-x ir"，无需过滤；静态链接需显式列 SDL3 的 frameworks
     cat > "$B/ccwrap" <<EOF
 #!/bin/sh
@@ -388,9 +363,9 @@ exec /usr/bin/clang -arch x86_64 \
 EOF
     chmod +x "$B/ccwrap"
 
-    say "编 darwin/amd64 demo（临时去掉 GPU shim 链接）"
+    say "编 darwin/amd64 demo（隔离包）"
     local pkg="$B/pkg"
-    make_pkg_no_gpu "$W" "$pkg"
+    make_isolated_pkg "$W" "$pkg"
     # 必须显式 -target x86_64-macos-gnu：CI runner 是 arm64，不传时 no build
     # 按宿主生成 arm64 的 noui.o，ccwrap 却用 -arch x86_64 链接 -> _main 未定义。
     ( cd "$pkg" && no build -cc "$B/ccwrap" -target x86_64-macos-gnu \

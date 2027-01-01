@@ -1,0 +1,215 @@
+; watch.no —— 文件外部变更监听（轮询 + 内容比较）
+;
+; 编辑器不依赖平台 inotify/FSEvents：按固定间隔（约 700ms）检查已打开标签
+; 对应的磁盘文件。每个路径记录基线（内容 / mtime / size / 是否缺失）：
+;   - 磁盘内容或元数据变化且缓冲区干净 → 返回 1（调用方用 pending-text 重载）
+;   - 变化但缓冲区有未保存改动    → 返回 2（冲突提示，不覆盖本地内容）
+;   - 文件消失（连续两次确认）    → 返回 3（提示已删除，保留缓冲区）
+;   - 文件重新出现                → 按变化处理
+; 保存 / 打开文件后调用 note(path) 更新基线，避免自写触发外部变更。
+; 工作区文件树的目录签名监听在 ws.no（tree-sig / check-tree-watch）。
+
+# nocode/src/util
+# std/fs
+# std/os
+# std/time
+
+WT-PATH []str = with-len(0)
+WT-TEXT []str = with-len(0)
+WT-MTIME []i64 = with-len(0)
+WT-SIZE []i64 = with-len(0)
+WT-MISS []i64 = with-len(0)
+WT-LAST = 0
+WT-INTERVAL = 700
+WT-PENDING = ''
+
+; 超过该大小的文件不做全文比较（只依赖 stat 变化）
+WT-BIG = 1048576
+
+; 索引赋值辅助（跨模块写全局向量只能在一等函数内部通过索引赋值完成）
+set-s = (v []str, i i64, x str) {
+    v[i]: {
+        ok -> it = x
+
+        -> _
+    }
+}
+
+set-i = (v []i64, i i64, x i64) {
+    v[i]: {
+        ok -> it = x
+
+        -> _
+    }
+}
+
+find = (path str) (idx i64) {
+    idx = -1
+    n = WT-PATH.len()
+    i = 0
+    (i < n) {
+        p = WT-PATH[i] ?? ''
+        p == path -> {
+            idx = i
+            break
+        }
+        i = util.add(i, 1)
+    }
+}
+
+stat-mt = (path str) (v i64) {
+    v = -1
+    x = os.stat-mtime(path)
+    x: {
+        ok -> {
+            v = it
+        }
+
+        -> _
+    }
+}
+
+stat-sz = (path str) (v i64) {
+    v = -1
+    x = fs.stat-size(path)
+    x: {
+        ok -> {
+            v = it
+        }
+
+        -> _
+    }
+}
+
+read-disk = (path str) (s str) {
+    s = ''
+    fs.exists(path) && fs.is-file(path) -> {
+        r = fs.read-str(path)
+        r: {
+            ok -> {
+                s = it
+            }
+
+            -> _
+        }
+    }
+}
+
+; 清空全部监听基线
+reset = () {
+    WT-PATH.clear()
+    WT-TEXT.clear()
+    WT-MTIME.clear()
+    WT-SIZE.clear()
+    WT-MISS.clear()
+    WT-LAST = 0
+    WT-PENDING = ''
+}
+
+; 移除某路径的监听基线
+forget = (path str) {
+    idx = find(path)
+    idx < 0 -> return
+    WT-PATH.remove(idx)
+    WT-TEXT.remove(idx)
+    WT-MTIME.remove(idx)
+    WT-SIZE.remove(idx)
+    WT-MISS.remove(idx)
+}
+
+; 把磁盘当前状态记为基线（打开 / 保存 / 外部重载后调用）
+note = (path str) {
+    path == '' -> return
+    idx = find(path)
+    idx < 0 -> {
+        WT-PATH.push(path)
+        WT-TEXT.push('')
+        WT-MTIME.push(-1)
+        WT-SIZE.push(-1)
+        WT-MISS.push(0)
+        idx = util.sub(WT-PATH.len(), 1)
+    }
+    exists = fs.is-file(path)
+    ! exists -> {
+        set-s(WT-TEXT, idx, '')
+        set-i(WT-MTIME, idx, -1)
+        set-i(WT-SIZE, idx, -1)
+        set-i(WT-MISS, idx, 1)
+        return
+    }
+    t = read-disk(path)
+    mt = stat-mt(path)
+    sz = stat-sz(path)
+    set-s(WT-TEXT, idx, t)
+    set-i(WT-MTIME, idx, mt)
+    set-i(WT-SIZE, idx, sz)
+    set-i(WT-MISS, idx, 0)
+    WT-PENDING = t
+}
+
+; 每帧可调用：返回是否到达下一轮轮询时间
+tick-due = () (due bool) {
+    due = false
+    now = time.now-ms()
+    now - WT-LAST >= WT-INTERVAL -> {
+        WT-LAST = now
+        due = true
+    }
+}
+
+; 检查单个标签对应的磁盘文件：0 无变化 / 1 干净可重载 / 2 脏冲突 / 3 已删除
+check-tab = (path str, dirty bool) (code i64) {
+    code = 0
+    path == '' -> return
+    idx = find(path)
+    idx < 0 -> {
+        note(path)
+        return
+    }
+    exists = fs.is-file(path)
+    ! exists -> {
+        miss = WT-MISS[idx] ?? 0
+        miss == 0 -> {
+
+            ; 第一次发现缺失：先记下，下一次轮询仍缺失才报删除（容忍原子替换）
+            set-i(WT-MISS, idx, 1)
+            return
+        }
+        miss == 1 -> {
+
+            ; 已提示过第一次缺失，下一次才返回删除
+            set-i(WT-MISS, idx, 2)
+            WT-PENDING = path
+            code = 3
+            return
+        }
+        return
+    }
+    was-miss = WT-MISS[idx] ?? 0
+    mt = stat-mt(path)
+    sz = stat-sz(path)
+    same-stat = was-miss == 0 && mt == (WT-MTIME[idx] ?? -1) && sz == (WT-SIZE[idx] ?? -1)
+
+    ; 元数据一致时：小文件仍读内容兜底（同一秒内的同尺寸修改），大文件跳过
+    same-stat && sz > WT-BIG -> return
+    t = read-disk(path)
+    same-stat && t == (WT-TEXT[idx] ?? '') -> return
+
+    ; 变化：先更新基线
+    set-s(WT-TEXT, idx, t)
+    set-i(WT-MTIME, idx, mt)
+    set-i(WT-SIZE, idx, sz)
+    set-i(WT-MISS, idx, 0)
+    dirty -> {
+        WT-PENDING = path
+        code = 2
+        return
+    }
+    WT-PENDING = t
+    code = 1
+}
+
+; 最近一次 check-tab 命中的内容（code 1）或路径（code 2/3）
+pending-text = () (s str) {
+    s = WT-PENDING
+}

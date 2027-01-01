@@ -1,0 +1,164 @@
+; test-gitgutter.no —— Git gutter 行级变更标记：diff 解析 / 刷新时机 / 绘制
+
+# std/os
+# std/fs
+# std/time
+# std/env
+# std/process
+# noui/src/app
+# noui/src/plat/sdl
+# noui/src/no-scene
+# nocode/src/theme
+# nocode/src/util
+# nocode/src/buf
+# nocode/src/ws
+# nocode/src/view
+# nocode/src/git
+# nocode/src/paint
+
+FAILS = 0
+check = (ok bool, msg str) {
+    ok -> {
+        print('PASS ' - msg)
+    }
+    ! ok -> {
+        print('FAIL ' - msg)
+        FAILS = FAILS + 1: {
+            ok -> it
+
+            -> FAILS
+        }
+    }
+}
+
+; 统计场景中指定颜色 / 尺寸的矩形数量
+count-rects = (col i64, w0 i64, h0 i64) (n i64) {
+    n = 0
+    k = 0
+    (k < no-scene.cs-scene-count()) {
+        no-scene.cs-scene-kind(k) == no-scene.CS-RECT && no-scene.cs-scene-c(k) == col && no-scene.cs-scene-w(k) == w0 && no-scene.cs-scene-h(k) == h0 -> {
+            n = util.add(n, 1)
+        }
+        k = util.add(k, 1)
+    }
+}
+
+BASE = '/tmp/nocode-gg-test-' - time.now-ms().to-str()
+os.mkdir(BASE, 511)
+HOME0 = BASE - '/home'
+os.mkdir(HOME0, 511)
+env.set('HOME', HOME0)
+ROOT = BASE - '/ws'
+os.mkdir(ROOT, 511)
+out0, e0, c0, x0 = process.cmd('git', ['init', '-q', ROOT], '', '', [], 5000, false)
+check(c0 == 0, 'git init')
+process.cmd('git', ['-C', ROOT, 'config', 'user.email', 't@t'], '', '', [], 5000, false)
+process.cmd('git', ['-C', ROOT, 'config', 'user.name', 't'], '', '', [], 5000, false)
+
+A = ROOT - '/a.txt'
+CLEAN = 'l1\nl2\nl3\nl4\nl5\nl6\nl7\nl8\nl9\nl10\n'
+fs.write-str(A, CLEAN)
+process.cmd('git', ['-C', ROOT, 'add', 'a.txt'], '', '', [], 5000, false)
+process.cmd('git', ['-C', ROOT, 'commit', '-q', '-m', 'init'], '', '', [], 5000, false)
+
+app.app-init('nocode-gg-test')
+sdl.noui-window-set-size(1280, 800)
+app.app-set-bg(theme.th(theme.CT-BG))
+ws.init(ROOT)
+view.reset()
+view.ensure-visible()
+
+; 打开干净文件：无标记
+ok0 = ws.open(A)
+check(ok0, 'open file in repo')
+check(git.mark-count() == 0, 'clean file has no marks')
+check(git.marks-path() == A, 'marks path tracks active file')
+
+; ---- 场景 A：修改单行（第 2 行，0-based 1）----
+MOD1 = 'l1\nL2\nl3\nl4\nl5\nl6\nl7\nl8\nl9\nl10\n'
+fs.write-str(A, MOD1)
+ws.refresh-tree()
+check(git.mark-count() == 1, 'single modified line gives 1 mark')
+check(git.mark-kind(0) == 2, 'modified kind')
+check(git.mark-start(0) == 1 && git.mark-end(0) == 1, 'modified range line 1')
+check(git.mark-at(0) == 0 && git.mark-at(1) == 2 && git.mark-at(2) == 0, 'mark-at around modified line')
+
+; ---- 场景 B：插入 2 行 + 删除 1 行 ----
+MOD2 = 'l1\nl2\nl3\nNEW1\nNEW2\nl4\nl5\nl6\nl8\nl9\nl10\n'
+fs.write-str(A, MOD2)
+git.refresh-marks(A)
+check(git.mark-count() == 2, 'insert and delete give 2 marks')
+check(git.mark-kind(0) == 1 && git.mark-start(0) == 3 && git.mark-end(0) == 4, 'inserted range 3..4')
+check(git.mark-kind(1) == 3 && git.mark-start(1) == 7 && git.mark-end(1) == 7, 'deleted mark at line 7')
+check(git.mark-at(2) == 0 && git.mark-at(3) == 1 && git.mark-at(4) == 1 && git.mark-at(5) == 0, 'mark-at inserted lines')
+check(git.mark-at(7) == 3 && git.mark-at(8) == 0, 'mark-at deleted line')
+
+; ---- 场景 C：修改 2 行合并为 1 行（b > d 补删除点）----
+MOD3 = 'l1\nl2\nl3\nl4\nX\nl7\nl8\nl9\nl10\n'
+fs.write-str(A, MOD3)
+git.refresh-marks(A)
+check(git.mark-count() == 2, 'replace 2 lines by 1 gives 2 marks')
+check(git.mark-kind(0) == 2 && git.mark-start(0) == 4 && git.mark-end(0) == 4, 'modified line 4')
+check(git.mark-kind(1) == 3 && git.mark-start(1) == 5 && git.mark-end(1) == 5, 'extra deleted line 5')
+check(git.mark-at(4) == 2 && git.mark-at(5) == 3, 'mark-at modified and deleted')
+
+; ---- 场景 D：切换标签与暂存新文件 ----
+B = ROOT - '/b.txt'
+fs.write-str(B, 'n1\nn2\nn3\n')
+git.refresh-marks(A)
+ws.open(B)
+check(git.mark-count() == 0, 'untracked file has no marks')
+process.cmd('git', ['-C', ROOT, 'add', 'b.txt'], '', '', [], 5000, false)
+git.refresh-marks(B)
+check(git.mark-count() == 1, 'staged new file gives one insert mark')
+check(git.mark-kind(0) == 1 && git.mark-start(0) == 0 && git.mark-end(0) == 2, 'whole new file inserted 0..2')
+ta = ws.find-tab(A)
+ws.switch-to(ta)
+check(git.marks-path() == A, 'switch back refreshes marks for a.txt')
+check(git.mark-count() == 2, 'a.txt marks restored on switch')
+
+; ---- 场景 E：paint 绘制 gutter 标记 ----
+buf.reset(MOD3)
+view.reset()
+view.ensure-visible()
+paint.paint()
+cm = theme.th(theme.CT-GIT-MOD)
+cd = theme.th(theme.CT-GIT-DEL)
+check(count-rects(cm, 300, theme.GE-LINE-H) >= 1, 'paint draws modified gutter bar')
+check(count-rects(cd, 300, 400) >= 1, 'paint draws deleted gutter bar')
+check(count-rects(theme.th(theme.CT-GIT-ADD), 300, theme.GE-LINE-H) == 0, 'no add bar in MOD3')
+theme.set-mode(1)
+paint.paint()
+check(count-rects(theme.th(theme.CT-GIT-MOD), 300, theme.GE-LINE-H) >= 1, 'light theme draws modified bar with light color')
+check(count-rects(cm, 300, theme.GE-LINE-H) == 0, 'light theme no longer uses dark color')
+theme.set-mode(0)
+
+; 新增行绘制（把 MOD2 写回磁盘并刷新标记）
+fs.write-str(A, MOD2)
+buf.reset(MOD2)
+git.refresh-marks(A)
+view.reset()
+view.ensure-visible()
+paint.paint()
+check(count-rects(theme.th(theme.CT-GIT-ADD), 300, theme.GE-LINE-H) >= 2, 'paint draws add bars for inserted lines')
+
+; ---- 场景 F：非仓库 / 空仓库 / 空路径 ----
+PLAIN = BASE - '/plain'
+os.mkdir(PLAIN, 511)
+P1 = PLAIN - '/p.txt'
+fs.write-str(P1, 'one\ntwo\n')
+git.refresh-marks(P1)
+check(git.mark-count() == 0 && git.marks-path() == '', 'non-repo clears marks')
+
+EMPTY = BASE - '/empty'
+os.mkdir(EMPTY, 511)
+process.cmd('git', ['init', '-q', EMPTY], '', '', [], 5000, false)
+E1 = EMPTY - '/e.txt'
+fs.write-str(E1, 'one\ntwo\n')
+git.refresh-marks(E1)
+check(git.mark-count() == 0, 'repo without HEAD has no marks')
+
+git.refresh-marks('')
+check(git.mark-count() == 0 && git.marks-path() == '', 'empty path clears marks')
+
+print('FAILS=' - FAILS.to-str())

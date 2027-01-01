@@ -87,7 +87,7 @@ set-cursor = (px i64, py i64) {
     dv.dv-arr-set(DVA-PY, 0, py)
 }
 
-; 冒充一次滚轮事件（shim 侧的增量槽）
+; 冒充一次滚轮事件（平台层侧的增量槽）
 set-wheel = (d i64) {
     dv.dv-arr-set(APP-WHEEL, 0, d)
 }

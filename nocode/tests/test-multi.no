@@ -1,0 +1,242 @@
+; test-multi.no —— 多光标：快捷键 / 命令面板 / 多光标编辑 / Esc 清除 / 绘制
+
+# noui/src/app
+# noui/src/plat/sdl
+# nocode/src/theme
+# nocode/src/util
+# nocode/src/buf
+# nocode/src/ws
+# nocode/src/view
+# nocode/src/inp
+# nocode/src/palette
+# nocode/src/paint
+
+FAILS = 0
+check = (ok bool, msg str) {
+    ok -> {
+        print('PASS ' - msg)
+    }
+    ! ok -> {
+        print('FAIL ' - msg)
+        FAILS = FAILS + 1: {
+            ok -> it
+
+            -> FAILS
+        }
+    }
+}
+
+app.app-init('nocode-multi-test')
+sdl.noui-window-set-size(1280, 800)
+app.app-set-bg(theme.th(theme.CT-BG))
+
+; Ctrl+Alt+↓ 添加多条光标
+buf.reset('one\ntwo\nthree\n')
+buf.set-cursor(0)
+app.APP-MODS[0] = 6
+inp.key-down(0x40000051)
+check(buf.cursor-count() == 2, 'ctrl+alt+down adds cursor')
+inp.key-down(0x40000051)
+check(buf.cursor-count() == 3, 'ctrl+alt+down adds another')
+check(buf.cursor-pos(1) == 4 && buf.cursor-pos(2) == 8, 'cursors aligned on lines')
+
+; 多光标键入
+app.APP-MODS[0] = 0
+buf.type-text('X')
+check(buf.text() == 'Xone\nXtwo\nXthree\n', 'type inserts at every cursor')
+check(buf.cursor-count() == 3, 'cursor count kept')
+
+; 绘制多光标 / 状态栏不崩溃
+paint.paint()
+check(true, 'paint with multi cursors')
+
+; Esc 先清除额外光标，再清选区
+inp.key-down(27)
+check(buf.cursor-count() == 1, 'esc clears extra cursors')
+check(buf.text() == 'Xone\nXtwo\nXthree\n', 'esc keeps text')
+
+; Ctrl+Alt+↑ 添加上方光标
+buf.reset('aa\nbb\ncc')
+buf.set-cursor(8)
+app.APP-MODS[0] = 6
+inp.key-down(0x40000052)
+check(buf.cursor-count() == 2 && buf.cursor-pos(1) == 5, 'ctrl+alt+up adds cursor above')
+inp.key-down(0x40000052)
+check(buf.cursor-count() == 3 && buf.cursor-pos(2) == 2, 'ctrl+alt+up again')
+app.APP-MODS[0] = 0
+
+; 多光标退格
+buf.backspace()
+check(buf.text() == 'a\nb\nc', 'multi backspace via key')
+u = buf.undo()
+check(u && buf.text() == 'aa\nbb\ncc', 'multi backspace undo')
+
+; 多光标移动（方向键作用于全部光标）
+buf.reset('abc\ndef\nghi')
+buf.set-cursor(1)
+buf.add-cursor-below()
+app.APP-MODS[0] = 0
+inp.key-down(0x40000051)
+check(buf.cursor-count() == 2 && buf.cursor-pos(0) == 5 && buf.cursor-pos(1) == 9, 'arrow moves all cursors')
+
+; 命令面板入口
+buf.reset('aa\nbb')
+buf.set-cursor(0)
+inp.run-command('add-cursor-below')
+check(buf.cursor-count() == 2, 'command add-cursor-below')
+inp.run-command('add-cursor-above')
+check(buf.cursor-count() == 2, 'command add-cursor-above no duplicate')
+palette.open-command()
+palette.type-text('光标')
+check(palette.item-count() >= 2, 'command palette lists cursor commands')
+palette.close()
+
+; Esc 在存在选区时清选区
+buf.reset('hello')
+buf.set-cursor(0)
+buf.set-cursor-extend(3)
+check(buf.has-sel(), 'selection set')
+inp.key-down(27)
+check(! buf.has-sel() && buf.cursor() == 3, 'esc collapses selection')
+
+; 列（框）选择：同列区间多行选区
+buf.reset('abcd\nef\nghij\nklmn')
+buf.set-column-sel(0, 1, 3, 3)
+check(buf.cursor-count() == 4, 'column select 4 cursors')
+check(buf.cursor-pos(0) == 3 && buf.anchor-pos(0) == 1, 'column select main on first line')
+check(buf.cursor-pos(1) == 7 && buf.anchor-pos(1) == 6, 'column select clamps short line')
+buf.type-text('X')
+check(buf.text() == 'aXd\neX\ngXj\nkXn', 'column select replaces each line')
+u2 = buf.undo()
+check(u2 && buf.text() == 'abcd\nef\nghij\nklmn', 'column select undo group')
+
+; 零宽列选择（纯插入点）
+buf.reset('abcd\nef\nghij')
+buf.set-column-sel(0, 2, 2, 2)
+check(buf.cursor-count() == 3 && ! buf.has-sel(), 'zero width column cursors')
+buf.type-text('Z')
+check(buf.text() == 'abZcd\nefZ\nghZij', 'zero width column insert')
+
+; Alt+鼠标拖拽列选择（矩形框选）
+buf.reset('abcd\nef\nghij\nklmn')
+buf.set-cursor(0)
+app.APP-MODS[0] = 4
+mx = view.ge-text-x()
+my = view.ge-text-y0() + 1
+inp.mouse-down(mx, my, false)
+check(buf.cursor-count() == 1, 'alt click starts column select')
+inp.mouse-move(mx, my + theme.GE-LINE-H * 2)
+check(buf.cursor-count() == 3, 'alt drag spans 3 lines')
+check(buf.cursor-line() == 0, 'alt drag main on first line')
+inp.handle(6, 0.0, 0.0)
+check(buf.cursor-count() == 3, 'mouse up keeps column cursors')
+inp.mouse-move(mx, my + theme.GE-LINE-H * 3)
+check(buf.cursor-count() == 3, 'no drag after mouse up')
+app.APP-MODS[0] = 0
+inp.key-down(27)
+check(buf.cursor-count() == 1, 'esc clears column cursors')
+
+; 显示列对齐：宽字符行与 ASCII 行在同一像素 x 上落到各自最近的字符边界
+buf.reset('中文ab\nabcdefgh')
+view.reset()
+app.APP-MODS[0] = 4
+wx0 = view.ge-text-x() + 3200
+wy0 = view.ge-text-y0() + 1
+inp.mouse-down(wx0, wy0, false)
+check(buf.cursor-count() == 1, 'wide alt click starts display column select')
+inp.mouse-move(wx0, wy0 + theme.GE-LINE-H)
+check(buf.cursor-count() == 2, 'display column drag spans 2 lines')
+check(buf.cursor-pos(0) == 2 && buf.cursor-pos(1) == 8, 'wide char line and ascii line pick different columns')
+inp.mouse-move(wx0 + 20000, wy0 + theme.GE-LINE-H)
+check(buf.cursor-pos(0) == 4 && buf.cursor-pos(1) == 13, 'display column range clamps to each line end')
+buf.type-text('X')
+check(buf.text() == '中文X\nabcX', 'display column replaces aligned ranges')
+u3 = buf.undo()
+check(u3 && buf.text() == '中文ab\nabcdefgh', 'display column replace undo')
+inp.handle(6, 0.0, 0.0)
+
+; 显示列对齐：制表符行与普通行
+buf.reset('a\tbcd\nabcdefgh')
+view.reset()
+app.APP-MODS[0] = 4
+tx0 = view.ge-text-x() + 1800
+ty0 = view.ge-text-y0() + 1
+inp.mouse-down(tx0, ty0, false)
+inp.mouse-move(tx0, ty0 + theme.GE-LINE-H)
+check(buf.cursor-count() == 2, 'tab display column drag spans 2 lines')
+check(buf.cursor-pos(0) == 1 && buf.cursor-pos(1) == 8, 'tab line stops before tab, plain line picks col 2')
+inp.handle(6, 0.0, 0.0)
+app.APP-MODS[0] = 0
+inp.key-down(27)
+check(buf.cursor-count() == 1, 'esc clears display column cursors')
+
+; 选中下一个相同（Ctrl+D）：无选区时先选当前词，再按逐个追加整词匹配
+buf.reset('foo bar foo\nfoobar foo')
+buf.set-cursor(0)
+app.APP-MODS[0] = 2
+inp.key-down(100)
+check(buf.cursor-count() == 1 && buf.cursor-pos(0) == 3 && buf.anchor-pos(0) == 0, 'ctrl+d selects word at cursor')
+inp.key-down(100)
+check(buf.cursor-count() == 2, 'ctrl+d adds second occurrence')
+check(buf.cursor-pos(0) == 11 && buf.anchor-pos(0) == 8, 'ctrl+d main moves to next occurrence')
+check(buf.cursor-pos(1) == 3 && buf.anchor-pos(1) == 0, 'ctrl+d keeps first occurrence as extra')
+inp.key-down(100)
+check(buf.cursor-count() == 3 && buf.cursor-pos(0) == 22 && buf.anchor-pos(0) == 19, 'ctrl+d adds third occurrence')
+check(buf.cursor-pos(1) == 3 && buf.cursor-pos(2) == 11, 'ctrl+d skips word inside foobar')
+inp.key-down(100)
+check(buf.cursor-count() == 3, 'ctrl+d stops at document end')
+app.APP-MODS[0] = 0
+buf.type-text('X')
+check(buf.text() == 'X bar X\nfoobar X', 'ctrl+d selection replaces all occurrences')
+u4 = buf.undo()
+check(u4 && buf.text() == 'foo bar foo\nfoobar foo', 'ctrl+d replace undo')
+
+; 选中全部相同（Ctrl+Shift+D）
+buf.reset('foo bar foo\nfoobar foo')
+buf.set-cursor(1)
+app.APP-MODS[0] = 3
+inp.key-down(100)
+check(buf.cursor-count() == 3, 'ctrl+shift+d selects all occurrences')
+check(buf.cursor-pos(0) == 3 && buf.anchor-pos(0) == 0, 'select all keeps first as main')
+check(buf.cursor-pos(1) == 11 && buf.anchor-pos(1) == 8 && buf.cursor-pos(2) == 22 && buf.anchor-pos(2) == 19, 'select all adds sorted extras')
+
+; 非整词选区按字面量匹配（foobar 词首的 foo）
+buf.reset('foobar foo ego')
+buf.set-cursor(0)
+buf.set-cursor-extend(3)
+app.APP-MODS[0] = 2
+inp.key-down(100)
+check(buf.cursor-count() == 2 && buf.cursor-pos(0) == 10 && buf.anchor-pos(0) == 7, 'partial selection falls back to literal match')
+check(buf.cursor-pos(1) == 3 && buf.anchor-pos(1) == 0, 'partial selection keeps origin as extra')
+
+; 跨行匹配
+buf.reset('alpha\nbeta alpha')
+buf.set-cursor(1)
+inp.key-down(100)
+check(buf.cursor-pos(0) == 5 && buf.anchor-pos(0) == 0, 'ctrl+d selects word before newline')
+inp.key-down(100)
+check(buf.cursor-count() == 2 && buf.cursor-pos(0) == 16 && buf.anchor-pos(0) == 11, 'ctrl+d matches across lines')
+
+; 空行行首无词：不产生选区
+buf.reset('ab\n\ncd')
+buf.set-cursor(3)
+inp.key-down(100)
+check(buf.cursor-count() == 1 && buf.cursor-pos(0) == 3 && buf.anchor-pos(0) == 3, 'ctrl+d on empty line is no-op')
+
+; 命令面板入口
+buf.reset('foo bar foo')
+buf.set-cursor(0)
+inp.run-command('select-next-occurrence')
+check(buf.cursor-pos(0) == 3 && buf.anchor-pos(0) == 0, 'command select-next-occurrence selects word')
+inp.run-command('select-all-occurrences')
+check(buf.cursor-count() == 2, 'command select-all-occurrences selects both')
+palette.open-command()
+palette.type-text('相同')
+check(palette.item-count() >= 2, 'command palette lists same-occurrence commands')
+palette.close()
+app.APP-MODS[0] = 0
+inp.key-down(27)
+check(buf.cursor-count() == 1, 'esc clears occurrence cursors')
+
+app.app-shutdown()
+print('FAILS=' - FAILS.to-str())

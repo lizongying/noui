@@ -1,0 +1,196 @@
+; nocode —— 基于 noui 的 Zed 风格编辑器（Zed 复刻计划第一步：可运行编辑器内核）
+;
+; 入口：初始化工作区与窗口 -> 事件循环（轮询 / 输入 / 绘制 / 提交）。
+; 用法：no run -cc ./noui/ccwrap.sh nocode [文件或目录]
+; 无头：SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy NOUI_MAX_FRAMES=60 ...
+
+# std/env
+# std/args
+# std/fs
+# noui/src/app
+# noui/src/plat/sdl
+# nocode/src/theme
+# nocode/src/util
+# nocode/src/buf
+# nocode/src/ws
+# nocode/src/session
+# nocode/src/config
+# nocode/src/lspc
+# nocode/src/term
+# nocode/src/view
+# nocode/src/find
+# nocode/src/palette
+# nocode/src/menu
+# nocode/src/search
+# nocode/src/inp
+# nocode/src/paint
+# nocode/src/frame
+
+frame-limit = () (n i64) {
+    s = env.get-with-default('NOUI_MAX_FRAMES', '0')
+    v = s.to-i64(): {
+        ok -> it
+
+        -> 0
+    }
+    n = v
+}
+
+NC-MAX-FRAMES = frame-limit()
+NC-FRAMES = 0
+NC-DRAWN = [0]
+NC-QUIT = false
+
+; 解析启动参数：-> (root, file)
+resolve-target = (arg str) (root str, file str) {
+    file = ''
+    arg == '' -> {
+        root = env.get-with-default('PWD', '.')
+        return
+    }
+    fs.is-dir(arg) -> {
+        root = arg
+        return
+    }
+    fs.is-file(arg) -> {
+        file = arg
+        root = util.dirname(arg)
+        return
+    }
+
+    ; 不存在：按目录名猜（缺省当目录）
+    root = arg
+}
+
+; 字体候选：优先等宽字体，附 Arial 兜底（按文件存在逐个加）
+font-pick = () {
+    cands = [
+        '/System/Library/Fonts/Menlo.ttc',
+        '/System/Library/Fonts/SFNSMono.ttf',
+        '/System/Library/Fonts/Supplemental/Arial.ttf',
+        '/System/Library/Fonts/Helvetica.ttc',
+        '/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf',
+        '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf',
+    ]
+    app.app-font-clear-cands()
+    i = 0
+    (i < cands.len()) {
+        p = cands[i] ?? ''
+        p != '' && fs.exists(p) -> {
+            app.app-font-add(p)
+        }
+        i = util.add(i, 1)
+    }
+}
+
+; 初始化工作区 / 会话（在启动后台线程之前完成）
+init-state = () {
+    arg = args.get(1) ?? ''
+    root, file = resolve-target(arg)
+    config.load()
+    ws.init(root)
+    file != '' -> {
+        ws.open(file)
+    }
+    file == '' -> {
+        session.load(root)
+    }
+    print('root: ' - root)
+}
+
+ui-loop = () {
+    font-pick()
+    app.app-init('nocode')
+    sdl.noui-window-set-size(1280, 800)
+    app.app-set-bg(theme.th(theme.CT-BG))
+    print('font: ' - app.app-font-path())
+
+    view.reset()
+    view.ensure-visible()
+
+    !! {
+        t, ex, ey = app.app-poll()
+        t == 1 -> {
+            NC-QUIT = true
+        }
+        t == 25 -> {
+            NC-QUIT = true
+        }
+        t != 0 && t != 1 && t != 25 -> {
+            inp.handle(t, ex, ey)
+        }
+        app.app-should-quit() -> {
+            NC-QUIT = true
+        }
+        NC-QUIT -> {
+            break
+        }
+        inp.tick()
+
+        ; 按帧脏标记（frame.no）：没有输入、没有子系统变化、窗口尺寸未变时
+        ; 跳过绘制与上屏；每 FR-KEEPALIVE 轮强制重绘一次兜底。
+        app.app-sync-window-size()
+        draw, force = frame.gate(app.app-win-wf(), app.app-win-hf())
+        draw -> {
+
+            ; IME 候选窗跟随浮层 / 查找输入框 / 编辑器光标
+            palette.prompt-is-open() -> {
+                sdl.noui-set-text-input-area(palette.pfield-x(), palette.pfield-y(), palette.pfield-w(), palette.pfield-h())
+            }
+            ! palette.prompt-is-open() && palette.is-open() -> {
+                sdl.noui-set-text-input-area(util.add(palette.box-x(), 1800), util.add(palette.box-y(), 600), util.sub(palette.box-w(), 3600), 2400)
+            }
+            ! palette.prompt-is-open() && ! palette.is-open() && search.is-open() -> {
+                s-y = util.add(search.box-y(), 600)
+                search.focus() == 1 -> {
+                    s-y = util.add(search.box-y(), search.SB-REPL-Y)
+                }
+                sdl.noui-set-text-input-area(util.add(search.box-x(), 1800), s-y, util.sub(search.box-w(), 3600), 2400)
+            }
+            ! palette.prompt-is-open() && ! palette.is-open() && ! search.is-open() && find.is-open() -> {
+                fy = find.field1-y()
+                find.focus() == 1 -> {
+                    fy = find.field2-y()
+                }
+                sdl.noui-set-text-input-area(util.add(find.panel-x(), 1200), fy, find.field-w(), find.field-h())
+            }
+            ! palette.prompt-is-open() && ! palette.is-open() && ! search.is-open() && ! find.is-open() -> {
+                cx, cy, cw, ch = view.caret-rect()
+                sdl.noui-set-text-input-area(cx, cy, cw, ch)
+            }
+            paint.paint()
+
+            ; 场景指纹与上次上屏相同（且非强制）就不重复上屏
+            yes, h = frame.should-present(force)
+            yes -> {
+                app.app-frame()
+                frame.mark-presented(h)
+                NC-DRAWN[0] = util.add(NC-DRAWN[0] ?? 0, 1)
+            }
+        }
+        app.app-delay(8)
+        NC-FRAMES = util.add(NC-FRAMES, 1)
+        NC-MAX-FRAMES > 0 && NC-FRAMES >= NC-MAX-FRAMES -> {
+            break
+        }
+    }
+    session.save(ws.root())
+    config.save()
+    search.shutdown()
+    lspc.shutdown()
+    term.shutdown()
+    app.app-quit()
+}
+
+init-state()
+lspc.start()
+awy {
+    th {
+        search.search-bg-loop()
+    }
+    th {
+        lspc.read-loop()
+    }
+    ui-loop()
+}
+print('bye NC-FRAMES=' - NC-FRAMES.to-str() - ' DRAWN=' - (NC-DRAWN[0] ?? 0).to-str())

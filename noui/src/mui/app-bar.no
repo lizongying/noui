@@ -150,7 +150,7 @@ app-bar.auto-focus = (on bool) {
     core.mu-set-prop-b(.h, MP-AUTO-FOCUS, on)
 }
 
-app-bar.select = (on bool) {
+app-bar.selectable = (on bool) {
     core.mu-set-prop-b(.h, MP-SELECT, on)
 }
 

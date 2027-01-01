@@ -1,0 +1,143 @@
+; test-config.no —— 主题切换（one-dark / one-light）与设置持久化（config.json）、最近文件
+
+# nocode/src/util
+# nocode/src/theme
+# nocode/src/ws
+# nocode/src/config
+# nocode/src/palette
+# std/fs
+# std/os
+# std/env
+# std/time
+
+FAILS = 0
+check = (ok bool, msg str) {
+    ok -> {
+        print('PASS ' - msg)
+    }
+    ! ok -> {
+        print('FAIL ' - msg)
+        FAILS = FAILS + 1: {
+            ok -> it
+
+            -> FAILS
+        }
+    }
+}
+
+BASE = '/tmp/nocode-config-test-' - time.now-ms().to-str()
+os.mkdir(BASE, 511)
+HOME0 = BASE - '/home'
+os.mkdir(HOME0, 511)
+env.set('HOME', HOME0)
+
+ROOT = BASE - '/ws'
+os.mkdir(ROOT, 511)
+A = ROOT - '/a.no'
+B = ROOT - '/b.no'
+C = ROOT - '/c.no'
+fs.write-str(A, 'aaa')
+fs.write-str(B, 'bbb')
+fs.write-str(C, 'ccc')
+
+; ---- 主题切换 ----
+config.reset()
+check(theme.name() == 'one-dark', 'default theme dark')
+check(config.rainbow-enabled(), 'rainbow default on')
+check(theme.th(theme.CT-BG) == 0x282c34ff, 'dark bg')
+check(theme.th(theme.CX-KEYWORD) == 0xc678ddff, 'dark keyword')
+n1 = theme.toggle()
+check(n1 == 'one-light', 'toggle to light')
+check(theme.is-light(), 'is light')
+check(theme.th(theme.CT-BG) == 0xfafafaff, 'light bg')
+check(theme.th(theme.CT-BG) != 0x282c34ff, 'light bg differs')
+check(theme.th(theme.CX-KEYWORD) == 0xa626a4ff, 'light keyword')
+okb = theme.set-by-name('one-dark')
+check(okb && theme.name() == 'one-dark', 'set-by-name dark')
+okc = theme.set-by-name('nope')
+check(! okc && theme.name() == 'one-dark', 'unknown name ignored')
+theme.set-mode(1)
+check(theme.is-light(), 'set-mode 1')
+theme.set-mode(0)
+
+; ---- 最近文件 ----
+config.clear-recent()
+check(config.recent-count() == 0, 'recent empty')
+config.add-recent(A)
+config.add-recent(B)
+check(config.recent-count() == 2 && config.recent(0) == B && config.recent(1) == A, 'recent order newest first')
+config.add-recent(A)
+check(config.recent-count() == 2 && config.recent(0) == A && config.recent(1) == B, 'recent dedupe moves to front')
+i = 0
+(i < 13) {
+    config.add-recent('/tmp/x-' - i.to-str())
+    i = util.add(i, 1)
+}
+check(config.recent-count() == 12, 'recent capped at 12')
+check(config.recent(0) == '/tmp/x-12', 'recent newest kept')
+
+; ---- 持久化 round-trip ----
+config.clear-recent()
+config.add-recent(A)
+config.add-recent(B)
+theme.set-mode(1)
+rboff = config.toggle-rainbow()
+check(rboff == '关' && ! config.rainbow-enabled(), 'rainbow toggled off')
+oks = config.save()
+check(oks && fs.exists(config.cfg-path()), 'config saved')
+lo-raw = fs.read-str(config.cfg-path()) ?? ''
+check(lo-raw.contains('one-light') && lo-raw.contains('a.no') && lo-raw.contains('rainbow'), 'config json content')
+config.reset()
+check(theme.name() == 'one-dark' && config.recent-count() == 0, 'reset clears memory')
+check(config.rainbow-enabled(), 'reset rainbow on')
+okl = config.load()
+check(okl, 'config loaded')
+check(theme.name() == 'one-light', 'theme restored')
+check(config.recent-count() == 2 && config.recent(0) == B && config.recent(1) == A, 'recent restored')
+check(! config.rainbow-enabled(), 'rainbow restored off')
+rbon = config.toggle-rainbow()
+check(rbon == '开' && config.rainbow-enabled(), 'rainbow back on')
+
+; ---- toggle-theme 落盘 ----
+nm = config.toggle-theme()
+check(nm == 'one-dark', 'toggle-theme returns name')
+raw2 = fs.read-str(config.cfg-path()) ?? ''
+check(raw2.contains('one-dark'), 'toggle-theme saved')
+
+; ---- 无配置文件时 load 不改状态 ----
+fs.remove(config.cfg-path())
+theme.set-mode(1)
+config.clear-recent()
+okm = config.load()
+check(! okm, 'missing config returns false')
+check(theme.name() == 'one-light' && config.recent-count() == 0, 'missing config leaves state')
+
+; ---- ws.open 记录最近文件 ----
+config.reset()
+ws.init(ROOT)
+ws.open(A)
+ws.open(C)
+check(config.recent(0) == C && config.recent(1) == A, 'ws.open records recent')
+ws.open(A)
+check(config.recent(0) == A && config.recent-count() == 2, 'reopen dedupes recent')
+
+; ---- 快速打开候选包含最近文件（且与工作区扫描去重）----
+palette.open-quick()
+check(palette.is-open() && palette.mode() == 1, 'quick open opens')
+hit-a = 0
+hit-c = 0
+j = 0
+(j < palette.item-count()) {
+    p = palette.payload(j)
+    p == A -> {
+        hit-a = util.add(hit-a, 1)
+    }
+    p == C -> {
+        hit-c = util.add(hit-c, 1)
+    }
+    j = util.add(j, 1)
+}
+check(hit-a == 1 && hit-c == 1, 'quick open lists recent once')
+palette.close()
+
+print('FAILS=' - FAILS.to-str())

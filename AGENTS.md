@@ -12,7 +12,7 @@
 | 路径 | 职责 |
 | --- | --- |
 | `workspace.noml` | 工作区根定义，登记同名包 `noui` |
-| `noui/` | 同名 Nolang 包：`main.no` 入口、`src/`（内核/组件/声明式视图 + `shim/` C 层）、`tests/`（151 档） |
+| `noui/` | 同名 Nolang 包：`main.no` 入口、`src/`（内核/组件/声明式视图 + `plat/` SDL 直连层，无 C shim）、`tests/`（151 档） |
 | `noui/README.md` | **完整阶段进度与验收记录**（权威）；`ARCHITECTURE*.md` / `HISTORY.md` / `NEXT.md` 为架构与流水 |
 | `.github/` | CI：`setup-nolang` action + 无头测试工作流 |
 | `.agents/rules/` | 项目红线与通用规则 |
@@ -27,7 +27,6 @@
 curl -fsSL https://raw.githubusercontent.com/lizongying/nolang/main/install.sh | sh
 
 cd noui
-./build-shims.sh                       # 构建 C shim（SDL_Render+TTF / SDL_GPU）
 ./scripts/run-noui-tests.sh            # 全量无头测试（dummy 视频/音频驱动 + 帧闸）
 ./scripts/run-noui-tests.sh tests/dv.no  # 只跑指定档
 NO=... ./scripts/run-noui-tests.sh     # 显式指定编译器

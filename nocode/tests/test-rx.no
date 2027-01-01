@@ -1,0 +1,109 @@
+; test-rx.no —— 轻量正则引擎
+
+# nocode/src/util
+# nocode/src/rx
+
+FAILS = 0
+check = (ok bool, msg str) {
+    ok -> {
+        print('PASS ' - msg)
+    }
+    ! ok -> {
+        print('FAIL ' - msg)
+        FAILS = FAILS + 1: {
+            ok -> it
+
+            -> FAILS
+        }
+    }
+}
+
+check(rx.rx-valid('a+b*c?'), 'valid basic')
+check(! rx.rx-valid('(abc'), 'invalid unclosed group')
+check(! rx.rx-valid('[abc'), 'invalid unclosed class')
+check(! rx.rx-valid('abc)'), 'invalid stray paren')
+
+s, e = rx.rx-find('needle', 'a needle here', 0, true, false)
+check(s == 2 && e == 8, 'literal find pos')
+s, e = rx.rx-find('NEEDLE', 'a needle here', 0, false, false)
+check(s == -1, 'case sensitive misses')
+s, e = rx.rx-find('NEEDLE', 'a needle here', 0, true, false)
+check(s == 2 && e == 8, 'case insensitive hits')
+s, e = rx.rx-find('needle', 'a needle here', 3, true, false)
+check(s == -1, 'from before match ignores')
+s, e = rx.rx-find('needle', 'a needle here needle', 8, true, false)
+check(s == 14 && e == 20, 'from after first finds second')
+
+s, e = rx.rx-find('n..dle', 'a needle here', 0, true, false)
+check(s == 2 && e == 8, 'dot wildcard')
+s, e = rx.rx-find('n.*e', 'a needle here', 0, true, false)
+check(s == 2 && e == 13, 'greedy star')
+s, e = rx.rx-find('n.*?e', 'a needle here', 0, true, false)
+check(s == 2 && e == 4, 'lazy star')
+s, e = rx.rx-find('ne+dle', 'a needle here', 0, true, false)
+check(s == 2 && e == 8, 'plus quantifier')
+s, e = rx.rx-find('colou?r', 'color and colour', 0, true, false)
+check(s == 0 && e == 5, 'optional quantifier')
+s, e = rx.rx-find('colou?r', 'color and colour', 9, true, false)
+check(s == 10 && e == 16, 'optional second')
+s, e = rx.rx-find('ab*c', 'ac abc abbbc', 0, true, false)
+check(s == 0 && e == 2, 'star zero occurrences')
+s, e = rx.rx-find('ab+c', 'ac abc abbbc', 0, true, false)
+check(s == 3 && e == 6, 'plus requires one')
+s, e = rx.rx-find('ab?c', 'ac abc axc', 0, true, false)
+check(s == 0 && e == 2, 'question zero occurrences')
+
+s, e = rx.rx-find('^abc', 'abc def\nabc', 0, true, false)
+check(s == 0 && e == 3, 'bol first line')
+s, e = rx.rx-find('^abc', 'abc def\nabc', 4, true, false)
+check(s == 8 && e == 11, 'bol second line')
+s, e = rx.rx-find('def$', 'abc def\nabc', 0, true, false)
+check(s == 4 && e == 7, 'eol first line')
+
+s, e = rx.rx-find('[0-9]+', 'abc 12345 x', 0, true, false)
+check(s == 4 && e == 9, 'class range')
+s, e = rx.rx-find('[^0-9]+', '123abc45', 0, true, false)
+check(s == 3 && e == 6, 'negated class')
+s, e = rx.rx-find('\\d\\w+', 'x 9abc y', 0, true, false)
+check(s == 2 && e == 6, 'escape d w')
+s, e = rx.rx-find('\\s+', 'ab   cd', 0, true, false)
+check(s == 2 && e == 5, 'escape s')
+s, e = rx.rx-find('\\.\\*', 'a.*b', 0, true, false)
+check(s == 1 && e == 3, 'escaped literals')
+
+s, e = rx.rx-find('foo|bar', 'xx bar yy', 0, true, false)
+check(s == 3 && e == 6, 'alternation second branch')
+s, e = rx.rx-find('(ab)+c', 'xx ababc yy', 0, true, false)
+check(s == 3 && e == 8, 'group with quantifier')
+s, e = rx.rx-find('(a|b)c', 'xx bc', 0, true, false)
+check(s == 3 && e == 5, 'group alternation')
+
+; 整词
+s, e = rx.rx-find('cat', 'concatenate cat', 0, true, true)
+check(s == 12 && e == 15, 'whole word skips concatenate')
+s, e = rx.rx-find('cat', 'concatenate', 0, true, true)
+check(s == -1, 'whole word no match inside word')
+
+; 中文与码点偏移
+s, e = rx.rx-find('世界', '你好世界abc', 0, true, false)
+check(s == 2 && e == 4, 'unicode offsets')
+s, e = rx.rx-find('你.好', 'x 你a好', 0, true, false)
+check(s == 2 && e == 5, 'unicode dot')
+
+; 空匹配跳过
+s, e = rx.rx-find('a*', 'bbb', 0, true, false)
+check(s == -1, 'zero-length only yields no match')
+s, e = rx.rx-find('a*', 'bba', 0, true, false)
+check(s == 2 && e == 3, 'zero-length skipped to real match')
+
+; 回溯查找
+s, e = rx.rx-find-back('[0-9]+', 'a1 b22 c333', 8, true, false)
+check(s == 4 && e == 6, 'back finds previous match')
+s, e = rx.rx-find-back('[0-9]+', 'a1 b22 c333', 10, true, false)
+check(s == 8 && e == 11, 'back finds whole last match')
+s, e = rx.rx-find-back('[0-9]+', 'a1 b22 c333', 0, true, false)
+check(s == 8 && e == 11, 'back wraps to last')
+s, e = rx.rx-find-back('xxx', 'a1 b22', 5, true, false)
+check(s == -1, 'back no match')
+
+print('FAILS=' - FAILS.to-str())

@@ -10,8 +10,8 @@
   license: 'Apache-2.0'
   output: '/dist'
   compiler: {
-    link-libs: ['noui-gpu-shim', 'noui-shim', 'SDL3', 'SDL3_ttf', 'z']
-    version: 'v0.4.90'
+    link-libs: ['SDL3', 'SDL3_ttf', 'z']
+    version: 'v0.4.97'
   }
   dependencies: ['noui']
   category: 'ui'

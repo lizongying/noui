@@ -9,7 +9,7 @@
 ;   3) 真机冒烟：有 GPU 的机器上 init 成功，纹理注册表 / 文字缓存 / 全图元
 ;      绘制都要跑通；dummy 视频驱动（CI）下 SDL_CreateGPUDevice 失败，此时
 ;      只要求纹理 FFI 优雅返回「空」，不算失败。
-; gpu.noui-gpu-* 的引用同时证明 gpu shim 已进链接。
+; gpu.noui-gpu-* 的引用同时证明 Nolang GPU 平台层已进链接。
 ;
 ; 需要在 noui 目录下跑（fixture 用相对路径 tests/fixtures/dot.png）：
 ;   ../bin/no run -cc ./ccwrap.sh tests/app-gpu.no

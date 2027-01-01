@@ -1,5 +1,5 @@
 ; ============================================================================
-; 文字纹理缓存回归（阶段90）—— shim tcache_*
+; 文字纹理缓存回归（阶段90）—— 平台层纹理缓存（sdl.no）
 ;
 ; 缺口：noui_font_draw 每调一次就光栅化一次（RenderText -> CreateTexture ->
 ; Draw -> Destroy），文字内容整帧不变时属于纯浪费。阶段90 按「窗口 + 颜色 +
@@ -64,10 +64,54 @@ ok2 = app.app-font-open(p, 16.0)
 c5 = app.app-text-cache-count()
 r6 = ok2 == 1 && c5 == 0
 
+; 容量 1024 + 哈希索引：300 条不同串全部入表（旧 256 上限会提前驱逐）
+app.app-window-attach(1)
+sdl.noui-begin-frame(0, 0, 0, 255)
+k <- [0..300): {
+    sn = 'key-' - k.to-str()
+    sdl.noui-font-draw(10.0, 10.0, 255, 255, 255, 255, sn)
+}
+sdl.noui-end-frame()
+c6 = app.app-text-cache-count()
+r7 = c6 == 300
+
+; 重复绘制命中哈希索引：不新增条目
+sdl.noui-begin-frame(0, 0, 0, 255)
+sdl.noui-font-draw(10.0, 10.0, 255, 255, 255, 255, 'key-5')
+sdl.noui-font-draw(10.0, 10.0, 200, 10, 10, 255, 'key-5')
+sdl.noui-end-frame()
+c7 = app.app-text-cache-count()
+r8 = c7 == 301
+
+; 超出容量：再画 800 条不同串 -> 封顶 1024（发生 LRU 驱逐），被驱逐串重画仍可用
+sdl.noui-begin-frame(0, 0, 0, 255)
+j <- [0..800): {
+    mx = 'more-' - j.to-str()
+    sdl.noui-font-draw(10.0, 10.0, 255, 255, 255, 255, mx)
+}
+sdl.noui-end-frame()
+c8 = app.app-text-cache-count()
+sdl.noui-begin-frame(0, 0, 0, 255)
+sdl.noui-font-draw(10.0, 10.0, 255, 255, 255, 255, 'key-0')
+sdl.noui-end-frame()
+c9 = app.app-text-cache-count()
+r9 = c8 == 1024 && c9 == 1024
+
+; 文字宽度缓存：同串一致、不同串按实际宽度、字体重开后仍一致
+w1 = app.app-text-width('hello world')
+w2 = app.app-text-width('hello world')
+w3 = app.app-text-width('hello world, longer tail')
+p2 = app.app-font-path()
+ok4 = app.app-font-open(p2, 16.0)
+w4 = app.app-text-width('hello world')
+r10 = w1 > 0 && w1 == w2 && w3 > w1
+r11 = ok4 == 1 && w4 == w1
+
 app.app-shutdown()
 
-all-ok = r0 && r1 && r2 && r3 && r4 && r5 && r6
+all-ok = r0 && r1 && r2 && r3 && r4 && r5 && r6 && r7 && r8 && r9 && r10 && r11
 print('init={r0} dedup={r1}({c1}) color={r2} window={r3} close={r4} empty={r5} reopen={r6}')
+print('cap={r7}({c6}) hit={r8}({c7}) evict={r9}({c8}/{c9}) width={r10} reopen-width={r11}')
 print('all-ok={all-ok}')
 all-ok -> {
     print('ALL APP-TEXT-CACHE TESTS PASSED')

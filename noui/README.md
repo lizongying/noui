@@ -1,5 +1,7 @@
 # noui — 用 Nolang 重写 GPUI 精神内核
 
+> **历史说明（2027-01-01）**：C shim（`noui/src/shim/`、`build-shims.sh`）已移除，平台能力全部迁至 `noui/src/plat/*.no`（`#{c}` FFI / `#{cstruct}` / `fn`/`fn!` 回调）。下文涉及 shim 的条目为阶段历史记录，不代表当前实现。
+
 本目录（仓库根 `noui/`）是「用 Nolang 重写 GPUI」的**可运行纵切面**交付物。
 2026-11-20 从 `tmp/noui/` 迁入仓库根目录，纳入版本管理。
 
@@ -28,8 +30,9 @@ no add noui:v0.1.10@github.com/lizongying/noui
 # noui/src/dv
 ```
 
-> 注意：`noui` 依赖 SDL3/SDL3_ttf 与 C shim（`noui-shim` / `noui-gpu-shim`），
-> 仅在**运行**窗口 demo 时才需要；`no add` 拿到的 AST 包只含源码的预编 AST，
+> 注意：`noui` 依赖 SDL3/SDL3_ttf（动态链接），仅在**运行**窗口 demo 时才需要；
+> 平台层已全部是 Nolang（signal-safe 回调、SDL 对话框、SDL_GPU 大结构体均用
+> 编译器 `fn!` / `fn` C 回调 FFI 与 `#{cstruct}` 布局声明实现，无 C shim）；`no add` 拿到的 AST 包只含源码的预编 AST，
 > 不含这些原生库，因此引入几何 / 组件池 / 声明式调和等纯逻辑模块不会带来 UI 运行时依赖。
 
 ## Release 生成物（6 平台 9 个）
@@ -45,8 +48,6 @@ no add noui:v0.1.10@github.com/lizongying/noui
 | `noui-demo-linux-arm64-<ver>` | Linux aarch64 | Render 后端，zig 交叉；dummy/offscreen 驱动 |
 | `noui-demo-windows-amd64-<ver>.exe` | Windows x86_64 | Render 后端，zig 交叉（SDL3 mingw 预编译库） |
 | `noui-demo-windows-arm64-<ver>.exe` | Windows aarch64 | Render 后端，zig 交叉（SDL3 VC.zip arm64 库） |
-| `libnoui-shim-<ver>.a` | macOS（通用） | SDL_Render + SDL_ttf + PNG 解码 shim 静态库 |
-| `libnoui-gpu-shim-<ver>.a` | macOS（通用） | SDL_GPU 后端静态库（MSL shader，**仅 macOS**） |
 | `noui-ast.zip` | 平台无关 | 预编 AST 包，供 `no add` 消费（不带版本后缀） |
 
 Windows demo 动态链接 SDL3/SDL3_ttf，Release 附带各架构运行时 DLL
@@ -1564,11 +1565,10 @@ export DYLD_LIBRARY_PATH=/opt/homebrew/opt/sdl3/lib:/opt/homebrew/opt/sdl3_ttf/l
 
 阶段6 —— SDL_GPU 后端（Metal，真 GPU 渲染）+ SDL_ttf 字体 shaping：
 ```sh
-./build-shims.sh                                   # 编译 libnoui-shim.a + libnoui-gpu-shim.a
 cd ../example/noui-gpu-demo
 ../../bin/no build -cc ../../noui/ccwrap.sh -o gpu-demo . && ./gpu-demo
 ```
-GPU demo 源码已移入 `example/noui-gpu-demo/`（仓库 example 区）；noui 提供 shim 库与 `-cc` wrapper。
+GPU demo 源码已移入 `example/noui-gpu-demo/`（仓库 example 区）；`ccwrap.sh` 注入 sdl3/sdl3_ttf 的 -I/-L。
 实测打印 `Metal API Validation Enabled` + 窗口句柄有效（macOS 走 Metal）。
 
 阶段3/4 纯逻辑测试（无窗口）：
@@ -1581,7 +1581,7 @@ GPU demo 源码已移入 `example/noui-gpu-demo/`（仓库 example 区）；noui
 ```sh
 cd tests/logic && ../../../bin/no test .       # ALL TESTS PASSED
 ```
-该目录有独立 `package.noml`（无 link-libs），不依赖 SDL/shim，可在无图形环境跑。
+该目录有独立 `package.noml`（无 link-libs），不依赖 SDL/平台层，可在无图形环境跑。
 
 ## 一键运行
 
@@ -1655,7 +1655,7 @@ with-len 全局注册缺陷后，**分层内核已可落地**（`tests/main-laye
 |---|---|
 | `main.no` | 唯一入口（`no build .` 约定）：FFI 声明 + 顶层主循环 + 命中测试 + 绘制 |
 | `package.noml` | 包配置（link-libs）。工作区用仓库根 `workspace.noml`（`noui: '/noui'`），本目录不再单独放 `workspace.noml` |
-| `run.sh` / `build-shims.sh` / `ccwrap.sh` | 一键运行 / 编译 shim 静态库 / `-cc` 链接包装器（注入 sdl3/sdl3_ttf 与 shim 路径） |
+| `run.sh` / `ccwrap.sh` | 一键运行 / `-cc` 链接包装器（注入 sdl3/sdl3_ttf 的 -I/-L） |
 | `ARCHITECTURE.md` | 架构设计与实测约束全文 |
 | `HISTORY.md` | 阶段 9–32 的逐阶段实现叙事存档（原「已交付」正文，工程化收尾移出） |
 | `ARCHITECTURE-NOTES.md` | 阶段 9–88 实测坑与决策全文 + §5.81 平台边界（原 `ARCHITECTURE.md` §5.3–§5.82，编号不变） |
@@ -1663,8 +1663,10 @@ with-len 全局注册缺陷后，**分层内核已可落地**（`tests/main-laye
 `src/` 源码：
 | 文件 | 作用 |
 |---|---|
-| `src/shim/shim.c` `.h` | SDL_Render + SDL_ttf(HarfBuzz) 字体后端；阶段23 加 `noui_clip` / `noui_clip_clear`（SDL_RenderSetClipRect，`w<=0` / `h<=0` 视为清除）+ 滚轮事件 `type = 5`（x/y 槽 = 光标位置，`integer_y` 夹到 int8 放 bit56..63）；阶段29 加鼠标抬起事件 `type = 6`（`SDL_EVENT_MOUSE_BUTTON_UP` 的左键，坐标槽与按下一致 —— 拖分栏需要「按下抓住 / 移动 / 松开放手」三段，缺了抬起只能靠再次按下结束拖拽） |
-| `src/shim/gpu_shim.c` `.h` | SDL_GPU 后端（MSL shader / Metal） |
+| `src/plat/sdl.no` | SDL_Render + SDL_ttf 软件后端（事件轮询、窗口注册表、字体、纹理 LRU、图片、剪贴板、对话框全部 Nolang 实现） |
+| `src/plat/gpu.no` | SDL_GPU 后端（MSL shader / Metal；管线 / 纹理 / 上传用 `#{cstruct}` 布局声明构造） |
+| `src/plat/native.no` | signal handler（`fn!` signal-safe 回调）与 SDL 文件对话框（`fn(*byte,**byte,i32)` 回调 + std/atomic 握手） |
+| `src/plat/abi.no` | C ABI 位级桥（f32 位模式 / 小结构体按值 / 结构体指针） |
 | `src/entity.no` `src/geom.no` … | 早期库模块（被 `#` 导入）；两者均可用 —— `entity` 的遗留小写全局已改大写（收尾轮，见 §验收记录「收尾：5 个早期遗留草稿全部转绿」） |
 | `src/components.no` | **全目录组件库**：83 个组件 kind + 核心 10 状态机（gpui-kit 86 模块映射）；阶段15 加 flag 位 `F-OVERLAY`（512）；阶段16 加活池 `NO-ANCHOR`（锚点 key，-1 = 无）+ `no-anchor` / `no-set-anchor`；阶段17 加 flag 位 `F-PASS`（1024，非模态叠加层）；阶段23 加活池 `NO-SCROLL-MAX`（布局算好的「内容高 − 视口高」，`no-scroll-max` / `no-set-scroll-max`）+ `no-parent-of`（父句柄，滚轮命中顺父链向外找滚动容器用；−1 = 没有父）；阶段24 加活池 `NO-SCROLL-CONTENT`（声明的内容高，0 = 没声明 -> 实测子节点）+ `NO-SCROLL-START`（虚拟列表首个挂载子的**绝对行号**，0 = 顺序排）+ `no-scroll-content` / `no-set-scroll-content` / `no-scroll-start` / `no-set-scroll-start`（`no-alloc` 各 push 一个 0）；阶段33 加 `no-tree-*` 与 `ct-*` 工具（`ct-get` / `ct-set` / `ct-add` / `ct-sub` / `ct-inc` / `ct-mul`）+ 模型池 `TR-PAR` / `TR-FIRST` / `TR-NEXT` / `TR-OPEN` / `TR-ROW-NODE` / `TR-ARROW` / `TR-TSTART` / `TR-TCOUNT`（随 `no-alloc` 逐槽 push）+ `no-tree-add` / `-flat`（显式栈迭代先序）/ `-row-head` / `-row-body` / `-row` / `-sync`（两段式重建）/ `-selected` / `-select` / `-row-of` / `-node-of` / `-arrow-of` / `-open-all` / `-depth` / `-kids` / `-has-kids` / `-toggle`（树是普通 `C-TREE` 容器，行是应用调出来的真组件）；阶段34 加 `ed-lex-quote` / `ed-lex-line`（六类着色，相邻同色合并）+ `no-editor()`（根就是 `C-SCROLL`，`value2` = 滚轮步长，`pad` / `gap` 写字面量 1200 / 800，因为 `components.no` 看不到 `CS-PAD` / `CS-GAP`）+ 文本模型池 `ED-LINES` / `ED-KEEP` / `ED-L` / `ED-C` / `ED-SEEN` / `ED-ROW` + `no-editor-clamp` / `-set-text` / `-text` / `-lines` / `-line` / `-set-line` / `-line-of` / `-col-of` / `-set-cur` / `-del-line` / `-ins-line` / `-insert` / `-backspace` / `-enter` / `-move` / `-key` + `no-win-range` + `no-editor-follow`（光标没动不重排窗口）/ `-off` / `-set-off` / `-row-head` / `-row-body` / `-row` / `-row-of` / `-sync`；阶段35 加 `no-table()`（根是普通 `C-TABLE` 容器，`value` = 列数 / `value2` = 行数）+ 全局数据模型 `TB-HEAD` / `TB-COLW` / `TB-CELL` / `TB-KEY` / `TB-ORDER` + 随 `no-alloc` 逐槽长的句柄状态池 `TB-OFF` / `TB-SEL` / `TB-HEAD-H` / `TB-SCR-H` / `TB-ROW-SRC` / `TB-CELL-SRC` / `TB-CELL-COL` + `tb-arr-set`（`[]i64` 下标写，长不到补 0）+ `no-table-set-head` / `-head` / `-set-col-w` / `-col-w` / `-set-cell` / `-cell` / `-set-key` / `-key` / `-cols` / `-rows` / `-reset-order` / `-sort`（按 `TB-KEY` 对 `TB-ORDER` 稳定插入排序）/ `-select` / `-selected` / `-scroll` / `-off` / `-set-off` / `-row-head` / `-row-body` / `-row-of` / `-cell-of` / `-cell-rc` / `-sync`（表头 + 滚动体 + 可见行，声明内容高 `m*rowh + (m-1)*800 + 2*1200`；一个父的所有直接子要先连续挂完再填子树）+ `tb-clear-marks`；阶段36 加 `DK-SPLIT`（可拆标记）/ `DK-SPLIT-V`（分栏位置真源）/ `DK-GRAB`（抓握句柄）三个池（前两个随 `no-alloc` 逐槽长）+ `ct-clamp`（`hi <= 0` = 不夹上限）+ `no-dock-split` / `no-dock-split-v`（间隙 = 拖杆命中区，`minw` / `maxw` 写进 `value` / `value2`，位置初始化成 `minw`）+ `no-dock-splittable` / `-split-val` / `-set-split` / `-grab` / `-up`（**不新增节点种类**，几何在 `no-scene` 的 `cs-dock-down` / `cs-dock-move`） ；阶段37 加 `CP-TEXT` / `CP-ACT`（命令表，应用写）+ 随 `no-alloc` 逐槽长的 `CP-Q`（每面板查询串）/ `CP-CUR`（游标 = 命中表下标，-1 = 无）/ `CP-OFF`（滚动偏移真源）/ `CP-SB`（命中表在 `CP-SRC` 里的基址）+ 只增的 `CP-SRC`（命中源行号扁平抄本）/ `CP-INP-H` / `CP-SCR-H`（输入框 / 滚动体句柄，-1 = 没有）/ `CP-ROW-SRC`（行句柄 -> 源行号，-1 = 不是面板行）八个池 + `no-command-count` / `-add` / `-query` / `-set-query` / `-type` / `-backspace` / `-off` / `-set-off` / `-scroll` / `-input` / `no-command-sync`（根就是 `C-COMMAND` 普通竖排容器：输入框 + 滚动体第一次建好就复用，命中表抄副本，**全摘**旧行 -> 两段式重挂 -> 逐行填内容，声明内容高 `m*rowh + (m-1)*800 + 2*1200`）+ `no-command-cur` / `-set-cur` / `-move`（夹紧在命中区间内）/ `-cur-src` / `-run`（取 `CP-ACT[源行号]`）/ `-row-of` / `-row-src`（**不新增节点种类**，面板由应用调出来的真组件拼，行是 `C-FORM` + `C-LABEL`） |
 | `src/no-scene.no` | **组件渲染层（阶段8）+ 主题层（阶段12）**：`cs-layout` / `cs-measure` / `cs-paint` / `cs-hit` / `cs-is-container` + Scene 指令池（rect/fill/text）；容器布局消费 `L-H` / `L-GROW` / `L-AE` / `L-AC` 提示与 `gap` / `pad` 覆盖；`cs-measure` / `cs-layout` 消费 `NO-SW` / `NO-SH` 固定尺寸，`cs-paint-leaf` 经 `cs-align-of` / `cs-text-origin-x` 消费 `NO-ALIGN`；阶段12 加 `CS-TH` 色板 + `cs-theme` / `cs-theme-set` / `cs-theme-reset` / `cs-var-color`（绘制路径所有分支改读主题色，默认值 = 旧常量）；阶段15 加 `cs-is-overlay` / `cs-child-flow`（叠加层不参与流布局，布局末尾在父矩形内居中，绘制最后画，命中先于其它子节点且点不穿 -> `-2`）；阶段16 加 `cs-find-key`（按声明式 key 反查活句柄）+ 叠加层分支改为锚定优先（锚点下方 -> 贴边翻上方 -> 两轴夹紧到父矩形，无锚点 / 锚点找不到则居中）；阶段17 把 `cs-hit` 的叠加层分支分档：模态竖 `-2` 屏障，非模态（`F-PASS`）照常命中、没接住就继续走流子节点；阶段23 加 `C-SCROLL` 三件套 —— 布局两遍（先累加内容高、夹紧 `off` 写 `NO-SCROLL-MAX`，再按夹紧后的 `off` 排版，子节点不拉伸；**不写回状态**），绘制推 `CS-CLIP` 裁剪矩形后画子树（含叠加层）再恢复，命中包装成「视口外不命中、视口内按全局坐标直接命中」（阶段 24 修正：子节点矩形本身已带 `-off` 偏移，原来多换算了一次 `py + off`）（`cs-hit-inner` / `cs-hit`）；同时给三条指令发射器（`cs-emit-rect` / `cs-emit-fill` / `cs-emit-text`）统一挂上裁剪记录（`cs-emit-clip` + `CS-CF/CX/CY/CW/CH` 池 + `cs-scene-cf/cx/cy/cw/ch` 读取器），`cs-clear` 一并清；注意通用布局分支必须显式排除 `C-SCROLL`（`->` 链不互斥，后跑的赢）；阶段24 把 `C-SCROLL` 布局拆成实测 / 声明两遍：`decl > 0` 时内容高直接用 `NO-SCROLL-CONTENT`（不再累加子节点），第 j 个儿子排在 `y + pad - off + (NO-SCROLL-START + j) * (行高 + gap)`（绝对行号，窗口滑到底不会堆在视口顶），`decl <= 0` 保持原顺序排版；`cs-hit` 的包装改成「视口外的点不命中、视口内的点按全局坐标直接 `cs-hit-inner`」（子节点矩形本身已带 `-off` 偏移，原来多换算了一次 `py + off`，大偏移时视口内点不中）；阶段25 让 `C-SCROLL` 布局分支不再要求 `n > 0` —— 过滤列表命中 0 行时内容高就是上下 padding（`maxoff` 夹到 0），否则整个分支被跳过、`no-scroll-max` 留着上一次的旧值（滚轮会按旧上限夹紧，清空查询后列表还停在旧偏移），第二遍排版仍在 `decl > 0 && n > 0` 时才做（`n == 0` 时没有子节点要排） |
@@ -1796,7 +1798,7 @@ with-len 全局注册缺陷后，**分层内核已可落地**（`tests/main-laye
 | `tests/app-layer.no` | 阶段3：Ctx / Action / 焦点系统 |
 | `tests/widget.no` | 阶段4：widget 构造器 + 主题 |
 | `tests/interaction.no` | 交互逻辑单元测试 |
-| `tests/logic/` | `no test` L1–L3 纯逻辑（独立 package，无 shim 依赖） |
+| `tests/logic/` | `no test` L1–L3 纯逻辑（独立 package，无平台层依赖） |
 | `tests/kernel.no` `tests/kernel2.no` `tests/test-kernel.no` | 旧 470 行完整分层原型 / 大写修复版 / 早期拼接脚本产出；三份已统一为大写全局 + `->` guard（收尾轮，`test-kernel` 输出 `elements: 2`）。拼接脚本 `gen-test.sh` 已于阶段81 删除（仅 3 行 cat，产出静态保留） |
 | `tests/probe.no` `tests/test-l1.no` `tests/sv.no` `tests/t2.no` `tests/t3.no` | 早期探针；`test-l1`（L1 几何 + 实体注册表集成）/ `t2` / `t3` 已在收尾轮转绿 |
 
@@ -2046,8 +2048,7 @@ H hit=truetruetruetrue
 all-ok=true
 ALL DVA-VALID TESTS PASSED
 
-$ ./build-shims.sh && ../bin/no build -cc ./ccwrap.sh -o dist/main-dv tests/main-dv.no
-[shim] 完成：libnoui-shim.a / libnoui-gpu-shim.a
+$ ../bin/no build -cc ./ccwrap.sh -o dist/main-dv tests/main-dv.no
 Build successful: dist/main-dv
 
 $ ./dist/main-dv
@@ -5267,3 +5268,24 @@ UTF-8 字符。
 8. **ccwrap 前缀可覆盖**：`NOUI_LLVM_PREFIX` / `NOUI_SDL3_PREFIX` /
    `NOUI_SDL3_TTF_PREFIX` 三个环境变量，默认仍是 `/opt/homebrew`；Linux CI 与自编译
    SDL 不再需要改文件。
+
+## 验收记录（阶段91：文本纹理缓存哈希索引 + 宽度缓存）
+
+满屏文本绘制时软件后端的文字缓存成为热点：旧实现 256 条线性扫描、工作集超过 256 即每帧
+抖动重建纹理，`noui-text-width` 每次绘制分段都调 `TTF_GetStringSize`。本阶段在
+`src/plat/sdl.no` 内完成两项优化（接口与诊断口语义不变）：
+
+1. **文字纹理缓存**：容量 256 → 1024 条；新增开放寻址哈希索引（2048 槽，FNV-1a 哈希
+   slot/color/text，`TC-HT`/`TC-HOME` 表），命中 O(1)；删除用线性探测后移（backward
+   shift），无墓碑；窗口关闭按槽位清除、字体重开清整表不变。
+   `tests/app-text-cache.no` 追加断言：300 条不同串全部入表（旧 256 上限会驱逐）、
+   重复串命中不新增、再画 800 条封顶 1024（LRU 驱逐）且被驱逐串重画不崩。
+2. **文字宽度缓存**：`noui-text-width` 增加直接映射 1024 桶缓存（键 = text + 字体指针 +
+   缩放×1000，`TW-GEN` 换代在图体重开/关闭时 O(1) 整表失效），命中免 TTF 测宽。
+   同测试追加「同串一致 / 长串更宽 / 字体重开后一致」断言。
+
+同机交替 A/B（5 轮，中位数，nocode 240 行文档 1280×800 场景，无头 dummy 驱动）：
+场景文字绘制 `text_only` 1191→211µs（5.6×）、scene 项绘制 369→139µs（2.65×）、
+`paint()` 726→509µs（1.43×）、含软件 present 的整帧 4808→4617µs（1.04×，dummy
+`RenderPresent` 占 ~80% 为噪声上限）。`app-text-cache.no` 全部断言通过，相关 noui
+测试（app-font-list / app-draw-prims / app-windows）通过。

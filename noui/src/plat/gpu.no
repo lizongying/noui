@@ -1,7 +1,9 @@
+#{native}
+
 ; ============================================================================
 ; noui/src/plat/gpu.no —— SDL_GPU (Metal/Vulkan/DX12) 后端（纯 Nolang 实现）
 ;
-; 旧版 gpu_shim.c 中除「Nolang 绕不过的 SDL_GPU 结构体桥」（src/shim/gpu_shim.c）
+; SDL_GPU 结构体桥在 Nolang 侧以 #{cstruct} 按布局声明
 ; 以外的全部逻辑都在这里用 Nolang 实现：
 ;   - 设备 / 窗口 / 管线与采样器生命周期
 ;   - 纹理注册表（256 槽）与文字 LRU 缓存（128 条）
@@ -17,92 +19,750 @@
 
 # noimg/src/png
 # noimg/src/image
+# noui/src/plat/abi
 
-; ---------- C 桥（src/shim/gpu_shim.h）：SDL_GPU 结构体调用 ----------
+; ---------- SDL_GPU 结构体构造函数的 Nolang 实现 ----------
+; 4 个大结构体构造函数已用 #{cstruct} 按布局声明直传 C ABI；
+; 布局常量由本机 SDL3 头文件 offsetof/sizeof 导出（tmp/gpu_layout_probe.c），
+; 编译期 #{cstruct, size/align/offset} 契约与真实 C 布局逐一比对，不一致即编译失败。
+; 标量句柄传递、交换链获取、render pass、scissor、绑定、顶点上传结果处理都在
+; 本文件用直接 SDL GPU FFI + 容器拼小结构体字节布局实现。
+; pipelines_create 把 3 个句柄（quad 管线 / tex 管线 / 采样器）写进 handles 缓冲。
 #{c}
-_noui-gpu-device-create = () (dev i64)
-
-#{c}
-_noui-gpu-device-destroy = (dev i64)
-
-#{c}
-_noui-gpu-claim-window = (dev i64, win i64) (ok i32)
-
-#{c}
-_noui-gpu-release-window = (dev i64, win i64)
+_strlen = (s *byte) (n i64)
 
 #{c}
-_noui-gpu-cb-acquire = (dev i64) (cb i64)
+_SDL-CreateGPUShader = (dev i64, ci *byte) (sh ?i64)
 
 #{c}
-_noui-gpu-cb-submit = (cb i64) (ok i32)
+_SDL-ReleaseGPUShader = (dev i64, sh i64)
 
 #{c}
-_noui-gpu-pass-end = (pass i64)
+_SDL-CreateGPUGraphicsPipeline = (dev i64, ci *byte) (p ?i64)
 
 #{c}
-_noui-gpu-draw = (pass i64, first i32, num i32)
+_SDL-CreateGPUSampler = (dev i64, ci *byte) (s ?i64)
 
 #{c}
-_noui-gpu-buffer-release = (dev i64, buf i64)
+_SDL-CreateGPUBuffer = (dev i64, ci *byte) (b ?i64)
 
 #{c}
-_noui-gpu-tex-release = (dev i64, tex i64)
+_SDL-CreateGPUTransferBuffer = (dev i64, ci *byte) (b ?i64)
 
 #{c}
-_noui-gpu-pipeline-release = (dev i64, pipe i64)
+_SDL-MapGPUTransferBuffer = (dev i64, tb i64, cycle bool) (p ?i64)
 
 #{c}
-_noui-gpu-sampler-release = (dev i64, smp i64)
+_SDL-UnmapGPUTransferBuffer = (dev i64, tb i64)
 
 #{c}
-_noui-gpu-pipelines-create = (dev i64, win i64, vsq str, fsq str, vst str, fst str) (ok i32)
+_SDL-BeginGPUCopyPass = (cb i64) (cp ?i64)
 
 #{c}
-_noui-gpu-pipe-quad = () (p i64)
+_SDL-EndGPUCopyPass = (cp i64)
 
 #{c}
-_noui-gpu-pipe-tex = () (p i64)
+_SDL-UploadToGPUBuffer = (cp i64, src *byte, region *byte, cycle bool)
 
 #{c}
-_noui-gpu-sampler = () (s i64)
+_SDL-UploadToGPUTexture = (cp i64, src *byte, region *byte, cycle bool)
 
 #{c}
-_noui-gpu-swap-acquire = (cb i64, win i64) (swap i64)
+_SDL-ReleaseGPUTransferBuffer = (dev i64, tb i64)
 
 #{c}
-_noui-gpu-pass-begin = (cb i64, swap i64, r i32, g i32, b i32, a i32) (pass i64)
+_SDL-CreateGPUTexture = (dev i64, ci *byte) (t ?i64)
 
 #{c}
-_noui-gpu-pass-bind-quad = (pass i64, pipe i64, qbuf i64)
+_SDL-GetGPUSwapchainTextureFormat = (dev i64, win i64) (fmt ?i64)
 
 #{c}
-_noui-gpu-pass-bind-tex = (pass i64, pipe i64, tbuf i64, tex i64, smp i64)
+_SDL-ConvertSurface = (sf i64, fmt i64) (out ?i64)
 
 #{c}
-_noui-gpu-scissor = (pass i64, con i32, x i32, y i32, w i32, h i32)
+_SDL-DestroySurface = (sf i64)
 
-#{c}
-_noui-gpu-upload-verts = (dev i64, cb i64, data *byte, bytes i64) (buf i64)
+; ---------- SDL_GPU 结构体布局（SDL 3.4.18，darwin-arm64 导出） ----------
+; SDL_GPUShaderCreateInfo = { size_t code_size; const Uint8 *code; const char *entrypoint;
+;   format, stage, num_samplers, num_storage_textures, num_storage_buffers,
+;   num_uniform_buffers, props } = 56 bytes
+#{cstruct, size=56, align=8}
+sdl-gpu-shader-create-info {
+    code-size i64 #{offset=0}
+    code *byte #{offset=8}
+    entrypoint *byte #{offset=16}
+    format u32 #{offset=24}
+    stage u32 #{offset=28}
+    num-samplers u32 #{offset=32}
+    num-storage-textures u32 #{offset=36}
+    num-storage-buffers u32 #{offset=40}
+    num-uniform-buffers u32 #{offset=44}
+    props u32 #{offset=48}
+}
 
-#{c}
-_noui-gpu-tex-create = (dev i64, rgba *byte, w i32, h i32) (tex i64)
+#{cstruct, size=16, align=4}
+sdl-gpu-vertex-buffer-description {
+    slot u32 #{offset=0}
+    pitch u32 #{offset=4}
+    input-rate u32 #{offset=8}
+    instance-step-rate u32 #{offset=12}
+}
 
-#{c}
-_noui-gpu-tex-from-surface = (dev i64, sf i64) (tex i64)
+#{cstruct, size=16, align=4}
+sdl-gpu-vertex-attribute {
+    location u32 #{offset=0}
+    buffer-slot u32 #{offset=4}
+    format u32 #{offset=8}
+    offset u32 #{offset=12}
+}
 
-; ---------- C 桥（src/shim/shim.h）：TTF / surface ----------
-#{c}
-_noui-ttf-open-font = (path str, ptsize f64) (f i64)
+#{cstruct, size=32, align=8}
+sdl-gpu-vertex-input-state {
+    vertex-buffer-descriptions *byte #{offset=0}
+    num-vertex-buffers u32 #{offset=8}
+    vertex-attributes *byte #{offset=16}
+    num-vertex-attributes u32 #{offset=24}
+}
 
-#{c}
-_noui-ttf-render-text = (font i64, text str, r i32, g i32, b i32, a i32) (sf i64)
+#{cstruct, size=32, align=4}
+sdl-gpu-color-target-blend-state {
+    src-color-blendfactor u32 #{offset=0}
+    dst-color-blendfactor u32 #{offset=4}
+    color-blend-op u32 #{offset=8}
+    src-alpha-blendfactor u32 #{offset=12}
+    dst-alpha-blendfactor u32 #{offset=16}
+    alpha-blend-op u32 #{offset=20}
+    color-write-mask u8 #{offset=24}
+    enable-blend bool #{offset=25}
+    enable-color-write-mask bool #{offset=26}
+    padding1 u8 #{offset=27}
+    padding2 u8 #{offset=28}
+}
 
-#{c}
-_noui-surf-w = (sf i64) (w i32)
+#{cstruct, size=36, align=4}
+sdl-gpu-color-target-description {
+    format u32 #{offset=0}
+    blend-state sdl-gpu-color-target-blend-state #{offset=4}
+}
 
-#{c}
-_noui-surf-h = (sf i64) (h i32)
+#{cstruct, size=24, align=8}
+sdl-gpu-graphics-pipeline-target-info {
+    color-target-descriptions *byte #{offset=0}
+    num-color-targets u32 #{offset=8}
+    depth-stencil-format u32 #{offset=12}
+    has-depth-stencil-target bool #{offset=16}
+}
+
+#{cstruct, size=16, align=4}
+sdl-gpu-stencil-op-state {
+    fail-op u32 #{offset=0}
+    pass-op u32 #{offset=4}
+    depth-fail-op u32 #{offset=8}
+    compare-op u32 #{offset=12}
+}
+
+#{cstruct, size=44, align=4}
+sdl-gpu-depth-stencil-state {
+    compare-op u32 #{offset=0}
+    back-stencil-state sdl-gpu-stencil-op-state #{offset=4}
+    front-stencil-state sdl-gpu-stencil-op-state #{offset=20}
+    compare-mask u8 #{offset=36}
+    write-mask u8 #{offset=37}
+    enable-depth-test bool #{offset=38}
+    enable-depth-write bool #{offset=39}
+    enable-stencil-test bool #{offset=40}
+    padding1 u8 #{offset=41}
+    padding2 u8 #{offset=42}
+    padding3 u8 #{offset=43}
+}
+
+#{cstruct, size=12, align=4}
+sdl-gpu-multisample-state {
+    sample-count u32 #{offset=0}
+    sample-mask u32 #{offset=4}
+    enable-mask bool #{offset=8}
+    enable-alpha-to-coverage bool #{offset=9}
+    padding2 u8 #{offset=10}
+    padding3 u8 #{offset=11}
+}
+
+#{cstruct, size=28, align=4}
+sdl-gpu-rasterizer-state {
+    fill-mode u32 #{offset=0}
+    cull-mode u32 #{offset=4}
+    front-face u32 #{offset=8}
+    depth-bias-constant-factor f32 #{offset=12}
+    depth-bias-clamp f32 #{offset=16}
+    depth-bias-slope-factor f32 #{offset=20}
+    enable-depth-bias bool #{offset=24}
+    enable-depth-clip bool #{offset=25}
+    padding1 u8 #{offset=26}
+    padding2 u8 #{offset=27}
+}
+
+#{cstruct, size=168, align=8}
+sdl-gpu-graphics-pipeline-create-info {
+    vertex-shader *byte #{offset=0}
+    fragment-shader *byte #{offset=8}
+    vertex-input-state sdl-gpu-vertex-input-state #{offset=16}
+    primitive-type u32 #{offset=48}
+    rasterizer-state sdl-gpu-rasterizer-state #{offset=52}
+    multisample-state sdl-gpu-multisample-state #{offset=80}
+    depth-stencil-state sdl-gpu-depth-stencil-state #{offset=92}
+    target-info sdl-gpu-graphics-pipeline-target-info #{offset=136}
+    props u32 #{offset=160}
+}
+
+#{cstruct, size=52, align=4}
+sdl-gpu-sampler-create-info {
+    min-filter u32 #{offset=0}
+    mag-filter u32 #{offset=4}
+    mipmap-mode u32 #{offset=8}
+    address-mode-u u32 #{offset=12}
+    address-mode-v u32 #{offset=16}
+    address-mode-w u32 #{offset=20}
+    mip-lod-bias f32 #{offset=24}
+    max-anisotropy f32 #{offset=28}
+    compare-op u32 #{offset=32}
+    min-lod f32 #{offset=36}
+    max-lod f32 #{offset=40}
+    enable-anisotropy bool #{offset=44}
+    enable-compare bool #{offset=45}
+    padding1 u8 #{offset=46}
+    padding2 u8 #{offset=47}
+    props u32 #{offset=48}
+}
+
+#{cstruct, size=12, align=4}
+sdl-gpu-buffer-create-info {
+    usage u32 #{offset=0}
+    size u32 #{offset=4}
+    props u32 #{offset=8}
+}
+
+#{cstruct, size=12, align=4}
+sdl-gpu-transfer-buffer-create-info {
+    usage u32 #{offset=0}
+    size u32 #{offset=4}
+    props u32 #{offset=8}
+}
+
+#{cstruct, size=16, align=8}
+sdl-gpu-transfer-buffer-location {
+    transfer-buffer *byte #{offset=0}
+    offset u32 #{offset=8}
+}
+
+#{cstruct, size=16, align=8}
+sdl-gpu-buffer-region {
+    buffer *byte #{offset=0}
+    offset u32 #{offset=8}
+    size u32 #{offset=12}
+}
+
+#{cstruct, size=36, align=4}
+sdl-gpu-texture-create-info {
+    type u32 #{offset=0}
+    format u32 #{offset=4}
+    usage u32 #{offset=8}
+    width u32 #{offset=12}
+    height u32 #{offset=16}
+    layer-count-or-depth u32 #{offset=20}
+    num-levels u32 #{offset=24}
+    sample-count u32 #{offset=28}
+    props u32 #{offset=32}
+}
+
+#{cstruct, size=24, align=8}
+sdl-gpu-texture-transfer-info {
+    transfer-buffer *byte #{offset=0}
+    offset u32 #{offset=8}
+    pixels-per-row u32 #{offset=12}
+    rows-per-layer u32 #{offset=16}
+}
+
+#{cstruct, size=40, align=8}
+sdl-gpu-texture-region {
+    texture *byte #{offset=0}
+    mip-level u32 #{offset=8}
+    layer u32 #{offset=12}
+    x u32 #{offset=16}
+    y u32 #{offset=20}
+    z u32 #{offset=24}
+    w u32 #{offset=28}
+    h u32 #{offset=32}
+    d u32 #{offset=36}
+}
+
+; ---------- 常量（SDL_GPU 枚举 / 顶点布局 / 像素格式） ----------
+; SDL_GPU_SHADERFORMAT_MSL / SDL_GPU_SHADERSTAGE_VERTEX / FRAGMENT
+SHADER-FMT-MSL = 16
+SHADER-STAGE-VS = 0
+SHADER-STAGE-FS = 1
+
+; SDL_GPU_BLENDFACTOR_* / SDL_GPU_BLENDOP_ADD
+BLEND-SRC-ALPHA = 7
+BLEND-ONE-MINUS-SRC-ALPHA = 8
+BLEND-ONE = 2
+BLEND-OP-ADD = 1
+
+; SDL_GPU_VERTEXELEMENTFORMAT_FLOAT2 / FLOAT3 / FLOAT4
+VFMT-FLOAT2 = 10
+VFMT-FLOAT3 = 11
+VFMT-FLOAT4 = 12
+
+; SDL_GPU_BUFFERUSAGE_VERTEX / SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD
+BUF-USAGE-VERTEX = 1
+XFER-USAGE-UPLOAD = 0
+
+; SDL_GPU_TEXTURETYPE_2D / R8G8B8A8_UNORM / TEXTUREUSAGE_SAMPLER
+TEX-TYPE-2D = 0
+TEX-FMT-R8G8B8A8 = 4
+TEX-USAGE-SAMPLER = 1
+
+; SDL_PIXELFORMAT_ABGR8888
+PIXFMT-ABGR8888 = 376840196
+
+; 顶点步长：四边形 44 bytes（pos2+uv2+color4+aux3），纹理 32 bytes（pos2+uv2+color4）
+QVERT-BYTES = 44
+TVERT-BYTES = 32
+
+; 固定着色器入口名（NUL 结尾静态字节数组，满足 C entrypoint 生命周期）
+EP-VSQ []byte = [118, 115, 95, 113, 117, 97, 100, 0]
+EP-FSQ []byte = [102, 115, 95, 113, 117, 97, 100, 0]
+EP-VST []byte = [118, 115, 95, 116, 101, 120, 0]
+EP-FST []byte = [102, 115, 95, 116, 101, 120, 0]
+
+; ============================================================================
+; 四个结构体构造函数的 Nolang 实现
+; ============================================================================
+
+; gpu-load-shader：构造 SDL_GPUShaderCreateInfo 并创建着色器。失败返回 0。
+; ep 是 NUL 结尾的静态入口名字节数组（EP-VSQ/FSQ/VST/FST）。
+; nsamp 是着色器声明的采样器数量（fs_tex 为 1；为 0 时 Metal 后端不会下发
+; setFragmentSamplerStates，校验层会以 missing Sampler binding 中止）。
+gpu-load-shader = (dev i64, src str, ep []byte, stage i64, nsamp i64) (sh i64) {
+    sh = 0
+    dev == 0 -> return
+    codep = src as *byte
+    n = src.len()
+    epp = ep as *byte
+    ci = sdl-gpu-shader-create-info{
+        code-size: n
+        code: codep
+        entrypoint: epp
+        format: SHADER-FMT-MSL
+        stage: stage
+        num-samplers: nsamp
+    }
+    cip = ci as *byte
+    sh-raw = _SDL-CreateGPUShader(dev, cip)
+    sh = sh-raw: {
+        ok -> it
+
+        -> 0
+    }
+}
+
+; gpu-make-blend：标准 alpha 混合（两条管线共用，保证行为一致）
+gpu-make-blend = () (b sdl-gpu-color-target-blend-state) {
+    b = sdl-gpu-color-target-blend-state{
+        src-color-blendfactor: BLEND-SRC-ALPHA
+        dst-color-blendfactor: BLEND-ONE-MINUS-SRC-ALPHA
+        color-blend-op: BLEND-OP-ADD
+        src-alpha-blendfactor: BLEND-ONE
+        dst-alpha-blendfactor: BLEND-ONE-MINUS-SRC-ALPHA
+        alpha-blend-op: BLEND-OP-ADD
+        color-write-mask: 15
+        enable-blend: true
+        enable-color-write-mask: false
+        padding1: 0
+        padding2: 0
+    }
+}
+
+; gpu-make-pipeline：按 swapchain 目标格式创建图形管线。失败返回 0。
+gpu-make-pipeline = (dev i64, win i64, vs i64, fs i64, textured bool) (pipe i64) {
+    pipe = 0
+    tf-raw = _SDL-GetGPUSwapchainTextureFormat(dev, win)
+    tf = tf-raw: {
+        ok -> it
+
+        -> 0
+    }
+    blend = gpu-make-blend()
+    ctd = sdl-gpu-color-target-description{
+        format: tf
+        blend-state: blend
+    }
+    ctp = ctd as *byte
+    pitch = QVERT-BYTES
+    {
+        textured -> pitch = TVERT-BYTES
+    }
+    vbd = sdl-gpu-vertex-buffer-description{
+        slot: 0
+        pitch: pitch
+        input-rate: 0
+        instance-step-rate: 0
+    }
+    vbp = vbd as *byte
+    a0 = sdl-gpu-vertex-attribute{
+        location: 0
+        buffer-slot: 0
+        format: VFMT-FLOAT2
+        offset: 0
+    }
+    a1 = sdl-gpu-vertex-attribute{
+        location: 1
+        buffer-slot: 0
+        format: VFMT-FLOAT2
+        offset: 8
+    }
+    a2 = sdl-gpu-vertex-attribute{
+        location: 2
+        buffer-slot: 0
+        format: VFMT-FLOAT4
+        offset: 16
+    }
+
+    ; 顶点属性数组必须常驻（见 ATQ 全局缓冲声明）：局部切片字面量在
+    ; `as *byte` 之后会被 vec_free，C 侧会读到悬垂指针。
+    ; 四边形管线（非纹理）需要第 4 个属性 aux(3)（VS_QUAD 声明了 attribute(3)）；
+    ; 纹理管线只有 pos / uv / color 三个属性。
+    ATQ[0] = a0
+    ATQ[1] = a1
+    ATQ[2] = a2
+    atp = ATQ as *byte
+    nattr = 3
+    {
+        ! textured -> {
+            a3 = sdl-gpu-vertex-attribute{
+                location: 3
+                buffer-slot: 0
+                format: VFMT-FLOAT3
+                offset: 32
+            }
+            ATQ[3] = a3
+            nattr = 4
+        }
+    }
+    vis = sdl-gpu-vertex-input-state{
+        vertex-buffer-descriptions: vbp
+        num-vertex-buffers: 1
+        vertex-attributes: atp
+        num-vertex-attributes: nattr
+    }
+    ti = sdl-gpu-graphics-pipeline-target-info{
+        color-target-descriptions: ctp
+        num-color-targets: 1
+        depth-stencil-format: 0
+        has-depth-stencil-target: false
+    }
+    pci = sdl-gpu-graphics-pipeline-create-info{
+        vertex-shader: vs
+        fragment-shader: fs
+        vertex-input-state: vis
+        primitive-type: 0
+        target-info: ti
+        props: 0
+    }
+    pcip = pci as *byte
+    pipe-raw = _SDL-CreateGPUGraphicsPipeline(dev, pcip)
+    pipe = pipe-raw: {
+        ok -> it
+
+        -> 0
+    }
+}
+
+; noui-gpu-pipelines-create：创建两条管线（纯色 / 纹理）与采样器；句柄写进
+; handles[3]：[0]=quad 管线，[1]=tex 管线，[2]=采样器。失败返回 0。
+noui-gpu-pipelines-create = (dev i64, win i64, vsq str, fsq str, vst str, fst str, handles *byte) (ok i32) {
+    ok = 0
+    dev == 0 -> return
+    win == 0 -> return
+    handles == 0 -> return
+    vq = gpu-load-shader(dev, vsq, EP-VSQ, SHADER-STAGE-VS, 0)
+    vq == 0 -> return
+    fq = gpu-load-shader(dev, fsq, EP-FSQ, SHADER-STAGE-FS, 0)
+    fq == 0 -> {
+        _SDL-ReleaseGPUShader(dev, vq)
+        return
+    }
+    vt = gpu-load-shader(dev, vst, EP-VST, SHADER-STAGE-VS, 0)
+    vt == 0 -> {
+        _SDL-ReleaseGPUShader(dev, vq)
+        _SDL-ReleaseGPUShader(dev, fq)
+        return
+    }
+    ft = gpu-load-shader(dev, fst, EP-FST, SHADER-STAGE-FS, 1)
+    ft == 0 -> {
+        _SDL-ReleaseGPUShader(dev, vq)
+        _SDL-ReleaseGPUShader(dev, fq)
+        _SDL-ReleaseGPUShader(dev, vt)
+        return
+    }
+    pq = gpu-make-pipeline(dev, win, vq, fq, false)
+    pt = gpu-make-pipeline(dev, win, vt, ft, true)
+    si = sdl-gpu-sampler-create-info{
+        min-filter: 1
+        mag-filter: 1
+        mipmap-mode: 0
+        address-mode-u: 2
+        address-mode-v: 2
+        address-mode-w: 2
+        mip-lod-bias: 0
+        max-anisotropy: 0
+        compare-op: 0
+        min-lod: 0
+        max-lod: 0
+        enable-anisotropy: false
+        enable-compare: false
+        padding1: 0
+        padding2: 0
+        props: 0
+    }
+    sip = si as *byte
+    smp-raw = _SDL-CreateGPUSampler(dev, sip)
+    smp = smp-raw: {
+        ok -> it
+
+        -> 0
+    }
+    _SDL-ReleaseGPUShader(dev, vq)
+    _SDL-ReleaseGPUShader(dev, fq)
+    _SDL-ReleaseGPUShader(dev, vt)
+    _SDL-ReleaseGPUShader(dev, ft)
+    hv = [pq, pt, smp]
+    _memcpy(handles, hv as *byte, 24)
+    ok = 1
+    pq == 0 -> ok = 0
+    pt == 0 -> ok = 0
+}
+
+; gpu-xfer-create：创建上传用 transfer buffer 并映射。失败返回 0 句柄。
+gpu-xfer-create = (dev i64, bytes i64) (xfer i64, dst i64) {
+    xfer = 0
+    dst = 0
+    tci = sdl-gpu-transfer-buffer-create-info{
+        usage: XFER-USAGE-UPLOAD
+        size: bytes
+        props: 0
+    }
+    tcip = tci as *byte
+    xfer-raw = _SDL-CreateGPUTransferBuffer(dev, tcip)
+    xfer = xfer-raw: {
+        ok -> it
+
+        -> 0
+    }
+    xfer == 0 -> return
+    dst-raw = _SDL-MapGPUTransferBuffer(dev, xfer, false)
+    dst = dst-raw: {
+        ok -> it
+
+        -> 0
+    }
+}
+
+; noui-gpu-upload-verts：创建顶点缓冲并上传（SDL_GPUBufferCreateInfo /
+; TransferBufferCreateInfo 结构体）。失败返回 0。
+noui-gpu-upload-verts = (dev i64, cb i64, data *byte, bytes i64) (buf i64) {
+    buf = 0
+    dev == 0 -> return
+    data == 0 -> return
+    bytes <= 0 -> return
+    bytes > 4294967295 -> return
+    bci = sdl-gpu-buffer-create-info{
+        usage: BUF-USAGE-VERTEX
+        size: bytes
+        props: 0
+    }
+    bcip = bci as *byte
+    buf-raw = _SDL-CreateGPUBuffer(dev, bcip)
+    buf = buf-raw: {
+        ok -> it
+
+        -> 0
+    }
+    buf == 0 -> return
+    xfer, dst = gpu-xfer-create(dev, bytes)
+    {
+        xfer == 0 -> {
+            _SDL-ReleaseGPUBuffer(dev, buf)
+            buf = 0
+            return
+        }
+
+        dst == 0 -> {
+            _SDL-ReleaseGPUTransferBuffer(dev, xfer)
+            _SDL-ReleaseGPUBuffer(dev, buf)
+            buf = 0
+            return
+        }
+    }
+    dp = dst as *byte
+    _memcpy(dp, data, bytes)
+    _SDL-UnmapGPUTransferBuffer(dev, xfer)
+    cp-raw = _SDL-BeginGPUCopyPass(cb)
+    cp = cp-raw: {
+        ok -> it
+
+        -> 0
+    }
+    cp == 0 -> {
+        _SDL-ReleaseGPUTransferBuffer(dev, xfer)
+        _SDL-ReleaseGPUBuffer(dev, buf)
+        buf = 0
+        return
+    }
+    src = sdl-gpu-transfer-buffer-location{
+        transfer-buffer: xfer
+        offset: 0
+    }
+    region = sdl-gpu-buffer-region{
+        buffer: buf
+        offset: 0
+        size: bytes
+    }
+    srcp = src as *byte
+    regp = region as *byte
+    _SDL-UploadToGPUBuffer(cp, srcp, regp, false)
+    _SDL-EndGPUCopyPass(cp)
+    _SDL-ReleaseGPUTransferBuffer(dev, xfer)
+}
+
+; gpu-create-texture：由 RGBA8 字节创建 GPU 纹理（自建 command buffer 提交
+; 上传）。失败返回 0。
+gpu-create-texture = (dev i64, rgba *byte, w i64, h i64) (tex i64) {
+    tex = 0
+    dev == 0 -> return
+    rgba == 0 -> return
+    w <= 0 -> return
+    h <= 0 -> return
+    bytes = w * h * 4 ?? 0
+    bytes > 4294967295 -> return
+    ti = sdl-gpu-texture-create-info{
+        type: TEX-TYPE-2D
+        format: TEX-FMT-R8G8B8A8
+        usage: TEX-USAGE-SAMPLER
+        width: w
+        height: h
+        layer-count-or-depth: 1
+        num-levels: 1
+        sample-count: 0
+        props: 0
+    }
+    tip = ti as *byte
+    tex-raw = _SDL-CreateGPUTexture(dev, tip)
+    tex = tex-raw: {
+        ok -> it
+
+        -> 0
+    }
+    tex == 0 -> return
+    xfer, dst = gpu-xfer-create(dev, bytes)
+    {
+        xfer == 0 -> {
+            _SDL-ReleaseGPUTexture(dev, tex)
+            tex = 0
+            return
+        }
+
+        dst == 0 -> {
+            _SDL-ReleaseGPUTransferBuffer(dev, xfer)
+            _SDL-ReleaseGPUTexture(dev, tex)
+            tex = 0
+            return
+        }
+    }
+    dp = dst as *byte
+    _memcpy(dp, rgba, bytes)
+    _SDL-UnmapGPUTransferBuffer(dev, xfer)
+    cb-raw = _SDL-AcquireGPUCommandBuffer(dev)
+    cb = cb-raw: {
+        ok -> it
+
+        -> 0
+    }
+    cb == 0 -> {
+        _SDL-ReleaseGPUTransferBuffer(dev, xfer)
+        _SDL-ReleaseGPUTexture(dev, tex)
+        tex = 0
+        return
+    }
+    cp-raw = _SDL-BeginGPUCopyPass(cb)
+    cp = cp-raw: {
+        ok -> it
+
+        -> 0
+    }
+    cp == 0 -> {
+        _SDL-ReleaseGPUTransferBuffer(dev, xfer)
+        _SDL-ReleaseGPUTexture(dev, tex)
+        tex = 0
+        return
+    }
+    src = sdl-gpu-texture-transfer-info{
+        transfer-buffer: xfer
+        offset: 0
+        pixels-per-row: w
+        rows-per-layer: h
+    }
+    dstr = sdl-gpu-texture-region{
+        texture: tex
+        mip-level: 0
+        layer: 0
+        x: 0
+        y: 0
+        z: 0
+        w: w
+        h: h
+        d: 1
+    }
+    srcp = src as *byte
+    dstrp = dstr as *byte
+    _SDL-UploadToGPUTexture(cp, srcp, dstrp, false)
+    _SDL-EndGPUCopyPass(cp)
+    _SDL-SubmitGPUCommandBuffer(cb)
+    _SDL-ReleaseGPUTransferBuffer(dev, xfer)
+}
+
+; noui-gpu-tex-create
+noui-gpu-tex-create = (dev i64, rgba *byte, w i32, h i32) (tex i64) {
+    wi = w
+    hi = h
+    tex = gpu-create-texture(dev, rgba, wi, hi)
+}
+
+; noui-gpu-tex-from-surface：把 TTF 渲染出的 surface 转成 ABGR8888（内存序
+; R,G,B,A）后上传 GPU 纹理，并负责销毁传入 surface（调用方不再持有）。
+; 失败返回 0。SDL_Surface 字段经 48 字节镜像读取（w/h 在 word1，pixels 在
+; word3），避免为 SDL_Surface 单独声明 cstruct。
+noui-gpu-tex-from-surface = (dev i64, sf i64) (tex i64) {
+    tex = 0
+    dev == 0 -> return
+    sf == 0 -> return
+    rgba-raw = _SDL-ConvertSurface(sf, PIXFMT-ABGR8888)
+    rgba = rgba-raw: {
+        ok -> it
+
+        -> 0
+    }
+    _SDL-DestroySurface(sf)
+    rgba == 0 -> return
+    sv []i64 = with-len(6)
+    rp = rgba as *byte
+    _memcpy(sv as *byte, rp, 48)
+    wh = sv[1] ?? 0
+    w = wh & 0xffffffff
+    h = wh >> 32 & 0xffffffff
+    px = sv[3] ?? 0
+    pp = px as *byte
+    tex = gpu-create-texture(dev, pp, w, h)
+    _SDL-DestroySurface(rgba)
+}
 
 ; ---------- 直接 SDL / TTF FFI（标量签名） ----------
 #{c}
@@ -186,6 +846,70 @@ _TTF-ClearFallbackFonts = (f i64)
 #{c}
 _TTF-GetFontHeight = (f i64) (h i64)
 
+; ---------- 直接 SDL GPU FFI（标量句柄 / 小结构体指针） ----------
+#{c}
+_SDL-CreateGPUDevice = (formats i32, debug i32, name *byte) (dev i64)
+
+#{c}
+_SDL-DestroyGPUDevice = (dev i64)
+
+#{c}
+_SDL-ClaimWindowForGPUDevice = (dev i64, win i64) (ok i32)
+
+#{c}
+_SDL-ReleaseWindowFromGPUDevice = (dev i64, win i64)
+
+#{c}
+_SDL-AcquireGPUCommandBuffer = (dev i64) (cb ?i64)
+
+#{c}
+_SDL-SubmitGPUCommandBuffer = (cb i64) (ok i32)
+
+#{c}
+_SDL-AcquireGPUSwapchainTexture = (cb i64, win i64, tex *byte, w *byte, h *byte) (ok i32)
+
+#{c}
+_SDL-BeginGPURenderPass = (cb i64, ct *byte, n i32, depth *byte) (pass ?i64)
+
+#{c}
+_SDL-EndGPURenderPass = (pass i64)
+
+#{c}
+_SDL-BindGPUGraphicsPipeline = (pass i64, pipe i64)
+
+#{c}
+_SDL-BindGPUVertexBuffers = (pass i64, first i32, b *byte, n i32)
+
+#{c}
+_SDL-BindGPUFragmentSamplers = (pass i64, first i32, b *byte, n i32)
+
+#{c}
+_SDL-SetGPUScissor = (pass i64, rc *byte)
+
+#{c}
+_SDL-DrawGPUPrimitives = (pass i64, num i32, inst i32, first i32, first-inst i32)
+
+#{c}
+_SDL-ReleaseGPUBuffer = (dev i64, buf i64)
+
+#{c}
+_SDL-ReleaseGPUTexture = (dev i64, tex i64)
+
+#{c}
+_SDL-ReleaseGPUGraphicsPipeline = (dev i64, pipe i64)
+
+#{c}
+_SDL-ReleaseGPUSampler = (dev i64, smp i64)
+
+#{c}
+_TTF-OpenFont = (path str, ptsize f64) (f i64)
+
+#{c}
+_TTF-RenderText-Blended = (font i64, text str, len i64, fg i64) (sf i64)
+
+#{c}
+_memcpy = (dst *byte, src *byte, n i64) (r *byte)
+
 ; ---------- MSL 着色器源码 ----------
 VS-QUAD = '#include <metal_stdlib>\nusing namespace metal;\nstruct VSIn {\n    float2 pos [[attribute(0)]]; float2 uv [[attribute(1)]];\n    float4 color [[attribute(2)]]; float3 aux [[attribute(3)]];\n};\nstruct VSOut { float4 pos [[position]]; float2 uv; float4 color; float3 aux; };\nvertex VSOut vs_quad(VSIn in [[stage_in]]) {\n    VSOut o; o.pos = float4(in.pos, 0.0, 1.0); o.uv = in.uv;\n    o.color = in.color; o.aux = in.aux; return o;\n}\n'
 
@@ -243,39 +967,28 @@ CANDS []str = with-len(0)
 FALLBACKS []i64 = with-len(16)
 NFALLBACK []i64 = with-len(1)
 
+; 原薄封装迁入后的缓冲（结构体字节布局）
+GPU-HANDLES []i64 = with-len(3); pipelines_create 写回：quad 管线 / tex 管线 / 采样器
+SWAPT []i64 = with-len(1); SDL_AcquireGPUSwapchainTexture 出参
+SWAPW []i32 = with-len(1)
+SWAPH []i32 = with-len(1)
+GPU-RECT []i32 = with-len(4); SDL_Rect（scissor）
+BIND []i64 = with-len(2); SDL_GPUBufferBinding {buffer, offset}
+TBIND []i64 = with-len(2); SDL_GPUTextureSamplerBinding {texture, sampler}
+CTBUF []i64 = with-len(8); SDL_GPUColorTargetInfo 64B
+SURFHDR []i64 = with-len(8); SDL_Surface 头快照（w@8 h@12）
+
+; SDL_GPUVertexAttribute 数组（最多 4 项：pos / uv / color / aux），
+; 必须在模块级常驻：局部切片字面量 `as *byte` 后会被 vec_free
+ATQ []sdl-gpu-vertex-attribute = with-len(4)
+
 ; ============================================================================
 ; 内部小工具
 ; ============================================================================
 
-; f64 -> f32 IEEE bits（截断+简单舍入；UI 坐标/颜色均为常规有限值）
-gpu-f32bits = (x f64) (out i64) {
-    {
-        d = x.to-bits()
-        sign = d >> 63 & 1
-        exp = d >> 52 & 0x7ff
-        frac = d & 0xfffffffffffff
-        exp == 0x7ff -> {
-            out = sign << 31 | 0xff << 23 | frac >> 29 & 0x7fffff
-            return
-        }
-        e ?= exp - 1023 + 127
-        e <= 0 -> {
-            out = sign << 31
-            return
-        }
-        e >= 255 -> {
-            out = sign << 31 | 0xff << 23
-            return
-        }
-        out = sign << 31 | e << 23 | frac >> 29 & 0x7fffff
-    }: {
-        -> _
-    }
-}
-
 ; 小端 f32 写入字节流
 gpu-put-f32 = (b []byte, v f64) {
-    bits = gpu-f32bits(v)
+    bits = abi.f32-bits(v)
     b.push(bits & 255)
     b.push(bits >> 8 & 255)
     b.push(bits >> 16 & 255)
@@ -288,7 +1001,7 @@ gpu-render-scale = () (s f64) {
     {
         w ?= WIN[0]
         w != 0 -> {
-            ds = _SDL-GetWindowDisplayScale(w)
+            ds = gpu-disp-scale(w)
             ds > 0.0 -> s = ds
         }
     }: {
@@ -316,6 +1029,100 @@ gpu-get-view = () {
     vh64 = vh
     VIEW[0] = vw64
     VIEW[1] = vh64
+}
+
+; ---------- GPU 薄封装的 Nolang 实现 ----------
+gpu-ttf-open = (path str, ptsize f64) (f i64) {
+    path == '' -> return
+    f = _TTF-OpenFont(path, abi.f32-arg(ptsize))
+}
+
+gpu-ttf-render = (font i64, text str) (sf i64) {
+    font == 0 -> return
+    sf = _TTF-RenderText-Blended(font, text, 0, 0xffffffff)
+}
+
+; SDL_Surface w/h（偏移 8 / 12）
+gpu-surf-wh = (sf i64) (wh i64) {
+    sf == 0 -> return
+    _memcpy(SURFHDR as *byte, sf as *byte, 32)
+    w = SURFHDR[1] & 0xffffffff
+    h = SURFHDR[1] >> 32 & 0xffffffff
+    wh = w << 32 | h
+}
+
+; C float 返回值：低 32 位是 f32 位模式
+gpu-disp-scale = (win i64) (s f64) {
+    win == 0 -> return
+    raw = _SDL-GetWindowDisplayScale(win)
+    b = raw.to-bits() & 0xffffffff
+    s = abi.f32-from-bits(b)
+}
+
+gpu-scissor = (pass i64, con i32, x i32, y i32, w i32, h i32) {
+    pass == 0 -> return
+    con == 0 -> {
+        _SDL-SetGPUScissor(pass, 0 as *byte)
+        return
+    }
+    GPU-RECT[0] = x
+    GPU-RECT[1] = y
+    GPU-RECT[2] = w
+    GPU-RECT[3] = h
+    _SDL-SetGPUScissor(pass, GPU-RECT as *byte)
+}
+
+gpu-bind-quad = (pass i64, pipe i64, qbuf i64) {
+    pass == 0 -> return
+    _SDL-BindGPUGraphicsPipeline(pass, pipe)
+    BIND[0] = qbuf
+    BIND[1] = 0
+    _SDL-BindGPUVertexBuffers(pass, 0, BIND as *byte, 1)
+}
+
+gpu-bind-tex = (pass i64, pipe i64, tbuf i64, tex i64, smp i64) {
+    pass == 0 -> return
+    _SDL-BindGPUGraphicsPipeline(pass, pipe)
+    TBIND[0] = tex
+    TBIND[1] = smp
+    _SDL-BindGPUFragmentSamplers(pass, 0, TBIND as *byte, 1)
+    BIND[0] = tbuf
+    BIND[1] = 0
+    _SDL-BindGPUVertexBuffers(pass, 0, BIND as *byte, 1)
+}
+
+; 交换链纹理获取（out 指针）；失败返回 0
+gpu-swap-acquire = (cb i64, win i64) (swap i64) {
+    SWAPT[0] = 0
+    ok = _SDL-AcquireGPUSwapchainTexture(cb, win, SWAPT as *byte, SWAPW as *byte, SWAPH as *byte)
+    ok == 0 -> return
+    swap = SWAPT[0] ?? 0
+}
+
+; SDL_GPUColorTargetInfo 64B（SDL 3.4.18）：
+;   texture@0, clear_color@16(4×f32), load_op@32(CLEAR=1), store_op@36(STORE=0)
+gpu-pass-begin = (cb i64, swap i64, r i32, g i32, b i32, a i32) (pass i64) {
+    k <- [0..8): {
+        CTBUF[k] = 0
+    }
+    CTBUF[0] = swap
+    r64 i64 = r
+    g64 i64 = g
+    b64 i64 = b
+    a64 i64 = a
+    rf = abi.f32-bits(r64.to-f64() / 255.0)
+    gf = abi.f32-bits(g64.to-f64() / 255.0)
+    bf = abi.f32-bits(b64.to-f64() / 255.0)
+    af = abi.f32-bits(a64.to-f64() / 255.0)
+    CTBUF[2] = rf & 0xffffffff | gf & 0xffffffff << 32
+    CTBUF[3] = bf & 0xffffffff | af & 0xffffffff << 32
+    CTBUF[4] = 1
+    pass-raw = _SDL-BeginGPURenderPass(cb, CTBUF as *byte, 1, 0 as *byte)
+    pass = pass-raw: {
+        ok -> it
+
+        -> 0
+    }
 }
 
 ; ---------- 字体候选 / 回退 ----------
@@ -376,7 +1183,7 @@ gpu-fb-attach-one = (font i64, ptsize f64, p str, mainpath str) {
         mainpath != '' -> {
             p == mainpath -> return
         }
-        fb = _noui-ttf-open-font(p, ptsize)
+        fb = gpu-ttf-open(p, ptsize)
         fb == 0 -> return
         added = _TTF-AddFallbackFont(font, fb)
         added != 0 -> {
@@ -420,7 +1227,7 @@ gpu-drop-texture-at = (i i64) {
         tex ?= TEX[i]
         tex == 0 -> return
         dev ?= DEV[0]
-        dev != 0 -> _noui-gpu-tex-release(dev, tex)
+        dev != 0 -> _SDL-ReleaseGPUTexture(dev, tex)
         TEX[i] = 0
         TEXW[i] = 0
         TEXH[i] = 0
@@ -564,7 +1371,7 @@ noui-gpu-init = () (ok i32) {
         iok == 0 -> return
         tok = _TTF-Init()
         tok == 0 -> return
-        dev = _noui-gpu-device-create()
+        dev = _SDL-CreateGPUDevice(16, 1, 0 as *byte)
         dev == 0 -> return
         DEV[0] = dev
         ok = 1
@@ -599,17 +1406,17 @@ noui-gpu-window-create = (title str, w i32, h i32) (handle i64) {
         dev == 0 -> return
         win = _SDL-CreateWindow(title, w, h, 8192)
         win == 0 -> return
-        cok = _noui-gpu-claim-window(dev, win)
+        cok = _SDL-ClaimWindowForGPUDevice(dev, win)
         cok == 0 -> {
             _SDL-DestroyWindow(win)
             return
         }
-        pok = _noui-gpu-pipelines-create(dev, win, VS-QUAD, FRAG-QUAD, VS-TEX, FRAG-TEX)
+        pok = noui-gpu-pipelines-create(dev, win, VS-QUAD, FRAG-QUAD, VS-TEX, FRAG-TEX, GPU-HANDLES as *byte)
         pok == 0 -> return
         WIN[0] = win
-        PIPEQ[0] = _noui-gpu-pipe-quad()
-        PIPET[0] = _noui-gpu-pipe-tex()
-        SMP[0] = _noui-gpu-sampler()
+        PIPEQ[0] = GPU-HANDLES[0] ?? 0
+        PIPET[0] = GPU-HANDLES[1] ?? 0
+        SMP[0] = GPU-HANDLES[2] ?? 0
         handle = win
     }: {
         -> _
@@ -712,7 +1519,7 @@ noui-gpu-window-set-opacity = (o f64) {
         oo = o
         oo < 0.0 -> oo = 0.0
         oo > 1.0 -> oo = 1.0
-        _ = _SDL-SetWindowOpacity(w, oo)
+        _ = _SDL-SetWindowOpacity(w, abi.f32-arg(oo))
     }: {
         -> _
     }
@@ -752,7 +1559,7 @@ noui-gpu-display-scale1000 = () (v i64) {
     {
         w ?= WIN[0]
         w == 0 -> return
-        s = _SDL-GetWindowDisplayScale(w)
+        s = gpu-disp-scale(w)
         s > 0.0 -> {
             v = (s * 1000.0 + 0.5).to-i64()
         }
@@ -770,7 +1577,7 @@ noui-gpu-font-init = (path str, ptsize f64) (ok i32) {
         base = ptsize / dpi
         old ?= FONT[0]
         old != 0 -> {
-            f = _noui-ttf-open-font(path, ptsize)
+            f = gpu-ttf-open(path, ptsize)
             f == 0 -> return
             i <- [0..256): {
                 src ?= TEXSRC[i]
@@ -791,7 +1598,7 @@ noui-gpu-font-init = (path str, ptsize f64) (ok i32) {
             ok = 1
             return
         }
-        f2 = _noui-ttf-open-font(path, ptsize)
+        f2 = gpu-ttf-open(path, ptsize)
         f2 == 0 -> return
         FONT[0] = f2
         FONTPATH[0] = path
@@ -920,11 +1727,11 @@ noui-gpu-img-load = (path str) (id i64) {
         iw = im.width
         ih = im.height
         d = rgba.data
-        tex = _noui-gpu-tex-create(dev, d as *byte, iw, ih)
+        tex = noui-gpu-tex-create(dev, d as *byte, iw, ih)
         tex == 0 -> return
         tid = gpu-reg-texture(tex, iw, ih, 0)
         tid == 0 -> {
-            _noui-gpu-tex-release(dev, tex)
+            _SDL-ReleaseGPUTexture(dev, tex)
             return
         }
         id = tid
@@ -999,17 +1806,18 @@ noui-gpu-text-load = (text str) (id i64) {
             id = hit
             return
         }
-        sf = _noui-ttf-render-text(f, text, 255, 255, 255, 255)
+        sf = gpu-ttf-render(f, text)
         sf == 0 -> return
-        sw = _noui-surf-w(sf)
-        sh = _noui-surf-h(sf)
-        tex = _noui-gpu-tex-from-surface(dev, sf)
+        swh = gpu-surf-wh(sf)
+        sw = swh >> 32 & 0xffffffff
+        sh = swh & 0xffffffff
+        tex = noui-gpu-tex-from-surface(dev, sf)
         tex == 0 -> return
         w64 i64 = sw
         h64 i64 = sh
         tid = gpu-reg-texture(tex, w64, h64, 1)
         tid == 0 -> {
-            _noui-gpu-tex-release(dev, tex)
+            _SDL-ReleaseGPUTexture(dev, tex)
             return
         }
         gpu-text-cache-put(text, tid)
@@ -1253,15 +2061,20 @@ noui-gpu-frame = () {
         dev == 0 -> return
         win ?= WIN[0]
         win == 0 -> return
-        cb = _noui-gpu-cb-acquire(dev)
+        cb-raw = _SDL-AcquireGPUCommandBuffer(dev)
+        cb = cb-raw: {
+            ok -> it
+
+            -> 0
+        }
         cb == 0 -> {
             gpu-reset-queues()
             gpu-flush-pending-drops()
             return
         }
-        swap = _noui-gpu-swap-acquire(cb, win)
+        swap = gpu-swap-acquire(cb, win)
         swap == 0 -> {
-            _ = _noui-gpu-cb-submit(cb)
+            _ = _SDL-SubmitGPUCommandBuffer(cb)
             gpu-reset-queues()
             gpu-flush-pending-drops()
             return
@@ -1271,10 +2084,10 @@ noui-gpu-frame = () {
         qbuf = 0
         tbuf = 0
         qn > 0 -> {
-            qbuf = _noui-gpu-upload-verts(dev, cb, QV as *byte, QV.len())
+            qbuf = noui-gpu-upload-verts(dev, cb, QV as *byte, QV.len())
         }
         tn > 0 -> {
-            tbuf = _noui-gpu-upload-verts(dev, cb, TV as *byte, TV.len())
+            tbuf = noui-gpu-upload-verts(dev, cb, TV as *byte, TV.len())
         }
         cr ?= CLEAR[0]
         cg ?= CLEAR[1]
@@ -1284,7 +2097,7 @@ noui-gpu-frame = () {
         cg32 i32 = cg
         cb32 i32 = cb2
         ca32 i32 = ca
-        pass = _noui-gpu-pass-begin(cb, swap, cr32, cg32, cb32, ca32)
+        pass = gpu-pass-begin(cb, swap, cr32, cg32, cb32, ca32)
         pass != 0 -> {
             pq ?= PIPEQ[0]
             pt ?= PIPET[0]
@@ -1306,10 +2119,10 @@ noui-gpu-frame = () {
                 ch32 i32 = ch
                 kind == 0 -> {
                     qbuf != 0 -> {
-                        _noui-gpu-scissor(pass, con32, cx32, cy32, cw32, ch32)
-                        _noui-gpu-pass-bind-quad(pass, pq, qbuf)
+                        gpu-scissor(pass, con32, cx32, cy32, cw32, ch32)
+                        gpu-bind-quad(pass, pq, qbuf)
                         st32 i32 = st
-                        _noui-gpu-draw(pass, st32, 6)
+                        _SDL-DrawGPUPrimitives(pass, 6, 1, st32, 0)
                     }
                 }
                 kind == 1 -> {
@@ -1320,10 +2133,10 @@ noui-gpu-frame = () {
                             ti < 256 -> {
                                 tex ?= TEX[ti]
                                 tex != 0 -> {
-                                    _noui-gpu-scissor(pass, con32, cx32, cy32, cw32, ch32)
-                                    _noui-gpu-pass-bind-tex(pass, pt, tbuf, tex, smp)
+                                    gpu-scissor(pass, con32, cx32, cy32, cw32, ch32)
+                                    gpu-bind-tex(pass, pt, tbuf, tex, smp)
                                     st32 i32 = st
-                                    _noui-gpu-draw(pass, st32, 6)
+                                    _SDL-DrawGPUPrimitives(pass, 6, 1, st32, 0)
                                 }
                             }
                         }
@@ -1332,11 +2145,11 @@ noui-gpu-frame = () {
                 i1 ?= i + 1
                 i = i1
             }
-            _noui-gpu-pass-end(pass)
+            _SDL-EndGPURenderPass(pass)
         }
-        _ = _noui-gpu-cb-submit(cb)
-        qbuf != 0 -> _noui-gpu-buffer-release(dev, qbuf)
-        tbuf != 0 -> _noui-gpu-buffer-release(dev, tbuf)
+        _ = _SDL-SubmitGPUCommandBuffer(cb)
+        qbuf != 0 -> _SDL-ReleaseGPUBuffer(dev, qbuf)
+        tbuf != 0 -> _SDL-ReleaseGPUBuffer(dev, tbuf)
         gpu-reset-queues()
         gpu-flush-pending-drops()
     }: {
@@ -1363,7 +2176,7 @@ noui-gpu-quit = () {
             i <- [0..256): {
                 tex ?= TEX[i]
                 tex != 0 -> {
-                    _noui-gpu-tex-release(dev, tex)
+                    _SDL-ReleaseGPUTexture(dev, tex)
                     TEX[i] = 0
                 }
                 TEXW[i] = 0
@@ -1381,29 +2194,29 @@ noui-gpu-quit = () {
         }
         smp ?= SMP[0]
         dev != 0 -> {
-            smp != 0 -> _noui-gpu-sampler-release(dev, smp)
+            smp != 0 -> _SDL-ReleaseGPUSampler(dev, smp)
         }
         SMP[0] = 0
         pq ?= PIPEQ[0]
         dev != 0 -> {
-            pq != 0 -> _noui-gpu-pipeline-release(dev, pq)
+            pq != 0 -> _SDL-ReleaseGPUGraphicsPipeline(dev, pq)
         }
         PIPEQ[0] = 0
         pt ?= PIPET[0]
         dev != 0 -> {
-            pt != 0 -> _noui-gpu-pipeline-release(dev, pt)
+            pt != 0 -> _SDL-ReleaseGPUGraphicsPipeline(dev, pt)
         }
         PIPET[0] = 0
         win ?= WIN[0]
         dev != 0 -> {
-            win != 0 -> _noui-gpu-release-window(dev, win)
+            win != 0 -> _SDL-ReleaseWindowFromGPUDevice(dev, win)
         }
         win != 0 -> {
             _SDL-DestroyWindow(win)
             WIN[0] = 0
         }
         dev != 0 -> {
-            _noui-gpu-device-destroy(dev)
+            _SDL-DestroyGPUDevice(dev)
             DEV[0] = 0
         }
         _TTF-Quit()

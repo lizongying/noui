@@ -1,0 +1,165 @@
+; frame.no —— 按帧脏标记与场景指纹（空闲时跳过重绘 / 跳过重复上屏）
+;
+; 设计（第三十阶段前置：性能与规模 —— 按帧脏区重绘）：
+;   - 「脏」由状态变化的源头显式标记 frame.mark()：子系统轮询（终端输出、
+;     LSP 响应、后台搜索、外部文件监听、对话框结果、平滑滚动动画、toast
+;     出现/消失）；输入事件用 frame.mark-input()（脏 + 强制上屏）；
+;   - 主循环每轮调用 gate(wf, hf)：脏、窗口尺寸变化，或到达保活周期
+;     （FR-KEEPALIVE 轮）才需要重绘；否则跳过 paint() 与 app-frame()，
+;     空闲时不再空转整帧绘制；
+;   - 重绘后 should-present(force) 用场景指纹（FNV-1a 混合每条场景指令的
+;     字段）与上次上屏的指纹比较：相同且非强制时跳过上屏，避免无视觉变化
+;     的重复提交（truth: 相同场景 → 相同像素）。
+
+# nocode/src/util
+# noui/src/no-scene
+
+FR-DIRTY = [1]
+FR-FORCE = [0]
+FR-HASH []i64 = [-1]
+FR-WF []i64 = [-1]
+FR-HF []i64 = [-1]
+FR-ITER = [0]
+
+; 保活周期（主循环轮数）：即使没有任何脏标记也强制重绘 + 上屏一次兜底
+FR-KEEPALIVE = 60
+
+; 状态有变化（可能影响画面）—— 由各子系统在改动可见状态后调用
+mark = () {
+    FR-DIRTY[0] = 1
+}
+
+; 输入事件：脏 + 强制上屏（输入几乎总会改变画面，不必再比指纹）
+mark-input = () {
+    FR-DIRTY[0] = 1
+    FR-FORCE[0] = 1
+}
+
+dirty = () (yes bool) {
+    yes = (FR-DIRTY[0] ?? 0) != 0
+}
+
+take = () (yes bool) {
+    yes = (FR-DIRTY[0] ?? 0) != 0
+    FR-DIRTY[0] = 0
+}
+
+; 重置门控状态（测试用）
+reset-state = () {
+    FR-DIRTY[0] = 1
+    FR-FORCE[0] = 0
+    FR-HASH[0] = -1
+    FR-WF[0] = -1
+    FR-HF[0] = -1
+    FR-ITER[0] = 0
+}
+
+; 主循环门控：返回（是否重绘, 是否必须上屏）
+gate = (wf i64, hf i64) (draw bool, force bool) {
+    draw = take()
+    force = false
+    fc = FR-FORCE[0] ?? 0
+    fc != 0 -> {
+        FR-FORCE[0] = 0
+        force = true
+        draw = true
+    }
+    lw = FR-WF[0] ?? -1
+    lh = FR-HF[0] ?? -1
+    wf != lw || hf != lh -> {
+        draw = true
+        force = true
+    }
+    it = util.add(FR-ITER[0] ?? 0, 1)
+    FR-ITER[0] = it
+    util.rem(it, FR-KEEPALIVE) == 0 -> {
+        draw = true
+        force = true
+    }
+    draw -> {
+        FR-WF[0] = wf
+        FR-HF[0] = hf
+    }
+}
+
+; 混合一个整数到 32 位 FNV-1a 哈希（输入先截到 32 位，乘法不会溢出 i64）
+mix = (h i64, v i64) (o i64) {
+    vv = v & 0xffffffff
+    k = h ^ vv
+    o = (k * 16777619 ?? 0) & 0xffffffff
+}
+
+; 混合字符串（按 UTF-8 字节）
+mix-str = (h i64, s str) (o i64) {
+    o = h
+    bs = s.bytes()
+    n = bs.len()
+    i = 0
+    (i < n) {
+        b = bs[i] ?? 0
+        v64 i64 = b
+        o = mix(o, v64)
+        i = util.add(i, 1)
+    }
+}
+
+; 当前场景的指纹：覆盖每条指令的 kind / 位置 / 尺寸 / 颜色 / 文本 / 圆角 /
+; 投影 / 旋转翻转 / 纹理 id / 裁剪矩形；顺序与条数变化也会改变指纹
+scene-hash = () (h i64) {
+    h = 2166136261
+    n = no-scene.cs-scene-count()
+    i = 0
+    (i < n) {
+        k = no-scene.cs-scene-kind(i)
+        h = mix(h, k)
+        h = mix(h, no-scene.cs-scene-x(i))
+        h = mix(h, no-scene.cs-scene-y(i))
+        k == no-scene.CS-TEXT -> {
+            h = mix(h, no-scene.cs-scene-c(i))
+            h = mix-str(h, no-scene.cs-scene-t(i))
+        }
+        k != no-scene.CS-TEXT -> {
+            h = mix(h, no-scene.cs-scene-w(i))
+            h = mix(h, no-scene.cs-scene-h(i))
+            h = mix(h, no-scene.cs-scene-c(i))
+            k == no-scene.CS-ROUND -> {
+                h = mix(h, no-scene.cs-scene-sr(i))
+            }
+            k == no-scene.CS-SHADOW -> {
+                h = mix(h, no-scene.cs-scene-sr(i))
+                h = mix(h, no-scene.cs-scene-sd(i))
+            }
+            k == no-scene.CS-IMG -> {
+                h = mix(h, no-scene.cs-scene-si(i))
+            }
+            k == no-scene.CS-IMGR -> {
+                h = mix(h, no-scene.cs-scene-si(i))
+                h = mix(h, no-scene.cs-scene-sa(i))
+                h = mix(h, no-scene.cs-scene-sf(i))
+            }
+        }
+        cf = no-scene.cs-scene-cf(i)
+        cf != 0 -> {
+            h = mix(h, no-scene.cs-scene-cx(i))
+            h = mix(h, no-scene.cs-scene-cy(i))
+            h = mix(h, no-scene.cs-scene-cw(i))
+            h = mix(h, no-scene.cs-scene-ch(i))
+        }
+        i = util.add(i, 1)
+    }
+}
+
+; 是否需要调用 app-frame() 上屏：强制，或场景指纹与上次上屏不同
+should-present = (force bool) (yes bool, h i64) {
+    h = scene-hash()
+    last = FR-HASH[0] ?? -1
+    yes = false
+    force || h != last -> {
+        yes = true
+    }
+}
+
+; 记录已上屏的场景指纹
+mark-presented = (h i64) {
+    FR-HASH[0] = h
+}

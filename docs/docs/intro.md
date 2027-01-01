@@ -4,7 +4,7 @@ sidebar_position: 1
 
 # noui 简介
 
-noui 是 [Nolang](https://github.com/lizongying/nolang) 生态的 GPUI 风格声明式 UI 框架：用 Nolang 实现内核，C shim 摊平 SDL3（底层 Metal / Vulkan），FFI 只传标量与字符串。
+noui 是 [Nolang](https://github.com/lizongying/nolang) 生态的 GPUI 风格声明式 UI 框架：用 Nolang 实现内核与平台层，通过 `#{c}` FFI 直连 SDL3（底层 Metal / Vulkan），配合 `#{cstruct}` 布局声明；无 C shim。
 
 - **90 个实现阶段**、**151 个无头测试档**，全量套件 CI 同路验证。
 - **86 个组件**，覆盖基础、表单、导航、覆盖层、数据展示、布局六大类。
@@ -17,7 +17,7 @@ noui 是 [Nolang](https://github.com/lizongying/nolang) 生态的 GPUI 风格声
 ```bash
 curl -fsSL https://raw.githubusercontent.com/lizongying/nolang/main/install.sh | sh
 brew install llvm sdl3 sdl3_ttf          # macOS
-cd noui && ./build-shims.sh && ./run.sh
+cd noui && ./run.sh
 ```
 
 ## 作为 Nolang 依赖导入
@@ -42,7 +42,7 @@ noui/
 ├── noui/                   # 同名 Nolang 包
 │   ├── main.no             # 演示入口（计数器窗口）
 │   ├── package.noml        # 包清单（link-libs / 编译器版本）
-│   ├── src/                # 内核 / 组件 / 声明式视图 / shim
+│   ├── src/                # 内核 / 组件 / 声明式视图 / plat/ 平台层
 │   └── tests/              # 151 档无头测试
 ├── docs/                   # 本站（Docusaurus）
 └── .github/                # CI：测试 / 发版 / docs 部署

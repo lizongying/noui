@@ -1,5 +1,7 @@
 # noui 架构实测明细（原 ARCHITECTURE.md §5.3–§5.78）
 
+> **历史说明（2027-01-01）**：C shim（`noui/src/shim/`、`build-shims.sh`）已移除，平台能力全部迁至 `noui/src/plat/*.no`（`#{c}` FFI / `#{cstruct}` / `fn`/`fn!` 回调）。下文涉及 shim 的条目为阶段历史记录，不代表当前实现。
+
 > 工程化收尾时从 ARCHITECTURE.md 外移：本文件按**原 §5.x 编号**保留阶段
 > 9–85 的逐阶段实测坑与决策，旧链接与交叉引用不受影响。地基约束仍在
 > [ARCHITECTURE.md](ARCHITECTURE.md) §5.1–§5.2，分组导航见其 §0；

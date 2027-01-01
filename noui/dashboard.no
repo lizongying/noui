@@ -355,7 +355,7 @@ ok == 0 -> {
     DH.push(h21.h)
     DK.push(C-SEARCH)
     core.no-add-child(root-scroll.h, h21.h)
-    h22 = select.new-select('Pick one')
+    h22 = selectbox.new-selectbox('Pick one')
     DH.push(h22.h)
     DK.push(C-SELECT)
     core.no-add-child(root-scroll.h, h22.h)

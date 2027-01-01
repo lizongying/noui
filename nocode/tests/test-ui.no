@@ -1,0 +1,248 @@
+; test-ui.no —— ws / view / inp / paint 集成测试（需 SDL dummy 或真实显示）
+
+# std/os
+# std/fs
+# noui/src/app
+# noui/src/plat/sdl
+# noui/src/no-scene
+# nocode/src/theme
+# nocode/src/util
+# nocode/src/buf
+# nocode/src/hl
+# nocode/src/ws
+# nocode/src/view
+# nocode/src/find
+# nocode/src/palette
+# nocode/src/inp
+# nocode/src/paint
+
+FAILS = 0
+check = (ok bool, msg str) {
+    ok -> {
+        print('PASS ' - msg)
+    }
+    ! ok -> {
+        print('FAIL ' - msg)
+        FAILS = FAILS + 1: {
+            ok -> it
+
+            -> FAILS
+        }
+    }
+}
+
+ROOT = '/tmp/nocode-ui-test-1'
+FILE = ROOT - '/hello.no'
+CONTENT = 'let x = 1\n; comment\nfn add(a i64, b i64) (r i64) {\n    r = a\n}\n'
+
+os.mkdir(ROOT, 511)
+fs.write-str(FILE, CONTENT)
+
+; ---- ws ----
+ws.init(ROOT)
+ws.refresh-tree()
+check(ws.tab-count() == 1, 'init 1 tab')
+check(ws.tree-count() >= 1, 'tree has entries')
+ws.open(FILE)
+check(ws.tab-count() == 2, 'open adds tab')
+check(ws.active() == 1, 'open activates new tab')
+check(buf.text() == CONTENT, 'buf loaded content')
+check(buf.line-count() == 6, 'line count')
+
+buf.set-cursor(buf.char-count())
+buf.type-text('\n')
+check(buf.is-dirty(), 'edit makes dirty')
+ok-save = ws.save-active()
+check(ok-save, 'save ok')
+check(! buf.is-dirty(), 'save clears dirty')
+saved = fs.read-str(FILE): {
+    ok -> it
+
+    -> ''
+}
+check(saved == CONTENT - '\n', 'saved content persisted')
+
+ws.new()
+check(ws.tab-count() == 3, 'new tab')
+check(ws.tab-path(ws.active()) == '', 'new tab untitled')
+buf.type-text('new file')
+ok2 = ws.save-active()
+check(ok2, 'save untitled ok')
+check(fs.exists(ROOT - '/untitled.txt'), 'untitled.txt created')
+check(buf.text() == 'new file', 'new tab content stays')
+
+ws.switch-to(1)
+check(buf.text() == CONTENT - '\n', 'switch restores tab content')
+ws.switch-to(2)
+check(buf.text() == 'new file', 'switch back keeps edit')
+ws.close(2)
+check(ws.tab-count() == 2, 'close active reduces count')
+check(ws.active() == 1, 'active clamped')
+check(buf.text() == CONTENT - '\n', 'close active loads neighbor')
+ws.close(0)
+check(ws.tab-count() == 1, 'close inactive count')
+check(ws.active() == 0, 'active index shifts')
+check(buf.text() == CONTENT - '\n', 'buffer intact after closing other tab')
+
+; tree click open file
+idx = -1
+i = 0
+(0 < ws.tree-count()) {
+    ws.tree-name(i) == 'hello.no' -> {
+        idx = i
+        break
+    }
+    i = i + 1: {
+        ok -> it
+
+        -> i
+    }
+    i >= ws.tree-count() -> {
+        break
+    }
+}
+check(idx >= 0, 'hello.no in tree')
+ws.tree-click(idx)
+check(buf.text() == CONTENT - '\n', 'tree click opens file')
+
+; ---- UI / app ----
+app.app-init('nocode-test')
+sdl.noui-window-set-size(1280, 800)
+app.app-set-bg(theme.th(theme.CT-BG))
+ws.init(ROOT)
+ws.open(FILE)
+view.reset()
+view.ensure-visible()
+paint.paint()
+check(no-scene.cs-scene-count() > 30, 'paint emits scene')
+check(view.rows() > 10, 'visible rows')
+
+; 场景里应出现文件名与 root 文本
+found-name = false
+si = 0
+(0 < no-scene.cs-scene-count()) {
+    kd = no-scene.cs-scene-kind(si)
+    kd == no-scene.CS-TEXT -> {
+        tt = no-scene.cs-scene-t(si)
+        tt == 'hello.no' -> {
+            found-name = true
+            break
+        }
+    }
+    si = si + 1: {
+        ok -> it
+
+        -> si
+    }
+    si >= no-scene.cs-scene-count() -> {
+        break
+    }
+}
+check(found-name, 'scene contains tab title')
+
+; 命中：编辑器内点击应命中某行
+ex = view.ge-editor-x()
+ey = view.ge-editor-y()
+off = view.off-at(util.add(ex, 20000), util.add(ey, util.add(theme.GE-PAD-TOP, 300)))
+check(off >= 0, 'off-at editor returns offset')
+
+; 键盘快捷键：Ctrl+F 打开查找、输入、step 选中
+app.APP-MODS[0] = 2
+inp.handle(4, 102.0, 0.0)
+check(find.is-open(), 'ctrl+f opens find')
+find.type-text('let')
+find.step(1)
+check(buf.selected-text() == 'let', 'find selects match')
+check(buf.has-sel(), 'has sel after find')
+paint.paint()
+check(no-scene.cs-scene-count() > 30, 'paint with find panel')
+app.APP-MODS[0] = 0
+inp.handle(4, 27.0, 0.0)
+check(! find.is-open(), 'esc closes find')
+
+; 长文档滚动绘制
+long []str = with-len(0)
+k = 0
+(k < 120) {
+    long.push('line ' - k.to-str())
+    k = util.add(k, 1)
+}
+lo-txt = long.join('\n')
+buf.reset(lo-txt)
+buf.mark-dirty()
+view.reset()
+view.scroll(20)
+check(view.top() > 0, 'wheel scroll moved top')
+view.ensure-visible()
+paint.paint()
+check(no-scene.cs-scene-count() > 30, 'paint long doc')
+buf.select-all()
+paint.paint()
+check(buf.selected-text().len() > 100, 'select all paint')
+buf.undo()
+view.reset()
+check(view.top() == 0, 'reset top')
+
+; ---- 浮层：快速打开 / 跳转行 / 确认框 / 括号匹配 ----
+ws.init(ROOT)
+ws.open(FILE)
+view.reset()
+buf.set-cursor(0)
+paint.paint()
+check(no-scene.cs-scene-count() > 30, 'paint bracket highlight')
+app.APP-MODS[0] = 2
+inp.handle(4, 112.0, 0.0)
+check(palette.is-open() && palette.mode() == 1, 'ctrl+p opens quick open')
+paint.paint()
+check(no-scene.cs-scene-count() > 30, 'paint with palette')
+palette.type-text('hello')
+check(palette.item-count() >= 1, 'quick open filter hello')
+hx = util.add(palette.box-x(), 2000)
+hy = util.add(palette.list-y(), 300)
+code = palette.hit-row(hx, hy)
+check(code == 1, 'palette hit first row')
+inp.handle(4, 13.0, 0.0)
+check(! palette.is-open(), 'enter activates palette')
+app.APP-MODS[0] = 0
+
+palette.open-goto()
+palette.type-text('3')
+inp.handle(4, 13.0, 0.0)
+check(! palette.is-open(), 'goto closes')
+check(buf.cursor-line() == 2, 'goto line 3')
+
+buf.type-text('x')
+inp.request-close(ws.active())
+check(palette.confirm-is-open(), 'confirm open dirty')
+paint.paint()
+check(no-scene.cs-scene-count() > 30, 'paint confirm')
+cbx = util.add(palette.cbtn-x(2), 100)
+cby = util.add(palette.cbtn-y(), 100)
+cc = palette.confirm-hit(cbx, cby)
+check(cc == 3, 'confirm hit cancel button')
+inp.finish-confirm(2)
+check(! palette.confirm-is-open(), 'confirm cancel closed')
+
+; ---- 另存为：原生对话框回调结果写入（save-to-path）----
+buf.reset('saved via dialog')
+buf.mark-dirty()
+target = ROOT - '/saved-as.txt'
+inp.save-to-path(target)
+check(fs.exists(target), 'save-to-path creates file')
+rd = fs.read-str(target): {
+    ok -> it
+
+    -> ''
+}
+check(rd == 'saved via dialog', 'save-to-path writes buffer content')
+check(! buf.is-dirty(), 'save-to-path clears dirty')
+check(ws.tab-path(ws.active()) == target, 'save-to-path switches tab path')
+inp.save-to-path('')
+check(ws.tab-path(ws.active()) == target, 'empty path ignored')
+inp.save-to-path(ROOT)
+check(fs.is-dir(ROOT), 'directory path left untouched')
+check(ws.tab-path(ws.active()) == target, 'directory path not saved over')
+check(inp.dlg-kind() == 0, 'no pending native dialog')
+
+app.app-shutdown()
+print('FAILS=' - FAILS.to-str())

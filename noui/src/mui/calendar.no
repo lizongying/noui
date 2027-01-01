@@ -101,7 +101,7 @@ calendar_inst.view = (yy i64, mm i64) {
     core.cal-set-view(.h, yy, mm)
 }
 
-calendar_inst.select = (yy i64, mm i64, dd i64) {
+calendar_inst.selectable = (yy i64, mm i64, dd i64) {
     core.cal-select(.h, yy, mm, dd)
 }
 

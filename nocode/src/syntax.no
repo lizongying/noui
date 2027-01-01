@@ -1,0 +1,266 @@
+; syntax.no —— 增量结构缓存：缩进 / 空行 / 缩进块折叠终点
+;
+; 结构只依赖每行的 (缩进宽度, 是否空行) 序列：
+;   - 缩进：前导空格 =1、tab =4，遇其它字符停止；
+;   - 空行：整行仅含空格 / tab / CR；
+;   - 折叠终点：行 i 可折叠当且仅当其后存在缩进更深的非空行，
+;     终点 = 最后一个这样的非空行（中间允许夹空行）。不可折叠记 -1。
+; 单遍构建用缩进栈：遇到 ind <= 栈顶 base 的非空行则弹出并回填栈顶行的终点。
+;
+; 增量更新（按 buf.revision）利用 buf 的 BUF-EDIT-LINE / LAST / DELTA：
+;   - 行内编辑（delta == 0）：只重算 [edit-line, edit-last] 的缩进 / 空行；
+;   - 行数变化：尾部按 delta 原地平移（插入倒序复制 / 删除正序复制）后
+;     只重算受影响行；
+;   - 折叠终点从「包含编辑点的最外祖先块」h0 起重算（h0 之前各块终点 < d，
+;     不受影响），其余为纯数组栈扫描 O(n - h0)。
+; 组编辑（multi-edit / undo / redo）与 reset 时全量重建。
+
+# nocode/src/util
+# nocode/src/buf
+
+add = (a i64, b i64) (r i64) {
+    r = util.add(a, b)
+}
+
+sub = (a i64, b i64) (r i64) {
+    r = util.sub(a, b)
+}
+
+SY-IND []i64 = with-len(0)
+SY-BLK []i64 = with-len(0)
+SY-FE []i64 = with-len(0)
+SY-VER = -1
+
+; 字符串缩进宽度（tab=4）
+indent-str = (s str) (n i64) {
+    n = 0
+    ln = s.len()
+    i = 0
+    (i < ln) {
+        c = util.char-at(s, i)
+        c == ' ' -> {
+            n = add(n, 1)
+            i = add(i, 1)
+            continue
+        }
+        c == '\t' -> {
+            n = add(n, 4)
+            i = add(i, 1)
+            continue
+        }
+        break
+    }
+}
+
+; 字符串是否空白行
+blank-str = (s str) (yes bool) {
+    ln = s.len()
+    n = 0
+    (n < ln) {
+        c = util.char-at(s, n)
+        c == ' ' || c == '\t' || c == '\r' -> {
+            n = add(n, 1)
+            continue
+        }
+        break
+    }
+    yes = n == ln
+}
+
+; 从 h0 行起重算折叠终点（h0 之前块的终点 < h0 保持不变）；
+; 用局部缩进栈一次正向扫描，结束时弹出剩余栈项。
+build-fe-from = (h0 i64) {
+    n = buf.line-count()
+    st-i []i64 = with-len(0)
+    st-b []i64 = with-len(0)
+    last = sub(h0, 1)
+    i = h0
+    (i < n) {
+        blk = SY-BLK[i] ?? 1
+        blk == 1 -> {
+            SY-FE[i] = -1
+            i = add(i, 1)
+            continue
+        }
+        ind = SY-IND[i] ?? 0
+        popping = st-i.len() > 0
+        (popping) {
+            top = sub(st-i.len(), 1)
+            tb = st-b[top] ?? 0
+            ind > tb -> {
+                break
+            }
+            ts = st-i[top] ?? 0
+            end = -1
+            last > ts -> {
+                end = last
+            }
+            SY-FE[ts] = end
+            st-i.truncate(top)
+            st-b.truncate(top)
+            popping = st-i.len() > 0
+        }
+        st-i.push(i)
+        st-b.push(ind)
+        last = i
+        i = add(i, 1)
+    }
+    m = st-i.len()
+    k = 0
+    (k < m) {
+        top = sub(st-i.len(), 1)
+        ts = st-i[top] ?? 0
+        end = -1
+        last > ts -> {
+            end = last
+        }
+        SY-FE[ts] = end
+        st-i.truncate(top)
+        st-b.truncate(top)
+        k = add(k, 1)
+    }
+}
+
+; 全量重建
+rebuild-all = () {
+    n = buf.line-count()
+    SY-IND.clear()
+    SY-BLK.clear()
+    SY-FE.clear()
+    i = 0
+    (i < n) {
+        s = buf.line-text(i)
+        SY-IND.push(indent-str(s))
+        b = 0
+        blank-str(s) -> {
+            b = 1
+        }
+        SY-BLK.push(b)
+        SY-FE.push(-1)
+        i = add(i, 1)
+    }
+    SY-VER = buf.revision()
+    build-fe-from(0)
+}
+
+; 增量更新：返回 true 表示成功，false 表示需全量重建
+rebuild-inc = (ver i64, n i64, d i64) (ok bool) {
+    ok = false
+    oldn = SY-IND.len()
+    oldn == 0 -> return
+    last = buf.edit-last()
+    delta = buf.edit-delta()
+    d < 0 || d > oldn -> return
+    last < d || last >= n -> return
+    sub(last, delta) < 0 || sub(last, delta) >= oldn -> return
+
+    ; 1) 尾部平移（行数变化时）；中段 [d, last] 随后整体重算
+    delta > 0 -> {
+        k = 0
+        (k < delta) {
+            SY-IND.push(0)
+            SY-BLK.push(0)
+            SY-FE.push(-1)
+            k = add(k, 1)
+        }
+        k = sub(n, 1)
+        (k > last) {
+            SY-IND[k] = SY-IND[sub(k, delta)] ?? 0
+            SY-BLK[k] = SY-BLK[sub(k, delta)] ?? 0
+            k = sub(k, 1)
+        }
+    }
+    delta < 0 -> {
+        k = add(last, 1)
+        (k < n) {
+            SY-IND[k] = SY-IND[sub(k, delta)] ?? 0
+            SY-BLK[k] = SY-BLK[sub(k, delta)] ?? 0
+            k = add(k, 1)
+        }
+        SY-IND.truncate(n)
+        SY-BLK.truncate(n)
+        SY-FE.truncate(n)
+    }
+
+    ; 2) 受影响行的缩进 / 空行
+    i = d
+    (i <= last) {
+        s = buf.line-text(i)
+        SY-IND[i] = indent-str(s)
+        b = 0
+        blank-str(s) -> {
+            b = 1
+        }
+        SY-BLK[i] = b
+        i = add(i, 1)
+    }
+
+    ; 3) 最外祖先块 h0：在 d 之前回溯，凡「其块尚未在 d 前闭合」的行
+    ;    （即 k 非空，且 (k, d) 内所有非空行缩进都 > ind[k]）都可能是
+    ;    d 行闭合的块、或块延伸越过 d，编辑 d 起的内容会改变其终点，必须重算。
+    ;    没有这样的行时 h0 = d（重算 d 行自身及其后）。
+    h0 = d
+    min-run = 999999999
+    k = sub(d, 1)
+    (k >= 0) {
+        blk = SY-BLK[k] ?? 1
+        blk == 0 -> {
+            ind = SY-IND[k] ?? 0
+            ind < min-run -> {
+                h0 = k
+                min-run = ind
+            }
+        }
+        k = sub(k, 1)
+    }
+
+    SY-VER = ver
+    build-fe-from(h0)
+    ok = true
+}
+
+; 确保缓存与当前缓冲区一致（增量或全量）
+ensure = () {
+    ver = buf.revision()
+    n = buf.line-count()
+    ver == SY-VER && SY-IND.len() == n -> return
+    d = buf.edit-line()
+    inc = ver == add(SY-VER, 1) && d >= 0 && SY-IND.len() > 0 && SY-FE.len() == SY-IND.len()
+    if-inc = false
+    inc -> {
+        if-inc = rebuild-inc(ver, n, d)
+    }
+    ! if-inc -> {
+        rebuild-all()
+    }
+}
+
+; 第 i 行缩进宽度（tab=4）
+indent-of = (i i64) (n i64) {
+    ensure()
+    n = SY-IND[i] ?? 0
+}
+
+; 第 i 行是否空白行
+blank = (i i64) (yes bool) {
+    ensure()
+    yes = (SY-BLK[i] ?? 1) == 1
+}
+
+; 第 i 行缩进块折叠终点（不可折叠 / 越界返回 -1）
+fold-end-of = (i i64) (end i64) {
+    ensure()
+    end = -1
+    i < 0 || i >= SY-IND.len() -> return
+    end = SY-FE[i] ?? -1
+}
+
+; 缓存行数（测试诊断）
+cached-count = () (n i64) {
+    n = SY-IND.len()
+}
+
+; 缓存是否已对应当前 revision（测试诊断）
+is-synced = () (yes bool) {
+    yes = SY-VER == buf.revision() && SY-IND.len() == buf.line-count()
+}

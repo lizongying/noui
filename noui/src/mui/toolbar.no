@@ -182,7 +182,7 @@ toolbar_inst.auto-focus = (on bool) {
     core.mu-set-prop-b(.h, MP-AUTO-FOCUS, on)
 }
 
-toolbar_inst.select = (on bool) {
+toolbar_inst.selectable = (on bool) {
     core.mu-set-prop-b(.h, MP-SELECT, on)
 }
 

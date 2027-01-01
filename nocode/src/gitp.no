@@ -1,0 +1,541 @@
+; gitp.no —— Git 面板：变更文件列表 / 暂存与取消暂存 / 提交 / diff 预览与 hunk 级操作
+;
+; 数据来自 git.no（工作区根目录的 `git status --porcelain=v1 -uall` 结构化条目 +
+; 当前分支名），操作经 git.no 调 git 命令行后刷新工作区文件树与 git 状态。
+; 交互：列表上下选择、Enter 或点击打开文件、s/空格 暂存或取消暂存当前文件、
+; a 全部暂存、c 进入提交信息输入（Enter 提交 / Esc 取消）、r 刷新、Esc 关闭；
+; d 进入所选文件的 diff 预览（GP-MODE 2）：上下选 hunk、s 暂存当前 hunk、
+; u 取消暂存当前 hunk（已暂存视图）、r 丢弃当前 hunk 的工作区改动（需按两次确认）、
+; Esc 返回列表。
+
+# nocode/src/util
+# nocode/src/git
+# nocode/src/ws
+# nocode/src/view
+# nocode/src/buf
+# nocode/src/theme
+# std/fs
+# noui/src/app
+
+GP-OPEN = [0]
+GP-SEL = [0]
+GP-TOP = [0]
+GP-MODE = [0]
+GP-INPUT []str = with-len(1)
+GP-STATUS []str = with-len(1)
+GP-DSEL = [0]
+GP-DTOP = [0]
+GP-CONF = [0]
+
+; ---- 几何 ----
+
+GP-HEAD-H = 3600
+GP-ROW-H = 3000
+GP-FOOT-H = 2400
+GP-CODE-W = 1000
+GP-PATH-X = 3600
+
+box-w = () (v i64) {
+    v = util.min2(86000, util.sub(app.app-win-wf(), 4800))
+    v < 30000 -> {
+        v = 30000
+    }
+}
+
+box-h = () (v i64) {
+    v = util.min2(56000, util.sub(view.ge-editor-h(), 3600))
+    v < 12000 -> {
+        v = 12000
+    }
+}
+
+box-x = () (v i64) {
+    v = util.add(view.ge-editor-x(), util.idiv(util.sub(view.ge-editor-w(), box-w()), 2))
+}
+
+box-y = () (v i64) {
+    v = util.add(view.ge-editor-y(), 1800)
+}
+
+list-y = () (v i64) {
+    v = util.add(box-y(), GP-HEAD-H)
+}
+
+foot-y = () (v i64) {
+    v = util.sub(util.sub(util.add(box-y(), box-h()), GP-FOOT-H), 300)
+}
+
+vis-rows = () (n i64) {
+    n = util.idiv(util.sub(util.sub(foot-y(), list-y()), 300), GP-ROW-H)
+    n < 1 -> {
+        n = 1
+    }
+}
+
+; 命中：-1 框外；0 框内非列表行；>=1 列表显示行（+1）
+hit = (x i64, y i64) (code i64) {
+    code = -1
+    bx = box-x()
+    by = box-y()
+    bw = box-w()
+    bh = box-h()
+    x < bx || x >= util.add(bx, bw) -> return
+    y < by || y >= util.add(by, bh) -> return
+    code = 0
+    ly = list-y()
+    y < ly -> return
+    y >= foot-y() -> return
+    rel-y = util.sub(y, ly)
+    row = util.idiv(rel-y, GP-ROW-H)
+    row >= vis-rows() -> return
+    mode() == 2 -> {
+        di = util.add(GP-DTOP[0] ?? 0, row)
+        di < git.diff-line-count() -> {
+            code = util.add(row, 1)
+        }
+        return
+    }
+    i = util.add(top(), row)
+    i < count() -> {
+        code = util.add(row, 1)
+    }
+}
+
+; ---- 状态 ----
+
+is-open = () (yes bool) {
+    yes = (GP-OPEN[0] ?? 0) != 0
+}
+
+mode = () (v i64) {
+    v = GP-MODE[0] ?? 0
+}
+
+sel = () (v i64) {
+    v = GP-SEL[0] ?? 0
+}
+
+top = () (v i64) {
+    v = GP-TOP[0] ?? 0
+}
+
+input = () (s str) {
+    s = GP-INPUT[0] ?? ''
+}
+
+status = () (s str) {
+    s = GP-STATUS[0] ?? ''
+}
+
+set-sel = (v i64) {
+    GP-SEL[0] = v
+}
+
+count = () (n i64) {
+    n = git.entry-count()
+}
+
+row-rel = (i i64) (s str) {
+    s = git.entry-rel(i)
+}
+
+row-path = (i i64) (s str) {
+    s = git.entry-path(i)
+}
+
+ix = (i i64) (s str) {
+    s = git.index-code(i)
+}
+
+wt = (i i64) (s str) {
+    s = git.worktree-code(i)
+}
+
+; 该行是否已有暂存内容（未跟踪不算）
+is-staged = (i i64) (yes bool) {
+    c = ix(i)
+    yes = c != ' ' && c != '?' && c != ''
+}
+
+; 该行是否有未暂存的工作区改动（含未跟踪）
+has-worktree = (i i64) (yes bool) {
+    c = wt(i)
+    yes = c != ' ' && c != ''
+}
+
+clamp-sel = () {
+    n = count()
+    s = sel()
+    s >= n -> {
+        s = util.sub(n, 1)
+    }
+    s < 0 -> {
+        s = 0
+    }
+    GP-SEL[0] = s
+    clamp-top()
+}
+
+clamp-top = () {
+    n = count()
+    rows = vis-rows()
+    s = sel()
+    t = top()
+    s < t -> {
+        t = s
+    }
+    s >= util.add(t, rows) -> {
+        t = util.sub(util.add(s, 1), rows)
+    }
+    max-t = util.sub(n, rows)
+    max-t < 0 -> {
+        max-t = 0
+    }
+    t > max-t -> {
+        t = max-t
+    }
+    t < 0 -> {
+        t = 0
+    }
+    GP-TOP[0] = t
+}
+
+open = () {
+    ws.refresh-tree()
+    GP-OPEN[0] = 1
+    GP-MODE[0] = 0
+    GP-SEL[0] = 0
+    GP-TOP[0] = 0
+    GP-INPUT[0] = ''
+    GP-STATUS[0] = ''
+}
+
+close = () {
+    GP-OPEN[0] = 0
+    GP-MODE[0] = 0
+    GP-INPUT[0] = ''
+}
+
+toggle = () {
+    is-open() -> {
+        close()
+    }
+    ! is-open() -> {
+        open()
+    }
+}
+
+; 重新读取 git 状态与文件树标记，保持选中行在范围内
+refresh-keep = () {
+    ws.refresh-tree()
+    clamp-sel()
+}
+
+move = (delta i64) {
+    n = count()
+    n == 0 -> return
+    v = util.add(sel(), delta)
+    v < 0 -> {
+        v = util.sub(n, 1)
+    }
+    v >= n -> {
+        v = 0
+    }
+    GP-SEL[0] = v
+    clamp-top()
+}
+
+; 打开选中行的文件（保留面板，便于连续操作）
+open-file = (i i64) {
+    n = count()
+    i < 0 || i >= n -> return
+    p = row-path(i)
+    p == '' -> return
+    ws.open(p)
+    view.reset()
+    view.ensure-visible()
+}
+
+; 暂存 / 取消暂存行 i：有工作区改动则暂存，否则取消暂存
+toggle-stage = (i i64) {
+    n = count()
+    i < 0 || i >= n -> return
+    r = row-rel(i)
+    r == '' -> return
+    was-wt = has-worktree(i)
+    done = false
+    fail-msg = ''
+    was-wt -> {
+        a1, m1 = git.stage(r)
+        done = a1
+        fail-msg = m1
+    }
+    ! was-wt -> {
+        a2, m2 = git.unstage(r)
+        done = a2
+        fail-msg = m2
+    }
+    done -> {
+        was-wt -> {
+            GP-STATUS[0] = '已暂存：' - r
+        }
+        ! was-wt -> {
+            GP-STATUS[0] = '已取消暂存：' - r
+        }
+    }
+    ! done -> {
+        GP-STATUS[0] = fail-msg
+    }
+    refresh-keep()
+}
+
+stage-all = () {
+    a1, m1 = git.stage-all()
+    a1 -> {
+        GP-STATUS[0] = '已全部暂存'
+    }
+    ! a1 -> {
+        GP-STATUS[0] = m1
+    }
+    refresh-keep()
+}
+
+; ---- 提交信息输入 ----
+
+commit-start = () {
+    GP-MODE[0] = 1
+    GP-INPUT[0] = ''
+    GP-STATUS[0] = ''
+}
+
+commit-cancel = () {
+    GP-MODE[0] = 0
+    GP-INPUT[0] = ''
+}
+
+type-text = (s str) {
+    mode() == 1 -> {
+        nxt = input() - s
+        GP-INPUT[0] = nxt
+    }
+}
+
+backspace = () {
+    cur = input()
+    n = cur.len()
+    n == 0 -> return
+    GP-INPUT[0] = util.slice(cur, 0, util.sub(n, 1))
+}
+
+commit-submit = () {
+    m = input()
+    m == '' -> {
+        GP-STATUS[0] = '提交信息为空'
+        return
+    }
+    a1, m1 = git.commit(m)
+    GP-MODE[0] = 0
+    GP-INPUT[0] = ''
+    a1 -> {
+        GP-STATUS[0] = '已提交：' - m
+    }
+    ! a1 -> {
+        GP-STATUS[0] = m1
+    }
+    refresh-keep()
+}
+
+; ---- diff 预览（GP-MODE 2）与 hunk 级操作 ----
+
+diff-sel = () (v i64) {
+    v = GP-DSEL[0] ?? 0
+}
+
+diff-top = () (v i64) {
+    v = GP-DTOP[0] ?? 0
+}
+
+; 保持选中 hunk 在可视范围内并夹取
+diff-keep-visible = () {
+    hc = git.diff-hunk-count()
+    hc == 0 -> return
+    s = util.clamp(GP-DSEL[0] ?? 0, 0, util.sub(hc, 1))
+    GP-DSEL[0] = s
+    hs = git.diff-hunk-start(s)
+    hl = git.diff-hunk-len(s)
+    rows = vis-rows()
+    t = GP-DTOP[0] ?? 0
+    he = util.sub(util.add(hs, hl), 1)
+    he >= util.add(t, rows) -> {
+        t = util.sub(util.add(he, 1), rows)
+    }
+    hs < t -> {
+        t = hs
+    }
+    max-t = util.sub(git.diff-line-count(), rows)
+    max-t < 0 -> {
+        max-t = 0
+    }
+    t > max-t -> {
+        t = max-t
+    }
+    t < 0 -> {
+        t = 0
+    }
+    GP-DTOP[0] = t
+}
+
+; 打开当前选中条目的 diff 预览：有工作区改动看工作区 diff，否则看已暂存 diff
+diff-open = () {
+    n = count()
+    n == 0 -> {
+        GP-STATUS[0] = '没有可预览的文件'
+        return
+    }
+    s = util.clamp(sel(), 0, util.sub(n, 1))
+    p = row-path(s)
+    p == '' -> return
+    ixc = ix(s)
+    ixc == '?' -> {
+        GP-STATUS[0] = '未跟踪文件，按 s 暂存整个文件'
+        return
+    }
+    cached = false
+    wtc = wt(s)
+    (wtc == ' ' || wtc == '') && ixc != ' ' && ixc != '' -> {
+        cached = true
+    }
+    ok, msg = git.diff-load(p, cached)
+    ! ok -> {
+        GP-STATUS[0] = msg
+        return
+    }
+    git.diff-hunk-count() == 0 -> {
+        GP-STATUS[0] = '该文件没有差异'
+        return
+    }
+    GP-MODE[0] = 2
+    GP-DSEL[0] = 0
+    GP-DTOP[0] = 0
+    GP-CONF[0] = 0
+    GP-STATUS[0] = ''
+    diff-keep-visible()
+}
+
+diff-close = () {
+    GP-MODE[0] = 0
+    GP-CONF[0] = 0
+    GP-STATUS[0] = ''
+}
+
+diff-move = (delta i64) {
+    hc = git.diff-hunk-count()
+    hc == 0 -> return
+    v = util.add(GP-DSEL[0] ?? 0, delta)
+    v < 0 -> {
+        v = util.sub(hc, 1)
+    }
+    v >= hc -> {
+        v = 0
+    }
+    GP-DSEL[0] = v
+    GP-CONF[0] = 0
+    diff-keep-visible()
+}
+
+; 点击显示行（1-based，相对可视区）→ 选中其所属 hunk
+diff-click-row = (row1 i64) {
+    idx = util.add(GP-DTOP[0] ?? 0, util.sub(row1, 1))
+    h = git.diff-line-hunk(idx)
+    h >= 0 -> {
+        GP-DSEL[0] = h
+        GP-CONF[0] = 0
+        diff-keep-visible()
+    }
+}
+
+; 操作后重新载入当前 diff；hunk 清空则退回列表
+diff-reload = () {
+    p = git.diff-file()
+    cached = git.diff-cached() != 0
+    ok, msg = git.diff-load(p, cached)
+    ! ok -> {
+        GP-MODE[0] = 0
+        GP-STATUS[0] = msg
+        return
+    }
+    git.diff-hunk-count() == 0 -> {
+        GP-MODE[0] = 0
+        GP-STATUS[0] = '该文件已无差异'
+        return
+    }
+    GP-CONF[0] = 0
+    diff-keep-visible()
+}
+
+; 把当前 diff 的选中 hunk 暂存到索引
+diff-stage = () {
+    git.diff-cached() != 0 -> {
+        GP-STATUS[0] = '当前为已暂存差异，按 u 取消暂存'
+        return
+    }
+    h = diff-sel()
+    ok, msg = git.diff-apply(h, 1)
+    ! ok -> {
+        GP-STATUS[0] = msg
+        return
+    }
+    refresh-keep()
+    GP-STATUS[0] = '已暂存该段'
+    diff-reload()
+}
+
+; 把已暂存 diff 的选中 hunk 从索引取消暂存
+diff-unstage = () {
+    git.diff-cached() == 0 -> {
+        GP-STATUS[0] = '当前为未暂存差异，按 s 暂存'
+        return
+    }
+    h = diff-sel()
+    ok, msg = git.diff-apply(h, 2)
+    ! ok -> {
+        GP-STATUS[0] = msg
+        return
+    }
+    refresh-keep()
+    GP-STATUS[0] = '已取消暂存该段'
+    diff-reload()
+}
+
+; 丢弃工作区中选中 hunk 的改动（需连按两次确认）；同步已打开的编辑器标签
+diff-discard = () {
+    git.diff-cached() != 0 -> {
+        GP-STATUS[0] = '已暂存差异不能丢弃（按 u 取消暂存）'
+        return
+    }
+    (GP-CONF[0] ?? 0) == 0 -> {
+        GP-CONF[0] = 1
+        GP-STATUS[0] = '再按 r 确认丢弃该段工作区改动'
+        return
+    }
+    h = diff-sel()
+    p = git.diff-file()
+    ok, msg = git.diff-apply(h, 3)
+    ! ok -> {
+        GP-STATUS[0] = msg
+        return
+    }
+    refresh-keep()
+    GP-STATUS[0] = '已丢弃该段工作区改动'
+    p != '' -> {
+        ti = ws.find-tab(p)
+        ti >= 0 -> {
+            tx = fs.read-str(p) ?? ''
+            ws.reload-external(ti, tx)
+            ti == ws.active() -> {
+                view.clamp()
+            }
+        }
+    }
+    diff-reload()
+}

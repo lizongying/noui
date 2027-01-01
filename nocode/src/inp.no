@@ -1,0 +1,2590 @@
+; inp.no —— 输入事件处理（鼠标 / 键盘 / 文本 / 滚轮）与 toast
+;
+; 由 main.no 每帧 app.app-poll() 后调用 inp.handle(t, ex, ey)。
+
+# nocode/src/util
+# nocode/src/theme
+# nocode/src/buf
+# nocode/src/fold
+# nocode/src/hl
+# nocode/src/brackets
+# nocode/src/ws
+# nocode/src/view
+# nocode/src/find
+# nocode/src/complete
+# nocode/src/palette
+# nocode/src/menu
+# nocode/src/search
+# nocode/src/config
+# nocode/src/lspc
+# nocode/src/term
+# nocode/src/watch
+# nocode/src/gitp
+# nocode/src/frame
+# std/fs
+# std/os
+# noui/src/app
+# noui/src/plat/sdl
+
+; ---- 键码（SDL3）----
+K-ESC = 27
+K-BACK = 8
+K-TAB = 9
+K-RET = 13
+K-DEL = 127
+K-HOME = 0x4000004a
+K-END = 0x4000004d
+K-PGUP = 0x4000004b
+K-PGDN = 0x4000004e
+K-RIGHT = 0x4000004f
+K-LEFT = 0x40000050
+K-DOWN = 0x40000051
+K-UP = 0x40000052
+K-F5 = 0x4000003e
+K-F1 = 0x4000003a
+K-F2 = 0x4000003b
+K-F12 = 0x40000045
+
+; ---- toast ----
+INP-TITLE = [
+    '',
+]
+INP-FRAMES = 0
+INP-TOAST-END = 0
+INP-TOAST-SHOWN = [0]
+INP-TOAST = [
+    '',
+]
+INP-DRAG = [0]
+
+; 某标签是否正在被拖拽（paint 用）
+tab-dragging = (i i64) (yes bool) {
+    yes = INP-TAB-DRAG[0] == i
+}
+
+; 列选择拖拽锚点（行 / 码点列 / 相对文本起点的显示像素 x）
+INP-CS-L = [0]
+INP-CS-C = [0]
+INP-CS-X = [0]
+
+; 按显示像素 x 对各行独立求列并设置列选光标：
+; 同一 x 在带制表符 / 宽字符 / 比例字体的不同行上落到各自最近的字符边界，
+; 选区在屏幕上保持矩形（而按码点列对齐时各行会错位）。
+apply-col-sel = (l0 i64, x0 i64, l1 i64, x1 i64) {
+    n = buf.line-count()
+    n <= 0 -> return
+    a = util.clamp(l0, 0, util.sub(n, 1))
+    b = util.clamp(l1, 0, util.sub(n, 1))
+    lo = a
+    hi = b
+    lo > hi -> {
+        lo = b
+        hi = a
+    }
+    tx = view.ge-text-x()
+    sx0 = util.add(tx, x0)
+    sx1 = util.add(tx, x1)
+    nc []i64 = with-len(0)
+    na []i64 = with-len(0)
+    k = lo
+    (k <= hi) {
+        c0 = view.col-at(k, sx0)
+        c1 = view.col-at(k, sx1)
+        na.push(buf.off-of(k, c0))
+        nc.push(buf.off-of(k, c1))
+        k = util.add(k, 1)
+    }
+    pidx = util.sub(a, lo)
+    pc = nc[pidx] ?? 0
+    pa = na[pidx] ?? 0
+    buf.set-all-cursors(pc, pa, nc, na)
+}
+
+; 滚动条拖拽状态：0 无 / 1 编辑器纵向 / 2 文件树 / 3 终端 / 4 编辑器横向；GRAB 为按下点相对滑块顶部的偏移
+INP-SB = [0]
+INP-SB-GRAB = [0]
+INP-SB-PANE = [0]; 终端滚动条正在拖拽的 pane 下标
+
+; 滚动条悬停状态：0 无 / 1 编辑器纵向 / 2 文件树 / 3 终端 / 4 编辑器横向；PART 1 轨道 / 2 滑块
+INP-SB-HOT = [0]
+INP-SB-HOT-PANE = [0]
+INP-SB-HOT-PART = [0]
+
+; 刷新悬停状态（鼠标移动 / 按下时调用）
+update-sb-hover = (px i64, py i64) {
+    INP-SB-HOT[0] = 0
+    INP-SB-HOT-PANE[0] = 0
+    INP-SB-HOT-PART[0] = 0
+    term.is-open() -> {
+        gpn = term.pane-count()
+        gpi = 0
+        (gpi < gpn) {
+            gs = view.gsb-pane-hit(gpi, px, py)
+            gs > 0 -> {
+                INP-SB-HOT[0] = 3
+                INP-SB-HOT-PANE[0] = gpi
+                INP-SB-HOT-PART[0] = gs
+                return
+            }
+            gpi = util.add(gpi, 1)
+        }
+    }
+    ts = view.tsb-hit(px, py)
+    ts > 0 -> {
+        INP-SB-HOT[0] = 2
+        INP-SB-HOT-PART[0] = ts
+        return
+    }
+    hs = view.hsb-hit(px, py)
+    hs > 0 -> {
+        INP-SB-HOT[0] = 4
+        INP-SB-HOT-PART[0] = hs
+        return
+    }
+    es = view.sb-hit(px, py)
+    es > 0 -> {
+        INP-SB-HOT[0] = 1
+        INP-SB-HOT-PART[0] = es
+    }
+}
+
+; 某滚动条的绘制高亮状态：kind 同 INP-SB，pane 仅终端有效；返回 (轨道高亮, 滑块高亮)
+sb-hot-state = (kind i64, pane i64) (trk bool, thm bool) {
+    trk = false
+    thm = false
+    drag = INP-SB[0]
+    drag != 0 -> {
+        hit = drag == kind
+        kind == 3 -> {
+            dp = INP-SB-PANE[0]
+            dp == pane -> {
+                hit = true
+            }
+            dp != pane -> {
+                hit = false
+            }
+        }
+        hit -> {
+            trk = true
+            thm = true
+        }
+        return
+    }
+    hk = INP-SB-HOT[0]
+    hk != kind -> return
+    kind == 3 && INP-SB-HOT-PANE[0] != pane -> return
+    trk = true
+    INP-SB-HOT-PART[0] == 2 -> {
+        thm = true
+    }
+}
+
+; 标签拖拽重排：当前被拖标签的下标（-1 = 无）
+INP-TAB-DRAG = [-1]
+
+; 终端标签拖拽重排：当前被拖的终端标签下标（-1 = 无）
+INP-TT-DRAG = [-1]
+
+; 某终端标签是否正在被拖拽（paint 用）
+ttab-dragging = (i i64) (yes bool) {
+    yes = INP-TT-DRAG[0] == i
+}
+
+; 原生文件对话框状态：0 无 / 1 打开文件 / 2 打开文件夹 / 3 另存为
+INP-DLG = [0]
+
+; 待处理的原生对话框类型（测试 / 查询用）
+dlg-kind = () (k i64) {
+    k = INP-DLG[0] ?? 0
+}
+
+; 窗口标题跟随活动标签（脏标记 * 前缀）；仅在变化时调 SDL
+sync-title = () {
+    t = ws.tab-title(ws.active())
+    buf.is-dirty() -> {
+        t = '* ' - t
+    }
+    full = 'nocode - ' - t
+    cur = INP-TITLE[0] ?? ''
+    full != cur -> {
+        INP-TITLE.clear()
+        INP-TITLE.push(full)
+        sdl.noui-window-set-title(full)
+    }
+}
+
+; ---- 终端面板 ----
+
+; 按当前布局同步终端网格尺寸（行 / 列；分屏时逐个 pane 同步）
+sync-term-size = () {
+    ! term.is-open() -> return
+    th = view.ge-term-h()
+    cw = app.app-text-width('M')
+    cw < 500 -> {
+        cw = 800
+    }
+    term.sync-size(view.ge-editor-w(), th, cw, theme.GE-LINE-H)
+}
+
+toggle-term = () {
+    term.toggle()
+    term.is-open() -> {
+        sync-term-size()
+        term.pump()
+        toast('终端面板：已打开（Ctrl+` 切换）')
+        view.clamp()
+        view.ensure-visible()
+        return
+    }
+    toast('终端面板：已关闭')
+    view.clamp()
+    view.ensure-visible()
+}
+
+; 新建终端标签（面板未开时先打开面板）
+new-term-tab = () {
+    ! term.is-open() -> {
+        term.open()
+        sync-term-size()
+        term.pump()
+        view.clamp()
+        view.ensure-visible()
+        return
+    }
+    ok = term.new-tab()
+    ok -> {
+        sync-term-size()
+        term.pump()
+        term.focus()
+        n = term.tab-count()
+        toast('终端：新建标签（共 ' - n.to-str() - ' 个）')
+    }
+    ! ok -> {
+        toast('终端标签已达上限（4）')
+    }
+}
+
+; 关闭当前终端标签（最后一个则关闭面板）
+close-term-tab = () {
+    ! term.is-open() -> return
+    term.close-tab()
+    term.is-open() -> {
+        sync-term-size()
+        term.pump()
+        n = term.tab-count()
+        toast('终端：剩余 ' - n.to-str() - ' 个标签')
+        view.clamp()
+        view.ensure-visible()
+        return
+    }
+    toast('终端面板：已关闭')
+    view.clamp()
+    view.ensure-visible()
+}
+
+; 切到下一个终端标签
+next-term-tab = () {
+    ! term.is-open() -> return
+    term.next-tab()
+    sync-term-size()
+    term.pump()
+    a = term.tab-active()
+    s = term.tab-label(a)
+    toast(s)
+}
+
+; 终端分屏（dir：1 左右 / 2 上下）；面板未开时先打开
+split-term = (dir i64) {
+    ! term.is-open() -> {
+        term.open()
+        sync-term-size()
+        term.pump()
+    }
+    ok = term.split(dir)
+    ok -> {
+        sync-term-size()
+        term.pump()
+        term.focus()
+        toast('终端：已分屏')
+        return
+    }
+    toast('终端：无法再分屏（已分屏或标签已满）')
+}
+
+; 关闭终端分屏
+close-term-split = () {
+    ! term.is-open() -> return
+    term.unsplit()
+    sync-term-size()
+    term.pump()
+    toast('终端：已关闭分屏')
+}
+
+; 焦点切到下一个终端分屏
+next-term-pane = () {
+    ! term.is-open() -> return
+    n = term.pane-count()
+    n <= 1 -> return
+    a = term.pane-active()
+    nxt = util.add(a, 1)
+    nxt >= n -> {
+        nxt = 0
+    }
+    term.focus-pane(nxt)
+    term.focus()
+    term.pump()
+    k = util.add(nxt, 1)
+    lbl = k.to-str()
+    toast('终端分屏 ' - lbl)
+}
+
+; 终端聚焦时的按键：映射为终端转义序列
+key-term = (k i64, mods i64) {
+    ctrl = mods & 2 != 0
+    shift = mods & 1 != 0
+
+    ; Shift+PgUp / PgDn 回滚历史
+    k == K-PGUP && shift -> {
+        term.scroll(5)
+        return
+    }
+    k == K-PGDN && shift -> {
+        term.scroll(-5)
+        return
+    }
+
+    ; Ctrl+字母 → 控制字节（Ctrl+A = 0x01 … Ctrl+Z = 0x1a）
+    ctrl && k >= 97 && k <= 122 -> {
+        code = util.sub(k, 96)
+        ch char = code
+        term.write(ch.to-str())
+        return
+    }
+    k == K-RET -> {
+        term.write('\r')
+        return
+    }
+    k == K-BACK -> {
+        term.write('\x7f')
+        return
+    }
+    k == K-TAB -> {
+        term.write('\t')
+        return
+    }
+    k == K-ESC -> {
+        term.write('\x1b')
+        return
+    }
+    k == K-UP -> {
+        term.write('\x1b[A')
+        return
+    }
+    k == K-DOWN -> {
+        term.write('\x1b[B')
+        return
+    }
+    k == K-RIGHT -> {
+        term.write('\x1b[C')
+        return
+    }
+    k == K-LEFT -> {
+        term.write('\x1b[D')
+        return
+    }
+    k == K-HOME -> {
+        term.write('\x1b[H')
+        return
+    }
+    k == K-END -> {
+        term.write('\x1b[F')
+        return
+    }
+    k == K-PGUP -> {
+        term.write('\x1b[5~')
+        return
+    }
+    k == K-PGDN -> {
+        term.write('\x1b[6~')
+        return
+    }
+    k == K-DEL -> {
+        term.write('\x1b[3~')
+    }
+}
+
+; ---- 外部文件变更监听（autoreload）----
+
+watch-pump = () {
+    due = watch.tick-due()
+    due -> {
+        n = ws.tab-count()
+        i = 0
+        (i < n) {
+            p = ws.tab-path(i)
+            p != '' -> {
+                title = ws.tab-title(i)
+                dirty = ws.tab-dirty(i)
+                i == ws.active() && buf.is-dirty() -> {
+                    dirty = true
+                }
+                code = watch.check-tab(p, dirty)
+                code == 1 -> {
+                    ws.reload-external(i, watch.pending-text())
+                    i == ws.active() -> {
+                        view.clamp()
+                        view.ensure-visible()
+                    }
+                    toast('文件外部修改，已重新加载：' - title)
+                }
+                code == 2 -> {
+                    toast('文件外部修改，本地有未保存改动：' - title)
+                }
+                code == 3 -> {
+                    toast('文件已被删除：' - title)
+                }
+            }
+            i = util.add(i, 1)
+        }
+    }
+    ch = ws.check-tree-watch()
+    ch -> {
+        toast('检测到文件变化，文件树已刷新')
+    }
+}
+
+; toast 到期消失是时间驱动的视觉变化：可见性翻转时标脏
+sync-toast-vis = () {
+    vis = 0
+    INP-FRAMES <= INP-TOAST-END -> {
+        vis = 1
+    }
+    prev = INP-TOAST-SHOWN[0] ?? 0
+    vis != prev -> {
+        INP-TOAST-SHOWN[0] = vis
+        frame.mark()
+    }
+}
+
+tick = () {
+    INP-FRAMES = util.add(INP-FRAMES, 1)
+    sync-title()
+    anim-moved = view.anim-step()
+    anim-moved -> {
+        frame.mark()
+    }
+    search.pump()
+    s-info = search.take-info()
+    s-info != '' -> {
+        toast(s-info)
+    }
+    watch-pump()
+    sync-term-size()
+    term.pump()
+    complete.check()
+    dialog-pump()
+    lspc.pump()
+    lspc.sync()
+    lspc.sync-occurrences()
+    lspc.sync-signature()
+    lspc.sync-folding()
+    lspc.sync-semantic()
+    sync-fold-external()
+    complete.poll()
+    palette.sync-symbols()
+    palette.sync-references()
+    palette.sync-code-actions()
+    palette.sync-workspace()
+    info = lspc.take-info()
+    info != '' -> {
+        toast(info)
+    }
+    sync-toast-vis()
+}
+
+; ---- 原生文件 / 文件夹对话框（异步，结果在后续帧取）----
+
+open-file-dialog = () {
+    INP-DLG[0] = 1
+    app.app-open-file(ws.root())
+}
+
+open-folder-dialog = () {
+    INP-DLG[0] = 2
+    app.app-open-folder(ws.root())
+}
+
+; 发起原生另存为对话框（默认位置为当前标签路径，未命名时用工作区根目录）
+save-as-dialog = () {
+    loc = ws.tab-path(ws.active())
+    loc == '' -> {
+        loc = ws.root()
+    }
+    INP-DLG[0] = 3
+    app.app-save-file(loc)
+}
+
+; 把当前缓冲区写到指定路径（原生另存为对话框 / 文本提示框共用）
+save-to-path = (lo-path str) {
+    lo-path == '' -> return
+    fs.is-dir(lo-path) -> {
+        toast('请指定文件名')
+        return
+    }
+    lo-txt = buf.text()
+    r = fs.write-str(lo-path, lo-txt)
+    wrote = 0
+    r: {
+        nil -> wrote = 1
+
+        -> _
+    }
+    wrote != 0 -> {
+        buf.mark-saved()
+        ws.set-active-path(lo-path)
+        view.ensure-visible()
+        toast('已保存到 ' - lo-path)
+    }
+    wrote == 0 -> {
+        toast('保存失败')
+    }
+}
+
+dialog-pump = () {
+    kind = INP-DLG[0] ?? 0
+    kind == 0 -> return
+    ready = app.app-dialog-ready()
+    ready == 0 -> return
+    INP-DLG[0] = 0
+    p = app.app-dialog-take()
+    p == '' -> return
+    kind == 3 -> {
+        save-to-path(p)
+        return
+    }
+    kind == 1 -> {
+        ws.open(p)
+        view.reset()
+        view.ensure-visible()
+        toast('已打开 ' - util.basename(p))
+        return
+    }
+    fs.is-dir(p) -> {
+        ws.set-root(p)
+        ws.refresh-tree()
+        view.reset()
+        view.ensure-visible()
+        toast('工作区已切换到 ' - util.basename(p))
+    }
+}
+
+toast = (msg str) {
+    INP-TOAST.clear()
+    INP-TOAST.push(msg)
+    INP-TOAST-END = util.add(INP-FRAMES, theme.GE-TOAST-FRAMES)
+    frame.mark()
+}
+
+toast-text = () (s str) {
+    s = INP-TOAST[0] ?? ''
+}
+
+toast-visible = () (yes bool) {
+    yes = INP-FRAMES <= INP-TOAST-END
+}
+
+; ---- 编辑辅助 ----
+
+comment-now = () {
+    lang = hl.lang-of(ws.tab-path(ws.active()))
+    pre = hl.comment-prefix(lang)
+    pre == '' -> {
+        toast('当前语言不支持行注释')
+        return
+    }
+    buf.toggle-comment(pre)
+    view.ensure-visible()
+}
+
+; 跳转到匹配括号（光标处括号 -> 配对括号）
+goto-matching-bracket = () {
+    target = brackets.jump-target(buf.cursor())
+    target >= 0 -> {
+        buf.set-cursor(target)
+        view.ensure-visible()
+        return
+    }
+    toast('光标不在可配对的括号处')
+}
+
+; 扩展选区到外层括号对（含括号；无选区时选中最内层包含光标的括号对）
+expand-bracket-selection = () {
+    okb = brackets.expand-select()
+    okb -> {
+        view.ensure-visible()
+        return
+    }
+    toast('没有可扩展的括号范围')
+}
+
+palette-activate = () {
+    m = palette.mode()
+    m == 3 -> {
+        l = palette.goto-target()
+        l > 0 -> {
+            buf.goto-line(l)
+            view.center-line(util.sub(l, 1))
+            view.ensure-visible()
+        }
+        palette.close()
+        return
+    }
+    i = palette.sel()
+    n = palette.item-count()
+    i >= n -> {
+        palette.close()
+        return
+    }
+    data = palette.payload(i)
+    palette.close()
+    m == 1 -> {
+        data != '' -> {
+            ws.open(data)
+            view.reset()
+            view.ensure-visible()
+        }
+        return
+    }
+    m == 2 -> {
+        run-command(data)
+    }
+    m == 4 -> {
+        sep = data.index('|')
+        sep > 0 -> {
+            ls = util.slice-b(data, 0, sep)
+            cs = util.slice-b(data, util.add(sep, 1), data.len-bytes())
+            ln = ls.to-i64(): {
+                ok -> it
+
+                -> 0
+            }
+            col = cs.to-i64(): {
+                ok -> it
+
+                -> 0
+            }
+            goto-loc(ws.tab-path(ws.active()), ln, col)
+        }
+    }
+    m == 6 -> {
+        idx = data.to-i64(): {
+            ok -> it
+
+            -> -1
+        }
+        idx >= 0 -> {
+            lspc.apply-code-action(idx)
+        }
+        return
+    }
+    m == 5 || m == 7 -> {
+        s1 = data.index('|')
+        s1 > 0 -> {
+            pp = util.slice-b(data, 0, s1)
+            rest = util.slice-b(data, util.add(s1, 1), data.len-bytes())
+            s2 = rest.index('|')
+            s2 >= 0 -> {
+                ls = util.slice-b(rest, 0, s2)
+                cs = util.slice-b(rest, util.add(s2, 1), rest.len-bytes())
+                ln = ls.to-i64(): {
+                    ok -> it
+
+                    -> 0
+                }
+                col = cs.to-i64(): {
+                    ok -> it
+
+                    -> 0
+                }
+                goto-loc(pp, ln, col)
+            }
+        }
+    }
+}
+
+; 跳到指定文件的行列（跨文件会先打开）；供符号面板 / 引用列表 / 诊断等复用
+goto-loc = (p str, ln i64, col i64) {
+    p != '' -> {
+        cur = ws.tab-path(ws.active())
+        p != cur -> {
+            fs.exists(p) && fs.is-file(p) -> {
+                ws.open(p)
+                view.reset()
+            }
+        }
+    }
+    lc = buf.line-count()
+    lc <= 0 -> return
+    ln < 0 -> {
+        ln = 0
+    }
+    ln >= lc -> {
+        ln = util.sub(lc, 1)
+    }
+    lo-raw = buf.line-text(ln)
+    cl = lo-raw.len()
+    col < 0 -> {
+        col = 0
+    }
+    col > cl -> {
+        col = cl
+    }
+    off = util.add(buf.line-start(ln), col)
+    buf.set-cursor-anchor(off, off)
+    view.center-line(ln)
+    view.ensure-visible()
+}
+
+; ---- LSP 操作入口 ----
+
+; 查找引用：打开引用面板并请求服务端（Shift+F12 / 命令面板）
+open-references-panel = () {
+    palette.open-references()
+    lspc.request-references()
+}
+
+; 代码操作（quickfix）：打开面板并请求光标所在行的 textDocument/codeAction
+open-code-actions-panel = () {
+    palette.open-code-actions()
+    lspc.request-code-action()
+}
+
+; 把 LSP 折叠范围灌入 fold（随响应 / 文档切换更新）
+FOLD-X-GEN = [-1]
+FOLD-X-ON = [0]
+
+sync-fold-external = () {
+    g = lspc.fd-gen()
+    valid = lspc.fd-valid()
+    v = 0
+    valid -> {
+        v = 1
+    }
+    same = g == (FOLD-X-GEN[0] ?? -1) && v == (FOLD-X-ON[0] ?? 0)
+    same -> return
+    FOLD-X-GEN[0] = g
+    FOLD-X-ON[0] = v
+    valid -> {
+        fold.ext-begin()
+        n = lspc.fd-count()
+        i = 0
+        (i < n) {
+            fold.ext-add(lspc.fd-start(i), lspc.fd-end(i))
+            i = util.add(i, 1)
+        }
+        return
+    }
+    fold.ext-clear()
+}
+
+; 重命名符号：预填光标处的单词，回车后发 textDocument/rename
+start-rename = () {
+    off = buf.cursor()
+    a, b = buf.word-range-at(off)
+    w = ''
+    b > a -> {
+        w = buf.range-text(a, b)
+    }
+    palette.prompt-open(5, '', '重命名符号', '输入新名称后回车')
+    w != '' -> {
+        palette.prompt-type(w)
+    }
+}
+
+; 跳到下一条诊断（没有则回到第一条）
+jump-next-diag = () {
+    n = lspc.diag-count()
+    n <= 0 -> {
+        toast('没有诊断信息')
+        return
+    }
+    cur = buf.cursor-line()
+    target = -1
+    i = 0
+    (i < n) {
+        ln = lspc.diag-line(i)
+        ln > cur && target < 0 -> {
+            target = ln
+        }
+        i = util.add(i, 1)
+    }
+    target < 0 -> {
+        target = lspc.diag-line(0)
+    }
+    target < 0 -> return
+    lc = buf.line-count()
+    target >= lc -> {
+        target = util.sub(lc, 1)
+    }
+    di = lspc.line-diag(target)
+    col = 0
+    di >= 0 -> {
+        col = lspc.diag-col(di)
+    }
+    lo-raw = buf.line-text(target)
+    cl = lo-raw.len()
+    col > cl -> {
+        col = cl
+    }
+    off = util.add(buf.line-start(target), col)
+    buf.set-cursor-anchor(off, off)
+    view.center-line(target)
+    view.ensure-visible()
+    di >= 0 -> {
+        toast(lspc.diag-msg(di))
+    }
+}
+
+run-command = (id str) {
+    id == 'save' -> {
+        save-now()
+        return
+    }
+    id == 'new' -> {
+        ws.new()
+        view.reset()
+        return
+    }
+    id == 'close' -> {
+        request-close(ws.active())
+        return
+    }
+    id == 'refresh' -> {
+        ws.refresh-tree()
+        toast('已刷新文件树')
+        return
+    }
+    id == 'quick' -> {
+        palette.open-quick()
+        return
+    }
+    id == 'goto' -> {
+        palette.open-goto()
+        return
+    }
+    id == 'find' -> {
+        open-find(false)
+        return
+    }
+    id == 'replace' -> {
+        open-find(true)
+        return
+    }
+    id == 'search' -> {
+        open-search()
+        return
+    }
+    id == 'search-replace' -> {
+        open-search-replace()
+        return
+    }
+    id == 'comment' -> {
+        comment-now()
+        return
+    }
+    id == 'goto-bracket' -> {
+        goto-matching-bracket()
+        return
+    }
+    id == 'select-bracket' -> {
+        expand-bracket-selection()
+        return
+    }
+    id == 'toggle-rainbow' -> {
+        rn = config.toggle-rainbow()
+        toast('彩虹括号：' - rn)
+        frame.mark()
+        return
+    }
+    id == 'select-all' -> {
+        buf.select-all()
+        view.ensure-visible()
+        return
+    }
+    id == 'undo' -> {
+        ch = buf.undo()
+        ch -> {
+            view.ensure-visible()
+        }
+        return
+    }
+    id == 'redo' -> {
+        ch = buf.redo()
+        ch -> {
+            view.ensure-visible()
+        }
+        return
+    }
+    id == 'fold' -> {
+        l = buf.cursor-line()
+        fold.hidden(l) -> {
+            fold.unfold-containing(l)
+            return
+        }
+        fold.foldable(l) -> {
+            fold.toggle(l)
+            view.ensure-visible()
+            return
+        }
+        toast('当前行无可折叠块')
+        return
+    }
+    id == 'unfold-all' -> {
+        fold.unfold-all()
+        view.ensure-visible()
+        return
+    }
+    id == 'save-as' -> {
+        save-as-dialog()
+        return
+    }
+    id == 'lsp-hover' -> {
+        lspc.request-hover()
+        return
+    }
+    id == 'lsp-def' -> {
+        lspc.request-def()
+        return
+    }
+    id == 'lsp-rename' -> {
+        start-rename()
+        return
+    }
+    id == 'lsp-format' -> {
+        lspc.request-format()
+        return
+    }
+    id == 'lsp-symbols' -> {
+
+        ; 先显示本地大纲，同时向 LSP 请求文档符号，响应到达后覆盖
+        palette.open-symbols()
+        lspc.request-symbols()
+        return
+    }
+    id == 'lsp-references' -> {
+        open-references-panel()
+        return
+    }
+    id == 'lsp-code-action' -> {
+        open-code-actions-panel()
+        return
+    }
+    id == 'workspace-symbol' -> {
+        palette.open-workspace-symbols()
+        return
+    }
+    id == 'add-cursor-above' -> {
+        buf.add-cursor-above()
+        view.ensure-visible()
+        toast('光标数：' - buf.cursor-count().to-str())
+        return
+    }
+    id == 'add-cursor-below' -> {
+        buf.add-cursor-below()
+        view.ensure-visible()
+        toast('光标数：' - buf.cursor-count().to-str())
+        return
+    }
+    id == 'next-diag' -> {
+        jump-next-diag()
+        return
+    }
+    id == 'toggle-term' -> {
+        toggle-term()
+        return
+    }
+    id == 'new-term-tab' -> {
+        new-term-tab()
+        return
+    }
+    id == 'close-term-tab' -> {
+        close-term-tab()
+        return
+    }
+    id == 'next-term-tab' -> {
+        next-term-tab()
+        return
+    }
+    id == 'split-term-right' -> {
+        split-term(1)
+        return
+    }
+    id == 'split-term-down' -> {
+        split-term(2)
+        return
+    }
+    id == 'close-term-split' -> {
+        close-term-split()
+        return
+    }
+    id == 'next-term-pane' -> {
+        next-term-pane()
+        return
+    }
+    id == 'git-panel' -> {
+        toggle-git-panel()
+        return
+    }
+    id == 'git-stage-all' -> {
+        gitp.is-open() -> {
+            gitp.stage-all()
+            toast(gitp.status())
+        }
+        ! gitp.is-open() -> {
+            gitp.open()
+            gitp.stage-all()
+            toast(gitp.status())
+        }
+        return
+    }
+    id == 'git-commit' -> {
+        ! gitp.is-open() -> {
+            gitp.open()
+        }
+        gitp.commit-start()
+        return
+    }
+    id == 'select-next-occurrence' -> {
+        nxt-ok2 = buf.select-next-occurrence()
+        nxt-ok2 -> {
+            view.ensure-visible()
+        }
+        return
+    }
+    id == 'select-all-occurrences' -> {
+        all-ok2 = buf.select-all-occurrences()
+        all-ok2 -> {
+            view.ensure-visible()
+        }
+        return
+    }
+    id == 'toggle-theme' -> {
+        nm = config.toggle-theme()
+        app.app-set-bg(theme.th(theme.CT-BG))
+        toast('主题：' - nm)
+        return
+    }
+    id == 'open-file' -> {
+        open-file-dialog()
+        return
+    }
+    id == 'open-folder' -> {
+        open-folder-dialog()
+        return
+    }
+}
+
+; 关闭标签入口：脏标签先弹确认
+request-close = (i i64) {
+    n = ws.tab-count()
+    i < 0 || i >= n -> return
+    dirty = ws.tab-dirty(i)
+    i == ws.active() -> {
+        dirty = buf.is-dirty()
+    }
+    ! dirty -> {
+        ws.close(i)
+        view.reset()
+        view.ensure-visible()
+        return
+    }
+    name = ws.tab-title(i)
+    palette.confirm-open(i, '\' ' - name - '\' 有未保存的更改，是否保存？')
+}
+
+; 确认框结果：关闭标签 kind=1：0 保存 1 不保存 2 取消；删除 kind=2：0 删除 1 取消
+finish-confirm = (choice i64) {
+    kind = palette.confirm-kind()
+    tab = palette.confirm-tab()
+    lo-path = palette.confirm-path()
+    palette.confirm-close()
+    kind == 2 -> {
+        choice == 0 -> {
+            ok = ws.delete-path(lo-path)
+            ok -> {
+                toast('已删除 ' - util.basename(lo-path))
+            }
+            ! ok -> {
+                toast('删除失败（目录非空或无权限）')
+            }
+            view.reset()
+            view.ensure-visible()
+        }
+        return
+    }
+    choice == 2 -> return
+    choice == 1 -> {
+        ws.close(tab)
+        view.reset()
+        view.ensure-visible()
+        return
+    }
+    tab != ws.active() -> {
+        ws.switch-to(tab)
+    }
+    ok = ws.save-active()
+    ok -> {
+        ws.close(tab)
+    }
+    ! ok -> {
+        toast('保存失败')
+    }
+    view.reset()
+    view.ensure-visible()
+}
+
+key-confirm = (k i64) {
+    k == K-ESC -> {
+        finish-confirm(2)
+        return
+    }
+    k == K-LEFT -> {
+        palette.confirm-cycle(-1)
+        return
+    }
+    k == K-RIGHT || k == K-TAB -> {
+        palette.confirm-cycle(1)
+        return
+    }
+    k == K-RET -> {
+        finish-confirm(palette.confirm-focus())
+    }
+}
+
+; ---- 文件树 / 编辑器右键菜单 ----
+
+; 打开输入框：kind 1 新建文件 2 新建文件夹 3 重命名
+open-tree-prompt = (kind i64, row i64) {
+    n = ws.tree-count()
+    row < 0 || row >= n -> return
+    lo-path = ws.tree-path(row)
+    dir = util.dirname(lo-path)
+    ws.tree-is-dir(row) -> {
+        dir = lo-path
+    }
+    kind == 1 -> {
+        palette.prompt-open(1, dir, '新建文件', dir)
+        return
+    }
+    kind == 2 -> {
+        palette.prompt-open(2, dir, '新建文件夹', dir)
+        return
+    }
+    nm = util.basename(lo-path)
+    palette.prompt-open(3, lo-path, '重命名', util.dirname(lo-path))
+    palette.prompt-type(nm)
+}
+
+exec-menu = (code i64) {
+    k = menu.kind()
+    a = menu.arg()
+    menu.close()
+    code <= 0 -> return
+    k == 1 -> {
+        row = a.to-i64(): {
+            ok -> it
+
+            -> -1
+        }
+        row >= 0 -> {
+            code == 1 -> {
+                open-tree-prompt(1, row)
+                return
+            }
+            code == 2 -> {
+                open-tree-prompt(2, row)
+                return
+            }
+            code == 3 -> {
+                open-tree-prompt(3, row)
+                return
+            }
+            code == 4 -> {
+                lo-path = ws.tree-path(row)
+                nm = util.basename(lo-path)
+                palette.confirm-open-delete(lo-path, '确定删除 \'' - nm - '\' 吗？')
+                return
+            }
+            code == 5 -> {
+                ws.refresh-tree()
+                toast('已刷新文件树')
+            }
+        }
+        return
+    }
+    k == 2 -> {
+        code == 1 -> {
+            copy-sel()
+            return
+        }
+        code == 2 -> {
+            cut-sel()
+            return
+        }
+        code == 3 -> {
+            paste-clip()
+            return
+        }
+        code == 4 -> {
+            buf.select-all()
+            view.ensure-visible()
+        }
+    }
+}
+
+key-menu = (k i64) {
+    k == K-ESC -> {
+        menu.close()
+        return
+    }
+    k == K-UP -> {
+        menu.move(-1)
+        return
+    }
+    k == K-DOWN -> {
+        menu.move(1)
+        return
+    }
+    k == K-RET -> {
+        exec-menu(util.add(menu.sel(), 1))
+    }
+}
+
+; ---- 输入提示框 ----
+
+exec-prompt = () {
+    kind = palette.prompt-kind()
+    target = palette.prompt-target()
+    name = palette.prompt-input()
+    palette.prompt-close()
+    name == '' -> return
+    kind != 4 && name.index('/') >= 0 -> {
+        toast('名称不能包含 /')
+        return
+    }
+    kind == 1 -> {
+        p = util.join-path(target, name)
+        fs.exists(p) -> {
+            toast('已存在同名文件')
+            return
+        }
+        fs.write-str(p, '')
+        ws.refresh-tree()
+        ws.open(p)
+        view.reset()
+        view.ensure-visible()
+        toast('已创建 ' - name)
+        return
+    }
+    kind == 2 -> {
+        p = util.join-path(target, name)
+        fs.exists(p) -> {
+            toast('已存在同名目录')
+            return
+        }
+        ok = os.mkdir(p, 493)
+        ws.refresh-tree()
+        ok -> {
+            toast('已创建目录 ' - name)
+        }
+        ! ok -> {
+            toast('创建目录失败')
+        }
+        return
+    }
+    kind == 3 -> {
+        oldp = target
+        np = util.join-path(util.dirname(oldp), name)
+        np == oldp -> return
+        fs.exists(np) -> {
+            toast('目标已存在')
+            return
+        }
+        ok = fs.rename(oldp, np)
+        ok -> {
+            ws.rename-path(oldp, np)
+            ws.refresh-tree()
+            toast('已重命名')
+        }
+        ! ok -> {
+            toast('重命名失败')
+        }
+        return
+    }
+    kind == 5 -> {
+        lspc.request-rename(name)
+        return
+    }
+    kind == 4 -> {
+        save-to-path(name)
+    }
+}
+
+key-prompt = (k i64) {
+    k == K-ESC -> {
+        palette.prompt-close()
+        return
+    }
+    k == K-BACK -> {
+        palette.prompt-backspace()
+        return
+    }
+    k == K-RET -> {
+        exec-prompt()
+    }
+}
+
+key-palette = (k i64) {
+    k == K-ESC -> {
+        palette.close()
+        return
+    }
+    k == K-BACK -> {
+        palette.backspace()
+        return
+    }
+    k == K-UP -> {
+        palette.move(-1)
+        return
+    }
+    k == K-DOWN || k == K-TAB -> {
+        palette.move(1)
+        return
+    }
+    k == K-RET -> {
+        palette-activate()
+    }
+}
+
+; 键入后的补全刷新：单词字符触发，其余关闭
+after-type = (s str) {
+    one = s.len() == 1
+    w = false
+    one -> {
+        w = util.is-word-char(s, 0)
+    }
+    one && w -> {
+        complete.refresh()
+    }
+    ! one || ! w -> {
+        complete.close()
+    }
+}
+
+; 编辑器文本输入：括号/引号自动配对、闭括号跳过
+type-editor-text = (s str) {
+    lspc.hide-hover()
+    n = s.len()
+    n != 1 -> {
+        buf.type-text(s)
+        complete.close()
+        view.ensure-visible()
+        return
+    }
+    ! buf.has-sel() -> {
+        cur = buf.cursor()
+        nxt = buf.char-off(cur)
+        is-close = s == ')' || s == ']' || s == '}'
+        is-close && nxt == s -> {
+            buf.move-right(false)
+            complete.close()
+            return
+        }
+        s == '(' || s == '[' || s == '{' -> {
+            pair = ''
+            s == '(' -> {
+                pair = '()'
+            }
+            s == '[' -> {
+                pair = '[]'
+            }
+            s == '{' -> {
+                pair = '{}'
+            }
+            buf.type-text(pair)
+            buf.set-cursor-anchor(util.add(cur, 1), util.add(cur, 1))
+            complete.close()
+            view.ensure-visible()
+            return
+        }
+        s == '"' || s == '\'' || s == '`' -> {
+            nxt == s -> {
+                buf.move-right(false)
+                complete.close()
+                return
+            }
+            ok-next = nxt == '' || nxt == ' ' || nxt == '\n' || nxt == ')' || nxt == ']' || nxt == '}' || nxt == ',' || nxt == ';'
+            prev = buf.char-off(util.sub(cur, 1))
+            ok-prev = prev != '\\'
+            ok-next && ok-prev -> {
+                pair2 = ''
+                s == '"' -> {
+                    pair2 = '""'
+                }
+                s == '\'' -> {
+                    pair2 = '\'\''
+                }
+                s == '`' -> {
+                    pair2 = '``'
+                }
+                buf.type-text(pair2)
+                buf.set-cursor-anchor(util.add(cur, 1), util.add(cur, 1))
+                complete.close()
+                view.ensure-visible()
+                return
+            }
+        }
+    }
+    buf.type-text(s)
+    after-type(s)
+    view.ensure-visible()
+}
+
+; ---- 快捷键 ----
+save-now = () {
+    ok = ws.save-active()
+    ok -> {
+        i = ws.active()
+        p = ws.tab-path(i)
+        toast('保存 ' - util.basename(p))
+    }
+    ! ok -> {
+        toast('保存失败')
+    }
+}
+
+copy-sel = () {
+    buf.has-sel() -> {
+        app.app-clipboard-copy(buf.selected-text())
+    }
+}
+
+cut-sel = () {
+    buf.has-sel() -> {
+        app.app-clipboard-copy(buf.selected-text())
+        buf.backspace()
+        view.ensure-visible()
+    }
+}
+
+paste-clip = () {
+    s = app.app-clipboard-paste()
+    s != '' -> {
+        buf.type-text(s)
+        view.ensure-visible()
+    }
+}
+
+open-find = (focus-replace bool) {
+    complete.close()
+    find.open()
+    focus-replace -> {
+        find.set-focus(1)
+        return
+    }
+    find.set-focus(0)
+}
+
+next-tab = (dir i64) {
+    complete.close()
+    n = ws.tab-count()
+    n <= 1 -> return
+    i = util.add(ws.active(), dir)
+    i >= n -> {
+        i = 0
+    }
+    i < 0 -> {
+        i = util.sub(n, 1)
+    }
+    ws.switch-to(i)
+    view.reset()
+    view.ensure-visible()
+}
+
+; 返回 true 表示已处理
+handle-shortcut = (k i64, cmd bool, shift bool) (handled bool) {
+    handled = false
+    ! cmd -> return
+    k == 115 -> {; s
+        ! shift -> {
+            save-now()
+        }
+        shift -> {
+            save-as-dialog()
+        }
+        handled = true
+        return
+    }
+    k == 122 -> {; z
+        ! shift -> {
+            ch = buf.undo()
+            ch -> {
+                view.ensure-visible()
+            }
+            handled = true
+            return
+        }
+        ch = buf.redo()
+        ch -> {
+            view.ensure-visible()
+        }
+        handled = true
+        return
+    }
+    k == 121 -> {; y
+        ch = buf.redo()
+        ch -> {
+            view.ensure-visible()
+        }
+        handled = true
+        return
+    }
+    k == 102 -> {; f
+        ! shift -> {
+            open-find(false)
+        }
+        shift -> {
+            open-search()
+        }
+        handled = true
+        return
+    }
+    k == 104 -> {; h
+        shift -> {
+            open-search-replace()
+            handled = true
+            return
+        }
+        open-find(true)
+        handled = true
+        return
+    }
+    k == 97 -> {; a
+        buf.select-all()
+        view.ensure-visible()
+        handled = true
+        return
+    }
+    k == 99 -> {; c
+        copy-sel()
+        handled = true
+        return
+    }
+    k == 120 -> {; x
+        cut-sel()
+        handled = true
+        return
+    }
+    k == 118 -> {; v
+        paste-clip()
+        handled = true
+        return
+    }
+    k == 110 -> {; n
+        ws.new()
+        view.reset()
+        handled = true
+        return
+    }
+    k == 119 -> {; w
+        request-close(ws.active())
+        handled = true
+        return
+    }
+    k == K-TAB -> {; ctrl+tab 下一个标签
+        ! shift -> {
+            next-tab(1)
+        }
+        shift -> {
+            next-tab(-1)
+        }
+        handled = true
+        return
+    }
+    k == 111 -> {; o
+        ! shift -> {
+            open-file-dialog()
+        }
+        shift -> {
+            open-folder-dialog()
+        }
+        handled = true
+        return
+    }
+    k == 112 -> {; p
+        ! shift -> {
+            palette.open-quick()
+        }
+        shift -> {
+            palette.open-command()
+        }
+        handled = true
+        return
+    }
+    k == 103 -> {; g
+        shift -> {
+            toggle-git-panel()
+            handled = true
+            return
+        }
+        palette.open-goto()
+        handled = true
+        return
+    }
+    k == 47 -> {; /
+        comment-now()
+        handled = true
+        return
+    }
+    k == 109 -> {; m：跳转到匹配括号（Shift 为扩展选择到外层括号）
+        ! shift -> {
+            goto-matching-bracket()
+        }
+        shift -> {
+            expand-bracket-selection()
+        }
+        handled = true
+        return
+    }
+    k == 100 -> {; d：选中下一个相同（Shift 为全部相同）
+        ! shift -> {
+            nxt-ok = buf.select-next-occurrence()
+            nxt-ok -> {
+                view.ensure-visible()
+            }
+        }
+        shift -> {
+            all-ok = buf.select-all-occurrences()
+            all-ok -> {
+                view.ensure-visible()
+            }
+        }
+        handled = true
+        return
+    }
+    k == 46 -> {; . 代码操作
+        open-code-actions-panel()
+        handled = true
+        return
+    }
+    handled
+}
+
+; 查找面板打开时的按键
+key-find = (k i64, shift bool) (handled bool) {
+    handled = false
+    k == K-ESC -> {
+        find.close()
+        handled = true
+        return
+    }
+    k == K-RET -> {
+        ! shift -> {
+            find.step(1)
+        }
+        shift -> {
+            find.step(-1)
+        }
+        handled = true
+        return
+    }
+    k == K-TAB -> {
+        find.focus() == 0 -> {
+            find.set-focus(1)
+        }
+        find.focus() == 1 -> {
+            find.set-focus(0)
+        }
+        handled = true
+        return
+    }
+    k == K-BACK -> {
+        find.backspace()
+        handled = true
+        return
+    }
+    k == K-UP -> {
+        find.set-focus(0)
+        handled = true
+        return
+    }
+    k == K-DOWN -> {
+        find.set-focus(1)
+        handled = true
+        return
+    }
+    handled
+}
+
+open-search-focus = (which i64) {
+    q = buf.selected-text()
+    q.index('\n') >= 0 -> {
+        q = ''
+    }
+    q.len() > 80 -> {
+        q = util.slice(q, 0, 80)
+    }
+    q == '' -> {
+        q = find.query()
+    }
+    search.open()
+    search.set-focus(which)
+    search.start(q)
+}
+
+open-search = () {
+    open-search-focus(0)
+}
+
+open-search-replace = () {
+    open-search-focus(1)
+}
+
+; 切换 Git 面板（未打开则读取 git 状态并显示）
+toggle-git-panel = () {
+    gitp.toggle()
+}
+
+key-gitp = (k i64) {
+    gitp.mode() == 2 -> {
+        k == K-ESC -> {
+            gitp.diff-close()
+            return
+        }
+        k == K-UP -> {
+            gitp.diff-move(-1)
+            return
+        }
+        k == K-DOWN -> {
+            gitp.diff-move(1)
+            return
+        }
+        k == 115 -> {; s：暂存当前 hunk
+            gitp.diff-stage()
+            return
+        }
+        k == 117 -> {; u：取消暂存当前 hunk
+            gitp.diff-unstage()
+            return
+        }
+        k == 114 -> {; r：丢弃当前 hunk（按两次确认）
+            gitp.diff-discard()
+            return
+        }
+        return
+    }
+    gitp.mode() == 1 -> {
+        k == K-ESC -> {
+            gitp.commit-cancel()
+            return
+        }
+        k == K-RET -> {
+            gitp.commit-submit()
+            return
+        }
+        k == K-BACK -> {
+            gitp.backspace()
+            return
+        }
+        return
+    }
+    k == K-ESC -> {
+        gitp.close()
+        return
+    }
+    k == K-UP -> {
+        gitp.move(-1)
+        return
+    }
+    k == K-DOWN -> {
+        gitp.move(1)
+        return
+    }
+    k == K-RET -> {
+        gitp.open-file(gitp.sel())
+        return
+    }
+    k == 115 -> {; s：暂存 / 取消暂存
+        gitp.toggle-stage(gitp.sel())
+        return
+    }
+    k == 32 -> {; 空格：同 s
+        gitp.toggle-stage(gitp.sel())
+        return
+    }
+    k == 97 -> {; a：全部暂存
+        gitp.stage-all()
+        return
+    }
+    k == 99 -> {; c：提交信息
+        gitp.commit-start()
+        return
+    }
+    k == 114 -> {; r：刷新
+        gitp.refresh-keep()
+        return
+    }
+    k == 100 -> {; d：diff 预览
+        gitp.diff-open()
+        return
+    }
+}
+
+key-search = (k i64) {
+    k == K-ESC -> {
+        search.close()
+        return
+    }
+    k == K-TAB -> {
+        sf = search.focus()
+        sf == 0 -> {
+            search.set-focus(1)
+        }
+        sf != 0 -> {
+            search.set-focus(0)
+        }
+        return
+    }
+    k == K-BACK -> {
+        search.backspace()
+        return
+    }
+    k == K-UP -> {
+        search.move(-1)
+        return
+    }
+    k == K-DOWN -> {
+        search.move(1)
+        return
+    }
+    k == K-RET -> {
+        search.focus() == 1 -> {
+            search.replace-all()
+            return
+        }
+        search.open-result(search.sel())
+    }
+}
+
+key-editor = (k i64, shift bool) {
+    k == K-ESC -> {
+        buf.extra-active() -> {
+            buf.extra-clear()
+            return
+        }
+        buf.has-sel() -> {
+            buf.set-cursor(buf.cursor())
+        }
+        return
+    }
+    k == K-RET -> {
+        ins = buf.auto-indent-enter()
+        buf.type-text(ins)
+        view.ensure-visible()
+        return
+    }
+    k == K-BACK -> {
+        buf.backspace()
+        view.ensure-visible()
+        return
+    }
+    k == K-DEL -> {
+        buf.delete()
+        view.ensure-visible()
+        return
+    }
+    k == K-TAB -> {
+        ! shift -> {
+            buf.has-sel() -> {
+                buf.indent-lines('    ')
+            }
+            ! buf.has-sel() -> {
+                buf.type-text('    ')
+            }
+            view.ensure-visible()
+        }
+        shift -> {
+            buf.dedent-lines()
+            view.ensure-visible()
+        }
+        return
+    }
+    k == K-LEFT -> {
+        buf.move-left(shift)
+        view.ensure-visible()
+        return
+    }
+    k == K-RIGHT -> {
+        buf.move-right(shift)
+        view.ensure-visible()
+        return
+    }
+    k == K-UP -> {
+        buf.move-up(shift)
+        view.ensure-visible()
+        return
+    }
+    k == K-DOWN -> {
+        buf.move-down(shift)
+        view.ensure-visible()
+        return
+    }
+    k == K-HOME -> {
+        buf.move-home(shift)
+        view.ensure-visible()
+        return
+    }
+    k == K-END -> {
+        buf.move-end(shift)
+        view.ensure-visible()
+        return
+    }
+    k == K-PGUP -> {
+        rows = view.rows()
+        buf.move-lines(util.sub(0, rows), shift)
+        view.scroll(util.sub(0, rows))
+        view.ensure-visible()
+        return
+    }
+    k == K-PGDN -> {
+        rows = view.rows()
+        buf.move-lines(rows, shift)
+        view.scroll(rows)
+        view.ensure-visible()
+        return
+    }
+}
+
+key-down = (k i64) {
+    palette.confirm-is-open() -> {
+        key-confirm(k)
+        return
+    }
+    palette.prompt-is-open() -> {
+        key-prompt(k)
+        return
+    }
+    menu.is-open() -> {
+        key-menu(k)
+        return
+    }
+    palette.is-open() -> {
+        key-palette(k)
+        return
+    }
+    search.is-open() -> {
+        key-search(k)
+        return
+    }
+    gitp.is-open() -> {
+        key-gitp(k)
+        return
+    }
+    mods = app.APP-MODS[0] ?? 0
+    shift = mods & 1 != 0
+    ctrl = mods & 2 != 0
+    cmd = ctrl || mods & 8 != 0
+
+    alt = mods & 4 != 0
+
+    ; Ctrl+Alt+↑/↓ 添加多光标（在当前光标所在列的上/下一行）
+    ctrl && alt && k == K-UP -> {
+        buf.add-cursor-above()
+        view.ensure-visible()
+        return
+    }
+    ctrl && alt && k == K-DOWN -> {
+        buf.add-cursor-below()
+        view.ensure-visible()
+        return
+    }
+
+    ; Ctrl+` 切换终端面板，Ctrl+Shift+` 新建终端标签（编辑器 / 终端聚焦均可用）
+    ctrl && k == 96 -> {
+        shift -> {
+            new-term-tab()
+        }
+        ! shift -> {
+            toggle-term()
+        }
+        return
+    }
+
+    ; 终端聚焦：按键全部交给终端，仅保留命令面板 / 快速打开
+    term.focused() -> {
+        ctrl && k == 112 -> {
+            shift -> {
+                palette.open-command()
+            }
+            ! shift -> {
+                palette.open-quick()
+            }
+            return
+        }
+        key-term(k, mods)
+        return
+    }
+    handled = handle-shortcut(k, cmd, shift)
+    handled -> return
+
+    ; 没有 Cmd 时的额外快捷键
+    k == K-F5 -> {
+        ws.refresh-tree()
+        toast('已刷新文件树')
+        return
+    }
+    k == K-F1 -> {
+        lspc.request-hover()
+        return
+    }
+    k == K-F2 -> {
+        start-rename()
+        return
+    }
+    alt && shift && k == 102 -> {
+        lspc.request-format()
+        return
+    }
+    k == K-F12 -> {
+        shift -> {
+            open-references-panel()
+            return
+        }
+        lspc.request-def()
+        return
+    }
+    lspc.sig-open() -> {
+        lspc.hide-signature()
+        k == K-ESC -> {
+            return
+        }
+    }
+    lspc.hover-open() -> {
+        lspc.hide-hover()
+    }
+    find.is-open() -> {
+        h = key-find(k, shift)
+        h -> return
+
+        ; 其他普通按键在查找模式忽略（文本输入走 t==7）
+        return
+    }
+    complete.is-open() -> {
+        k == K-ESC -> {
+            complete.close()
+            return
+        }
+        k == K-UP -> {
+            complete.move(-1)
+            return
+        }
+        k == K-DOWN -> {
+            complete.move(1)
+            return
+        }
+        k == K-TAB || k == K-RET -> {
+            complete.accept()
+            return
+        }
+
+        ; 其他按键：收起补全，继续走正常编辑
+        complete.close()
+    }
+    key-editor(k, shift)
+}
+
+; ---- 鼠标 ----
+mouse-down = (px i64, py i64, double bool) {
+    lspc.hide-hover()
+    update-sb-hover(px, py)
+    palette.confirm-is-open() -> {
+        code = palette.confirm-hit(px, py)
+        code >= 1 -> {
+            choice = util.sub(code, 1)
+            palette.confirm-kind() == 2 && choice > 1 -> {
+                choice = 1
+            }
+            finish-confirm(choice)
+        }
+        return
+    }
+    palette.prompt-is-open() -> {
+        code = palette.prompt-hit(px, py)
+        code == 0 -> {
+            palette.prompt-close()
+        }
+        return
+    }
+    menu.is-open() -> {
+        code = menu.hit(px, py)
+        code < 0 -> {
+            menu.close()
+            return
+        }
+        code >= 1 -> {
+            exec-menu(code)
+        }
+        return
+    }
+    palette.is-open() -> {
+        code = palette.hit-row(px, py)
+        code < 0 -> {
+            palette.close()
+            return
+        }
+        code >= 1 -> {
+            palette.set-sel(util.sub(code, 1))
+            palette-activate()
+        }
+        return
+    }
+
+    search.is-open() -> {
+        code = search.hit(px, py)
+        code < 0 -> {
+            search.close()
+            return
+        }
+        code >= 101 && code <= 103 -> {
+            search.set-option(util.sub(code, 100))
+            return
+        }
+        code == 0 -> {
+            search.set-focus(0)
+            return
+        }
+        code == 4 -> {
+            search.set-focus(1)
+            return
+        }
+        code >= 1 -> {
+            row = search.top() + util.sub(code, 1)
+            search.set-sel(row)
+            search.open-result(row)
+        }
+        return
+    }
+
+    gitp.is-open() -> {
+        code = gitp.hit(px, py)
+        code < 0 -> {
+            gitp.close()
+            return
+        }
+        code >= 1 -> {
+            gitp.mode() == 2 -> {
+                gitp.diff-click-row(code)
+                return
+            }
+            row = gitp.top() + util.sub(code, 1)
+            gitp.set-sel(row)
+            gitp.open-file(row)
+        }
+        return
+    }
+
+    ; 0) 补全浮层：点中候选行接受，点外关闭后继续
+    complete.is-open() -> {
+        code = complete.hit(px, py)
+        code >= 1 -> {
+            complete.set-sel(util.sub(code, 1))
+            complete.accept()
+            return
+        }
+        complete.close()
+    }
+
+    ; 1) 查找面板优先
+    find.is-open() -> {
+        code = find.hit(px, py)
+        code >= 0 -> {
+            code == 0 -> return
+            code == 1 -> {
+                find.set-focus(0)
+                return
+            }
+            code == 2 -> {
+                find.set-focus(1)
+                return
+            }
+            code == 3 -> {
+                find.step(-1)
+                return
+            }
+            code == 4 -> {
+                find.step(1)
+                return
+            }
+            code == 5 -> {
+                find.replace-one()
+                return
+            }
+            code == 6 -> {
+                n = find.replace-all()
+                toast('已替换 ' - n.to-str() - ' 处')
+                return
+            }
+            code == 7 -> {
+                find.toggle-case()
+                return
+            }
+            code == 8 -> {
+                find.close()
+                return
+            }
+            code == 9 -> {
+                find.toggle-regex()
+                return
+            }
+            code == 10 -> {
+                find.toggle-word()
+                return
+            }
+            return
+        }
+    }
+
+    ; 终端面板：点击面板区域聚焦，否则失焦
+    term.is-open() -> {
+        ex = view.ge-editor-x()
+        ew = view.ge-editor-w()
+        ey = view.ge-term-y()
+        hit = term.tab-hit(px, py, ex, ey)
+        c = term.tab-close-hit(px, py, ex, ey)
+        c >= 0 -> {
+
+            ; 点标签右端「×」：切到该标签再关闭（关闭会落到相邻标签）
+            term.switch-tab(c)
+            term.close-tab()
+            term.is-open() -> {
+                sync-term-size()
+                term.pump()
+                view.clamp()
+                view.ensure-visible()
+            }
+            return
+        }
+        hit >= 0 -> {
+            term.switch-tab(hit)
+            sync-term-size()
+            term.focus()
+            term.pump()
+            INP-TT-DRAG[0] = hit
+            return
+        }
+        hit == -2 -> {
+            new-term-tab()
+            return
+        }
+
+        ; 终端滚动条（回滚历史，分屏下每个 pane 各自一条）
+        gpn = term.pane-count()
+        gpi = 0
+        (gpi < gpn) {
+            sbc = view.gsb-pane-hit(gpi, px, py)
+            sbc > 0 -> {
+                term.focus-pane(gpi)
+                g = view.gsb-pane-grab(gpi, py, sbc)
+                INP-SB[0] = 3
+                INP-SB-GRAB[0] = g
+                INP-SB-PANE[0] = gpi
+                view.gsb-pane-drag(gpi, py, g)
+                return
+            }
+            gpi = util.add(gpi, 1)
+        }
+        in-term = px >= ex && px < util.add(ex, ew) && py >= ey && py < view.ge-status-y()
+        in-term -> {
+            pi = term.pane-at(px, py, ex, ey, ew, view.ge-term-h())
+            pi >= 0 -> {
+                term.focus-pane(pi)
+            }
+            term.focus()
+            return
+        }
+        term.focused() -> {
+            term.blur()
+        }
+    }
+
+    ; 2) 标题栏（暂无交互）
+    py < theme.GE-TITLE-H -> return
+
+    ; 3) 标签栏
+    tc = view.tab-close-at(px, py)
+    tc >= 0 -> {
+        request-close(tc)
+        return
+    }
+    ti = view.tab-at(px, py)
+    ti >= 0 -> {
+        ws.switch-to(ti)
+        view.reset()
+        view.ensure-visible()
+        INP-TAB-DRAG[0] = ti
+        return
+    }
+
+    ; 4) 文件树（先判滚动条）
+    tsc = view.tsb-hit(px, py)
+    tsc > 0 -> {
+        g = view.tsb-grab(py, tsc)
+        INP-SB[0] = 2
+        INP-SB-GRAB[0] = g
+        view.tsb-drag(py, g)
+        return
+    }
+    tr = view.tree-at(px, py)
+    tr >= 0 -> {
+        ws.tree-click(tr)
+        view.reset()
+        view.ensure-visible()
+        return
+    }
+
+    ; 4b) 编辑器横向滚动条（横跨 gutter，必须先于 gutter 命中判定）
+    hsc = view.hsb-hit(px, py)
+    hsc > 0 -> {
+        g = view.hsb-grab(px, hsc)
+        INP-SB[0] = 4
+        INP-SB-GRAB[0] = g
+        view.hsb-drag(px, g)
+        return
+    }
+
+    ; 5) 编辑器 gutter：点击折叠标记切换折叠
+    ex0 = view.ge-editor-x()
+    gw = view.ge-gutter-w()
+    px >= ex0 && px < util.add(ex0, gw) && py >= view.ge-editor-y() && py < view.ge-status-y() -> {
+        l = view.line-at(px, py)
+        l >= 0 -> {
+            fold.toggle(l)
+            view.ensure-visible()
+        }
+        return
+    }
+
+    ; 6) 编辑器纵向滚动条（先于光标定位）
+    esc = view.sb-hit(px, py)
+    esc > 0 -> {
+        g = view.sb-grab(py, esc)
+        INP-SB[0] = 1
+        INP-SB-GRAB[0] = g
+        view.sb-drag(py, g)
+        return
+    }
+
+    ; 6b) 编辑器（点击空白区但仍在编辑区内 -> 文档末尾）
+    off = view.off-at(px, py)
+    off < 0 && px >= view.ge-editor-x() && py >= view.ge-editor-y() && py < view.ge-status-y() -> {
+        buf.move-doc-end(false)
+        view.ensure-visible()
+        return
+    }
+    off >= 0 -> {
+        mods = app.APP-MODS[0] ?? 0
+        ctrl = mods & 2 != 0 || mods & 8 != 0
+        ctrl && ! double -> {
+            lspc.request-def-at(px, py)
+            view.ensure-visible()
+            return
+        }
+        double -> {
+            a, b = buf.word-range-at(off)
+            buf.set-cursor-anchor(b, a)
+            view.ensure-visible()
+            return
+        }
+        shift = mods & 1 != 0
+        alt = mods & 4 != 0
+        alt -> {
+            l = view.line-at(px, py)
+            c = view.col-at(l, px)
+            rx = util.sub(px, view.ge-text-x())
+            INP-CS-L[0] = l
+            INP-CS-C[0] = c
+            INP-CS-X[0] = rx
+            INP-DRAG[0] = 2
+            apply-col-sel(l, rx, l, rx)
+            view.ensure-visible()
+            return
+        }
+        shift -> {
+            buf.set-cursor-extend(off)
+        }
+        ! shift -> {
+            buf.set-cursor(off)
+        }
+        INP-DRAG[0] = 1
+        view.ensure-visible()
+    }
+}
+
+mouse-move = (px i64, py i64) {
+    update-sb-hover(px, py)
+    sbm = INP-SB[0]
+    sbm == 1 -> {
+        view.sb-drag(py, INP-SB-GRAB[0])
+        return
+    }
+    sbm == 2 -> {
+        view.tsb-drag(py, INP-SB-GRAB[0])
+        return
+    }
+    sbm == 3 -> {
+        view.gsb-pane-drag(INP-SB-PANE[0], py, INP-SB-GRAB[0])
+        return
+    }
+    sbm == 4 -> {
+        view.hsb-drag(px, INP-SB-GRAB[0])
+        return
+    }
+    ttd = INP-TT-DRAG[0] ?? -1
+    ttd >= 0 -> {
+        tgt = term.tab-drop-index(px, view.ge-editor-x())
+        tgt != ttd -> {
+            ok = term.move-tab(ttd, tgt)
+            ok -> {
+                INP-TT-DRAG[0] = tgt
+            }
+        }
+        return
+    }
+    td = INP-TAB-DRAG[0] ?? -1
+    td >= 0 -> {
+        tgt = view.tab-drop-index(px)
+        tgt != td -> {
+            ok = ws.move-tab(td, tgt)
+            ok -> {
+                INP-TAB-DRAG[0] = tgt
+            }
+        }
+        return
+    }
+    INP-DRAG[0] == 0 -> return
+    INP-DRAG[0] == 2 -> {
+        l = view.line-at(px, py)
+        l >= 0 -> {
+            rx = util.sub(px, view.ge-text-x())
+            ax = INP-CS-X[0] ?? 0
+            apply-col-sel(INP-CS-L[0] ?? 0, ax, l, rx)
+            view.ensure-visible()
+        }
+        return
+    }
+    off = view.off-at(px, py)
+    off >= 0 -> {
+        buf.set-cursor-extend(off)
+        view.ensure-visible()
+    }
+}
+
+; 右键：文件树行 / 编辑器
+mouse-right = (px i64, py i64) {
+    complete.close()
+    menu.is-open() -> {
+        menu.close()
+        return
+    }
+    palette.confirm-is-open() || palette.prompt-is-open() || palette.is-open() || search.is-open() || find.is-open() || gitp.is-open() -> return
+    tr = view.tree-at(px, py)
+    tr >= 0 -> {
+        menu.open(1, tr.to-str(), px, py)
+        return
+    }
+    px >= view.ge-editor-x() && py >= view.ge-editor-y() && py < view.ge-status-y() -> {
+        menu.open(2, '', px, py)
+    }
+}
+
+; ---- 入口 ----
+handle = (t i64, ex f64, ey f64) {
+    frame.mark-input()
+    px = app.fx(ex)
+    py = app.fx(ey)
+    t == 4 -> {
+        key-down(ex.to-i64())
+        return
+    }
+    t == 7 -> {
+        s = app.app-text()
+        palette.confirm-is-open() -> return
+        palette.prompt-is-open() -> {
+            palette.prompt-type(s)
+            return
+        }
+        palette.is-open() -> {
+            palette.type-text(s)
+            return
+        }
+        search.is-open() -> {
+            search.type-text(s)
+            return
+        }
+        gitp.is-open() -> {
+            gitp.type-text(s)
+            return
+        }
+        find.is-open() -> {
+            find.type-text(s)
+            return
+        }
+        term.focused() -> {
+            term.write(s)
+            return
+        }
+        type-editor-text(s)
+        return
+    }
+    t == 2 -> {
+        mouse-down(px, py, false)
+        return
+    }
+    t == 10 -> {
+        mouse-right(px, py)
+        return
+    }
+    t == 26 -> {
+        mouse-down(px, py, true)
+        return
+    }
+    t == 3 -> {
+        mouse-move(px, py)
+        return
+    }
+    t == 6 -> {
+        INP-DRAG[0] = 0
+        INP-SB[0] = 0
+        INP-SB-PANE[0] = 0
+        INP-TAB-DRAG[0] = -1
+        INP-TT-DRAG[0] = -1
+        return
+    }
+    t == 5 -> {
+        d = app.APP-WHEEL[0] ?? 0
+        gitp.is-open() -> {
+            gitp.mode() == 2 -> {
+                gitp.diff-move(d)
+                return
+            }
+            gitp.move(d)
+            return
+        }
+        term.focused() -> {
+            term.scroll(util.mul(d, -3))
+            return
+        }
+        view.scroll-smooth(d)
+        return
+    }
+}

@@ -112,7 +112,7 @@ r19 = h4 == -1
 ; ============================================================================
 
 ; ---- select：收起时选项不参与布局，展开时排在字段下方 ----
-sel = select.new-select('pick')
+sel = selectbox.new-selectbox('pick')
 core.select-add-option(sel.h, 'alpha')
 core.select-add-option(sel.h, 'beta')
 core.select-add-option(sel.h, 'gamma')

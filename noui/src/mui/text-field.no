@@ -150,7 +150,7 @@ text-field.auto-focus = (on bool) {
     core.mu-set-prop-b(.h, MP-AUTO-FOCUS, on)
 }
 
-text-field.select = (on bool) {
+text-field.selectable = (on bool) {
     core.mu-set-prop-b(.h, MP-SELECT, on)
 }
 

@@ -37,7 +37,7 @@ ok == 0 -> {
     title = label.new-label('noui form')
     hint = label.new-label('click / type / ESC quit')
     inp = input.new-input('name')
-    sel = select.new-select('type')
+    sel = selectbox.new-selectbox('type')
     o0 = core.select-add-option(sel.h, 'personal')
     o1 = core.select-add-option(sel.h, 'team')
     o2 = core.select-add-option(sel.h, 'enterprise')

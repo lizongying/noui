@@ -9,7 +9,7 @@
 ;   3) 主循环真的消费手指 / 笔事件：注入打包事件后端到端命中按钮、置位
 ;      DVA-TOUCH，抬起清零，笔轴只更新悬停 / 压力。
 ;
-; 注入走 sdl.noui-event-push（shim 的 FIFO），dummy 驱动不产生真实触摸事件。
+; 注入走 sdl.noui-event-push（平台层 FIFO），dummy 驱动不产生真实触摸事件。
 ; 按钮用 L-GROW 撑满表单，所以窗口中心一定命中（几何与布局默认值解耦）。
 ;
 ; 运行：../bin/no run -cc ./ccwrap.sh tests/dva-touch.no

@@ -1,0 +1,432 @@
+; test-brackets.no —— 语言感知括号树（扫描 / 配对 / 深度 / 跳转 / 扩展选区 / 彩虹括号 / 配置）
+
+# std/fs
+# std/os
+# std/time
+# std/env
+# noui/src/app
+# noui/src/plat/sdl
+# noui/src/no-scene
+# nocode/src/util
+# nocode/src/theme
+# nocode/src/buf
+# nocode/src/ws
+# nocode/src/view
+# nocode/src/hl
+# nocode/src/brackets
+# nocode/src/config
+# nocode/src/palette
+# nocode/src/inp
+# nocode/src/paint
+
+FAILS = 0
+check = (ok bool, msg str) {
+    ok -> {
+        print('PASS ' - msg)
+    }
+    ! ok -> {
+        print('FAIL ' - msg)
+        FAILS = FAILS + 1: {
+            ok -> it
+
+            -> FAILS
+        }
+    }
+}
+
+; 文档文本中从 from 起首次出现的 pat 的码点位置（找不到 -1）
+pos-of = (doc str, pat str, from i64) (p i64) {
+    p = -1
+    from < doc.len() -> {
+        part = util.slice(doc, from, doc.len())
+        r = part.index(pat)
+        r >= 0 -> {
+            p = util.add(from, r)
+        }
+    }
+}
+
+; 场景里文本 t 以颜色 col 绘制的条数
+count-text-color = (t str, col i64) (n i64) {
+    n = 0
+    k = 0
+    (k < no-scene.cs-scene-count()) {
+        no-scene.cs-scene-kind(k) == no-scene.CS-TEXT && no-scene.cs-scene-t(k) == t && no-scene.cs-scene-c(k) == col -> {
+            n = util.add(n, 1)
+        }
+        k = util.add(k, 1)
+    }
+}
+
+; 场景里颜色 col、高度 hh 的矩形条数
+count-rect = (col i64, hh i64) (n i64) {
+    n = 0
+    k = 0
+    (k < no-scene.cs-scene-count()) {
+        no-scene.cs-scene-kind(k) == no-scene.CS-RECT && no-scene.cs-scene-c(k) == col && no-scene.cs-scene-h(k) == hh -> {
+            n = util.add(n, 1)
+        }
+        k = util.add(k, 1)
+    }
+}
+
+BASE = '/tmp/nocode-brackets-test-' - time.now-ms().to-str()
+os.mkdir(BASE, 511)
+HOME0 = BASE - '/home'
+os.mkdir(HOME0, 511)
+env.set('HOME', HOME0)
+ROOT = BASE - '/ws'
+os.mkdir(ROOT, 511)
+
+A = ROOT - '/a.no'
+D = ROOT - '/d.rs'
+E = ROOT - '/e.json'
+F = ROOT - '/f.toml'
+B = ROOT - '/b.no'
+C = ROOT - '/c.no'
+G = ROOT - '/g.no'
+H = ROOT - '/h.no'
+SW1 = ROOT - '/sw.rs'
+SW2 = ROOT - '/sw.toml'
+
+fs.write-str(A, 'fn f(a i64) (r i64) {\n    r = (a)\n}\n')
+fs.write-str(B, 'let s = \'(not) [xx] {\'\n; (comment) [x] {\nfn g() {\n    ; inner )\n    x = (1)\n}\n')
+fs.write-str(C, ';;\n(fake) [block]\n;;\nfn h() {\n    x = 1\n}\nlet raw = `\n(also fake)\n`\nlet y = (2)\n')
+fs.write-str(D, 'fn f<\'a>(x: &\'a str) -> char {\n    let c = \'(\';\n    // )\n    /* [ ] { */\n    if true { 1 } else { 2 }\n}\n')
+fs.write-str(E, '{\n  "a": "(fake) [x]",\n  "b": [1, {"c": 2}]\n}\n')
+fs.write-str(F, '# (comment) [x] {\n[table]\nname = "(" # )\nlist = [1, 2]\n')
+fs.write-str(G, 'fn f() {\n    x = (1\n}\n')
+fs.write-str(H, 'x = (a')
+fs.write-str(SW1, '// (x)\n')
+fs.write-str(SW2, '// (x)\n')
+
+ws.init(ROOT)
+
+; ---- A：Nolang 基本配对 / 跨行 / 深度 / 行区间 ----
+ws.open(A)
+view.reset()
+doc = buf.text()
+check(brackets.item-count() == 0, 'before ensure empty')
+brackets.ensure()
+check(brackets.item-count() == 8, 'nolang item count')
+check(brackets.line-first(0) == 0 && brackets.line-last(0) == 5, 'nolang line0 range')
+check(brackets.line-first(1) == 5 && brackets.line-last(1) == 7, 'nolang line1 range')
+check(brackets.line-first(2) == 7 && brackets.line-last(2) == 8, 'nolang line2 range')
+check(brackets.item-kind(0) == 0 && brackets.item-kind(1) == 1, 'nolang kinds parens')
+check(brackets.item-pair(0) == 1 && brackets.item-pair(1) == 0, 'nolang pair parens')
+check(brackets.line-depth(1) == 1, 'nolang line1 depth 1')
+check(brackets.line-depth(2) == 1, 'nolang line2 depth 1')
+
+p-o1 = pos-of(doc, '(a i64)', 0)
+p-body-o = pos-of(doc, '{', 0)
+p-body-c = pos-of(doc, '}', 0)
+p-o2 = pos-of(doc, '(a)', 0)
+check(p-o1 >= 0 && p-body-o >= 0 && p-body-c >= 0 && p-o2 >= 0, 'nolang positions found')
+q1, q2 = brackets.pair-at(util.add(p-body-o, 1))
+check(q1 == p-body-o && q2 == p-body-c, 'nolang cross-line brace pair after open')
+r1, r2 = brackets.pair-at(p-body-c)
+check(r1 == p-body-o && r2 == p-body-c, 'nolang pair at closing brace')
+s1, s2 = brackets.pair-at(p-o2)
+check(s1 == p-o2 && s2 == util.add(p-o2, 2), 'nolang pair inner parens')
+check(brackets.jump-target(p-o2) == util.add(p-o2, 2), 'jump from open paren')
+check(brackets.jump-target(util.add(p-o2, 2)) == p-o2, 'jump from close paren')
+check(brackets.jump-target(util.add(p-o2, 1)) == util.add(p-o2, 2), 'jump after open paren')
+check(brackets.jump-target(0) == -1, 'jump not at bracket')
+u1, u2 = brackets.unmatched-at(p-o2)
+check(u1 == -1 && u2 == -1, 'no unmatched at paired paren')
+
+; ---- 扩展选区：括号内光标 -> 含括号 --> 外层大括号 -> 停止 ----
+buf.set-cursor(util.add(p-o2, 1))
+ok1 = brackets.expand-select()
+check(ok1 && buf.sel-start() == p-o2 && buf.sel-end() == util.add(p-o2, 3), 'expand-select inner pair')
+ok2 = brackets.expand-select()
+check(ok2 && buf.sel-start() == p-body-o && buf.sel-end() == util.add(p-body-c, 1), 'expand-select outer brace')
+ok3 = brackets.expand-select()
+check(! ok3 && buf.sel-start() == p-body-o && buf.sel-end() == util.add(p-body-c, 1), 'expand-select stops at top')
+
+; 选中括号内部内容 -> 扩展为含括号
+buf.set-cursor-anchor(util.add(p-o2, 1), util.add(p-o2, 2))
+ok4 = brackets.expand-select()
+check(ok4 && buf.sel-start() == p-o2 && buf.sel-end() == util.add(p-o2, 3), 'expand-select content to pair')
+
+; 无选区且不在括号内
+buf.set-cursor(0)
+ok5 = brackets.expand-select()
+check(! ok5 && buf.cursor() == 0, 'expand-select outside brackets noop')
+
+; ---- B：Nolang 字符串 / 行注释中的括号忽略 ----
+ws.open(B)
+view.reset()
+doc = buf.text()
+brackets.ensure()
+check(brackets.item-count() == 6, 'nolang string/comment skipped count')
+p-str = pos-of(doc, '(not)', 0)
+p-cmt = pos-of(doc, '(comment)', 0)
+check(p-str >= 0 && p-cmt >= 0, 'nolang skipped positions found')
+t1, t2 = brackets.pair-at(p-str)
+check(t1 == -1 && t2 == -1, 'nolang string paren not paired')
+v1, v2 = brackets.pair-at(p-cmt)
+check(v1 == -1 && v2 == -1, 'nolang comment paren not paired')
+p-g = pos-of(doc, 'fn g', 0)
+p-go = pos-of(doc, '()', p-g)
+p-gc = util.add(p-go, 1)
+g1, g2 = brackets.pair-at(p-go)
+check(g1 == p-go && g2 == p-gc, 'nolang g parens pair')
+p-gbrace = pos-of(doc, '{', p-g)
+p-gbrace-c = pos-of(doc, '}', p-gbrace)
+h1, h2 = brackets.pair-at(p-gbrace)
+check(h1 == p-gbrace && h2 == p-gbrace-c, 'nolang g brace pair')
+check(brackets.line-depth(3) == 1, 'nolang line3 depth inside brace')
+
+; ---- C：;; 块注释与反引号原始字符串忽略括号 ----
+ws.open(C)
+view.reset()
+doc = buf.text()
+brackets.ensure()
+check(brackets.item-count() == 6, 'nolang block comment and raw string skipped')
+p-fk = pos-of(doc, '(fake)', 0)
+p-raw = pos-of(doc, '(also fake)', 0)
+f1, f2 = brackets.pair-at(p-fk)
+check(f1 == -1 && f2 == -1, 'block comment paren ignored')
+w1, w2 = brackets.pair-at(p-raw)
+check(w1 == -1 && w2 == -1, 'raw string paren ignored')
+check(brackets.line-depth(9) == 0, 'depth zero after raw string')
+
+; ---- D：Rust 生命周期 / 字符字面量 / 块注释 ----
+ws.open(D)
+view.reset()
+doc = buf.text()
+brackets.ensure()
+check(brackets.item-count() == 8, 'rust item count')
+p-char = pos-of(doc, '\'(\'', 0)
+c-pos = util.add(p-char, 1)
+d1, d2 = brackets.pair-at(c-pos)
+check(d1 == -1 && d2 == -1, 'rust char literal paren ignored')
+p-fn = pos-of(doc, 'fn f', 0)
+p-fn-p = pos-of(doc, '(', p-fn)
+p-fn-pc = pos-of(doc, ')', p-fn-p)
+e1, e2 = brackets.pair-at(p-fn-p)
+check(e1 == p-fn-p && e2 == p-fn-pc, 'rust generic lifetime paren pair')
+p-blk-c = pos-of(doc, '/* [ ] { */', 0)
+z1, z2 = brackets.pair-at(p-blk-c)
+check(z1 == -1 && z2 == -1, 'rust block comment ignored')
+p-line-cmt = pos-of(doc, '// )', 0)
+y1, y2 = brackets.pair-at(util.add(p-line-cmt, 3))
+check(y1 == -1 && y2 == -1, 'rust line comment ignored')
+p-el = pos-of(doc, 'else', 0)
+p-el-b = pos-of(doc, '{', p-el)
+p-el-c = pos-of(doc, '}', p-el)
+e3, e4 = brackets.pair-at(p-el-b)
+check(e3 == p-el-b && e4 == p-el-c, 'rust else brace pair')
+check(brackets.line-depth(4) == 1, 'rust line4 depth inside fn brace')
+
+; ---- E：JSON 字符串忽略 ----
+ws.open(E)
+view.reset()
+doc = buf.text()
+brackets.ensure()
+check(brackets.item-count() == 6, 'json item count')
+p-obj = pos-of(doc, '{', 0)
+p-obj-c = doc.index('}'); 先找第一个 }（内层对象），再从后面找顶层
+p-top-c = pos-of(doc, '}\n', 0)
+o1, o2 = brackets.pair-at(p-obj)
+check(o1 == p-obj && o2 == p-top-c, 'json outer brace pair')
+p-str = pos-of(doc, '(fake)', 0)
+j1, j2 = brackets.pair-at(p-str)
+check(j1 == -1 && j2 == -1, 'json string paren ignored')
+p-arr = pos-of(doc, '[1', 0)
+p-arr-c = pos-of(doc, ']', p-arr)
+a1, a2 = brackets.pair-at(p-arr)
+check(a1 == p-arr && a2 == p-arr-c, 'json array bracket pair')
+check(brackets.line-depth(2) == 1, 'json line2 depth 1')
+
+; ---- F：TOML 注释与字符串 ----
+ws.open(F)
+view.reset()
+doc = buf.text()
+brackets.ensure()
+check(brackets.item-count() == 4, 'toml item count')
+p-tbl = pos-of(doc, '[table]', 0)
+m1, m2 = brackets.pair-at(p-tbl)
+check(m1 == p-tbl && m2 == util.add(p-tbl, 6), 'toml table bracket pair')
+p-tcmt = pos-of(doc, '(comment)', 0)
+n1, n2 = brackets.pair-at(p-tcmt)
+check(n1 == -1 && n2 == -1, 'toml comment paren ignored')
+p-tval = pos-of(doc, '"(', 0)
+n3, n4 = brackets.pair-at(util.add(p-tval, 1))
+check(n3 == -1 && n4 == -1, 'toml string paren ignored')
+p-lst = pos-of(doc, '[1, 2]', 0)
+l1, l2 = brackets.pair-at(p-lst)
+check(l1 == p-lst && l2 == util.add(p-lst, 5), 'toml array pair')
+
+; ---- G：未配对括号 ----
+ws.open(G)
+view.reset()
+doc = buf.text()
+brackets.ensure()
+check(brackets.item-count() == 5, 'unmatched count')
+p-gf = pos-of(doc, 'fn f', 0)
+p-goll = pos-of(doc, '(', p-gf)
+p-golc = util.add(p-goll, 1)
+g3, g4 = brackets.pair-at(p-goll)
+check(g3 == p-goll && g4 == p-golc, 'unmatched doc normal pair still works')
+p-gbrace = pos-of(doc, '{', p-gf)
+u3, u4 = brackets.pair-at(p-gbrace)
+check(u3 == -1 && u4 == -1, 'unmatched open brace no pair')
+un1, un2 = brackets.unmatched-at(p-gbrace)
+check(un1 == p-gbrace && un2 == 4, 'unmatched brace reported')
+p-l1o = pos-of(doc, '(1', 0)
+un3, un4 = brackets.unmatched-at(p-l1o)
+check(un3 == p-l1o && un4 == 0, 'unmatched line1 paren reported')
+p-gclose = pos-of(doc, '}', 0)
+un5, un6 = brackets.unmatched-at(p-gclose)
+check(un5 == p-gclose && un6 == 5, 'unmatched close brace reported')
+check(brackets.jump-target(p-gbrace) == -1, 'jump unmatched returns none')
+
+; ---- H：编辑后增量失效并自动重建 ----
+ws.open(H)
+view.reset()
+doc = buf.text()
+brackets.ensure()
+check(brackets.item-count() == 1, 'h initial single paren')
+p-h = pos-of(doc, '(', 0)
+un7, un8 = brackets.unmatched-at(p-h)
+check(un7 == p-h && un8 == 0, 'h paren unmatched before edit')
+buf.set-cursor(buf.char-count())
+buf.type-text(')')
+brackets.ensure()
+check(brackets.item-count() == 2, 'h rebuilt after edit')
+hh1, hh2 = brackets.pair-at(p-h)
+check(hh1 == p-h && hh2 == util.add(p-h, 2), 'h pair after edit')
+
+; ---- 切标签语言变化（相同文本不同语言）----
+ws.open(SW1)
+view.reset()
+brackets.ensure()
+check(brackets.item-count() == 0, 'rs comment hides parens')
+ws.open(SW2)
+view.reset()
+brackets.ensure()
+check(brackets.item-count() == 2, 'toml parses same text as brackets')
+
+; ---- 超限文档：禁用括号树并回退字符级配对 ----
+BIG = ROOT - '/big.txt'
+fs.write-str(BIG, 'a'.repeat(2097200) - '\n(x)')
+ws.open(BIG)
+view.reset()
+brackets.ensure()
+check(brackets.disabled(), 'huge doc disables bracket tree')
+check(brackets.item-count() == 0, 'disabled tree has no items')
+check(brackets.line-first(1) == 0 && brackets.line-depth(1) == 0, 'disabled queries safe')
+fb1, fb2 = brackets.pair-at(2097201)
+check(fb1 == 2097201 && fb2 == 2097203, 'disabled tree falls back to char pairing')
+
+; ---- UI：paint 彩虹括号 / 匹配下划线 / 未配对下划线 / 按键与命令 ----
+app.app-init('nocode-brackets-test')
+sdl.noui-window-set-size(1280, 800)
+app.app-sync-window-size()
+app.app-set-bg(theme.th(theme.CT-BG))
+config.reset()
+
+P = ROOT - '/p.no'
+fs.write-str(P, 'fn f() {\n    x = (1 + (2))\n}\n')
+ws.open(P)
+view.reset()
+view.ensure-visible()
+paint.paint()
+y-n = count-text-color('(', theme.th(theme.CT-YELLOW))
+p-n = count-text-color('(', theme.th(theme.CT-PURPLE))
+c-n = count-text-color('(', theme.th(theme.CT-CYAN))
+check(y-n >= 1 && p-n >= 1 && c-n >= 1, 'paint rainbow bracket colors')
+check(count-text-color(')', theme.th(theme.CT-PURPLE)) >= 1, 'paint rainbow closing color')
+
+; 关闭彩虹括号后不再绘制彩色括号
+t-off = config.toggle-rainbow()
+check(t-off == '关' && ! config.rainbow-enabled(), 'toggle rainbow off')
+paint.paint()
+check(count-text-color('(', theme.th(theme.CT-PURPLE)) == 0, 'paint no rainbow when off')
+t-on = config.toggle-rainbow()
+check(t-on == '开' && config.rainbow-enabled(), 'toggle rainbow on')
+paint.paint()
+check(count-text-color('(', theme.th(theme.CT-PURPLE)) >= 1, 'paint rainbow restored')
+
+; 匹配括号下划线
+doc = buf.text()
+p-po = pos-of(doc, '(1', 0)
+buf.set-cursor(util.add(p-po, 1))
+paint.paint()
+check(count-rect(theme.th(theme.CT-ACCENT), 160) >= 2, 'paint matched bracket underlines')
+
+; 未配对括号红色下划线
+U = ROOT - '/u.no'
+fs.write-str(U, 'x = (1\n')
+ws.open(U)
+view.reset()
+view.ensure-visible()
+buf.set-cursor(5)
+paint.paint()
+check(count-rect(theme.th(theme.CT-RED), 160) >= 1, 'paint unmatched bracket underline')
+
+K = ROOT - '/k.no'
+fs.write-str(K, 'x = (a)\n')
+ws.open(K)
+view.reset()
+view.ensure-visible()
+doc = buf.text()
+p-kp = pos-of(doc, '(', 0)
+buf.set-cursor(p-kp)
+app.APP-MODS[0] = 2
+inp.handle(4, 109.0, 0.0)
+check(buf.cursor() == util.add(p-kp, 2), 'ctrl+m jumps to close paren')
+inp.handle(4, 109.0, 0.0)
+check(buf.cursor() == p-kp, 'ctrl+m jumps back to open paren')
+buf.set-cursor(0)
+inp.handle(4, 109.0, 0.0)
+check(buf.cursor() == 0, 'ctrl+m without bracket stays')
+check(inp.toast-text() == '光标不在可配对的括号处', 'ctrl+m toast')
+
+; Ctrl+Shift+M 扩展选区
+buf.set-cursor(util.add(p-kp, 1))
+app.APP-MODS[0] = 3
+inp.handle(4, 109.0, 0.0)
+check(buf.has-sel() && buf.sel-start() == p-kp && buf.sel-end() == util.add(p-kp, 3), 'ctrl+shift+m selects bracket pair')
+inp.handle(4, 109.0, 0.0)
+check(inp.toast-text() == '没有可扩展的括号范围', 'ctrl+shift+m stop toast')
+app.APP-MODS[0] = 0
+
+; 命令面板条目与 run-command
+palette.open-command()
+found-gb = false
+found-sb = false
+found-tr = false
+j = 0
+(j < palette.item-count()) {
+    pl = palette.payload(j)
+    pl == 'goto-bracket' -> {
+        found-gb = true
+    }
+    pl == 'select-bracket' -> {
+        found-sb = true
+    }
+    pl == 'toggle-rainbow' -> {
+        found-tr = true
+    }
+    j = util.add(j, 1)
+}
+check(found-gb && found-sb && found-tr, 'palette has bracket commands')
+palette.close()
+buf.set-cursor(p-kp)
+inp.run-command('goto-bracket')
+check(buf.cursor() == util.add(p-kp, 2), 'run-command goto-bracket')
+buf.set-cursor(util.add(p-kp, 1))
+inp.run-command('select-bracket')
+check(buf.has-sel() && buf.sel-start() == p-kp && buf.sel-end() == util.add(p-kp, 3), 'run-command select-bracket')
+before-rb = config.rainbow-enabled()
+inp.run-command('toggle-rainbow')
+after-rb = config.rainbow-enabled()
+check(before-rb && ! after-rb, 'run-command toggle-rainbow toggles off')
+check(fs.exists(config.cfg-path()) && (fs.read-str(config.cfg-path()) ?? '').contains('rainbow'), 'toggle-rainbow persists')
+inp.run-command('toggle-rainbow')
+check(config.rainbow-enabled(), 'run-command toggle-rainbow toggles on')
+
+print('FAILS=' - FAILS.to-str())

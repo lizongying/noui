@@ -1,0 +1,162 @@
+; test-tabs.no —— 标签拖拽重排（ws.move-tab / 落点几何 / 鼠标拖拽 / 绘制 / 关闭按钮）
+
+# std/fs
+# std/os
+# std/env
+# std/time
+# noui/src/app
+# noui/src/plat/sdl
+# noui/src/no-scene
+# nocode/src/theme
+# nocode/src/util
+# nocode/src/buf
+# nocode/src/ws
+# nocode/src/fold
+# nocode/src/view
+# nocode/src/inp
+# nocode/src/paint
+
+FAILS = 0
+check = (ok bool, msg str) {
+    ok -> {
+        print('PASS ' - msg)
+    }
+    ! ok -> {
+        print('FAIL ' - msg)
+        FAILS = FAILS + 1: {
+            ok -> it
+
+            -> FAILS
+        }
+    }
+}
+
+BASE = '/tmp/nocode-tabs-test-' - time.now-ms().to-str()
+os.mkdir(BASE, 511)
+HOME0 = BASE - '/home'
+os.mkdir(HOME0, 511)
+env.set('HOME', HOME0)
+
+ROOT = BASE - '/ws'
+os.mkdir(ROOT, 511)
+A = ROOT - '/a.txt'
+B = ROOT - '/b.txt'
+C = ROOT - '/c.txt'
+fs.write-str(A, 'aaa')
+fs.write-str(B, 'bbb')
+fs.write-str(C, 'ccc')
+
+app.app-init('nocode-tabs-test')
+sdl.noui-window-set-size(1280, 800)
+app.app-set-bg(theme.th(theme.CT-BG))
+
+ws.init(ROOT)
+ws.open(A)
+ws.open(B)
+ws.open(C)
+check(ws.tab-count() == 4 && ws.active() == 3, 'three files open on top of untitled, last active')
+check(ws.tab-title(0) == 'untitled' && ws.tab-title(1) == 'a.txt' && ws.tab-title(2) == 'b.txt' && ws.tab-title(3) == 'c.txt', 'initial tab order')
+check(buf.text() == 'ccc', 'active buffer is last opened')
+
+; ---- ws.move-tab：活动标签移到最前 ----
+; ws.init 自带一个 untitled 标签；打开三个文件后为 [untitled, a, b, c]，active=3
+check(buf.text() == 'ccc', 'active buffer is last opened')
+m1 = ws.move-tab(3, 0)
+check(m1, 'move-tab returns true')
+check(ws.active() == 0, 'active follows moved tab')
+check(ws.tab-title(0) == 'c.txt' && ws.tab-title(1) == 'untitled' && ws.tab-title(2) == 'a.txt' && ws.tab-title(3) == 'b.txt', 'active moved to front')
+check(buf.text() == 'ccc', 'buffer unchanged by reorder')
+
+; 非活动标签跨过右侧：活动索引不变
+m2 = ws.move-tab(3, 2)
+check(m2 && ws.active() == 0, 'inactive reorder keeps active')
+check(ws.tab-title(0) == 'c.txt' && ws.tab-title(2) == 'b.txt' && ws.tab-title(3) == 'a.txt', 'order after second move')
+
+; 活动标签从 0 移到 3
+m3 = ws.move-tab(0, 3)
+check(m3 && ws.active() == 3, 'active moved to end tracks index')
+check(ws.tab-title(0) == 'untitled' && ws.tab-title(3) == 'c.txt', 'order after moving active to end')
+
+; 非法移动
+m4 = ws.move-tab(-1, 0)
+m5 = ws.move-tab(0, 9)
+m6 = ws.move-tab(1, 1)
+check(! m4 && ! m5 && ! m6, 'invalid moves rejected')
+check(ws.tab-count() == 4 && ws.tab-title(0) == 'untitled', 'order unchanged after invalid moves')
+
+; ---- 内容随标签移动保留 ----
+; 当前 [untitled, b, a, c]
+ia = ws.find-tab(A)
+ws.switch-to(ia)
+check(ws.tab-title(ws.active()) == 'a.txt' && buf.text() == 'aaa', 'switched to a.txt')
+buf.set-cursor(buf.char-count())
+buf.type-text('X')
+check(buf.text() == 'aaaX', 'edited a.txt')
+
+; 当前顺序 [untitled, b, a, c]，active=2；把 c(3) 移到 0 → [c, untitled, b, a]，active 应变 3
+m7 = ws.move-tab(3, 0)
+check(m7 && ws.active() == 3, 'active index shifts when another tab moves across')
+check(ws.tab-title(ws.active()) == 'a.txt', 'active tab title preserved')
+check(buf.text() == 'aaaX' && buf.is-dirty(), 'active buffer content and dirty state preserved')
+check(ws.tab-title(0) == 'c.txt' && ws.tab-title(1) == 'untitled' && ws.tab-title(2) == 'b.txt' && ws.tab-title(3) == 'a.txt', 'order after moving inactive across active')
+ws.switch-to(0)
+check(buf.text() == 'ccc', 'stored dirty tab saved correctly')
+ws.switch-to(ws.find-tab(A))
+check(buf.text() == 'aaaX', 'dirty edits restored after round trip')
+
+; ---- view.tab-drop-index 落点几何 ----
+check(view.tab-drop-index(-100000) == 0, 'drop index clamps left')
+check(view.tab-drop-index(theme.GE-TAB-W) == 1, 'drop index second slot')
+check(view.tab-drop-index(util.mul(10, theme.GE-TAB-W)) == 3, 'drop index clamps right')
+
+; ---- 鼠标拖拽重排 ----
+; 当前 [c, untitled, b, a]，active=3 (a.txt)
+ty = util.add(theme.GE-TITLE-H, 500)
+w-tab = theme.GE-TAB-W
+inp.mouse-down(util.idiv(w-tab, 2), ty, false)
+check(ws.active() == 0, 'mouse down on tab switches to it')
+check(inp.tab-dragging(0), 'mouse down starts tab drag state')
+inp.mouse-move(w-tab, ty)
+check(ws.tab-title(0) == 'untitled' && ws.tab-title(1) == 'c.txt' && ws.tab-title(2) == 'b.txt' && ws.tab-title(3) == 'a.txt', 'drag moves tab to next slot')
+check(ws.active() == 1, 'dragged active tab follows position')
+check(inp.tab-dragging(1), 'drag state updates to new index')
+check(buf.text() == 'ccc', 'buffer still matches dragged tab')
+
+; 拖拽中的标签顶部画强调条
+paint.paint()
+has-bar = false
+i-sc = 0
+acc = theme.th(theme.CT-ACCENT)
+(i-sc < no-scene.cs-scene-count()) {
+    no-scene.cs-scene-kind(i-sc) == no-scene.CS-RECT -> {
+        no-scene.cs-scene-c(i-sc) == acc && no-scene.cs-scene-x(i-sc) == view.tab-x(1) && no-scene.cs-scene-y(i-sc) == theme.GE-TITLE-H -> {
+            has-bar = true
+        }
+    }
+    i-sc = util.add(i-sc, 1)
+}
+check(has-bar, 'paint draws accent bar on dragged tab')
+
+; 继续拖到最右
+inp.mouse-move(util.add(util.mul(3, w-tab), 100), ty)
+check(ws.tab-title(0) == 'untitled' && ws.tab-title(1) == 'b.txt' && ws.tab-title(3) == 'c.txt', 'drag to far right moves tab to end')
+check(ws.active() == 3 && inp.tab-dragging(3), 'drag clamps to last slot')
+
+; 松开结束拖拽
+inp.handle(6, 0.0, 0.0)
+check(! inp.tab-dragging(0) && ! inp.tab-dragging(1) && ! inp.tab-dragging(2) && ! inp.tab-dragging(3), 'release ends tab drag')
+inp.mouse-move(100, ty)
+check(ws.tab-title(0) == 'untitled' && ws.tab-title(1) == 'b.txt' && ws.tab-title(3) == 'c.txt', 'no reorder after release')
+
+; 单击标签不改变顺序
+inp.mouse-down(util.idiv(w-tab, 2), ty, false)
+inp.handle(6, 0.0, 0.0)
+check(ws.active() == 0 && ws.tab-title(0) == 'untitled', 'plain click switches without reordering')
+
+; 关闭按钮仍有效（点第一个标签的 x）
+inp.mouse-down(util.sub(w-tab, 500), ty, false)
+check(ws.tab-count() == 3, 'close button closes clean tab')
+check(ws.tab-title(0) == 'b.txt' && ws.tab-title(1) == 'a.txt' && ws.tab-title(2) == 'c.txt', 'remaining tabs keep order')
+
+app.app-shutdown()
+print('FAILS=' - FAILS.to-str())

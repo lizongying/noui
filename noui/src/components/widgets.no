@@ -28,7 +28,7 @@
 # noui/src/components/number-input
 # noui/src/components/otp-input
 # noui/src/components/search
-# noui/src/components/select
+# noui/src/components/selectbox
 # noui/src/components/combobox
 # noui/src/components/slider
 # noui/src/components/stepper

@@ -1,7 +1,9 @@
+#{native}
+
 ; ============================================================================
 ; noui/src/plat/sdl.no —— SDL_Render + SDL_ttf 软件后端（纯 Nolang 实现）
 ;
-; 旧版 shim.c 中除「Nolang 绕不过」的 C 桥（src/shim/shim.c）以外的全部逻辑
+; SDL3 / SDL_ttf 后端逻辑（直接 #{c} FFI 调用）
 ; 都在这里用 Nolang 实现：
 ;   - 窗口注册表（8 槽）与 attach 语义
 ;   - 事件轮询解码 / 打包、注入队列、信号退出合成
@@ -18,118 +20,14 @@
 
 # noimg/src/png
 # noimg/src/image
+# noui/src/plat/abi
+# std/env
 
-; ---------- C 桥（src/shim/shim.h）：只做 Nolang 绕不过的 SDL 调用 ----------
-#{c}
-_noui-signal-install = () (ok i32)
-
-#{c}
-_noui-signal-pending = () (yes i32)
-
-#{c}
-_noui-signal-take = () (ok i32)
-
-#{c}
-_noui-ev-poll = () (ok i32)
-
-#{c}
-_noui-ev-type = () (t i64)
-
-#{c}
-_noui-ev-win = () (w i64)
-
-#{c}
-_noui-ev-button = () (b i64)
-
-#{c}
-_noui-ev-clicks = () (c i64)
-
-#{c}
-_noui-ev-key = () (k i64)
-
-#{c}
-_noui-ev-wheel = () (w i64)
-
-#{c}
-_noui-ev-x = () (x f64)
-
-#{c}
-_noui-ev-y = () (y f64)
-
-#{c}
-_noui-ev-pressure = () (p f64)
-
-#{c}
-_noui-ev-axis = () (v f64)
-
-#{c}
-_noui-ev-text = () (s str)
-
-#{c}
-_noui-ev-drop = () (s str)
-
-#{c}
-_noui-max-frames-env = () (n i64)
-
-#{c}
-_noui-render-scale-set = (ren i64, sx f64, sy f64)
-
-#{c}
-_noui-window-display-scale = (win i64) (s f64)
-
-#{c}
-_noui-fill-rect = (ren i64, x f64, y f64, w f64, h f64, r i32, g i32, b i32, a i32)
-
-#{c}
-_noui-draw-tex = (ren i64, tex i64, x f64, y f64, w f64, h f64)
-
-#{c}
-_noui-draw-tex-rot = (ren i64, tex i64, x f64, y f64, w f64, h f64, angle f64, flip i32)
-
-#{c}
-_noui-debug-text = (ren i64, x f64, y f64, text str)
-
-#{c}
-_noui-set-clip = (ren i64, x i32, y i32, w i32, h i32)
-
-#{c}
-_noui-set-text-input-area = (win i64, x i32, y i32, w i32, h i32)
-
-#{c}
-_noui-set-window-opacity = (win i64, o f64)
-
-#{c}
-_noui-ttf-open-font = (path str, ptsize f64) (f i64)
-
-#{c}
-_noui-ttf-render-text = (font i64, text str, r i32, g i32, b i32, a i32) (sf i64)
-
-#{c}
-_noui-surf-from-rgba = (rgba *byte, w i32, h i32) (sf i64)
-
-#{c}
-_noui-surf-pixel = (sf i64, x i32, y i32) (rgba i64)
-
-#{c}
-_noui-tex-w = (tex i64) (w f64)
-
-#{c}
-_noui-tex-h = (tex i64) (h f64)
-
-#{c}
-_noui-clipboard-paste = () (s str)
-
-#{c}
-_noui-dialog-open-file = (win i64, loc str)
-
-#{c}
-_noui-dialog-open-folder = (win i64, loc str)
-
-#{c}
-_noui-dialog-ready = () (yes i64)
-
-#{c}
-_noui-dialog-take = () (s str)
+; ---------- signal handler 与原生文件对话框 ----------
+; 最后两项 C 桥基于编译器的 C 回调 FFI（fn / fn!）与 #{cstruct}
+; 迁到 noui/src/plat/native.no：signal-safe 回调只做原子写，SDL 对话框回调
+; 经 `fn(*byte, **byte, i32)` thunk + std/atomic 握手。
+# noui/src/plat/native
 
 ; ---------- 直接 SDL / TTF FFI（标量签名） ----------
 #{c}
@@ -255,6 +153,71 @@ _TTF-ClearFallbackFonts = (f i64)
 #{c}
 _TTF-GetFontHeight = (f i64) (h i64)
 
+; ---------- 直接 SDL / TTF FFI：结构体指针 / float / 小结构体按值 ----------
+; 约定见 abi.no 文件头：
+;   - float 形参 / 返回值：声明成 f64，调用方用 abi.f32-arg / abi.f32-from-bits 桥接；
+;   - 结构体指针（SDL_FRect / SDL_Rect）：调用方用容器拼字节布局后 `as *byte`；
+;   - SDL_Color 按值：打包进 i64 低 32 位（r | g<<8 | b<<16 | a<<24）。
+#{c}
+_SDL-PollEvent = (ev *byte) (ok i32)
+
+#{c}
+_SDL-strlen = (p *byte) (n i64)
+
+#{c}
+_SDL-free = (p *byte)
+
+#{c}
+_memcpy = (dst *byte, src *byte, n i64) (r *byte)
+
+#{c}
+_SDL-GetClipboardText = () (p *byte)
+
+#{c}
+_SDL-SetRenderScale = (ren i64, sx f64, sy f64) (ok i32)
+
+#{c}
+_SDL-GetWindowDisplayScale = (win i64) (s f64)
+
+#{c}
+_SDL-RenderFillRect = (ren i64, rc *byte) (ok i32)
+
+#{c}
+_SDL-RenderTexture = (ren i64, tex i64, src *byte, dst *byte) (ok i32)
+
+#{c}
+_SDL-RenderTextureRotated = (ren i64, tex i64, src *byte, dst *byte, angle f64, center *byte, flip i32) (ok i32)
+
+#{c}
+_SDL-RenderDebugText = (ren i64, x f64, y f64, t str) (ok i32)
+
+#{c}
+_SDL-SetRenderClipRect = (ren i64, rc *byte) (ok i32)
+
+#{c}
+_SDL-SetTextInputArea = (win i64, rc *byte, cursor i32) (ok i32)
+
+#{c}
+_SDL-SetWindowOpacity = (win i64, o f64) (ok i32)
+
+#{c}
+_SDL-CreateSurface = (w i32, h i32, fmt i32) (sf i64)
+
+#{c}
+_SDL-ReadSurfacePixel = (sf i64, x i32, y i32, r *byte, g *byte, b *byte, a *byte) (ok i32)
+
+#{c}
+_SDL-GetTextureSize = (tex i64, w *byte, h *byte) (ok i32)
+
+#{c}
+_TTF-OpenFont = (path str, ptsize f64) (f i64)
+
+#{c}
+_TTF-RenderText-Blended = (font i64, text str, len i64, fg i64) (sf i64)
+
+#{c}
+_TTF-GetStringSize = (font i64, text str, len i64, w *byte, h *byte) (ok i32)
+
 ; ---------- 全局状态（模块级可变状态一律用全局切片） ----------
 ; 窗口注册表：1 基 id = 槽位 + 1
 WINS []i64 = with-len(8)
@@ -289,22 +252,65 @@ INJ []i64 = with-len(16)
 INJHEAD []i64 = with-len(1)
 INJTAIL []i64 = with-len(1)
 
-; 文字纹理 LRU（256 条）
-TC-SLOT []i64 = with-len(256)
-TC-COLOR []i64 = with-len(256)
-TC-TEXT []str = with-len(256)
-TC-TEX []i64 = with-len(256)
-TC-W []f64 = with-len(256)
-TC-H []f64 = with-len(256)
-TC-TICK []i64 = with-len(256)
+; 文字纹理 LRU（1024 条 + 开放寻址哈希索引 2048 槽）
+TC-CAP = 1024
+TC-HCAP = 2048
+TC-SLOT []i64 = with-len(TC-CAP)
+TC-COLOR []i64 = with-len(TC-CAP)
+TC-TEXT []str = with-len(TC-CAP)
+TC-TEX []i64 = with-len(TC-CAP)
+TC-W []f64 = with-len(TC-CAP)
+TC-H []f64 = with-len(TC-CAP)
+TC-TICK []i64 = with-len(TC-CAP)
+TC-HT []i64 = with-len(TC-HCAP); 哈希槽 -> 条目下标 + 1（0 空）
+TC-HOME []i64 = with-len(TC-HCAP); 该槽条目的起始桶（后移删除用）
 TCTICK []i64 = with-len(1)
 TCINIT []i64 = with-len(1)
+
+; 文字宽度缓存（直接映射 1024 桶；gen 换代即整表失效，无需清零）
+TW-N = 1024
+TW-GEN = [1]
+TW-TAG []i64 = with-len(TW-N)
+TW-FONT []i64 = with-len(TW-N)
+TW-SCALE []i64 = with-len(TW-N)
+TW-TEXT []str = with-len(TW-N)
+TW-W []i64 = with-len(TW-N)
 
 ; 图片注册表（64 张 surface + 每窗 64 个缓存纹理，8x64 扁平）
 IMGS []i64 = with-len(64)
 IMGW []i64 = with-len(64)
 IMGH []i64 = with-len(64)
 IMGTEX []i64 = with-len(512)
+
+; 原 C 桥迁入后的缓冲 / 事件状态
+FRECT []i64 = with-len(2); SDL_FRect 16B：word0 = x|y<<32，word1 = w|h<<32（f32 位模式）
+RECT []i32 = with-len(4); SDL_Rect 16B：x, y, w, h
+SFHDR []i64 = with-len(8); SDL_Surface 头快照（w@8 h@12 pixels@24）
+TEXW []i64 = with-len(1); SDL_GetTextureSize 出参（float 位模式）
+TEXH []i64 = with-len(1)
+GSW [1]i32 = [0]; TTF_GetStringSize 出参
+GSH [1]i32 = [0]
+PIXR [1]byte = [0]; SDL_ReadSurfacePixel 出参
+PIXG [1]byte = [0]
+PIXB [1]byte = [0]
+PIXA [1]byte = [0]
+CLIPBUF []byte = with-len(4096); 剪贴板读缓冲
+
+EVBUF []i64 = with-len(16); SDL_Event 128B union（8 字节对齐）
+EVTYPE []i64 = with-len(1)
+EVWIN []i64 = with-len(1)
+EVBUTTON []i64 = with-len(1)
+EVCLICKS []i64 = with-len(1)
+EVKEY []i64 = with-len(1)
+EVWHEEL []i64 = with-len(1)
+EVX []f64 = with-len(1)
+EVY []f64 = with-len(1)
+EVPRESSURE []f64 = with-len(1)
+EVAXIS []f64 = with-len(1)
+EVTEXTBUF []byte = with-len(256)
+EVDROPBUF []byte = with-len(1024)
+EVTEXT []str = with-len(1)
+EVDROP []str = with-len(1)
 
 ; ============================================================================
 ; 内部小工具
@@ -334,7 +340,7 @@ win-render-scale = () (s f64) {
     {
         w ?= CURWIN[0]
         w != 0 -> {
-            ds = _noui-window-display-scale(w)
+            ds = disp-scale(w)
             ds > 0.0 -> s = ds
         }
     }: {
@@ -408,23 +414,27 @@ quant-unit = (v f64) (q i64) {
 ; ============================================================================
 noui-init = () (ok i32) {
     QUIT[0] = 0
-    _ = _noui-signal-take()
+    _ = native.signal-take()
     FRAMES[0] = 0
     ti = TCINIT[0] ?? 0
     ti == 0 -> {
-        i <- [0..256): {
+        i <- [0..TC-CAP): {
             TC-SLOT[i] = -1
+        }
+        j <- [0..TC-HCAP): {
+            TC-HT[j] = 0
+            TC-HOME[j] = 0
         }
         TCINIT[0] = 1
     }
     TEXTBUF[0] = ''
     DROPBUF[0] = ''
-    MAXFRAMES[0] = _noui-max-frames-env()
+    MAXFRAMES[0] = max-frames-env()
     r = _SDL-Init(0x20)
     r == 0 -> return
     tr = _TTF-Init()
     tr == 0 -> return
-    _ = _noui-signal-install()
+    _ = native.signal-install()
     ok = 1
 }
 
@@ -697,7 +707,7 @@ fb-attach-one = (font i64, ptsize f64, p str, mainpath str) {
         mainpath != '' -> {
             p == mainpath -> return
         }
-        fb = _noui-ttf-open-font(p, ptsize)
+        fb = ttf-open-font(p, ptsize)
         fb == 0 -> return
         added = _TTF-AddFallbackFont(font, fb)
         added != 0 -> {
@@ -736,7 +746,7 @@ fallbacks-attach = (font i64, ptsize f64) {
 ; 打开一个字体（成功才替换旧的；旧字体先清 fallback 再关）
 font-open-one = (path str, ptsize f64) (ok i32) {
     {
-        f = _noui-ttf-open-font(path, ptsize)
+        f = ttf-open-font(path, ptsize)
         f == 0 -> return
         fallbacks-clear()
         old ?= FONT[0]
@@ -746,6 +756,7 @@ font-open-one = (path str, ptsize f64) (ok i32) {
         FONTPTS[0] = ptsize
         fallbacks-attach(f, ptsize)
         tcache-clear()
+        tw-clear()
         ok = 1
     }: {
         -> _
@@ -776,6 +787,44 @@ noui-font-path = () (p str) {
 noui-font-size = () (s f64) {
     {
         s ?= FONTPTS[0]
+    }: {
+        -> _
+    }
+}
+
+; 文本在逻辑像素坐标系里的宽度 ×100（编辑器光标 / 选区 / 命中定位用）。
+; TTF_GetStringSize 给的是物理像素宽度，除以当前渲染缩放还原为逻辑像素。
+noui-text-width = (text str) (w100 i64) {
+    {
+        f ?= FONT[0]
+        f == 0 -> return
+        text == '' -> return
+        s = win-render-scale()
+        scf = s * 1000.0
+        sc = scf.to-i64()
+        bk = tw-hash(text)
+        g ?= TW-GEN[0]
+        tg ?= TW-TAG[bk]
+        tg == g -> {
+            tf ?= TW-FONT[bk]
+            ts ?= TW-SCALE[bk]
+            tt ?= TW-TEXT[bk]
+            tf == f && ts == sc && tt == text -> {
+                w0 ?= TW-W[bk]
+                w100 = w0
+                return
+            }
+        }
+        pw = ttf-text-width(f, text)
+        pw <= 0 -> return
+        x = pw.to-f64() * 100.0 / s + 0.5
+        wn = x.to-i64()
+        w100 = wn
+        TW-TAG[bk] = g
+        TW-FONT[bk] = f
+        TW-SCALE[bk] = sc
+        TW-TEXT[bk] = text
+        TW-W[bk] = wn
     }: {
         -> _
     }
@@ -814,6 +863,7 @@ noui-font-reopen = (scale1000 f64) (ok i32) {
 
 noui-font-close = () {
     tcache-clear()
+    tw-clear()
     {
         f ?= FONT[0]
         f != 0 -> {
@@ -848,20 +898,55 @@ noui-font-cands-at = (i i64) (p str) {
 }
 
 ; ============================================================================
-; 文字纹理 LRU 缓存（slot + color + text）
+; 文字纹理 LRU 缓存（slot + color + text；1024 条，开放寻址哈希索引 2048 槽）
+;
+; 旧实现每次绘制线性扫 256 条且容量不足；现以 FNV-1a 哈希索引 O(1) 定位，
+; 删除用线性探测后移（backward shift）保持探测链不断，无需墓碑。
 ; ============================================================================
+tc-hash = (slot i64, color i64, text str) (h i64) {
+    {
+        h0 = 2166136261
+        k1 = h0 ^ slot
+        m1 ?= k1 * 16777619
+        h0 = m1 & 0xffffffff
+        k2 = h0 ^ color
+        m2 ?= k2 * 16777619
+        h0 = m2 & 0xffffffff
+        bs = text.bytes()
+        n = bs.len()
+        i <- [0..n): {
+            b ?= bs[i]
+            b64 i64 = b
+            k3 = h0 ^ b64
+            m3 ?= k3 * 16777619
+            h0 = m3 & 0xffffffff
+        }
+        h ?= h0 % TC-HCAP
+    }: {
+        -> _
+    }
+}
+
 tc-find = (slot i64, color i64, text str) (idx i64) {
     {
         idx = -1
-        i <- [0..256): {
-            s ?= TC-SLOT[i]
-            s == slot -> {
-                c ?= TC-COLOR[i]
-                c == color -> {
-                    t ?= TC-TEXT[i]
-                    t == text -> {
-                        idx = i
-                        return
+        home = tc-hash(slot, color, text)
+        i <- [0..TC-HCAP): {
+            s1 ?= home + i
+            p ?= s1 % TC-HCAP
+            v ?= TC-HT[p]
+            v == 0 -> {
+                break
+            }
+            e ?= v - 1
+            es ?= TC-SLOT[e]
+            es == slot -> {
+                ec ?= TC-COLOR[e]
+                ec == color -> {
+                    et ?= TC-TEXT[e]
+                    et == text -> {
+                        idx = e
+                        break
                     }
                 }
             }
@@ -871,11 +956,86 @@ tc-find = (slot i64, color i64, text str) (idx i64) {
     }
 }
 
+; 把条目 idx 挂到哈希表（调用前该条目未在表中）
+tc-ht-put = (idx i64) {
+    {
+        slot ?= TC-SLOT[idx]
+        color ?= TC-COLOR[idx]
+        text ?= TC-TEXT[idx]
+        home = tc-hash(slot, color, text)
+        want ?= idx + 1
+        i <- [0..TC-HCAP): {
+            s1 ?= home + i
+            p ?= s1 % TC-HCAP
+            v ?= TC-HT[p]
+            v == 0 -> {
+                TC-HT[p] = want
+                TC-HOME[p] = home
+                break
+            }
+        }
+    }: {
+        -> _
+    }
+}
+
+; 从哈希表摘掉条目 idx（后移删除：探测链上后续条目前移补洞）
+tc-ht-del = (idx i64) {
+    {
+        slot ?= TC-SLOT[idx]
+        color ?= TC-COLOR[idx]
+        text ?= TC-TEXT[idx]
+        home = tc-hash(slot, color, text)
+        want ?= idx + 1
+        found = -1
+        i <- [0..TC-HCAP): {
+            s1 ?= home + i
+            p ?= s1 % TC-HCAP
+            v ?= TC-HT[p]
+            v == 0 -> {
+                break
+            }
+            v == want -> {
+                found = p
+                break
+            }
+        }
+        found < 0 -> return
+        hole = found
+        cur = found
+        k <- [0..TC-HCAP): {
+            c1 ?= cur + 1
+            cur2 ?= c1 % TC-HCAP
+            cur = cur2
+            v2 ?= TC-HT[cur]
+            v2 == 0 -> {
+                break
+            }
+            h2 ?= TC-HOME[cur]
+            a1 ?= hole - h2
+            a2 ?= a1 + TC-HCAP
+            dh ?= a2 % TC-HCAP
+            b1 ?= cur - h2
+            b2 ?= b1 + TC-HCAP
+            dc ?= b2 % TC-HCAP
+            dh < dc -> {
+                TC-HT[hole] = v2
+                TC-HOME[hole] = h2
+                hole = cur
+            }
+        }
+        TC-HT[hole] = 0
+        TC-HOME[hole] = 0
+    }: {
+        -> _
+    }
+}
+
 tc-victim = () (victim i64) {
     {
         victim = -1
         oldest = 0
-        i <- [0..256): {
+        i <- [0..TC-CAP): {
             s ?= TC-SLOT[i]
             s < 0 -> {
                 victim = i
@@ -892,7 +1052,8 @@ tc-victim = () (victim i64) {
     }
 }
 
-tcache-drop = (i i64) {
+; 清空单条（不动哈希表）
+tcache-reset = (i i64) {
     {
         t ?= TC-TEX[i]
         t != 0 -> _SDL-DestroyTexture(t)
@@ -908,14 +1069,28 @@ tcache-drop = (i i64) {
     }
 }
 
+tcache-drop = (i i64) {
+    {
+        s ?= TC-SLOT[i]
+        s >= 0 -> tc-ht-del(i)
+        tcache-reset(i)
+    }: {
+        -> _
+    }
+}
+
 tcache-clear = () {
-    i <- [0..256): {
-        tcache-drop(i)
+    i <- [0..TC-CAP): {
+        tcache-reset(i)
+    }
+    j <- [0..TC-HCAP): {
+        TC-HT[j] = 0
+        TC-HOME[j] = 0
     }
 }
 
 tcache-purge-slot = (slot i64) {
-    i <- [0..256): {
+    i <- [0..TC-CAP): {
         s = TC-SLOT[i] ?? -1
         s == slot -> tcache-drop(i)
     }
@@ -946,7 +1121,7 @@ tcache-render = (slot i64, color i64, text str) (tex i64, tw f64, th f64) {
         g = color >> 16 & 255
         b = color >> 8 & 255
         a = color & 255
-        sf = _noui-ttf-render-text(f, text, r, g, b, a)
+        sf = ttf-render-text(f, text, r.to-i32(), g.to-i32(), b.to-i32(), a.to-i32())
         sf == 0 -> return
         t = _SDL-CreateTextureFromSurface(ren, sf)
         _SDL-DestroySurface(sf)
@@ -957,8 +1132,8 @@ tcache-render = (slot i64, color i64, text str) (tex i64, tw f64, th f64) {
             return
         }
         tcache-drop(victim)
-        w = _noui-tex-w(t)
-        h = _noui-tex-h(t)
+        w = tex-w(t)
+        h = tex-h(t)
         tk2 ?= TCTICK[0]
         nt2 ?= tk2 + 1
         TCTICK[0] = nt2
@@ -969,6 +1144,7 @@ tcache-render = (slot i64, color i64, text str) (tex i64, tw f64, th f64) {
         TC-W[victim] = w
         TC-H[victim] = h
         TC-TICK[victim] = nt2
+        tc-ht-put(victim)
         tex = t
         tw = w
         th = h
@@ -980,13 +1156,42 @@ tcache-render = (slot i64, color i64, text str) (tex i64, tw f64, th f64) {
 noui-text-cache-count = () (n i64) {
     {
         n = 0
-        i <- [0..256): {
+        i <- [0..TC-CAP): {
             s ?= TC-SLOT[i]
             s >= 0 -> {
                 n1 ?= n + 1
                 n = n1
             }
         }
+    }: {
+        -> _
+    }
+}
+
+; ---- 文字宽度缓存（键：text + 字体指针 + 缩放；字体换代时 gen+1 整体失效） ----
+tw-hash = (text str) (h i64) {
+    {
+        h0 = 2166136261
+        bs = text.bytes()
+        n = bs.len()
+        i <- [0..n): {
+            b ?= bs[i]
+            b64 i64 = b
+            k1 = h0 ^ b64
+            m1 ?= k1 * 16777619
+            h0 = m1 & 0xffffffff
+        }
+        h ?= h0 % TW-N
+    }: {
+        -> _
+    }
+}
+
+tw-clear = () {
+    {
+        g ?= TW-GEN[0]
+        ng ?= g + 1
+        TW-GEN[0] = ng
     }: {
         -> _
     }
@@ -1069,7 +1274,7 @@ noui-img-load = (path str) (id i64) {
         iw = img.width
         ih = img.height
         d = rgba-img.data
-        sf = _noui-surf-from-rgba(d as *byte, iw, ih)
+        sf = surf-from-rgba(d, iw, ih)
         sf == 0 -> return
         slot = img-free-slot()
         slot < 0 -> {
@@ -1114,7 +1319,7 @@ noui-img-pixel = (id i64, x i32, y i32) (rgba i64) {
         y < 0 -> return
         x >= w -> return
         y >= h -> return
-        rgba = _noui-surf-pixel(sf, x, y)
+        rgba = surf-pixel(sf, x, y)
     }: {
         -> _
     }
@@ -1147,6 +1352,382 @@ noui-img-release = (id i64) (ok i32) {
 }
 
 ; ============================================================================
+; 原 C 桥的 Nolang 实现：事件解码 / 渲染 / TTF / surface / texture / 剪贴板 / env
+;
+; 结构体字节布局（SDL 3.4.18；事件结构带 reserved/padding，SDL3 内 ABI 稳定）：
+;   SDL_FRect 16B = 4×f32 (x,y,w,h)          -> FRECT（2×i64 字打包）
+;   SDL_Rect  16B = 4×i32 (x,y,w,h)          -> RECT（[]i32）
+;   SDL_Color  4B = r,g,b,a（按值传低 32 位） -> 打包 i64
+;   SDL_Event 128B union                     -> EVBUF（16×i64）
+;     通用：type@0, windowID@16；触摸 windowID@52
+;     button@24 clicks@26 x@28 y@32；motion x@28 y@32；wheel mouse_x@36 mouse_y@40 integer_y@48
+;     key@28；text ptr@24；finger x@32 y@36 pressure@48；pen x@28 y@32 value@40
+;     drop x@20 y@24 data@40
+;   SDL_Surface 48B：w@8 h@12 pitch@16 pixels@24
+; ============================================================================
+
+; ---------- 结构体 / 小工具 ----------
+rect-set = (x i32, y i32, w i32, h i32) {
+    RECT[0] = x
+    RECT[1] = y
+    RECT[2] = w
+    RECT[3] = h
+}
+
+frect-set = (x f64, y f64, w f64, h f64) {
+    xb = abi.f32-bits(x)
+    yb = abi.f32-bits(y)
+    wb = abi.f32-bits(w)
+    hb = abi.f32-bits(h)
+    FRECT[0] = xb & 0xffffffff | yb & 0xffffffff << 32
+    FRECT[1] = wb & 0xffffffff | hb & 0xffffffff << 32
+}
+
+; NOUI_MAX_FRAMES 环境变量（解析失败 / 空 = 0）
+max-frames-env = () (n i64) {
+    v = env.get('NOUI_MAX_FRAMES')
+    v == '' -> return
+    n = v.to-i64()
+}
+
+; 窗口显示缩放（C float 返回：低 32 位是 f32 位模式）
+disp-scale = (win i64) (s f64) {
+    win == 0 -> return
+    raw = _SDL-GetWindowDisplayScale(win)
+    b = raw.to-bits() & 0xffffffff
+    s = abi.f32-from-bits(b)
+}
+
+; ---------- 渲染薄桥（SDL_FRect / SDL_Rect / float 形参） ----------
+render-scale-set = (ren i64, sx f64, sy f64) {
+    ren == 0 -> return
+    _ = _SDL-SetRenderScale(ren, abi.f32-arg(sx), abi.f32-arg(sy))
+}
+
+fill-rect = (ren i64, x f64, y f64, w f64, h f64, r i32, g i32, b i32, a i32) {
+    ren == 0 -> return
+    frect-set(x, y, w, h)
+    _ = _SDL-SetRenderDrawColor(ren, r, g, b, a)
+    _ = _SDL-RenderFillRect(ren, FRECT as *byte)
+}
+
+draw-tex = (ren i64, tex i64, x f64, y f64, w f64, h f64) {
+    ren == 0 -> return
+    tex == 0 -> return
+    frect-set(x, y, w, h)
+    _ = _SDL-RenderTexture(ren, tex, 0 as *byte, FRECT as *byte)
+}
+
+draw-tex-rot = (ren i64, tex i64, x f64, y f64, w f64, h f64, angle f64, flip i32) {
+    ren == 0 -> return
+    tex == 0 -> return
+    frect-set(x, y, w, h)
+    mode i32 = 0
+    flip & 1 != 0 -> mode = mode | 1
+    flip & 2 != 0 -> mode = mode | 2
+    _ = _SDL-RenderTextureRotated(ren, tex, 0 as *byte, FRECT as *byte, angle, 0 as *byte, mode)
+}
+
+debug-text = (ren i64, x f64, y f64, text str) {
+    ren == 0 -> return
+    _ = _SDL-RenderDebugText(ren, abi.f32-arg(x), abi.f32-arg(y), text)
+}
+
+set-clip = (ren i64, x i32, y i32, w i32, h i32) {
+    ren == 0 -> return
+    w <= 0 || h <= 0 -> {
+        _ = _SDL-SetRenderClipRect(ren, 0 as *byte)
+        return
+    }
+    rect-set(x, y, w, h)
+    _ = _SDL-SetRenderClipRect(ren, RECT as *byte)
+}
+
+set-text-input-area = (win i64, x i32, y i32, w i32, h i32) {
+    win == 0 -> return
+    rect-set(x, y, w, h)
+    _ = _SDL-SetTextInputArea(win, RECT as *byte, 0)
+}
+
+set-window-opacity = (win i64, o f64) {
+    win == 0 -> return
+    o < 0.0 -> o = 0.0
+    o > 1.0 -> o = 1.0
+    _ = _SDL-SetWindowOpacity(win, abi.f32-arg(o))
+}
+
+; ---------- TTF / surface / texture ----------
+ttf-open-font = (path str, ptsize f64) (f i64) {
+    path == '' -> return
+    f = _TTF-OpenFont(path, abi.f32-arg(ptsize))
+}
+
+ttf-render-text = (font i64, text str, r i32, g i32, b i32, a i32) (sf i64) {
+    font == 0 -> return
+    r64 i64 = r
+    g64 i64 = g
+    b64 i64 = b
+    a64 i64 = a
+    fg = r64 & 255 << 24 | g64 & 255 << 16 | b64 & 255 << 8 | a64 & 255
+    sf = _TTF-RenderText-Blended(font, text, 0, fg)
+}
+
+; 逻辑文本宽度（物理像素）：TTF_GetStringSize 不做渲染
+ttf-text-width = (font i64, text str) (w i64) {
+    font == 0 -> return
+    ok = _TTF-GetStringSize(font, text, 0, GSW as *byte, GSH as *byte)
+    ok == 0 -> return
+    ww = GSW[0] ?? 0
+    w64 i64 = ww
+    w = w64
+}
+
+; RGBA8 字节 -> ABGR8888 surface（小端内存序 R,G,B,A），像素拷贝到 pixels@24
+surf-from-rgba = (d []byte, w i32, h i32) (sf i64) {
+    w <= 0 -> return
+    h <= 0 -> return
+    s0 = _SDL-CreateSurface(w, h, 0x16762004)
+    s0 == 0 -> return
+    _memcpy(SFHDR as *byte, s0 as *byte, 32)
+    pix = SFHDR[3] ?? 0
+    pix == 0 -> {
+        _SDL-DestroySurface(s0)
+        return
+    }
+    w64 i64 = w
+    h64 i64 = h
+
+    #{overflow=wrap}
+    bytes = w64 * h64 * 4
+    _memcpy(pix as *byte, d as *byte, bytes)
+    sf = s0
+}
+
+surf-pixel = (sf i64, x i32, y i32) (rgba i64) {
+    sf == 0 -> return
+    _memcpy(SFHDR as *byte, sf as *byte, 32)
+    w = SFHDR[1] & 0xffffffff
+    h = SFHDR[1] >> 32 & 0xffffffff
+    x64 i64 = x
+    y64 i64 = y
+    x64 < 0 -> return
+    y64 < 0 -> return
+    x64 >= w -> return
+    y64 >= h -> return
+    ok = _SDL-ReadSurfacePixel(sf, x, y, PIXR as *byte, PIXG as *byte, PIXB as *byte, PIXA as *byte)
+    ok == 0 -> return
+    r = PIXR[0] ?? 0
+    g = PIXG[0] ?? 0
+    b = PIXB[0] ?? 0
+    a = PIXA[0] ?? 0
+    r64 i64 = r
+    g64 i64 = g
+    b64 i64 = b
+    a64 i64 = a
+    rgba = r64 << 24 | g64 << 16 | b64 << 8 | a64
+}
+
+tex-w = (tex i64) (w f64) {
+    tex == 0 -> return
+    _ = _SDL-GetTextureSize(tex, TEXW as *byte, TEXH as *byte)
+    b = TEXW[0] & 0xffffffff
+    w = abi.f32-from-bits(b)
+}
+
+tex-h = (tex i64) (h f64) {
+    tex == 0 -> return
+    _ = _SDL-GetTextureSize(tex, TEXW as *byte, TEXH as *byte)
+    b = TEXH[0] & 0xffffffff
+    h = abi.f32-from-bits(b)
+}
+
+; ---------- 剪贴板读（SDL 分配的内存拷贝后释放，超长截断） ----------
+clipboard-paste = () (s str) {
+    p = _SDL-GetClipboardText()
+    p == 0 -> return
+    n = _SDL-strlen(p)
+    n <= 0 -> {
+        _SDL-free(p)
+        return
+    }
+    n > 4095 -> n = 4095
+    _memcpy(CLIPBUF as *byte, p as *byte, n)
+    _SDL-free(p)
+    sl = CLIPBUF.slice(0, n)
+    s = sl.to-str() ?? ''
+}
+
+; ---------- 事件解码（SDL_Event 128B 缓冲按偏移读字段） ----------
+ev-u8 = (off i64) (v i64) {
+    w = EVBUF[off >> 3] ?? 0
+    sh = off & 7 << 3
+    v = w >> sh & 0xff
+}
+
+ev-u32 = (off i64) (v i64) {
+    w = EVBUF[off >> 3] ?? 0
+    sh = off & 7 << 3
+    v = w >> sh & 0xffffffff
+}
+
+ev-u64 = (off i64) (v i64) {
+    v = EVBUF[off >> 3] ?? 0
+}
+
+ev-f32 = (off i64) (v f64) {
+    b = ev-u32(off)
+    v = abi.f32-from-bits(b)
+}
+
+; 事件里的 C 字符串指针（text / drop.data）-> Nolang str
+ev-cstr = (cp i64, lim i64, buf []byte) (s str) {
+    cp == 0 -> return
+    n = _SDL-strlen(cp as *byte)
+    n <= 0 -> return
+    n > lim -> n = lim
+    _memcpy(buf as *byte, cp as *byte, n)
+    sl = buf.slice(0, n)
+    s = sl.to-str() ?? ''
+}
+
+ev-poll = () (ok i32) {
+    {
+        ok1 = _SDL-PollEvent(EVBUF as *byte)
+        ok1 == 0 -> return
+        typ = ev-u32(0)
+        EVTYPE[0] = typ
+        EVWIN[0] = 0
+        EVBUTTON[0] = 0
+        EVCLICKS[0] = 0
+        EVKEY[0] = 0
+        EVWHEEL[0] = 0
+        EVX[0] = 0.0
+        EVY[0] = 0.0
+        EVPRESSURE[0] = 0.0
+        EVAXIS[0] = 0.0
+        EVTEXT[0] = ''
+        EVDROP[0] = ''
+        wid = 0
+        typ == 1025 || typ == 1026 -> {
+            wid = ev-u32(16)
+            EVBUTTON[0] = ev-u8(24)
+            EVCLICKS[0] = ev-u8(26)
+            EVX[0] = ev-f32(28)
+            EVY[0] = ev-f32(32)
+        }
+        typ == 1024 -> {
+            wid = ev-u32(16)
+            EVX[0] = ev-f32(28)
+            EVY[0] = ev-f32(32)
+        }
+        typ == 1027 -> {
+            wid = ev-u32(16)
+            EVX[0] = ev-f32(36)
+            EVY[0] = ev-f32(40)
+            EVWHEEL[0] = ev-u32(48)
+        }
+        typ == 768 || typ == 769 -> {
+            wid = ev-u32(16)
+            EVKEY[0] = ev-u32(28)
+        }
+        typ == 771 -> {
+            wid = ev-u32(16)
+            tp = ev-u64(24)
+            EVTEXT[0] = ev-cstr(tp, 255, EVTEXTBUF)
+        }
+        typ == 1792 || typ == 1793 || typ == 1794 || typ == 1795 -> {
+            wid = ev-u32(52)
+            EVX[0] = ev-f32(32)
+            EVY[0] = ev-f32(36)
+            EVPRESSURE[0] = ev-f32(48)
+        }
+        typ == 4866 || typ == 4867 -> {
+            wid = ev-u32(16)
+            EVX[0] = ev-f32(28)
+            EVY[0] = ev-f32(32)
+        }
+        typ == 4870 -> {
+            wid = ev-u32(16)
+            EVX[0] = ev-f32(28)
+            EVY[0] = ev-f32(32)
+        }
+        typ == 4871 -> {
+            wid = ev-u32(16)
+            EVX[0] = ev-f32(28)
+            EVY[0] = ev-f32(32)
+            EVAXIS[0] = ev-f32(40)
+        }
+        typ == 4096 || typ == 4097 -> {
+            wid = ev-u32(16)
+            dp = ev-u64(40)
+            EVDROP[0] = ev-cstr(dp, 1023, EVDROPBUF)
+            EVX[0] = ev-f32(20)
+            EVY[0] = ev-f32(24)
+        }
+        typ == 4098 || typ == 4099 -> {
+            wid = ev-u32(16)
+        }
+        typ == 4100 -> {
+            wid = ev-u32(16)
+            EVX[0] = ev-f32(20)
+            EVY[0] = ev-f32(24)
+        }
+        EVWIN[0] = wid
+        ok = 1
+    }: {
+        -> _
+    }
+}
+
+ev-type = () (t i64) {
+    t = EVTYPE[0] ?? 0
+}
+
+ev-win = () (w i64) {
+    w = EVWIN[0] ?? 0
+}
+
+ev-button = () (b i64) {
+    b = EVBUTTON[0] ?? 0
+}
+
+ev-clicks = () (c i64) {
+    c = EVCLICKS[0] ?? 0
+}
+
+ev-key = () (k i64) {
+    k = EVKEY[0] ?? 0
+}
+
+ev-wheel = () (w i64) {
+    w = EVWHEEL[0] ?? 0
+}
+
+ev-x = () (x f64) {
+    x = EVX[0] ?? 0.0
+}
+
+ev-y = () (y f64) {
+    y = EVY[0] ?? 0.0
+}
+
+ev-pressure = () (p f64) {
+    p = EVPRESSURE[0] ?? 0.0
+}
+
+ev-axis = () (v f64) {
+    v = EVAXIS[0] ?? 0.0
+}
+
+ev-text = () (s str) {
+    s = EVTEXT[0] ?? ''
+}
+
+ev-drop = () (s str) {
+    s = EVDROP[0] ?? ''
+}
+
+; ============================================================================
 ; 事件轮询 / 注入 / 文本与拖放取件
 ; ============================================================================
 noui-event-push = (e i64) {
@@ -1165,9 +1746,9 @@ noui-event-push = (e i64) {
 
 noui-poll = () (e i64) {
     {
-        sp = _noui-signal-pending()
+        sp = native.signal-pending()
         sp != 0 -> {
-            _ = _noui-signal-take()
+            _ = native.signal-take()
             QUIT[0] = 1
             e = ev-pack(1, 0, 0, 0)
             return
@@ -1188,10 +1769,10 @@ noui-poll = () (e i64) {
             e = v
             return
         }
-        ok = _noui-ev-poll()
+        ok = ev-poll()
         ok == 0 -> return
-        typ = _noui-ev-type()
-        wid = _noui-ev-win()
+        typ = ev-type()
+        wid = ev-win()
         wid != 0 -> {
             ws = win-slot-of(wid)
             ws >= 0 -> {
@@ -1221,7 +1802,7 @@ noui-poll = () (e i64) {
         typ == 1025 || typ == 1026 -> {
             up = 0
             typ == 1026 -> up = 1
-            btn = _noui-ev-button()
+            btn = ev-button()
             btn == 1 -> {
                 up != 0 -> type = 6
                 up == 0 -> type = 2
@@ -1235,28 +1816,28 @@ noui-poll = () (e i64) {
                 up == 0 -> type = 10
             }
             btn != 1 && btn != 3 && btn != 2 -> return
-            clk = _noui-ev-clicks()
+            clk = ev-clicks()
             up == 0 && btn == 1 && clk >= 2 -> type = 26
-            xf = _noui-ev-x()
-            yf = _noui-ev-y()
+            xf = ev-x()
+            yf = ev-y()
             x = xf.to-i64()
             y = yf.to-i64()
             d = mods-byte()
         }
         typ == 1024 -> {
             type = 3
-            xf = _noui-ev-x()
-            yf = _noui-ev-y()
+            xf = ev-x()
+            yf = ev-y()
             x = xf.to-i64()
             y = yf.to-i64()
         }
         typ == 1027 -> {
             type = 5
-            xf = _noui-ev-x()
-            yf = _noui-ev-y()
+            xf = ev-x()
+            yf = ev-y()
             x = xf.to-i64()
             y = yf.to-i64()
-            w = _noui-ev-wheel()
+            w = ev-wheel()
             w > 127 -> w = 127
             w < -128 -> w = -128
             d = w
@@ -1264,14 +1845,14 @@ noui-poll = () (e i64) {
         typ == 768 || typ == 769 -> {
             typ == 768 -> type = 4
             typ == 769 -> type = 12
-            kc = _noui-ev-key()
+            kc = ev-key()
             x = kc & 0xffffff
             y = kc >> 24 & 0xff
             d = mods-byte()
             typ == 768 && kc == 27 -> QUIT[0] = 1
         }
         typ == 771 -> {
-            txt = _noui-ev-text()
+            txt = ev-text()
             TEXTBUF[0] = txt
             type = 7
         }
@@ -1296,11 +1877,11 @@ noui-poll = () (e i64) {
             typ == 1792 -> type = 13
             typ == 1793 -> type = 14
             typ == 1794 -> type = 15
-            xf = _noui-ev-x()
-            yf = _noui-ev-y()
+            xf = ev-x()
+            yf = ev-y()
             x = (xf * sx).to-i64()
             y = (yf * sy).to-i64()
-            d = quant-unit(_noui-ev-pressure())
+            d = quant-unit(ev-pressure())
         }
         typ == 4866 || typ == 4867 || typ == 4870 || typ == 4871 -> {
             typ == 4866 -> type = 16
@@ -1308,20 +1889,20 @@ noui-poll = () (e i64) {
             typ == 4870 -> type = 18
             typ == 4871 -> type = 23
             val = 0.0
-            typ == 4871 -> val = _noui-ev-axis()
-            xf = _noui-ev-x()
-            yf = _noui-ev-y()
+            typ == 4871 -> val = ev-axis()
+            xf = ev-x()
+            yf = ev-y()
             x = xf.to-i64()
             y = yf.to-i64()
             d = quant-unit(val)
         }
         typ == 4096 || typ == 4097 -> {
-            data = _noui-ev-drop()
+            data = ev-drop()
             DROPBUF[0] = data
             typ == 4096 -> type = 19
             typ == 4097 -> type = 24
-            xf = _noui-ev-x()
-            yf = _noui-ev-y()
+            xf = ev-x()
+            yf = ev-y()
             x = xf.to-i64()
             y = yf.to-i64()
         }
@@ -1329,8 +1910,8 @@ noui-poll = () (e i64) {
         typ == 4099 -> type = 22
         typ == 4100 -> {
             type = 20
-            xf = _noui-ev-x()
-            yf = _noui-ev-y()
+            xf = ev-x()
+            yf = ev-y()
             x = xf.to-i64()
             y = yf.to-i64()
         }
@@ -1366,7 +1947,7 @@ noui-drop-take = () (s str) {
 noui-should-quit = () (yes i32) {
     q = QUIT[0] ?? 0
     q != 0 -> yes = 1
-    sp = _noui-signal-pending()
+    sp = native.signal-pending()
     sp != 0 -> yes = 1
 }
 
@@ -1402,10 +1983,10 @@ noui-begin-frame = (r i32, g i32, b i32, a i32) {
         w ?= CURWIN[0]
         s = 1.0
         w != 0 -> {
-            ds = _noui-window-display-scale(w)
+            ds = disp-scale(w)
             ds > 0.0 -> s = ds
         }
-        _noui-render-scale-set(ren, s, s)
+        render-scale-set(ren, s, s)
         fp ?= FONTPATH[0]
         ls ?= LASTSCALE[0]
         fp != '' -> {
@@ -1425,7 +2006,7 @@ noui-draw-rect = (x f64, y f64, w f64, h f64, r i32, g i32, b i32, a i32) {
     {
         ren ?= CURREN[0]
         ren == 0 -> return
-        _noui-fill-rect(ren, x, y, w, h, r, g, b, a)
+        fill-rect(ren, x, y, w, h, r, g, b, a)
     }: {
         -> _
     }
@@ -1450,7 +2031,7 @@ noui-draw-text = (x f64, y f64, text str) {
             noui-font-draw(x, y, 255, 255, 255, 255, text)
             return
         }
-        _noui-debug-text(ren, x, y, text)
+        debug-text(ren, x, y, text)
     }: {
         -> _
     }
@@ -1473,9 +2054,9 @@ noui-font-draw = (x f64, y f64, r i32, g i32, b i32, a i32, text str) {
         tex, tw, th = tcache-render(slot, color, text)
         tex == 0 -> return
         s = win-render-scale()
-        _noui-render-scale-set(ren, 1.0, 1.0)
-        _noui-draw-tex(ren, tex, x * s, y * s, tw, th)
-        _noui-render-scale-set(ren, s, s)
+        render-scale-set(ren, 1.0, 1.0)
+        draw-tex(ren, tex, x * s, y * s, tw, th)
+        render-scale-set(ren, s, s)
     }: {
         -> _
     }
@@ -1503,7 +2084,7 @@ noui-clip = (x i32, y i32, w i32, h i32) {
         ren ?= CURREN[0]
         ren == 0 -> return
         w <= 0 || h <= 0 -> {
-            _noui-set-clip(ren, 0, 0, 0, 0)
+            set-clip(ren, 0, 0, 0, 0)
             return
         }
         s = win-render-scale()
@@ -1515,7 +2096,7 @@ noui-clip = (x i32, y i32, w i32, h i32) {
         py = (y64.to-f64() * s + 0.5).floor().to-i64()
         pw = (w64.to-f64() * s + 0.5).floor().to-i64()
         ph = (h64.to-f64() * s + 0.5).floor().to-i64()
-        _noui-set-clip(ren, px, py, pw, ph)
+        set-clip(ren, px, py, pw, ph)
     }: {
         -> _
     }
@@ -1525,7 +2106,7 @@ noui-clip-clear = () {
     {
         ren ?= CURREN[0]
         ren == 0 -> return
-        _noui-set-clip(ren, 0, 0, 0, 0)
+        set-clip(ren, 0, 0, 0, 0)
     }: {
         -> _
     }
@@ -1538,14 +2119,14 @@ noui-draw-round-rect = (x f64, y f64, w f64, h f64, rad f64, r i32, g i32, b i32
         w <= 0.0 -> return
         h <= 0.0 -> return
         rad <= 0.0 -> {
-            _noui-fill-rect(ren, x, y, w, h, r, g, b, a)
+            fill-rect(ren, x, y, w, h, r, g, b, a)
             return
         }
         mh = h
         w < h -> mh = w
         maxr = mh * 0.5
         rad > maxr -> rad = maxr
-        _noui-fill-rect(ren, x, y + rad, w, h - 2.0 * rad, r, g, b, a)
+        fill-rect(ren, x, y + rad, w, h - 2.0 * rad, r, g, b, a)
         rows = rad.to-i64()
         row <- [0..rows): {
             dy = row.to-f64() + 0.5
@@ -1554,9 +2135,9 @@ noui-draw-round-rect = (x f64, y f64, w f64, h f64, rad f64, r i32, g i32, b i32
                 lx = x + rad - half
                 ly = y + (rad - dy) - 0.5
                 lw = w - 2.0 * rad + 2.0 * half
-                _noui-fill-rect(ren, lx, ly, lw, 1.0, r, g, b, a)
+                fill-rect(ren, lx, ly, lw, 1.0, r, g, b, a)
                 ly2 = y + h - rad + dy - 0.5
-                _noui-fill-rect(ren, lx, ly2, lw, 1.0, r, g, b, a)
+                fill-rect(ren, lx, ly2, lw, 1.0, r, g, b, a)
             }
         }
     }: {
@@ -1592,7 +2173,7 @@ noui-draw-image = (x f64, y f64, w f64, h f64, id i64) {
         ren == 0 -> return
         tex = win-img-tex(id)
         tex == 0 -> return
-        _noui-draw-tex(ren, tex, x, y, w, h)
+        draw-tex(ren, tex, x, y, w, h)
     }: {
         -> _
     }
@@ -1604,7 +2185,7 @@ noui-draw-image-rot = (x f64, y f64, w f64, h f64, id i64, angle f64, flip i32) 
         ren == 0 -> return
         tex = win-img-tex(id)
         tex == 0 -> return
-        _noui-draw-tex-rot(ren, tex, x, y, w, h, angle, flip)
+        draw-tex-rot(ren, tex, x, y, w, h, angle, flip)
     }: {
         -> _
     }
@@ -1699,7 +2280,7 @@ noui-window-set-opacity = (o f64) {
     {
         w ?= CURWIN[0]
         w == 0 -> return
-        _noui-set-window-opacity(w, o)
+        set-window-opacity(w, o)
     }: {
         -> _
     }
@@ -1755,7 +2336,7 @@ noui-window-display-scale1000 = () (v i64) {
     {
         w ?= CURWIN[0]
         w == 0 -> return
-        s = _noui-window-display-scale(w)
+        s = disp-scale(w)
         s > 0.0 -> {
             v = (s * 1000.0 + 0.5).to-i64()
         }
@@ -1802,7 +2383,7 @@ noui-set-text-input-area = (x i64, y i64, w i64, h i64) {
         py ?= y / 100
         pw ?= w / 100
         ph ?= h / 100
-        _noui-set-text-input-area(win, px, py, pw, ph)
+        set-text-input-area(win, px.to-i32(), py.to-i32(), pw.to-i32(), ph.to-i32())
     }: {
         -> _
     }
@@ -1814,23 +2395,28 @@ noui-clipboard-copy = (s str) {
 }
 
 noui-clipboard-paste = () (s str) {
-    s = _noui-clipboard-paste()
+    s = clipboard-paste()
 }
 
 noui-dialog-open-file = (loc str) {
     w = cur-win()
-    _noui-dialog-open-file(w, loc)
+    native.dialog-open-file(w, loc)
 }
 
 noui-dialog-open-folder = (loc str) {
     w = cur-win()
-    _noui-dialog-open-folder(w, loc)
+    native.dialog-open-folder(w, loc)
+}
+
+noui-dialog-save-file = (loc str) {
+    w = cur-win()
+    native.dialog-save-file(w, loc)
 }
 
 noui-dialog-take = () (s str) {
-    s = _noui-dialog-take()
+    s = native.dialog-take()
 }
 
 noui-dialog-ready = () (yes i64) {
-    yes = _noui-dialog-ready()
+    yes = native.dialog-ready()
 }

@@ -1,7 +1,8 @@
 # noui
 
-noui 是一个 GPUI 风格 UI 框架的可运行纵切面，用 Nolang 实现内核，C shim 摊平 SDL3
-（底层 Metal/Vulkan），FFI 只传标量 / str。共 90 个实现阶段，151 个测试档。
+noui 是一个 GPUI 风格 UI 框架的可运行纵切面，用 Nolang 实现内核与平台层，
+通过 `#{c}` FFI 直连 SDL3（底层 Metal/Vulkan），配合 `#{cstruct}` 布局声明与
+`fn`/`fn!` C 回调；无 C shim。共 90 个实现阶段，151 个测试档。
 
 ## 文档站点
 
@@ -10,7 +11,7 @@ noui 是一个 GPUI 风格 UI 框架的可运行纵切面，用 Nolang 实现内
 **https://lizongying.github.io/noui/**
 
 - `/docs/intro` — 简介与快速开始
-- `/docs/installation` — 编译器 / SDL3 / shim 安装
+- `/docs/installation` — 编译器 / SDL3 安装
 - `/docs/usage` — 组件树与声明式视图用法
 - `/docs/components/catalog` — 86 个组件 API 目录
 - `/demo` — 浏览器内 WASM 组件渲染演示（[原理](https://lizongying.github.io/noui/docs/wasm)）
@@ -33,15 +34,14 @@ noui/
 ├── workspace.noml          # 工作区根定义，登记同名包 noui
 ├── noui/                   # 同名 Nolang 包
 │   ├── main.no             # 入口
-│   ├── package.noml        # 包清单（link-libs: SDL3 / TTF / shim）
-│   ├── src/                # 内核 / 组件 / 声明式视图
-│   │   └── shim/           # C shim（SDL_Render+TTF / SDL_GPU）
+│   ├── package.noml        # 包清单（link-libs: SDL3 / SDL3_ttf）
+│   ├── src/                # 内核 / 组件 / 声明式视图 / plat/ 平台层（纯 Nolang）
 │   ├── tests/              # 全量测试档（151）
 │   ├── scripts/run-noui-tests.sh  # 无头全量测试运行器
-│   ├── build-shims.sh ccwrap.sh   # shim 构建 / clang 包装器
+│   ├── ccwrap.sh           # clang 包装器（注入 SDL3/TTF 头文件与库路径）
 │   ├── README.md           # 完整阶段进度与验收记录（482KiB）
 │   ├── ARCHITECTURE.md ARCHITECTURE-NOTES.md HISTORY.md NEXT.md
-│   └── dist/               # 本地 shim 构建产物（gitignore）
+│   └── dist/               # 本地构建产物（gitignore）
 ├── .github/                # CI：setup-nolang action + 无头测试工作流
 └── .agents/ scripts/       # AI agent 配置与软链同步脚本
 ```
@@ -57,9 +57,8 @@ curl -fsSL https://raw.githubusercontent.com/lizongying/nolang/main/install.sh |
 # macOS 依赖
 brew install llvm sdl3 sdl3_ttf
 
-# 构建 C shim 并跑全量无头测试
+# 跑全量无头测试（平台层纯 Nolang，无需另建 C shim）
 cd noui
-./build-shims.sh
 ./scripts/run-noui-tests.sh
 ```
 
@@ -109,12 +108,12 @@ print(i18n-t('title'))                   ; タイトル
 
 `i18n-current()` / `i18n-index(cands)` 供 UI 做语言循环切换。Dashboard 已接入：按 `L` 键切换。
 
-CJK 字形回退在两个渲染后端都已启用：`shim.c` 与 `gpu_shim.c` 打开主字体后，
+CJK 字形回退在两个渲染后端都已启用：`sdl.no` 与 `gpu.no` 打开主字体后，
 自动把内置的中/日/韩/繁体字体挂成 SDL_ttf fallback（按字形补缺）。
 默认表覆盖 macOS 的 Hiragino Sans GB / ヒラギノ角ゴシック / Apple SDGothicNeo / Songti，
 以及 Linux 的 Noto Sans CJK 和 Windows 的雅黑 / 游ゴシック / malgun；路径不存在时静默跳过。
 通过 `app-font-cands-add(path)` 追加的候选也会加入回退链。
-注意 fallback 字体对象必须由 shim 持有到主字体关闭，提前 `TTF_CloseFont` 会让回退失效。
+注意 fallback 字体对象必须由平台层持有到主字体关闭，提前 `TTF_CloseFont` 会让回退失效。
 
 文档站 `docs/` 支持 `zh-Hans` / `en` / `ja` / `ko` 四种语言：导航栏、页脚、首页、组件画廊、
 WASM 演示页均有本地化文案，`intro` / `installation` 两篇入门文档提供日文与韩文版；

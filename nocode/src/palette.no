@@ -1,0 +1,952 @@
+; palette.no —— 浮层：快速打开（Ctrl+P）/ 命令面板（Ctrl+Shift+P）/ 跳转行（Ctrl+G）
+;             / 文档符号列表（本地大纲 + LSP 符号）/ 引用列表 / 代码操作列表
+;             / 工作区符号 / 关闭未保存标签的确认对话框
+
+# nocode/src/util
+# nocode/src/theme
+# nocode/src/ws
+# nocode/src/buf
+# nocode/src/config
+# nocode/src/lspc
+# std/fs
+# noui/src/app
+
+PL-OPEN = [0]
+PL-MODE = [0]
+PL-SYM-GEN = [-1]
+PL-REF-GEN = [-1]
+PL-CA-GEN = [-1]
+PL-WS-GEN = [-1]
+PL-INPUT = [
+    '',
+]
+PL-SEL = [0]
+
+; 候选全集（标签与载荷并行）与当前过滤结果（索引 + 分数）
+PL-ALL []str = with-len(0)
+PL-DATA []str = with-len(0)
+PL-IDX []i64 = with-len(0)
+PL-SC []i64 = with-len(0)
+
+; ---- 查询 ----
+
+is-open = () (yes bool) {
+    v = PL-OPEN[0] ?? 0
+    yes = v != 0
+}
+
+mode = () (v i64) {
+    v = PL-MODE[0] ?? 0
+}
+
+input = () (s str) {
+    s = PL-INPUT[0] ?? ''
+}
+
+sel = () (v i64) {
+    v = PL-SEL[0] ?? 0
+}
+
+set-sel = (v i64) {
+    PL-SEL[0] = v
+}
+
+item-count = () (n i64) {
+    n = PL-IDX.len()
+}
+
+item = (i i64) (s str) {
+    s = ''
+    idx = PL-IDX[i] ?? -1
+    idx >= 0 -> {
+        s = PL-ALL[idx] ?? ''
+    }
+}
+
+payload = (i i64) (s str) {
+    s = ''
+    idx = PL-IDX[i] ?? -1
+    idx >= 0 -> {
+        s = PL-DATA[idx] ?? ''
+    }
+}
+
+add-cand = (label str, data str) {
+    PL-ALL.push(label)
+    PL-DATA.push(data)
+}
+
+; ---- 模糊匹配 ----
+; 子序列匹配：连续命中加分；返回 (ok, sc)
+fuzzy-sub = (ql str, sl str) (ok bool, sc i64) {
+    ok = false
+    sc = 0
+    qn = ql.len()
+    sn = sl.len()
+    qn == 0 -> {
+        ok = true
+        sc = 10
+        return
+    }
+    qn > sn -> return
+    qi = 0
+    si = 0
+    last = -10
+    (si < sn && qi < qn) {
+        qc = util.char-at(ql, qi)
+        c = util.char-at(sl, si)
+        c == qc -> {
+            sc = util.add(sc, 10)
+            si == util.add(last, 1) -> {
+                sc = util.add(sc, 5)
+            }
+            last = si
+            qi = util.add(qi, 1)
+        }
+        si = util.add(si, 1)
+    }
+    qi == qn -> {
+        ok = true
+    }
+}
+
+fuzzy = (q str, s str) (score i64) {
+    score = 0
+    ql = q.to-lower()
+    sl = s.to-lower()
+    ok, sc = fuzzy-sub(ql, sl)
+    ! ok -> return
+    score = util.add(util.mul(sc, 10), util.sub(120, util.min2(sl.len(), 100)))
+    score < 1 -> {
+        score = 1
+    }
+    bn = util.basename(s).to-lower()
+    ok2, sc2 = fuzzy-sub(ql, bn)
+    ok2 -> {
+        score = util.add(score, util.add(util.mul(sc2, 10), 60))
+    }
+}
+
+; 按当前输入重算过滤结果（按分数降序插入排序）
+refilter = () {
+    PL-IDX.clear()
+    PL-SC.clear()
+    q = input()
+    n = PL-ALL.len()
+    i = 0
+    (i < n) {
+        lbl = PL-ALL[i] ?? ''
+        dat = PL-DATA[i] ?? ''
+        sc = fuzzy(q, lbl)
+        scd = fuzzy(q, dat)
+
+        ; 空输入保持候选原有顺序（最近文件 / 符号声明顺序），不按名字长度排序
+        q == '' -> {
+            sc = 10
+            scd = 10
+        }
+        scd > sc -> {
+            sc = scd
+        }
+        sc > 0 -> {
+            PL-IDX.push(i)
+            PL-SC.push(sc)
+
+            ; 插入排序：把新项向前冒泡到分数有序位置
+            k = util.sub(PL-IDX.len(), 1)
+            (k > 0) {
+                prev-sc = PL-SC[util.sub(k, 1)] ?? 0
+                cur-sc = PL-SC[k] ?? 0
+                cur-sc <= prev-sc -> {
+                    break
+                }
+                ci = PL-IDX[k] ?? 0
+                pi = PL-IDX[util.sub(k, 1)] ?? 0
+                PL-SC.remove(k)
+                PL-SC.insert(util.sub(k, 1), cur-sc)
+                PL-IDX.remove(k)
+                PL-IDX.insert(util.sub(k, 1), ci)
+                k = util.sub(k, 1)
+            }
+        }
+        i = util.add(i, 1)
+    }
+    PL-SEL[0] = 0
+}
+
+set-input = (s str) {
+    PL-INPUT.clear()
+    PL-INPUT.push(s)
+    refilter()
+    mode() == 7 -> {
+        lspc.request-workspace-symbol(s)
+    }
+}
+
+type-text = (s str) {
+    set-input(util.concat(input(), s))
+}
+
+backspace = () {
+    q = input()
+    q.len() == 0 -> return
+    set-input(util.slice(q, 0, util.sub(q.len(), 1)))
+}
+
+move = (delta i64) {
+    n = item-count()
+    n == 0 -> return
+    v = util.add(sel(), delta)
+    v < 0 -> {
+        v = util.sub(n, 1)
+    }
+    v >= n -> {
+        v = 0
+    }
+    PL-SEL[0] = v
+}
+
+close = () {
+    PL-OPEN[0] = 0
+    PL-MODE[0] = 0
+    PL-INPUT.clear()
+    PL-INPUT.push('')
+    PL-ALL.clear()
+    PL-DATA.clear()
+    PL-IDX.clear()
+    PL-SC.clear()
+    PL-SEL[0] = 0
+}
+
+; ---- 打开各模式 ----
+
+; 文件相对根目录的显示名
+rel-to-root = (p str, root str) (rel str) {
+    rel = p
+    rn = root.len-bytes()
+    rn > 0 && p.starts-with(root) -> {
+        rel = util.slice-b(p, rn, p.len-bytes())
+        rel.len-bytes() > 0 && util.byte-at(rel, 0) == 47 -> {
+            rel = util.slice-b(rel, 1, rel.len-bytes())
+        }
+    }
+}
+
+skip-path = (p str) (skip bool) {
+    skip = false
+    p.index('/.') >= 0 -> {
+        skip = true
+    }
+    p.index('/node_modules/') >= 0 -> {
+        skip = true
+    }
+    p.index('/target/') >= 0 -> {
+        skip = true
+    }
+}
+
+open-quick = () {
+    close()
+    PL-OPEN[0] = 1
+    PL-MODE[0] = 1
+    root = ws.root()
+
+    ; 先放最近打开的文件（仍在磁盘上的），再补工作区扫描结果
+    rn = config.recent-count()
+    ri = 0
+    (ri < rn) {
+        rp = config.recent(ri)
+        rp != '' && fs.exists(rp) && fs.is-file(rp) -> {
+            add-cand(rel-to-root(rp, root), rp)
+        }
+        ri = util.add(ri, 1)
+    }
+    recent-n = PL-DATA.len()
+    files = fs.walk(root)
+    n = files.len()
+    i = 0
+    (i < n && PL-ALL.len() < 5000) {
+        p = files[i] ?? ''
+        ! skip-path(p) -> {
+            fs.is-dir(p) -> {}
+            ! fs.is-dir(p) -> {
+                dup = false
+                k = 0
+                (k < recent-n && ! dup) {
+                    (PL-DATA[k] ?? '') == p -> {
+                        dup = true
+                    }
+                    k = util.add(k, 1)
+                }
+                ! dup -> {
+                    rel = rel-to-root(p, root)
+                    add-cand(rel, p)
+                }
+            }
+        }
+        i = util.add(i, 1)
+    }
+    refilter()
+}
+
+open-command = () {
+    close()
+    PL-OPEN[0] = 1
+    PL-MODE[0] = 2
+    add-cand('保存文件', 'save')
+    add-cand('新建标签', 'new')
+    add-cand('关闭标签', 'close')
+    add-cand('刷新文件树', 'refresh')
+    add-cand('快速打开文件', 'quick')
+    add-cand('跳转到行', 'goto')
+    add-cand('查找', 'find')
+    add-cand('替换', 'replace')
+    add-cand('工作区搜索', 'search')
+    add-cand('工作区替换', 'search-replace')
+    add-cand('切换行注释', 'comment')
+    add-cand('跳转到匹配括号', 'goto-bracket')
+    add-cand('扩展选择到外层括号', 'select-bracket')
+    add-cand('切换彩虹括号', 'toggle-rainbow')
+    add-cand('全选', 'select-all')
+    add-cand('添加光标到上方', 'add-cursor-above')
+    add-cand('添加光标到下方', 'add-cursor-below')
+    add-cand('撤销', 'undo')
+    add-cand('重做', 'redo')
+    add-cand('折叠/展开当前块', 'fold')
+    add-cand('展开全部折叠', 'unfold-all')
+    add-cand('另存为', 'save-as')
+    add-cand('切换主题', 'toggle-theme')
+    add-cand('打开文件…', 'open-file')
+    add-cand('打开文件夹…', 'open-folder')
+    add-cand('LSP 悬浮信息', 'lsp-hover')
+    add-cand('LSP 转到定义', 'lsp-def')
+    add-cand('LSP 重命名符号', 'lsp-rename')
+    add-cand('LSP 格式化文档', 'lsp-format')
+    add-cand('LSP 代码操作', 'lsp-code-action')
+    add-cand('LSP 文档符号', 'lsp-symbols')
+    add-cand('LSP 查找引用', 'lsp-references')
+    add-cand('工作区符号', 'workspace-symbol')
+    add-cand('下一条诊断', 'next-diag')
+    add-cand('切换终端面板', 'toggle-term')
+    add-cand('新建终端标签', 'new-term-tab')
+    add-cand('关闭终端标签', 'close-term-tab')
+    add-cand('下一个终端标签', 'next-term-tab')
+    add-cand('终端分屏：右', 'split-term-right')
+    add-cand('终端分屏：下', 'split-term-down')
+    add-cand('关闭终端分屏', 'close-term-split')
+    add-cand('下一个终端分屏', 'next-term-pane')
+    add-cand('Git 面板', 'git-panel')
+    add-cand('Git 暂存全部', 'git-stage-all')
+    add-cand('Git 提交…', 'git-commit')
+    add-cand('选择下一个相同', 'select-next-occurrence')
+    add-cand('选择全部相同', 'select-all-occurrences')
+    refilter()
+}
+
+; ---- 文档符号列表（mode 4）----
+
+; 打开符号面板（先填本地大纲，LSP 符号到达后覆盖）
+open-symbols = () {
+    close()
+    PL-OPEN[0] = 1
+    PL-MODE[0] = 4
+    PL-SYM-GEN[0] = lspc.sym-gen()
+    fill-symbols()
+}
+
+; 本地大纲：扫描当前文档顶格的函数 / 变量 / 结构体定义（行 0 列）
+scan-outline = () {
+    lc = buf.line-count()
+    li = 0
+    (li < lc) {
+        lo-line = buf.line-text(li)
+        n = lo-line.len-bytes()
+        n > 0 -> {
+            b0 = util.byte-at(lo-line, 0)
+            top = b0 == 95 || b0 >= 65 && b0 <= 90 || b0 >= 97 && b0 <= 122
+            top -> {
+                j = 1
+                (j < n) {
+                    bj = util.byte-at(lo-line, j)
+                    ok = bj == 95 || bj == 45 || bj == 46 || bj >= 65 && bj <= 90 || bj >= 97 && bj <= 122 || bj >= 48 && bj <= 57
+                    ! ok -> {
+                        break
+                    }
+                    j = util.add(j, 1)
+                }
+                name = util.slice-b(lo-line, 0, j)
+                k = j
+                (k < n) {
+                    bk = util.byte-at(lo-line, k)
+                    sp = bk == 32 || bk == 9
+                    ! sp -> {
+                        break
+                    }
+                    k = util.add(k, 1)
+                }
+                k < n -> {
+                    bk2 = util.byte-at(lo-line, k)
+                    kind = 0
+                    bk2 == 61 -> {
+                        kind = 2
+                        rest = util.slice-b(lo-line, k, n)
+                        fn1 = rest.starts-with('= (') || rest.starts-with('=(')
+                        fn1 -> {
+                            kind = 3
+                        }
+                    }
+                    bk2 == 123 -> {
+                        kind = 1
+                    }
+                    kind > 0 -> {
+                        add-cand(name, li.to-str() - '|0')
+                    }
+                }
+            }
+        }
+        li = util.add(li, 1)
+    }
+}
+
+; 重建符号候选（保留当前过滤输入）：LSP 符号优先，无则本地大纲
+fill-symbols = () {
+    q = input()
+    PL-ALL.clear()
+    PL-DATA.clear()
+    PL-IDX.clear()
+    PL-SC.clear()
+    n = lspc.sym-count()
+    n > 0 -> {
+        i = 0
+        (i < n) {
+            nm = lspc.sym-name(i)
+            cont = lspc.sym-container(i)
+            label = nm
+            cont != '' -> {
+                label = cont - '.' - nm
+            }
+            data = lspc.sym-line(i).to-str() - '|' - lspc.sym-col(i).to-str()
+            add-cand(label, data)
+            i = util.add(i, 1)
+        }
+    }
+    n == 0 -> {
+        scan-outline()
+    }
+    PL-INPUT.clear()
+    PL-INPUT.push(q)
+    refilter()
+}
+
+; 每帧调用：符号面板打开时采纳新到达的 LSP 符号
+sync-symbols = () {
+    ! is-open() -> return
+    mode() == 4 -> {
+        g = lspc.sym-gen()
+        last = PL-SYM-GEN[0] ?? -1
+        g != last -> {
+            PL-SYM-GEN[0] = g
+            fill-symbols()
+        }
+    }
+}
+
+; ---- 引用列表（mode 5）----
+
+; 打开引用面板（候选由 textDocument/references 响应经 fill-references 填入）
+open-references = () {
+    close()
+    PL-OPEN[0] = 1
+    PL-MODE[0] = 5
+    PL-REF-GEN[0] = lspc.ref-gen()
+    fill-references()
+}
+
+; 重建引用候选：label = 相对路径:行:列，payload = 绝对路径|行|列
+fill-references = () {
+    q = input()
+    PL-ALL.clear()
+    PL-DATA.clear()
+    PL-IDX.clear()
+    PL-SC.clear()
+    root = ws.root()
+    n = lspc.ref-count()
+    i = 0
+    (i < n) {
+        p = lspc.ref-path(i)
+        ln = lspc.ref-line(i)
+        col = lspc.ref-col(i)
+        rel = rel-to-root(p, root)
+        label = rel - ':' - util.add(ln, 1).to-str() - ':' - util.add(col, 1).to-str()
+        data = p - '|' - ln.to-str() - '|' - col.to-str()
+        add-cand(label, data)
+        i = util.add(i, 1)
+    }
+    PL-INPUT.clear()
+    PL-INPUT.push(q)
+    refilter()
+}
+
+; 每帧调用：引用面板打开时采纳新到达的引用结果
+sync-references = () {
+    ! is-open() -> return
+    mode() == 5 -> {
+        g = lspc.ref-gen()
+        last = PL-REF-GEN[0] ?? -1
+        g != last -> {
+            PL-REF-GEN[0] = g
+            fill-references()
+        }
+    }
+}
+
+; ---- 代码操作列表（mode 6）----
+
+; 打开代码操作面板（候选由 textDocument/codeAction 响应经 fill-code-actions 填入）
+open-code-actions = () {
+    close()
+    PL-OPEN[0] = 1
+    PL-MODE[0] = 6
+    PL-CA-GEN[0] = lspc.ca-gen()
+    fill-code-actions()
+}
+
+fill-code-actions = () {
+    q = input()
+    PL-ALL.clear()
+    PL-DATA.clear()
+    PL-IDX.clear()
+    PL-SC.clear()
+    n = lspc.ca-count()
+    i = 0
+    (i < n) {
+        add-cand(lspc.ca-title(i), i.to-str())
+        i = util.add(i, 1)
+    }
+    PL-INPUT.clear()
+    PL-INPUT.push(q)
+    refilter()
+}
+
+; 每帧调用：代码操作响应到达时重填；没有可应用的操作则直接收起
+sync-code-actions = () {
+    ! is-open() -> return
+    mode() == 6 -> {
+        g = lspc.ca-gen()
+        last = PL-CA-GEN[0] ?? -1
+        g != last -> {
+            PL-CA-GEN[0] = g
+            n = lspc.ca-count()
+            n == 0 -> {
+                close()
+                return
+            }
+            fill-code-actions()
+        }
+    }
+}
+
+; ---- 工作区符号（mode 7）----
+
+; 打开工作区符号面板（输入变化时重新请求 workspace/symbol）
+open-workspace-symbols = () {
+    close()
+    PL-OPEN[0] = 1
+    PL-MODE[0] = 7
+    PL-WS-GEN[0] = lspc.ws-gen()
+    lspc.request-workspace-symbol('')
+}
+
+; 重建工作区符号候选：label = 名称 + 相对路径:行:列，payload = 路径|行|列
+fill-workspace-symbols = () {
+    q = input()
+    PL-ALL.clear()
+    PL-DATA.clear()
+    PL-IDX.clear()
+    PL-SC.clear()
+    root = ws.root()
+    n = lspc.ws-count()
+    i = 0
+    (i < n) {
+        p = lspc.ws-path(i)
+        ln = lspc.ws-line(i)
+        col = lspc.ws-col(i)
+        rel = rel-to-root(p, root)
+        li1 = util.add(ln, 1)
+        ci1 = util.add(col, 1)
+        label = lspc.ws-name(i) - '  ' - rel - ':' - li1.to-str() - ':' - ci1.to-str()
+        data = p - '|' - ln.to-str() - '|' - col.to-str()
+        add-cand(label, data)
+        i = util.add(i, 1)
+    }
+    PL-INPUT.clear()
+    PL-INPUT.push(q)
+    refilter()
+}
+
+; 每帧调用：工作区符号响应到达时重填
+sync-workspace = () {
+    ! is-open() -> return
+    mode() == 7 -> {
+        g = lspc.ws-gen()
+        last = PL-WS-GEN[0] ?? -1
+        g != last -> {
+            PL-WS-GEN[0] = g
+            fill-workspace-symbols()
+        }
+    }
+}
+
+open-goto = () {
+    close()
+    PL-OPEN[0] = 1
+    PL-MODE[0] = 3
+}
+
+; 解析跳转行号；无效返回 -1
+goto-target = () (lo-line i64) {
+    lo-line = -1
+    s = input()
+    s == '' -> return
+    v = s.to-i64(): {
+        ok -> it
+
+        -> -1
+    }
+    v > 0 -> {
+        lo-line = v
+    }
+}
+
+; ---- 几何 ----
+
+PL-IN-H = 3600
+PL-ROW-H = theme.GE-OVERLAY-ROW
+PL-MAX-ROWS = 12
+
+box-w = () (v i64) {
+    v = util.min2(theme.GE-OVERLAY-W, util.sub(app.app-win-wf(), 4800))
+    v < 20000 -> {
+        v = 20000
+    }
+}
+
+box-x = () (v i64) {
+    v = util.idiv(util.sub(app.app-win-wf(), box-w()), 2)
+}
+
+box-y = () (v i64) {
+    v = util.add(util.add(theme.GE-TITLE-H, theme.GE-TAB-H), 2400)
+}
+
+vis-rows = () (n i64) {
+    n = item-count()
+    n > PL-MAX-ROWS -> {
+        n = PL-MAX-ROWS
+    }
+    n < 1 -> {
+        n = 1
+    }
+}
+
+box-h = () (v i64) {
+    v = util.add(PL-IN-H, util.mul(vis-rows(), PL-ROW-H))
+    v = util.add(v, 800)
+}
+
+list-y = () (v i64) {
+    v = util.add(box-y(), PL-IN-H)
+}
+
+list-top = () (v i64) {
+    s = sel()
+    n = item-count()
+    v = 0
+    s >= PL-MAX-ROWS -> {
+        v = util.add(util.sub(s, PL-MAX-ROWS), 1)
+    }
+    mx = util.sub(n, PL-MAX-ROWS)
+    mx < 0 -> {
+        mx = 0
+    }
+    v > mx -> {
+        v = mx
+    }
+    v < 0 -> {
+        v = 0
+    }
+}
+
+; 命中：-1 在浮层外；0 输入框或空白；>=1 第 idx 行（过滤后的下标+1）
+hit-row = (x i64, y i64) (code i64) {
+    code = -1
+    bx = box-x()
+    by = box-y()
+    bw = box-w()
+    bh = box-h()
+    x < bx || x >= util.add(bx, bw) -> return
+    y < by || y >= util.add(by, bh) -> return
+    code = 0
+    y < list-y() -> return
+    rel = util.sub(y, list-y())
+    row = util.idiv(rel, PL-ROW-H)
+    idx = util.add(list-top(), row)
+    idx < item-count() -> {
+        code = util.add(idx, 1)
+    }
+}
+
+; ---- 关闭确认对话框 ----
+
+PL-CONFIRM = [0]
+PL-CTAB = [0]
+PL-CFOCUS = [0]
+PL-CKIND = [0]
+PL-CPATH = [
+    '',
+]
+PL-CMSG = [
+    '',
+]
+
+cbox-w = () (v i64) {
+    v = 44000
+}
+
+cbox-h = () (v i64) {
+    v = 16000
+}
+
+cbox-x = () (v i64) {
+    v = util.idiv(util.sub(app.app-win-wf(), cbox-w()), 2)
+}
+
+cbox-y = () (v i64) {
+    v = util.idiv(util.sub(app.app-win-hf(), cbox-h()), 2)
+}
+
+cbtn-y = () (v i64) {
+    v = util.sub(util.add(cbox-y(), cbox-h()), 5600)
+}
+
+cbtn-h = () (v i64) {
+    v = 3200
+}
+
+; 按钮：0 保存 1 不保存 2 取消；宽度各 9200，间距 800
+cbtn-x = (i i64) (x i64) {
+    x = util.add(cbox-x(), 1600)
+    x = util.add(x, util.mul(i, 10000))
+}
+
+confirm-is-open = () (yes bool) {
+    v = PL-CONFIRM[0] ?? 0
+    yes = v != 0
+}
+
+confirm-open = (tab i64, msg str) {
+    PL-CONFIRM[0] = 1
+    PL-CTAB[0] = tab
+    PL-CFOCUS[0] = 0
+    PL-CKIND[0] = 1
+    PL-CPATH.clear()
+    PL-CPATH.push('')
+    PL-CMSG.clear()
+    PL-CMSG.push(msg)
+}
+
+; 删除确认（kind=2）：保存 / 不保存 按钮语义变为 删除 / 取消
+confirm-open-delete = (path str, msg str) {
+    PL-CONFIRM[0] = 1
+    PL-CTAB[0] = 0
+    PL-CFOCUS[0] = 0
+    PL-CKIND[0] = 2
+    PL-CPATH.clear()
+    PL-CPATH.push(path)
+    PL-CMSG.clear()
+    PL-CMSG.push(msg)
+}
+
+confirm-close = () {
+    PL-CONFIRM[0] = 0
+    PL-CTAB[0] = 0
+    PL-CFOCUS[0] = 0
+    PL-CKIND[0] = 0
+    PL-CPATH.clear()
+    PL-CPATH.push('')
+}
+
+confirm-kind = () (k i64) {
+    k = PL-CKIND[0] ?? 0
+    k == 0 -> {
+        k = 1
+    }
+}
+
+confirm-path = () (p str) {
+    p = PL-CPATH[0] ?? ''
+}
+
+confirm-tab = () (i i64) {
+    i = PL-CTAB[0] ?? 0
+}
+
+confirm-msg = () (s str) {
+    s = PL-CMSG[0] ?? ''
+}
+
+confirm-focus = () (i i64) {
+    i = PL-CFOCUS[0] ?? 0
+}
+
+confirm-cycle = (delta i64) {
+    maxb = 2
+    confirm-kind() == 2 -> {
+        maxb = 1
+    }
+    v = util.add(confirm-focus(), delta)
+    v < 0 -> {
+        v = maxb
+    }
+    v > maxb -> {
+        v = 0
+    }
+    PL-CFOCUS[0] = v
+}
+
+confirm-hit = (x i64, y i64) (code i64) {
+    code = -1
+    bx = cbox-x()
+    by = cbox-y()
+    x < bx || x >= util.add(bx, cbox-w()) -> return
+    y < by || y >= util.add(by, cbox-h()) -> return
+    code = 0
+    y < cbtn-y() || y >= util.add(cbtn-y(), cbtn-h()) -> return
+    i = 0
+    (i < 3) {
+        bxi = cbtn-x(i)
+        x >= bxi && x < util.add(bxi, 9200) -> {
+            code = util.add(i, 1)
+            return
+        }
+        i = util.add(i, 1)
+    }
+}
+
+; ---- 文本输入提示框（新建文件/新建文件夹/重命名）----
+; kind: 1 新建文件 2 新建文件夹 3 重命名
+
+PL-PROMPT = [0]
+PL-PKIND = [0]
+PL-PTARGET = [
+    '',
+]
+PL-PTITLE = [
+    '',
+]
+PL-PHINT = [
+    '',
+]
+PL-PINPUT = [
+    '',
+]
+
+prompt-is-open = () (yes bool) {
+    yes = (PL-PROMPT[0] ?? 0) != 0
+}
+
+prompt-kind = () (k i64) {
+    k = PL-PKIND[0] ?? 0
+}
+
+prompt-target = () (t str) {
+    t = PL-PTARGET[0] ?? ''
+}
+
+prompt-title = () (t str) {
+    t = PL-PTITLE[0] ?? ''
+}
+
+prompt-hint = () (t str) {
+    t = PL-PHINT[0] ?? ''
+}
+
+prompt-input = () (t str) {
+    t = PL-PINPUT[0] ?? ''
+}
+
+prompt-open = (kind i64, target str, title str, hint str) {
+    PL-PROMPT[0] = 1
+    PL-PKIND[0] = kind
+    PL-PTARGET.clear()
+    PL-PTARGET.push(target)
+    PL-PTITLE.clear()
+    PL-PTITLE.push(title)
+    PL-PHINT.clear()
+    PL-PHINT.push(hint)
+    PL-PINPUT.clear()
+    PL-PINPUT.push('')
+}
+
+prompt-close = () {
+    PL-PROMPT[0] = 0
+    PL-PKIND[0] = 0
+    PL-PTARGET.clear()
+    PL-PTARGET.push('')
+    PL-PINPUT.clear()
+    PL-PINPUT.push('')
+}
+
+prompt-type = (s str) {
+    PL-PINPUT.clear()
+    PL-PINPUT.push(util.concat(prompt-input(), s))
+}
+
+prompt-backspace = () {
+    q = prompt-input()
+    n = q.len()
+    n > 0 -> {
+        PL-PINPUT.clear()
+        PL-PINPUT.push(util.slice(q, 0, util.sub(n, 1)))
+    }
+}
+
+pbox-w = () (v i64) {
+    v = 56000
+}
+
+pbox-h = () (v i64) {
+    v = 12000
+}
+
+pbox-x = () (v i64) {
+    v = util.idiv(util.sub(app.app-win-wf(), pbox-w()), 2)
+}
+
+pbox-y = () (v i64) {
+    v = util.idiv(util.sub(app.app-win-hf(), pbox-h()), 2)
+}
+
+pfield-x = () (v i64) {
+    v = util.add(pbox-x(), 1600)
+}
+
+pfield-y = () (v i64) {
+    v = util.add(pbox-y(), 5200)
+}
+
+pfield-w = () (v i64) {
+    v = util.sub(pbox-w(), 3200)
+}
+
+pfield-h = () (v i64) {
+    v = 3000
+}
+
+; 命中：0 框外 1 框内
+prompt-hit = (x i64, y i64) (code i64) {
+    code = 0
+    x < pbox-x() || x >= util.add(pbox-x(), pbox-w()) -> return
+    y < pbox-y() || y >= util.add(pbox-y(), pbox-h()) -> return
+    code = 1
+}

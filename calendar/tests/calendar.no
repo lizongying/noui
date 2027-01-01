@@ -272,7 +272,7 @@ ttl2 = state.st-input-title()
 check(ttl2 == '', 'backspace clears title token')
 
 ; 点击输入框 -> 焦点切换 -> 文本按 main.no 的分发进对应框
-; （此前跨模块写 state.INPUT-FOCUS 不生效 + shim 缺 SDL_StartTextInput，两个 bug 叠加导致无法输入）
+; （此前跨模块写 state.INPUT-FOCUS 不生效 + 平台层早期缺 SDL_StartTextInput，两个 bug 叠加导致无法输入）
 state.st-set-focus(60)
 state.st-clear-input()
 hit.ht-down(61); 点时间框
@@ -341,7 +341,7 @@ check(weather.w-code-cn(61) == '雨', 'weather code 61')
 check(weather.w-code-cn(95) == '雷阵雨', 'weather code 95')
 check(weather.w-code-cn(-1) == '晴', 'weather code fallback')
 
-; 异步取数（C shim 后台线程）：URL 带选中日期；空闲 poll 立即返回 0；
+; 异步取数（Nolang 后台线程）：URL 带选中日期；空闲 poll 立即返回 0；
 ; CSV 解析与同步路径共用 weather-apply，保证两条路径展示一致。
 asyncUrl = weather.w-url(2026, 12, 18)
 check(asyncUrl.contains('start_date=2026-12-18'), 'async url carries selected date')

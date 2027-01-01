@@ -1,0 +1,149 @@
+; menu.no —— 右键上下文菜单（文件树 / 编辑器）
+
+# nocode/src/util
+# nocode/src/theme
+# noui/src/app
+
+MN-OPEN = [0]
+MN-KIND = [0]
+MN-SEL = [0]
+MN-X = [0]
+MN-Y = [0]
+MN-ARG = [
+    '',
+]
+
+MN-W = 20000
+MN-ROW-H = 3200
+
+is-open = () (yes bool) {
+    yes = (MN-OPEN[0] ?? 0) != 0
+}
+
+kind = () (k i64) {
+    k = MN-KIND[0] ?? 0
+}
+
+arg = () (s str) {
+    s = MN-ARG[0] ?? ''
+}
+
+sel = () (i i64) {
+    i = MN-SEL[0] ?? 0
+}
+
+set-sel = (i i64) {
+    MN-SEL[0] = i
+}
+
+item-count = () (n i64) {
+    k = kind()
+    n = 0
+    k == 1 -> {
+        n = 5
+    }
+    k == 2 -> {
+        n = 4
+    }
+}
+
+item = (i i64) (s str) {
+    s = ''
+    k = kind()
+    k == 1 -> {
+        labels = [
+            '新建文件',
+            '新建文件夹',
+            '重命名',
+            '删除',
+            '刷新文件树',
+        ]
+        s = labels[i] ?? ''
+    }
+    k == 2 -> {
+        labels2 = [
+            '复制',
+            '剪切',
+            '粘贴',
+            '全选',
+        ]
+        s = labels2[i] ?? ''
+    }
+}
+
+; 打开菜单（x,y 为定点坐标，自动夹取到窗口内）
+open = (k i64, a str, x i64, y i64) {
+    MN-KIND[0] = k
+    MN-SEL[0] = 0
+    MN-ARG.clear()
+    MN-ARG.push(a)
+    mh = util.add(util.mul(item-count(), MN-ROW-H), 800)
+    mx = x
+    my = y
+    mx + MN-W > app.app-win-wf() -> {
+        mx = util.sub(app.app-win-wf(), MN-W)
+    }
+    my + mh > app.app-win-hf() -> {
+        my = util.sub(app.app-win-hf(), mh)
+    }
+    mx < 0 -> {
+        mx = 0
+    }
+    my < 0 -> {
+        my = 0
+    }
+    MN-X[0] = mx
+    MN-Y[0] = my
+    MN-OPEN[0] = 1
+}
+
+close = () {
+    MN-OPEN[0] = 0
+    MN-KIND[0] = 0
+    MN-SEL[0] = 0
+    MN-ARG.clear()
+    MN-ARG.push('')
+}
+
+move = (delta i64) {
+    n = item-count()
+    n == 0 -> return
+    v = util.add(sel(), delta)
+    v < 0 -> {
+        v = util.sub(n, 1)
+    }
+    v >= n -> {
+        v = 0
+    }
+    MN-SEL[0] = v
+}
+
+box-x = () (v i64) {
+    v = MN-X[0] ?? 0
+}
+
+box-y = () (v i64) {
+    v = MN-Y[0] ?? 0
+}
+
+box-h = () (v i64) {
+    v = util.add(util.mul(item-count(), MN-ROW-H), 800)
+}
+
+; 命中：-1 菜单外；0 菜单内空白；>=1 第 i 项（i+1）
+hit = (x i64, y i64) (code i64) {
+    code = -1
+    bx = box-x()
+    by = box-y()
+    bw = MN-W
+    bh = box-h()
+    x < bx || x >= util.add(bx, bw) -> return
+    y < by || y >= util.add(by, bh) -> return
+    code = 0
+    rel = util.sub(y, util.add(by, 400))
+    rel < 0 -> return
+    row = util.idiv(rel, MN-ROW-H)
+    row < item-count() -> {
+        code = util.add(row, 1)
+    }
+}

@@ -1,0 +1,19 @@
+; 问题 1 的对照（当前版本行为正常，用于定位触发条件）：
+;   - to-bytes() 返回堆上拷贝副本 → 正常读出字节
+;   - 字符串作为函数参数传入（参数是借用、不拥有所有权、不会被函数释放）→ 正常
+; 期望且实际：copy [104, 101, 108]，arg 104
+
+copy-probe = () (out i64) {
+    s = 'hello'
+    bs = s.to-bytes()
+    out = bs[0] ?? 99
+}
+
+arg-probe = (s str) (out i64) {
+    bs = s.bytes()
+    out = bs[0] ?? 99
+}
+
+c = copy-probe()
+a = arg-probe('hello')
+print('copy=' - c.to-str() - ' arg=' - a.to-str())

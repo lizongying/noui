@@ -152,7 +152,7 @@ card.auto-focus = (on bool) {
     core.mu-set-prop-b(.h, MP-AUTO-FOCUS, on)
 }
 
-card.select = (on bool) {
+card.selectable = (on bool) {
     core.mu-set-prop-b(.h, MP-SELECT, on)
 }
 

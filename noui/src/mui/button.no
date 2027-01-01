@@ -175,7 +175,7 @@ button.auto-focus = (on bool) {
     core.mu-set-prop-b(.h, MP-AUTO-FOCUS, on)
 }
 
-button.select = (on bool) {
+button.selectable = (on bool) {
     core.mu-set-prop-b(.h, MP-SELECT, on)
 }
 

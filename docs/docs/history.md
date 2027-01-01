@@ -4,6 +4,8 @@ sidebar_position: 2
 
 # 更新日誌
 
+> **历史说明（2027-01-01）**：C shim（`noui/src/shim/`、`build-shims.sh`）已移除，平台能力全部迁至 `noui/src/plat/*.no`（`#{c}` FFI / `#{cstruct}` / `fn`/`fn!` 回调）。下文涉及 shim 的条目为阶段历史记录，不代表当前实现。
+
 本頁面收錄 Nolang 各版本的發布紀錄，與倉庫根目錄的 `HISTORY.md` 保持一致。
 
 

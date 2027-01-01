@@ -18,7 +18,7 @@ noui 是 GPUI 风格 UI 框架的可运行纵切面，而非完整 GUI 工具包
 Scene 指令池（矩形 / 文本 / 图片 / 裁剪）
         │  app.no 打包为 FFI 标量调用
         ▼
-C shim (src/shim/)  ──  SDL3 Render 或 SDL_GPU
+平台层 (src/plat/)  ──  SDL3 Render 或 SDL_GPU（SDL 直连 FFI + #{cstruct} 布局声明）
         ▼
 窗口 / 输入 / 字体 / 图片（Metal / Vulkan）
 ```
@@ -42,7 +42,7 @@ _noui-draw-rect = (x f64, y f64, w f64, h f64, r i32, g i32, b i32, a i32)
 _noui-font-draw = (x f64, y f64, r i32, g i32, b i32, a i32, text str)
 ```
 
-shim 侧负责：
+Nolang 平台层（`noui/src/plat/*.no`）负责：
 
 - PNG 解码为 ABGR8888（软件读回与 RGBA 字节序一致）
 - 软件文字纹理缓存（同窗同色同串，LRU 256）
@@ -61,5 +61,5 @@ shim 侧负责：
 | `noui/src/dv.no` | 声明式视图层 |
 | `noui/src/entity.no` | 实体订阅 / 退订 / 销毁 |
 | `noui/src/geom.no` | 几何辅助 |
-| `noui/src/shim/` | C shim（Render / GPU） |
+| `noui/src/plat/` | SDL 直连层（sdl / gpu / native / abi，纯 Nolang） |
 | `noui/tests/` | 151 档无头测试 |

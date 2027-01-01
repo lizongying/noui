@@ -16,15 +16,11 @@ SDL_LIB=/opt/homebrew/opt/sdl3/lib
 TTF_LIB=/opt/homebrew/opt/sdl3_ttf/lib
 export PATH="/opt/homebrew/bin:/opt/homebrew/opt/llvm/bin:$PATH"
 
-echo "[1/3] 编译 C shim"
-chmod +x "$W/build-shims.sh"
-"$W/build-shims.sh"
-
-echo "[2/3] 构建组件 Dashboard"
+echo "[1/2] 构建组件 Dashboard"
 chmod +x "$W/ccwrap.sh"
 cd "$W"
 "$NO" build -cc "$W/ccwrap.sh" -o dist/dashboard dashboard.no
 
-echo "[3/3] 运行（滚轮浏览，点击组件交互，ESC 退出）"
+echo "[2/2] 运行（滚轮浏览，点击组件交互，ESC 退出）"
 export DYLD_LIBRARY_PATH="$SDL_LIB:$TTF_LIB:$DYLD_LIBRARY_PATH"
 "$W/dist/dashboard"

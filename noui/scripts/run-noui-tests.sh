@@ -6,7 +6,7 @@
 #      —— 直接跑，靠自己的断言 + exit(1) 报错；
 #   2. 窗口 demo（tests/main-*.no）
 #      —— 要 SDL，且主循环是「等到退出事件」；dummy 视频驱动不投递
-#      SDL_EVENT_QUIT，所以必须靠 shim 的帧闸（NOUI_MAX_FRAMES）收尾。
+#      SDL_EVENT_QUIT，所以必须靠平台层的帧闸（NOUI_MAX_FRAMES）收尾。
 #
 # 判定：退出码 + 日志双通道。退出码覆盖编译错误 / 信号死亡（SIGSEGV / SIGTRAP）；
 # 但 Nolang 的 match 分支内 `exit(1)` 实测不终止进程（rc 仍为 0），所以只要日志
@@ -35,15 +35,10 @@ if [ -z "$NO" ] || [ ! -x "$NO" ]; then
   echo "找不到编译器 no：请安装到 PATH（curl -fsSL https://raw.githubusercontent.com/lizongying/nolang/main/install.sh | sh）或设置 NO=<no 可执行文件路径>" >&2
   exit 2
 fi
-if [ ! -f "$W/dist/libnoui-shim.a" ]; then
-  echo "[shim] dist/libnoui-shim.a 不存在，先构建 shim" >&2
-  "$W/build-shims.sh" || exit 2
-fi
-
 export PATH="/opt/homebrew/bin:/opt/homebrew/opt/llvm/bin:$PATH"
 export SDL_VIDEODRIVER=dummy
 export SDL_AUDIODRIVER=dummy
-# 窗口 demo 的帧闸：>0 时第 N 帧置 g_quit（src/shim/shim.c）。0 = 不限。
+# 窗口 demo 的帧闸：>0 时第 N 帧自计帧退出（src/plat/sdl.no）。0 = 不限。
 export NOUI_MAX_FRAMES="${NOUI_MAX_FRAMES:-120}"
 
 RUN_TIMEOUT="${RUN_TIMEOUT:-180}"       # 单个测试的墙钟上限（秒）

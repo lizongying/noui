@@ -1,0 +1,2286 @@
+; lspc.no —— LSP 客户端（复用 no 仓库的 `nolang-lsp` 常驻子进程）
+;
+; 复用 `no` 仓库的 LSP 服务端（`nolang-lsp`，stdio JSON-RPC），提供诊断 / 悬浮 / 跳转定义。
+; 线程模型：主线程写管道（请求），后台线程阻塞读子进程 stdout 并按 Content-Length 拆帧，
+; 经 chan[str] 送回主线程 pump() 处理（与 search.no 同构）。
+; 只对 .no / .noml 文档启用；找不到 nolang-lsp 时全部降级为 no-op（available() == false）。
+;
+; 二进制查找顺序：$NOLANG_LSP → PATH 里的 nolang-lsp → 与 `no` 同目录 / 邻接的
+; nolang-lsp、lsp、vscode-nolang/server/lsp → 相对 cwd 的 ../no/vscode-nolang/server/lsp。
+;
+; 协议消息全部用 std/json 构造与解析（避免手写转义）。
+
+# nocode/src/util
+# nocode/src/buf
+# nocode/src/ws
+# nocode/src/view
+# nocode/src/frame
+# std/process
+# std/fs
+# std/env
+# std/time
+# std/json
+
+; ---- 状态 ----
+LSPC-UP = [0]
+LSPC-READY = [0]
+LSPC-PID = [0]
+LSPC-WFD = [-1]
+LSPC-RFD = [-1]
+LSPC-MSG chan[str] = with-cap(256)
+
+LSPC-PATH = [
+    '',
+]
+LSPC-URI = [
+    '',
+]
+LSPC-SHOWN-REV = [0]
+LSPC-CHANGE-AT = [0]
+LSPC-NEXT-ID = [2]
+
+; 当前文档的诊断（主线程写，paint 读）
+LSPC-D-LINE []i64 = with-len(0)
+LSPC-D-COL []i64 = with-len(0)
+LSPC-D-END []i64 = with-len(0)
+LSPC-D-SEV []i64 = with-len(0)
+LSPC-D-MSG []str = with-len(0)
+LSPC-D-CODE []str = with-len(0)
+
+; 悬浮提示
+LSPC-HOVER-OPEN = [0]
+LSPC-HOVER-TEXT = [
+    '',
+]
+LSPC-HOVER-ID = [0]
+LSPC-HOVER-REV = [-1]
+
+; 跳转定义请求
+LSPC-DEF-ID = [0]
+
+; 语义补全（textDocument/completion 响应）
+LSPC-CM-ID = [0]
+LSPC-CM-GEN = [0]
+LSPC-CM-MAX = 1024
+LSPC-CM-LABEL []str = with-len(0)
+LSPC-CM-DETAIL []str = with-len(0)
+LSPC-CM-INSERT []str = with-len(0)
+LSPC-CM-KIND []i64 = with-len(0)
+LSPC-CM-RS []i64 = with-len(0)
+LSPC-CM-RE []i64 = with-len(0)
+
+; 重命名 / 格式化请求
+LSPC-RENAME-ID = [0]
+LSPC-FMT-ID = [0]
+
+; 文档符号（textDocument/documentSymbol 响应）
+LSPC-SYM-ID = [0]
+LSPC-SYM-GEN = [0]
+LSPC-SYM-NAME []str = with-len(0)
+LSPC-SYM-KIND []i64 = with-len(0)
+LSPC-SYM-LINE []i64 = with-len(0)
+LSPC-SYM-COL []i64 = with-len(0)
+LSPC-SYM-CONT []str = with-len(0)
+
+; 占用高亮（textDocument/documentHighlight）
+LSPC-OC-ID = [0]
+LSPC-OC-GEN = [0]
+LSPC-OC-LINE []i64 = with-len(0)
+LSPC-OC-SC []i64 = with-len(0)
+LSPC-OC-EC []i64 = with-len(0)
+LSPC-OC-KIND []i64 = with-len(0)
+LSPC-OC-REV = [-1]
+LSPC-OC-PATH = [
+    '',
+]
+LSPC-OC-KEY = [
+    '',
+]
+LSPC-OC-LAST = [
+    '',
+]
+LSPC-OC-AT = [0]
+
+; 引用（textDocument/references）
+LSPC-REF-ID = [0]
+LSPC-REF-GEN = [0]
+LSPC-REF-PATH []str = with-len(0)
+LSPC-REF-LINE []i64 = with-len(0)
+LSPC-REF-COL []i64 = with-len(0)
+
+; 签名帮助（textDocument/signatureHelp）
+LSPC-SIG-ID = [0]
+LSPC-SIG-OPEN = [0]
+LSPC-SIG-TEXT = [
+    '',
+]
+LSPC-SIG-PATH = [
+    '',
+]
+LSPC-SIG-KEY = [
+    '',
+]
+LSPC-SIG-LAST = [
+    '',
+]
+LSPC-SIG-AT = [0]
+
+; 代码操作（textDocument/codeAction）
+LSPC-CA-ID = [0]
+LSPC-CA-GEN = [0]
+LSPC-CA-TITLE []str = with-len(0)
+LSPC-CA-SRC []i64 = with-len(0)
+LSPC-CA-BODY = [
+    '',
+]
+LSPC-CA-PATH = [
+    '',
+]
+
+; 工作区符号（workspace/symbol）
+LSPC-WS-ID = [0]
+LSPC-WS-GEN = [0]
+LSPC-WS-NAME []str = with-len(0)
+LSPC-WS-PATH []str = with-len(0)
+LSPC-WS-LINE []i64 = with-len(0)
+LSPC-WS-COL []i64 = with-len(0)
+
+; 折叠范围（textDocument/foldingRange）
+LSPC-FD-ID = [0]
+LSPC-FD-GEN = [0]
+LSPC-FD-START []i64 = with-len(0)
+LSPC-FD-END []i64 = with-len(0)
+LSPC-FD-REV = [-1]
+LSPC-FD-PATH = [
+    '',
+]
+LSPC-FD-KEY = [
+    '',
+]
+
+; 语义令牌（textDocument/semanticTokens/full）
+LSPC-SM-ID = [0]
+LSPC-SM-GEN = [0]
+LSPC-SM-LINE []i64 = with-len(0)
+LSPC-SM-COL []i64 = with-len(0)
+LSPC-SM-LEN []i64 = with-len(0)
+LSPC-SM-TYPE []i64 = with-len(0)
+LSPC-SM-MOD []i64 = with-len(0)
+LSPC-SM-REV = [-1]
+LSPC-SM-PATH = [
+    '',
+]
+LSPC-SM-KEY = [
+    '',
+]
+
+; 一次性提示（由 inp tick 取出并 toast）
+LSPC-INFO = [
+    '',
+]
+
+; ---- 工具 ----
+
+is-file-path = (q str) (yes bool) {
+    yes = false
+    q != '' && fs.exists(q) && fs.is-file(q) -> {
+        yes = true
+    }
+}
+
+; 在若干候选路径中找第一个存在的文件
+pick = (a str, b str, c str, d str) (p str) {
+    p = ''
+    is-file-path(a) -> {
+        p = a
+        return
+    }
+    is-file-path(b) -> {
+        p = b
+        return
+    }
+    is-file-path(c) -> {
+        p = c
+        return
+    }
+    is-file-path(d) -> {
+        p = d
+        return
+    }
+}
+
+lsp-binary = () (p str) {
+    p = ''
+
+    ; 1) 显式环境变量
+    ev = env.get-with-default('NOLANG_LSP', '')
+    is-file-path(ev) -> {
+        p = ev
+        return
+    }
+
+    ; 2) PATH 中的 nolang-lsp，以及与 no 二进制相邻的 lsp
+    lo-path = env.get-with-default('PATH', '')
+    dirs = util.split(lo-path, ':')
+    n = dirs.len()
+    i = 0
+    (i < n && p == '') {
+        d = dirs[i] ?? ''
+        d != '' -> {
+            h1 = d - '/nolang-lsp'
+            is-file-path(h1) -> {
+                p = h1
+            }
+            p == '' -> {
+                nof = d - '/no'
+                is-file-path(nof) -> {
+                    rp = fs.realpath(nof)
+                    bd = util.dirname(rp)
+                    up1 = util.dirname(bd)
+                    hit = pick(bd - '/nolang-lsp', bd - '/lsp', up1 - '/vscode-nolang/server/lsp', '')
+                    hit != '' -> {
+                        p = hit
+                    }
+                }
+            }
+        }
+        i = util.add(i, 1)
+    }
+    p != '' -> return
+
+    ; 3) 相对当前目录（源码树内直接跑时）
+    cwd = fs.realpath('.')
+    hit2 = pick(cwd - '/vscode-nolang/server/lsp', cwd - '/../no/vscode-nolang/server/lsp', cwd - '/../vscode-nolang/server/lsp', cwd - '/../nolang/vscode-nolang/server/lsp')
+    hit2 != '' -> {
+        p = hit2
+    }
+}
+
+available = () (yes bool) {
+    yes = lsp-binary() != ''
+}
+
+up = () (yes bool) {
+    yes = (LSPC-UP[0] ?? 0) != 0
+}
+
+ready = () (yes bool) {
+    yes = (LSPC-READY[0] ?? 0) != 0
+}
+
+encode-uri = (lo-path str) (u str) {
+    u = 'file://' - lo-path
+}
+
+send-raw = (body str) {
+    wfd = LSPC-WFD[0] ?? -1
+    wfd < 0 -> return
+    f = 'Content-Length: ' - body.len-bytes().to-str() - '\r\n\r\n' - body
+    _ = fs.write(wfd, f.to-bytes(), f.len-bytes())
+}
+
+send-notif = (method str, params json) {
+    m = json.new()
+    _ = m.set-str('jsonrpc', '2.0')
+    _ = m.set-str('method', method)
+    _ = m.set-key('params', params)
+    send-raw(m.stringify())
+}
+
+send-req = (id i64, method str, params json) {
+    m = json.new()
+    _ = m.set-str('jsonrpc', '2.0')
+    _ = m.set-i64('id', id)
+    _ = m.set-str('method', method)
+    _ = m.set-key('params', params)
+    send-raw(m.stringify())
+}
+
+; ---- 帧解析（后台读线程）----
+
+; "Content-Length: N" 头部中的 N；解析失败返回 -1
+hdr-len = (hdr str) (n i64) {
+    n = -1
+    q = hdr.index('Content-Length:')
+    q < 0 -> return
+    hl = hdr.len-bytes()
+    i = util.add(q, 15)
+    (i < hl && util.byte-at(hdr, i) == 32) {
+        i = util.add(i, 1)
+    }
+    lo-num = 0
+    started = false
+    more = true
+    (more && i < hl) {
+        b = util.byte-at(hdr, i)
+        dig = b >= 48 && b <= 57
+        dig -> {
+            lo-num = util.add(util.mul(lo-num, 10), util.sub(b, 48))
+            started = true
+            i = util.add(i, 1)
+        }
+        ! dig -> {
+            more = false
+        }
+    }
+    started -> {
+        n = lo-num
+    }
+}
+
+; 从累积缓冲中取出所有完整帧送入 LSPC-MSG，返回剩余未成帧的尾巴
+drain = (acc str) (rest str) {
+    rest = acc
+    done = false
+    (! done) {
+        p = rest.index('\r\n\r\n')
+        p < 0 -> {
+            done = true
+            return
+        }
+        hdr = util.slice-b(rest, 0, p)
+        ln = hdr-len(hdr)
+        ln < 0 -> {
+            done = true
+            return
+        }
+        blen = rest.len-bytes()
+        need = util.add(util.add(p, 4), ln)
+        blen < need -> {
+            done = true
+            return
+        }
+        body = util.slice-b(rest, util.add(p, 4), need)
+        _ = LSPC-MSG.send(body)
+        rest = util.slice-b(rest, need, blen)
+    }
+}
+
+; 后台读线程：阻塞读子进程 stdout，拆帧送 LSPC-MSG；子进程退出 / EOF 时结束
+read-loop = () {
+    buf []byte = with-len(65536)
+    acc = ''
+    done = false
+    (! done) {
+        rfd = LSPC-RFD[0] ?? -1
+        rfd < 0 -> {
+            done = true
+            return
+        }
+        got = fs.read(rfd, buf, 65536)
+        got <= 0 -> {
+            done = true
+            return
+        }
+        got > 0 -> {
+            sd = buf.slice(0, got).to-str(): {
+                ok -> it
+
+                err -> ''
+
+                nil -> ''
+            }
+            acc = acc - sd
+            acc = drain(acc)
+        }
+    }
+}
+
+; ---- 启动 / 关闭 ----
+
+; 启动 nolang-lsp 并完成 initialize 握手；成功返回 true
+start = () (ok bool) {
+    ok = false
+    up() -> {
+        ok = true
+        return
+    }
+    bin = lsp-binary()
+    bin == '' -> return
+    p1 = process.process-pipe()
+    p2 = process.process-pipe()
+    r1 = p1 >> 32
+    w1 = p1 & 0xffffffff
+    r2 = p2 >> 32
+    w2 = p2 & 0xffffffff
+    pid = process.process-fork()
+    pid < 0 -> {
+        _ = fs.close(r1)
+        _ = fs.close(w1)
+        _ = fs.close(r2)
+        _ = fs.close(w2)
+        return
+    }
+    pid == 0 -> {
+        _ = process.process-dup2(r1, 0)
+        _ = process.process-dup2(w2, 1)
+        dn = fs.open-file('/dev/null', 1, 420)
+        dn >= 0 -> {
+            _ = process.process-dup2(dn, 2)
+        }
+        _ = process.process-exec-shell('exec "' - bin - '"')
+        exit(1)
+    }
+    _ = fs.close(r1)
+    _ = fs.close(w2)
+    LSPC-PID[0] = pid
+    LSPC-WFD[0] = w1
+    LSPC-RFD[0] = r2
+    LSPC-UP[0] = 1
+    LSPC-READY[0] = 0
+
+    ; initialize 握手
+    caps = json.new()
+    _ = caps.set-str('name', 'nocode')
+    _ = caps.set-str('version', '0.1')
+    p = json.new()
+    _ = p.set-null('processId')
+    _ = p.set-str('rootUri', encode-uri(ws.root()))
+    _ = p.set-key('capabilities', caps)
+    send-req(1, 'initialize', p)
+    init2 = json.new()
+    send-notif('initialized', init2)
+    ok = true
+}
+
+shutdown = () {
+    ! up() -> return
+    s1 = json.new()
+    send-req(9998, 'shutdown', s1)
+    s2 = json.new()
+    send-notif('exit', s2)
+    wfd = LSPC-WFD[0] ?? -1
+    wfd >= 0 -> {
+        _ = fs.close(wfd)
+    }
+
+    ; 兜底：若服务端未在短时间内因 exit 通知退出，直接结束子进程避免读线程永久阻塞
+    pid = LSPC-PID[0] ?? 0
+    pid > 0 -> {
+        _ = process.process-kill(pid, 9)
+    }
+    LSPC-PID[0] = 0
+    LSPC-WFD[0] = -1
+    LSPC-UP[0] = 0
+    LSPC-READY[0] = 0
+}
+
+; ---- 文档同步 ----
+
+clear-docs = () {
+    LSPC-PATH[0] = ''
+    LSPC-URI[0] = ''
+    LSPC-SHOWN-REV[0] = 0
+    LSPC-CHANGE-AT[0] = 0
+    LSPC-D-LINE.clear()
+    LSPC-D-COL.clear()
+    LSPC-D-END.clear()
+    LSPC-D-SEV.clear()
+    LSPC-D-MSG.clear()
+    LSPC-D-CODE.clear()
+    LSPC-CA-TITLE.clear()
+    LSPC-CA-SRC.clear()
+    LSPC-CA-BODY[0] = ''
+    LSPC-CA-GEN[0] = util.add(LSPC-CA-GEN[0] ?? 0, 1)
+    LSPC-WS-NAME.clear()
+    LSPC-WS-PATH.clear()
+    LSPC-WS-LINE.clear()
+    LSPC-WS-COL.clear()
+    LSPC-WS-GEN[0] = util.add(LSPC-WS-GEN[0] ?? 0, 1)
+    LSPC-FD-START.clear()
+    LSPC-FD-END.clear()
+    LSPC-FD-REV[0] = -1
+    LSPC-FD-PATH[0] = ''
+    LSPC-FD-KEY[0] = ''
+    LSPC-FD-GEN[0] = util.add(LSPC-FD-GEN[0] ?? 0, 1)
+    LSPC-SM-LINE.clear()
+    LSPC-SM-COL.clear()
+    LSPC-SM-LEN.clear()
+    LSPC-SM-TYPE.clear()
+    LSPC-SM-MOD.clear()
+    LSPC-SM-REV[0] = -1
+    LSPC-SM-PATH[0] = ''
+    LSPC-SM-KEY[0] = ''
+    LSPC-SM-GEN[0] = util.add(LSPC-SM-GEN[0] ?? 0, 1)
+    LSPC-OC-LINE.clear()
+    LSPC-OC-SC.clear()
+    LSPC-OC-EC.clear()
+    LSPC-OC-KIND.clear()
+    LSPC-OC-KEY[0] = ''
+    LSPC-OC-LAST[0] = ''
+    LSPC-OC-AT[0] = 0
+    LSPC-SIG-OPEN[0] = 0
+    LSPC-SIG-TEXT[0] = ''
+    LSPC-SIG-KEY[0] = ''
+    LSPC-SIG-LAST[0] = ''
+    LSPC-SIG-AT[0] = 0
+    LSPC-SYM-NAME.clear()
+    LSPC-SYM-KIND.clear()
+    LSPC-SYM-LINE.clear()
+    LSPC-SYM-COL.clear()
+    LSPC-SYM-CONT.clear()
+    LSPC-SYM-GEN[0] = util.add(LSPC-SYM-GEN[0] ?? 0, 1)
+    LSPC-REF-PATH.clear()
+    LSPC-REF-LINE.clear()
+    LSPC-REF-COL.clear()
+    LSPC-REF-GEN[0] = util.add(LSPC-REF-GEN[0] ?? 0, 1)
+}
+
+close-doc = () {
+    cur = LSPC-PATH[0] ?? ''
+    cur == '' -> return
+    u = LSPC-URI[0] ?? ''
+    p = json.new()
+    td = json.new()
+    _ = td.set-str('uri', u)
+    _ = p.set-key('textDocument', td)
+    send-notif('textDocument/didClose', p)
+    clear-docs()
+}
+
+open-doc = (lo-path str) {
+    clear-docs()
+    u = encode-uri(lo-path)
+    LSPC-PATH[0] = lo-path
+    LSPC-URI[0] = u
+    LSPC-SHOWN-REV[0] = buf.revision()
+    td = json.new()
+    _ = td.set-str('uri', u)
+    _ = td.set-str('languageId', 'nolang')
+    _ = td.set-i64('version', 1)
+    _ = td.set-str('text', buf.text())
+    p = json.new()
+    _ = p.set-key('textDocument', td)
+    send-notif('textDocument/didOpen', p)
+}
+
+send-change = () {
+    u = LSPC-URI[0] ?? ''
+    u == '' -> return
+    v = buf.version()
+    LSPC-SHOWN-REV[0] = buf.revision()
+    td = json.new()
+    _ = td.set-str('uri', u)
+    _ = td.set-i64('version', v)
+    ch = json.new()
+    _ = ch.set-str('text', buf.text())
+    lo-arr = json.new()
+    _ = lo-arr.arr-push(ch)
+    p = json.new()
+    _ = p.set-key('textDocument', td)
+    _ = p.set-key('contentChanges', lo-arr)
+    send-notif('textDocument/didChange', p)
+
+    ; 文档已变：旧的高亮 / 签名范围可能失效
+    clear-oc()
+    hide-signature()
+}
+
+; 立即把未同步的文档改动发给服务端（请求前调用，避免拿到旧版本）
+flush = () {
+    up() -> {
+        uri = LSPC-URI[0] ?? ''
+        uri != '' -> {
+            ver = buf.revision()
+            shown = LSPC-SHOWN-REV[0] ?? 0
+            ver != shown -> {
+                send-change()
+                LSPC-CHANGE-AT[0] = 0
+            }
+        }
+    }
+}
+
+; 每帧调用：同步活动文档（打开 / 关闭 / 300ms 防抖 didChange）
+sync = () {
+    ! up() -> return
+    lo-path = ws.tab-path(ws.active())
+    doc-file = lo-path.ends-with('.no')
+    lo-path.ends-with('.noml') -> {
+        doc-file = true
+    }
+    ! doc-file -> {
+        close-doc()
+        return
+    }
+    cur = LSPC-PATH[0] ?? ''
+    lo-path != cur -> {
+        cur != '' -> {
+            close-doc()
+        }
+        open-doc(lo-path)
+        return
+    }
+    ver = buf.revision()
+    shown = LSPC-SHOWN-REV[0] ?? 0
+    dirty = ver != shown
+    ! dirty -> return
+    now = time.now-ms()
+    at = LSPC-CHANGE-AT[0] ?? 0
+    at == 0 -> {
+        LSPC-CHANGE-AT[0] = now
+        return
+    }
+    util.sub(now, at) < 300 -> return
+    LSPC-CHANGE-AT[0] = 0
+    send-change()
+}
+
+; ---- 响应处理（主线程）----
+
+jump-to = (ln i64, ch i64) {
+    lc = buf.line-count()
+    ln < 0 -> return
+    ln >= lc -> {
+        ln = util.sub(lc, 1)
+    }
+    ln < 0 -> return
+    base = buf.line-start(ln)
+    lo-raw = buf.line-text(ln)
+    cl = lo-raw.len()
+    ch < 0 -> {
+        ch = 0
+    }
+    ch > cl -> {
+        ch = cl
+    }
+    off = util.add(base, ch)
+    buf.set-cursor-anchor(off, off)
+    view.center-line(ln)
+    view.ensure-visible()
+    LSPC-HOVER-OPEN[0] = 0
+}
+
+on-hover = (j json) {
+    res = j.get('result') ?? json.new()
+    contents = res.get('contents') ?? json.new()
+    lo-txt = ''
+    obj = contents.is-obj()
+    obj -> {
+        lo-txt = contents.get-str('value') ?? ''
+    }
+    ! obj -> {
+        lo-txt = res.get-str('contents') ?? ''
+    }
+    lo-txt == '' -> {
+        LSPC-HOVER-OPEN[0] = 0
+        return
+    }
+    LSPC-HOVER-TEXT[0] = lo-txt
+    LSPC-HOVER-OPEN[0] = 1
+}
+
+on-def = (j json) {
+    res = j.get('result') ?? json.new()
+    isarr = res.is-arr()
+    isarr -> {
+        n = res.arr-len()
+        n <= 0 -> return
+        res = res.arr-get(0) ?? json.new()
+    }
+    uri = res.get-str('uri') ?? ''
+    uri == '' -> return
+    range = res.get('range') ?? json.new()
+    st = range.get('start') ?? json.new()
+    ln = st.get-i64('line') ?? 0
+    ch = st.get-i64('character') ?? 0
+    p = uri
+    p.starts-with('file://') -> {
+        p = util.slice-b(p, 7, p.len-bytes())
+    }
+    p == '' -> return
+    cur = LSPC-PATH[0] ?? ''
+    p == cur -> {
+        jump-to(ln, ch)
+        return
+    }
+    fs.exists(p) -> {
+        ws.open(p)
+        view.reset()
+        jump-to(ln, ch)
+    }
+}
+
+; ---- 扩展响应：语义补全 / 重命名 / 格式化 / 文档符号 ----
+
+; 一次性提示信息
+set-info = (msg str) {
+    LSPC-INFO.clear()
+    LSPC-INFO.push(msg)
+}
+
+take-info = () (msg str) {
+    msg = LSPC-INFO[0] ?? ''
+    msg != '' -> {
+        LSPC-INFO.clear()
+        LSPC-INFO.push('')
+    }
+}
+
+; LSP position（行 / 列）转 buf 绝对偏移（越界自动夹取）
+pos-off = (ln i64, ch i64) (off i64) {
+    off = 0
+    lc = buf.line-count()
+    lc <= 0 -> return
+    l = ln
+    l < 0 -> {
+        l = 0
+    }
+    l >= lc -> {
+        l = util.sub(lc, 1)
+    }
+    base = buf.line-start(l)
+    lo-raw = buf.line-text(l)
+    cl = lo-raw.len()
+    c = ch
+    c < 0 -> {
+        c = 0
+    }
+    c > cl -> {
+        c = cl
+    }
+    off = util.add(base, c)
+}
+
+; 应用一组 TextEdit（json 数组）。每轮取起点 < limit 的最大者，从后往前替换，避免偏移失效。
+apply-edits = (edits json) (n i64) {
+    n = 0
+    isarr = edits.is-arr()
+    ! isarr -> return
+    m = edits.arr-len()
+    m <= 0 -> return
+    limit = 1000000000000
+    r = 0
+    (r < m) {
+        best = -1
+        bend = 0
+        btext = ''
+        i = 0
+        (i < m) {
+            e = edits.arr-get(i) ?? json.new()
+            rg = e.get('range') ?? json.new()
+            st = rg.get('start') ?? json.new()
+            en = rg.get('end') ?? json.new()
+            sl = st.get-i64('line') ?? 0
+            sc = st.get-i64('character') ?? 0
+            el = en.get-i64('line') ?? 0
+            ec = en.get-i64('character') ?? 0
+            lc = buf.line-count()
+            inr = sl >= 0 && sl < lc && el >= 0 && el <= lc
+            s0 = pos-off(sl, sc)
+            ok = inr && s0 < limit && s0 > best
+            ok -> {
+                best = s0
+                bend = pos-off(el, ec)
+                btext = e.get-str('newText') ?? ''
+            }
+            i = util.add(i, 1)
+        }
+        best < 0 -> {
+            return
+        }
+        buf.replace-range(best, bend, btext, 5)
+        limit = best
+        n = util.add(n, 1)
+        r = util.add(r, 1)
+    }
+}
+
+on-completion = (j json) {
+    LSPC-CM-LABEL.clear()
+    LSPC-CM-DETAIL.clear()
+    LSPC-CM-INSERT.clear()
+    LSPC-CM-KIND.clear()
+    LSPC-CM-RS.clear()
+    LSPC-CM-RE.clear()
+    res = j.get('result') ?? json.new()
+    items = res
+    isarr = res.is-arr()
+    ! isarr -> {
+        items = res.get('items') ?? json.new()
+    }
+    n = items.arr-len()
+    i = 0
+    cnt = 0
+    (i < n && cnt < LSPC-CM-MAX) {
+        cand = items.arr-get(i) ?? json.new()
+        label = cand.get-str('label') ?? ''
+        label != '' -> {
+            fmtv = cand.get-i64('insertTextFormat') ?? 1
+            ins = cand.get-str('insertText') ?? ''
+            ins == '' -> {
+                ins = label
+            }
+            fmtv == 2 -> {
+                ins = label
+            }
+            detail = cand.get-str('detail') ?? ''
+            kind = cand.get-i64('kind') ?? 0
+            rs = -1
+            re = -1
+            te = cand.get('textEdit') ?? json.new()
+            te.is-obj() -> {
+                rg = te.get('range') ?? json.new()
+                st = rg.get('start') ?? json.new()
+                en = rg.get('end') ?? json.new()
+                sl = st.get-i64('line') ?? 0
+                sc = st.get-i64('character') ?? 0
+                el = en.get-i64('line') ?? 0
+                ec = en.get-i64('character') ?? 0
+                rs = pos-off(sl, sc)
+                re = pos-off(el, ec)
+                nt = te.get-str('newText') ?? ''
+                nt != '' && fmtv != 2 -> {
+                    ins = nt
+                }
+            }
+            LSPC-CM-LABEL.push(label)
+            LSPC-CM-DETAIL.push(detail)
+            LSPC-CM-INSERT.push(ins)
+            LSPC-CM-KIND.push(kind)
+            LSPC-CM-RS.push(rs)
+            LSPC-CM-RE.push(re)
+            cnt = util.add(cnt, 1)
+        }
+        i = util.add(i, 1)
+    }
+    LSPC-CM-GEN[0] = util.add(LSPC-CM-GEN[0] ?? 0, 1)
+}
+
+on-rename = (j json) {
+    res = j.get('result') ?? json.new()
+    isobj = res.is-obj()
+    ! isobj -> {
+        set-info('无法重命名该符号')
+        return
+    }
+    changes = res.get('changes') ?? json.new()
+    curu = LSPC-URI[0] ?? ''
+    nk = changes.obj-len()
+    total = 0
+    other = 0
+    ki = 0
+    (ki < nk) {
+        key = changes.obj-key(ki) ?? ''
+        key != '' -> {
+            ed = changes.get(key) ?? json.new()
+            key == curu -> {
+                total = util.add(total, apply-edits(ed))
+            }
+            key != curu -> {
+                other = util.add(other, 1)
+            }
+        }
+        ki = util.add(ki, 1)
+    }
+    total > 0 && other == 0 -> {
+        set-info('已重命名 ' - total.to-str() - ' 处')
+    }
+    total > 0 && other > 0 -> {
+        set-info('已重命名 ' - total.to-str() - ' 处（另有 ' - other.to-str() - ' 个文件未修改）')
+    }
+    total == 0 -> {
+        set-info('无法重命名该符号')
+    }
+    total > 0 -> {
+        view.ensure-visible()
+    }
+}
+
+on-format = (j json) {
+    res = j.get('result') ?? json.new()
+    n = apply-edits(res)
+    n > 0 -> {
+        set-info('已格式化（' - n.to-str() - ' 处改动）')
+        view.ensure-visible()
+    }
+    n == 0 -> {
+        set-info('无需格式化')
+    }
+}
+
+on-symbols = (j json) {
+    LSPC-SYM-NAME.clear()
+    LSPC-SYM-KIND.clear()
+    LSPC-SYM-LINE.clear()
+    LSPC-SYM-COL.clear()
+    LSPC-SYM-CONT.clear()
+    res = j.get('result') ?? json.new()
+    isarr = res.is-arr()
+    isarr -> {
+        n = res.arr-len()
+        i = 0
+        (i < n) {
+            s = res.arr-get(i) ?? json.new()
+            nm = s.get-str('name') ?? ''
+            loc = s.get('location') ?? json.new()
+            same = (loc.get-str('uri') ?? '') == (LSPC-URI[0] ?? '')
+            nm != '' && same -> {
+                kind = s.get-i64('kind') ?? 0
+                cont = s.get-str('containerName') ?? ''
+                rg = loc.get('range') ?? json.new()
+                st = rg.get('start') ?? json.new()
+                ln = st.get-i64('line') ?? 0
+                col = st.get-i64('character') ?? 0
+                LSPC-SYM-NAME.push(nm)
+                LSPC-SYM-KIND.push(kind)
+                LSPC-SYM-LINE.push(ln)
+                LSPC-SYM-COL.push(col)
+                LSPC-SYM-CONT.push(cont)
+            }
+            i = util.add(i, 1)
+        }
+    }
+    LSPC-SYM-GEN[0] = util.add(LSPC-SYM-GEN[0] ?? 0, 1)
+}
+
+on-diagnostics = (j json) {
+    params = j.get('params') ?? json.new()
+    uri = params.get-str('uri') ?? ''
+    same = uri == (LSPC-URI[0] ?? '')
+    ! same -> return
+    diags = params.get('diagnostics') ?? json.new()
+    LSPC-D-LINE.clear()
+    LSPC-D-COL.clear()
+    LSPC-D-END.clear()
+    LSPC-D-SEV.clear()
+    LSPC-D-MSG.clear()
+    n = diags.arr-len()
+    i = 0
+    (i < n) {
+        d = diags.arr-get(i) ?? json.new()
+        rg = d.get('range') ?? json.new()
+        st = rg.get('start') ?? json.new()
+        en = rg.get('end') ?? json.new()
+        ln = st.get-i64('line') ?? 0
+        col = st.get-i64('character') ?? 0
+        ecol = en.get-i64('character') ?? 0
+        sev = d.get-i64('severity') ?? 1
+        msg = d.get-str('message') ?? ''
+        LSPC-D-LINE.push(ln)
+        LSPC-D-COL.push(col)
+        LSPC-D-END.push(ecol)
+        LSPC-D-SEV.push(sev)
+        LSPC-D-MSG.push(msg)
+        LSPC-D-CODE.push(d.get-str('code') ?? '')
+        i = util.add(i, 1)
+    }
+
+    ; 文档在 hover 请求后有改动才收起（同内容的重新解析不清）
+    hrev = LSPC-HOVER-REV[0] ?? -1
+    buf.revision() != hrev -> {
+        LSPC-HOVER-OPEN[0] = 0
+    }
+
+    ; 重新解析完成：允许占用高亮 / 签名帮助 / 语义令牌 / 折叠范围重新请求
+    LSPC-OC-LAST[0] = ''
+    LSPC-SIG-LAST[0] = ''
+    LSPC-SM-KEY[0] = ''
+    LSPC-FD-KEY[0] = ''
+}
+
+on-response = (id i64, j json) {
+    id == 1 -> {
+        LSPC-READY[0] = 1
+        return
+    }
+    hid = LSPC-HOVER-ID[0] ?? 0
+    hid > 0 && id == hid -> {
+        LSPC-HOVER-ID[0] = 0
+        on-hover(j)
+        return
+    }
+    did = LSPC-DEF-ID[0] ?? 0
+    did > 0 && id == did -> {
+        LSPC-DEF-ID[0] = 0
+        on-def(j)
+        return
+    }
+    cid = LSPC-CM-ID[0] ?? 0
+    cid > 0 && id == cid -> {
+        LSPC-CM-ID[0] = 0
+        on-completion(j)
+        return
+    }
+    rid = LSPC-RENAME-ID[0] ?? 0
+    rid > 0 && id == rid -> {
+        LSPC-RENAME-ID[0] = 0
+        on-rename(j)
+        return
+    }
+    fid = LSPC-FMT-ID[0] ?? 0
+    fid > 0 && id == fid -> {
+        LSPC-FMT-ID[0] = 0
+        on-format(j)
+        return
+    }
+    sid = LSPC-SYM-ID[0] ?? 0
+    sid > 0 && id == sid -> {
+        LSPC-SYM-ID[0] = 0
+        on-symbols(j)
+        return
+    }
+    oid = LSPC-OC-ID[0] ?? 0
+    oid > 0 && id == oid -> {
+        LSPC-OC-ID[0] = 0
+        on-highlights(j)
+        return
+    }
+    rfid = LSPC-REF-ID[0] ?? 0
+    rfid > 0 && id == rfid -> {
+        LSPC-REF-ID[0] = 0
+        on-references(j)
+        return
+    }
+    sgid = LSPC-SIG-ID[0] ?? 0
+    sgid > 0 && id == sgid -> {
+        LSPC-SIG-ID[0] = 0
+        on-signature(j)
+        return
+    }
+    caid = LSPC-CA-ID[0] ?? 0
+    caid > 0 && id == caid -> {
+        LSPC-CA-ID[0] = 0
+        on-code-action(j)
+        return
+    }
+    wsid = LSPC-WS-ID[0] ?? 0
+    wsid > 0 && id == wsid -> {
+        LSPC-WS-ID[0] = 0
+        on-workspace-symbol(j)
+        return
+    }
+    fdid = LSPC-FD-ID[0] ?? 0
+    fdid > 0 && id == fdid -> {
+        LSPC-FD-ID[0] = 0
+        on-folding-range(j)
+        return
+    }
+    smid = LSPC-SM-ID[0] ?? 0
+    smid > 0 && id == smid -> {
+        LSPC-SM-ID[0] = 0
+        on-semantic-tokens(j)
+    }
+}
+
+handle-frame = (body str) {
+    parsed = json.parse(body)
+    j = json.new()
+    okp = false
+    parsed: {
+        ok -> {
+            j = it
+            okp = true
+        }
+
+        -> _
+    }
+    ! okp -> return
+    method = j.get-str('method') ?? ''
+    method == 'textDocument/publishDiagnostics' -> {
+        on-diagnostics(j)
+        return
+    }
+    id = j.get-i64('id') ?? 0
+    id > 0 -> {
+        on-response(id, j)
+    }
+}
+
+; 每帧调用：从通道取回后台线程送来的 LSP 消息并处理
+pump = () {
+    i = 0
+    (i < 64) {
+        msg ?str = LSPC-MSG.recv-timeout(0)
+        cont = false
+        msg: {
+            ok -> {
+                handle-frame(it)
+                cont = true
+                frame.mark()
+            }
+
+            -> _
+        }
+        ! cont -> {
+            break
+        }
+        i = util.add(i, 1)
+    }
+}
+
+; ---- 请求 ----
+
+request-hover = () {
+    ! up() -> return
+    ! ready() -> return
+    uri = LSPC-URI[0] ?? ''
+    uri == '' -> return
+    flush()
+    ln = buf.cursor-line()
+    col = buf.cursor-col()
+    id = LSPC-NEXT-ID[0] ?? 2
+    LSPC-NEXT-ID[0] = util.add(id, 1)
+    LSPC-HOVER-ID[0] = id
+    LSPC-HOVER-REV[0] = buf.revision()
+    LSPC-HOVER-OPEN[0] = 0
+    td = json.new()
+    _ = td.set-str('uri', uri)
+    pos = json.new()
+    _ = pos.set-i64('line', ln)
+    _ = pos.set-i64('character', col)
+    p = json.new()
+    _ = p.set-key('textDocument', td)
+    _ = p.set-key('position', pos)
+    send-req(id, 'textDocument/hover', p)
+}
+
+request-def = () {
+    ! up() -> return
+    ! ready() -> return
+    uri = LSPC-URI[0] ?? ''
+    uri == '' -> return
+    flush()
+    ln = buf.cursor-line()
+    col = buf.cursor-col()
+    id = LSPC-NEXT-ID[0] ?? 2
+    LSPC-NEXT-ID[0] = util.add(id, 1)
+    LSPC-DEF-ID[0] = id
+    td = json.new()
+    _ = td.set-str('uri', uri)
+    pos = json.new()
+    _ = pos.set-i64('line', ln)
+    _ = pos.set-i64('character', col)
+    p = json.new()
+    _ = p.set-key('textDocument', td)
+    _ = p.set-key('position', pos)
+    send-req(id, 'textDocument/definition', p)
+}
+
+; 在鼠标位置请求定义（Ctrl+Click）
+request-def-at = (px i64, py i64) {
+    off = view.off-at(px, py)
+    off < 0 -> return
+    buf.set-cursor(off)
+    request-def()
+}
+
+; 语义补全请求（响应经 on-completion 落到 LSPC-CM-*，complete.no 轮询 cm-gen）
+request-completion = () {
+    ! up() -> return
+    ! ready() -> return
+    uri = LSPC-URI[0] ?? ''
+    uri == '' -> return
+    flush()
+    ln = buf.cursor-line()
+    col = buf.cursor-col()
+    id = LSPC-NEXT-ID[0] ?? 2
+    LSPC-NEXT-ID[0] = util.add(id, 1)
+    LSPC-CM-ID[0] = id
+    td = json.new()
+    _ = td.set-str('uri', uri)
+    pos = json.new()
+    _ = pos.set-i64('line', ln)
+    _ = pos.set-i64('character', col)
+    ctx = json.new()
+    _ = ctx.set-i64('triggerKind', 1)
+    p = json.new()
+    _ = p.set-key('textDocument', td)
+    _ = p.set-key('position', pos)
+    _ = p.set-key('context', ctx)
+    send-req(id, 'textDocument/completion', p)
+}
+
+; 请求重命名（光标处符号 → new-name）
+request-rename = (new-name str) {
+    ! up() -> return
+    ! ready() -> return
+    new-name == '' -> return
+    uri = LSPC-URI[0] ?? ''
+    uri == '' -> return
+    flush()
+    ln = buf.cursor-line()
+    col = buf.cursor-col()
+    id = LSPC-NEXT-ID[0] ?? 2
+    LSPC-NEXT-ID[0] = util.add(id, 1)
+    LSPC-RENAME-ID[0] = id
+    td = json.new()
+    _ = td.set-str('uri', uri)
+    pos = json.new()
+    _ = pos.set-i64('line', ln)
+    _ = pos.set-i64('character', col)
+    p = json.new()
+    _ = p.set-key('textDocument', td)
+    _ = p.set-key('position', pos)
+    _ = p.set-str('newName', new-name)
+    send-req(id, 'textDocument/rename', p)
+}
+
+; 请求格式化（服务端复用 no fmt 语义）
+request-format = () {
+    ! up() -> return
+    ! ready() -> return
+    uri = LSPC-URI[0] ?? ''
+    uri == '' -> return
+    flush()
+    id = LSPC-NEXT-ID[0] ?? 2
+    LSPC-NEXT-ID[0] = util.add(id, 1)
+    LSPC-FMT-ID[0] = id
+    td = json.new()
+    _ = td.set-str('uri', uri)
+    opt = json.new()
+    _ = opt.set-i64('tabSize', 4)
+    _ = opt.set-bool('insertSpaces', true)
+    p = json.new()
+    _ = p.set-key('textDocument', td)
+    _ = p.set-key('options', opt)
+    send-req(id, 'textDocument/formatting', p)
+}
+
+; 请求当前文档符号（响应经 on-symbols 落到 LSPC-SYM-*，palette 轮询 sym-gen）
+request-symbols = () {
+    ! up() -> return
+    ! ready() -> return
+    uri = LSPC-URI[0] ?? ''
+    uri == '' -> return
+    flush()
+    id = LSPC-NEXT-ID[0] ?? 2
+    LSPC-NEXT-ID[0] = util.add(id, 1)
+    LSPC-SYM-ID[0] = id
+    td = json.new()
+    _ = td.set-str('uri', uri)
+    p = json.new()
+    _ = p.set-key('textDocument', td)
+    send-req(id, 'textDocument/documentSymbol', p)
+}
+
+; ---- 查询（paint / inp / tests 使用）----
+
+hover-open = () (yes bool) {
+    yes = (LSPC-HOVER-OPEN[0] ?? 0) != 0
+}
+
+hover-text = () (s str) {
+    s = LSPC-HOVER-TEXT[0] ?? ''
+}
+
+hide-hover = () {
+    LSPC-HOVER-OPEN[0] = 0
+}
+
+diag-count = () (n i64) {
+    n = LSPC-D-LINE.len()
+}
+
+diag-line = (i i64) (v i64) {
+    v = LSPC-D-LINE[i] ?? -1
+}
+
+diag-col = (i i64) (v i64) {
+    v = LSPC-D-COL[i] ?? 0
+}
+
+diag-end = (i i64) (v i64) {
+    v = LSPC-D-END[i] ?? 0
+}
+
+diag-sev = (i i64) (v i64) {
+    v = LSPC-D-SEV[i] ?? 0
+}
+
+diag-msg = (i i64) (s str) {
+    s = LSPC-D-MSG[i] ?? ''
+}
+
+; 某行的首个诊断（按严重度优先：error 先于 warning/hint），没有返回 -1
+line-diag = (lo-line i64) (idx i64) {
+    idx = -1
+    best = 99
+    n = LSPC-D-LINE.len()
+    i = 0
+    (i < n) {
+        l = LSPC-D-LINE[i] ?? -1
+        l == lo-line -> {
+            sev = LSPC-D-SEV[i] ?? 9
+            sev < best -> {
+                best = sev
+                idx = i
+            }
+        }
+        i = util.add(i, 1)
+    }
+}
+
+; 错误 / 警告计数（状态栏）
+warn-count = () (n i64) {
+    n = 0
+    c = LSPC-D-SEV.len()
+    i = 0
+    (i < c) {
+        sev = LSPC-D-SEV[i] ?? 0
+        sev == 2 -> {
+            n = util.add(n, 1)
+        }
+        i = util.add(i, 1)
+    }
+}
+
+err-count = () (n i64) {
+    n = 0
+    c = LSPC-D-SEV.len()
+    i = 0
+    (i < c) {
+        sev = LSPC-D-SEV[i] ?? 0
+        sev <= 1 -> {
+            n = util.add(n, 1)
+        }
+        i = util.add(i, 1)
+    }
+}
+
+; 第一条诊断（供状态栏 / 悬浮显示）
+first-msg = () (s str) {
+    s = ''
+    n = LSPC-D-MSG.len()
+    n > 0 -> {
+        s = LSPC-D-MSG[0] ?? ''
+    }
+}
+
+; ---- 语义补全查询 ----
+
+cm-gen = () (n i64) {
+    n = LSPC-CM-GEN[0] ?? 0
+}
+
+cm-count = () (n i64) {
+    n = LSPC-CM-LABEL.len()
+}
+
+cm-label = (i i64) (s str) {
+    s = LSPC-CM-LABEL[i] ?? ''
+}
+
+cm-detail = (i i64) (s str) {
+    s = LSPC-CM-DETAIL[i] ?? ''
+}
+
+cm-insert = (i i64) (s str) {
+    s = LSPC-CM-INSERT[i] ?? ''
+}
+
+cm-rs = (i i64) (v i64) {
+    v = LSPC-CM-RS[i] ?? -1
+}
+
+cm-re = (i i64) (v i64) {
+    v = LSPC-CM-RE[i] ?? -1
+}
+
+; ---- 文档符号查询 ----
+
+sym-gen = () (n i64) {
+    n = LSPC-SYM-GEN[0] ?? 0
+}
+
+sym-count = () (n i64) {
+    n = LSPC-SYM-NAME.len()
+}
+
+sym-name = (i i64) (s str) {
+    s = LSPC-SYM-NAME[i] ?? ''
+}
+
+sym-line = (i i64) (v i64) {
+    v = LSPC-SYM-LINE[i] ?? 0
+}
+
+sym-col = (i i64) (v i64) {
+    v = LSPC-SYM-COL[i] ?? 0
+}
+
+sym-kind = (i i64) (v i64) {
+    v = LSPC-SYM-KIND[i] ?? 0
+}
+
+sym-container = (i i64) (s str) {
+    s = LSPC-SYM-CONT[i] ?? ''
+}
+
+; ---- 占用高亮（textDocument/documentHighlight）----
+
+; 光标所在单词的行内范围 [a, b)；无单词时 a == b
+word-range-line = () (a i64, b i64) {
+    a = 0
+    b = 0
+    lo-line = buf.line-text(buf.cursor-line())
+    n = lo-line.len()
+    col = buf.cursor-col()
+    col > n -> {
+        col = n
+    }
+    s = col
+    (s > 0) {
+        ok = util.is-word-char(lo-line, util.sub(s, 1))
+        ! ok -> {
+            break
+        }
+        s = util.sub(s, 1)
+    }
+    e = col
+    (e < n) {
+        ok2 = util.is-word-char(lo-line, e)
+        ! ok2 -> {
+            break
+        }
+        e = util.add(e, 1)
+    }
+    s == e -> {
+        a = col
+        b = col
+        return
+    }
+    a = s
+    b = e
+}
+
+clear-oc = () {
+    LSPC-OC-LINE.clear()
+    LSPC-OC-SC.clear()
+    LSPC-OC-EC.clear()
+    LSPC-OC-KIND.clear()
+}
+
+; 每帧调用：光标停在某个符号上且文档已同步时（防抖 220ms）请求占用高亮
+sync-occurrences = () {
+    ! up() -> return
+    ! ready() -> return
+    oid = LSPC-OC-ID[0] ?? 0
+    oid > 0 -> return
+    uri = LSPC-URI[0] ?? ''
+    uri == '' -> {
+        clear-oc()
+        return
+    }
+    buf.has-sel() -> {
+        clear-oc()
+        return
+    }
+    rev = buf.revision()
+    shown = LSPC-SHOWN-REV[0] ?? 0
+    rev != shown -> return
+    ln = buf.cursor-line()
+    a, b = word-range-line()
+    b <= a -> {
+        clear-oc()
+        LSPC-OC-KEY[0] = ''
+        LSPC-OC-LAST[0] = ''
+        return
+    }
+    lo-raw = buf.line-text(ln)
+    lo-word = util.slice(lo-raw, a, b)
+    key = lo-word - '|' - ln.to-str() - '|' - a.to-str() - '|' - rev.to-str() - '|' - ws.active().to-str()
+    last = LSPC-OC-LAST[0] ?? ''
+    key == last -> return
+    pk = LSPC-OC-KEY[0] ?? ''
+    key != pk -> {
+        LSPC-OC-KEY[0] = key
+        LSPC-OC-AT[0] = time.now-ms()
+        return
+    }
+    now = time.now-ms()
+    at = LSPC-OC-AT[0] ?? 0
+    util.sub(now, at) < 220 -> return
+    LSPC-OC-LAST[0] = key
+    request-highlights-at(ln, a)
+}
+
+request-highlights-at = (ln i64, col i64) {
+    uri = LSPC-URI[0] ?? ''
+    uri == '' -> return
+    flush()
+    id = LSPC-NEXT-ID[0] ?? 2
+    LSPC-NEXT-ID[0] = util.add(id, 1)
+    LSPC-OC-ID[0] = id
+    LSPC-OC-REV[0] = buf.revision()
+    LSPC-OC-PATH[0] = LSPC-PATH[0] ?? ''
+    td = json.new()
+    _ = td.set-str('uri', uri)
+    pos = json.new()
+    _ = pos.set-i64('line', ln)
+    _ = pos.set-i64('character', col)
+    p = json.new()
+    _ = p.set-key('textDocument', td)
+    _ = p.set-key('position', pos)
+    send-req(id, 'textDocument/documentHighlight', p)
+}
+
+; 在光标处请求占用高亮（供外部直接调用 / 测试）
+request-highlights = () {
+    ! up() -> return
+    ! ready() -> return
+    a, b = word-range-line()
+    request-highlights-at(buf.cursor-line(), a)
+}
+
+on-highlights = (j json) {
+    rev = LSPC-OC-REV[0] ?? -1
+    lo-path = LSPC-OC-PATH[0] ?? ''
+    cur = LSPC-PATH[0] ?? ''
+    okdoc = rev == buf.revision() && lo-path == cur
+    ! okdoc -> return
+    clear-oc()
+    res = j.get('result') ?? json.new()
+    isarr = res.is-arr()
+    isarr -> {
+        n = res.arr-len()
+        i = 0
+        (i < n) {
+            h = res.arr-get(i) ?? json.new()
+            rg = h.get('range') ?? json.new()
+            st = rg.get('start') ?? json.new()
+            en = rg.get('end') ?? json.new()
+            sl = st.get-i64('line') ?? 0
+            sc = st.get-i64('character') ?? 0
+            ec = en.get-i64('character') ?? 0
+            kd = h.get-i64('kind') ?? 0
+            LSPC-OC-LINE.push(sl)
+            LSPC-OC-SC.push(sc)
+            LSPC-OC-EC.push(ec)
+            LSPC-OC-KIND.push(kd)
+            i = util.add(i, 1)
+        }
+    }
+    LSPC-OC-GEN[0] = util.add(LSPC-OC-GEN[0] ?? 0, 1)
+}
+
+oc-count = () (n i64) {
+    n = LSPC-OC-LINE.len()
+}
+
+oc-line = (i i64) (v i64) {
+    v = LSPC-OC-LINE[i] ?? -1
+}
+
+oc-start = (i i64) (v i64) {
+    v = LSPC-OC-SC[i] ?? 0
+}
+
+oc-end = (i i64) (v i64) {
+    v = LSPC-OC-EC[i] ?? 0
+}
+
+oc-kind = (i i64) (v i64) {
+    v = LSPC-OC-KIND[i] ?? 0
+}
+
+; ---- 签名帮助（textDocument/signatureHelp）----
+
+hide-signature = () {
+    LSPC-SIG-OPEN[0] = 0
+    LSPC-SIG-TEXT[0] = ''
+}
+
+sig-open = () (yes bool) {
+    yes = (LSPC-SIG-OPEN[0] ?? 0) != 0
+}
+
+sig-text = () (s str) {
+    s = LSPC-SIG-TEXT[0] ?? ''
+}
+
+; 当前行前缀是否位于未闭合的 '(' 内；是则返回 '(' 前的标识符与 '(' 的列号
+call-context = () (name str, ok bool) {
+    name = ''
+    ok = false
+    lo-raw = buf.line-text(buf.cursor-line())
+    col = buf.cursor-col()
+    n = lo-raw.len()
+    col > n -> {
+        col = n
+    }
+    depth = 0
+    open = -1
+    j = util.sub(col, 1)
+    (j >= 0) {
+        b = util.byte-at(lo-raw, j)
+        b == 41 -> {
+            depth = util.add(depth, 1)
+        }
+        b == 40 -> {
+            depth == 0 -> {
+                open = j
+                break
+            }
+            depth = util.sub(depth, 1)
+        }
+        b == 59 -> {
+            break
+        }
+        j = util.sub(j, 1)
+    }
+    open < 0 -> return
+    k = util.sub(open, 1)
+    (k >= 0) {
+        b2 = util.byte-at(lo-raw, k)
+        sp = b2 == 32 || b2 == 9
+        ! sp -> {
+            break
+        }
+        k = util.sub(k, 1)
+    }
+    end = k
+    (k >= 0) {
+        b3 = util.byte-at(lo-raw, k)
+        w = b3 == 95 || b3 == 45 || b3 >= 48 && b3 <= 57 || b3 >= 65 && b3 <= 90 || b3 >= 97 && b3 <= 122
+        ! w -> {
+            break
+        }
+        k = util.sub(k, 1)
+    }
+    end - k > 0 -> {
+        name = util.slice-b(lo-raw, util.add(k, 1), util.add(end, 1))
+        ok = true
+    }
+}
+
+; 每帧调用：光标位于调用参数内时（防抖 220ms）请求签名帮助
+sync-signature = () {
+    ! up() -> return
+    ! ready() -> return
+    sid = LSPC-SIG-ID[0] ?? 0
+    sid > 0 -> return
+    uri = LSPC-URI[0] ?? ''
+    uri == '' -> {
+        hide-signature()
+        return
+    }
+    buf.has-sel() -> {
+        hide-signature()
+        LSPC-SIG-LAST[0] = ''
+        return
+    }
+    rev = buf.revision()
+    shown = LSPC-SHOWN-REV[0] ?? 0
+    rev != shown -> return
+    name, ok = call-context()
+    ! ok -> {
+        hide-signature()
+        LSPC-SIG-KEY[0] = ''
+        LSPC-SIG-LAST[0] = ''
+        return
+    }
+    key = name - '|' - buf.cursor-line().to-str() - '|' - buf.cursor-col().to-str() - '|' - rev.to-str() - '|' - ws.active().to-str()
+    last = LSPC-SIG-LAST[0] ?? ''
+    key == last -> return
+    pk = LSPC-SIG-KEY[0] ?? ''
+    key != pk -> {
+        LSPC-SIG-KEY[0] = key
+        LSPC-SIG-AT[0] = time.now-ms()
+        return
+    }
+    now = time.now-ms()
+    at = LSPC-SIG-AT[0] ?? 0
+    util.sub(now, at) < 220 -> return
+    LSPC-SIG-LAST[0] = key
+    request-signature()
+}
+
+request-signature = () {
+    uri = LSPC-URI[0] ?? ''
+    uri == '' -> return
+    flush()
+    id = LSPC-NEXT-ID[0] ?? 2
+    LSPC-NEXT-ID[0] = util.add(id, 1)
+    LSPC-SIG-ID[0] = id
+    LSPC-SIG-PATH[0] = LSPC-PATH[0] ?? ''
+    td = json.new()
+    _ = td.set-str('uri', uri)
+    pos = json.new()
+    _ = pos.set-i64('line', buf.cursor-line())
+    _ = pos.set-i64('character', buf.cursor-col())
+    p = json.new()
+    _ = p.set-key('textDocument', td)
+    _ = p.set-key('position', pos)
+    send-req(id, 'textDocument/signatureHelp', p)
+}
+
+on-signature = (j json) {
+    lo-path = LSPC-SIG-PATH[0] ?? ''
+    cur = LSPC-PATH[0] ?? ''
+    lo-path != cur -> return
+    res = j.get('result') ?? json.new()
+    isobj = res.is-obj()
+    ! isobj -> {
+        hide-signature()
+        return
+    }
+    sigs = res.get('signatures') ?? json.new()
+    isarr = sigs.is-arr()
+    isarr -> {
+        n = sigs.arr-len()
+        n > 0 -> {
+            s0 = sigs.arr-get(0) ?? json.new()
+            label = s0.get-str('label') ?? ''
+            label == '' -> {
+                hide-signature()
+                return
+            }
+            active = res.get-i64('activeParameter') ?? 0
+            params = s0.get('parameters') ?? json.new()
+            pn = params.arr-len()
+            lo-txt = 'ƒ ' - label
+            pn > 0 -> {
+                part = ''
+                i = 0
+                (i < pn) {
+                    pm = params.arr-get(i) ?? json.new()
+                    pl = pm.get-str('label') ?? ''
+                    pl != '' -> {
+                        mark = '  '
+                        i == active -> {
+                            mark = '▸ '
+                        }
+                        part != '' -> {
+                            part = part - '    '
+                        }
+                        part = part - mark - pl
+                    }
+                    i = util.add(i, 1)
+                }
+                lo-txt = lo-txt - '\n' - part
+            }
+            LSPC-SIG-TEXT[0] = lo-txt
+            LSPC-SIG-OPEN[0] = 1
+        }
+    }
+}
+
+; ---- 引用（textDocument/references）----
+
+request-references = () {
+    ! up() -> return
+    ! ready() -> return
+    uri = LSPC-URI[0] ?? ''
+    uri == '' -> return
+    flush()
+    ln = buf.cursor-line()
+    a, b = word-range-line()
+    col = a
+    id = LSPC-NEXT-ID[0] ?? 2
+    LSPC-NEXT-ID[0] = util.add(id, 1)
+    LSPC-REF-ID[0] = id
+    td = json.new()
+    _ = td.set-str('uri', uri)
+    pos = json.new()
+    _ = pos.set-i64('line', ln)
+    _ = pos.set-i64('character', col)
+    ctx = json.new()
+    _ = ctx.set-bool('includeDeclaration', true)
+    p = json.new()
+    _ = p.set-key('textDocument', td)
+    _ = p.set-key('position', pos)
+    _ = p.set-key('context', ctx)
+    send-req(id, 'textDocument/references', p)
+}
+
+on-references = (j json) {
+    LSPC-REF-PATH.clear()
+    LSPC-REF-LINE.clear()
+    LSPC-REF-COL.clear()
+    res = j.get('result') ?? json.new()
+    isarr = res.is-arr()
+    isarr -> {
+        n = res.arr-len()
+        i = 0
+        (i < n) {
+            loc = res.arr-get(i) ?? json.new()
+            u = loc.get-str('uri') ?? ''
+            u.starts-with('file://') -> {
+                u = util.slice-b(u, 7, u.len-bytes())
+            }
+            rg = loc.get('range') ?? json.new()
+            st = rg.get('start') ?? json.new()
+            ln = st.get-i64('line') ?? 0
+            cl = st.get-i64('character') ?? 0
+            u != '' -> {
+                LSPC-REF-PATH.push(u)
+                LSPC-REF-LINE.push(ln)
+                LSPC-REF-COL.push(cl)
+            }
+            i = util.add(i, 1)
+        }
+    }
+    LSPC-REF-GEN[0] = util.add(LSPC-REF-GEN[0] ?? 0, 1)
+}
+
+ref-gen = () (n i64) {
+    n = LSPC-REF-GEN[0] ?? 0
+}
+
+ref-count = () (n i64) {
+    n = LSPC-REF-PATH.len()
+}
+
+ref-path = (i i64) (s str) {
+    s = LSPC-REF-PATH[i] ?? ''
+}
+
+ref-line = (i i64) (v i64) {
+    v = LSPC-REF-LINE[i] ?? 0
+}
+
+ref-col = (i i64) (v i64) {
+    v = LSPC-REF-COL[i] ?? 0
+}
+
+; ---- 代码操作（textDocument/codeAction）----
+
+; 去掉 file:// 前缀
+strip-uri = (u str) (p str) {
+    p = u
+    p.starts-with('file://') -> {
+        p = util.slice-b(p, 7, p.len-bytes())
+    }
+}
+
+; 请求光标所在行的代码操作（context.diagnostics = 该行的诊断，带 code）
+request-code-action = () {
+    ! up() -> return
+    ! ready() -> return
+    uri = LSPC-URI[0] ?? ''
+    uri == '' -> return
+    flush()
+    li = buf.cursor-line()
+    diags = json.new()
+    n = LSPC-D-LINE.len()
+    i = 0
+    (i < n) {
+        dl = LSPC-D-LINE[i] ?? -1
+        dl == li -> {
+            d = json.new()
+            code = LSPC-D-CODE[i] ?? ''
+            code != '' -> {
+                _ = d.set-str('code', code)
+            }
+            dcol = LSPC-D-COL[i] ?? 0
+            dend = LSPC-D-END[i] ?? 0
+            rg = json.new()
+            st = json.new()
+            _ = st.set-i64('line', dl)
+            _ = st.set-i64('character', dcol)
+            en = json.new()
+            _ = en.set-i64('line', dl)
+            _ = en.set-i64('character', dend)
+            _ = rg.set-key('start', st)
+            _ = rg.set-key('end', en)
+            _ = d.set-key('range', rg)
+            _ = diags.arr-push(d)
+        }
+        i = util.add(i, 1)
+    }
+    id = LSPC-NEXT-ID[0] ?? 2
+    LSPC-NEXT-ID[0] = util.add(id, 1)
+    LSPC-CA-ID[0] = id
+    LSPC-CA-PATH[0] = LSPC-PATH[0] ?? ''
+    lo-raw = buf.line-text(li)
+    rlen = lo-raw.len()
+    td = json.new()
+    _ = td.set-str('uri', uri)
+    rg2 = json.new()
+    st2 = json.new()
+    _ = st2.set-i64('line', li)
+    _ = st2.set-i64('character', 0)
+    en2 = json.new()
+    _ = en2.set-i64('line', li)
+    _ = en2.set-i64('character', rlen)
+    _ = rg2.set-key('start', st2)
+    _ = rg2.set-key('end', en2)
+    ctx = json.new()
+    _ = ctx.set-key('diagnostics', diags)
+    p = json.new()
+    _ = p.set-key('textDocument', td)
+    _ = p.set-key('range', rg2)
+    _ = p.set-key('context', ctx)
+    send-req(id, 'textDocument/codeAction', p)
+}
+
+on-code-action = (j json) {
+    LSPC-CA-TITLE.clear()
+    LSPC-CA-SRC.clear()
+    res = j.get('result') ?? json.new()
+    cnt = 0
+    isarr = res.is-arr()
+    isarr -> {
+        n = res.arr-len()
+        i = 0
+        (i < n) {
+            a = res.arr-get(i) ?? json.new()
+            t = a.get-str('title') ?? ''
+            t != '' -> {
+                LSPC-CA-TITLE.push(t)
+                LSPC-CA-SRC.push(i)
+                cnt = util.add(cnt, 1)
+            }
+            i = util.add(i, 1)
+        }
+    }
+    LSPC-CA-BODY[0] = res.stringify()
+    cnt == 0 -> {
+        set-info('没有可用的代码操作')
+    }
+    LSPC-CA-GEN[0] = util.add(LSPC-CA-GEN[0] ?? 0, 1)
+}
+
+; 应用第 i 个代码操作（只改当前文档；其它文件的编辑仅计数提示）
+apply-code-action = (i i64) {
+    n = LSPC-CA-TITLE.len()
+    i < 0 || i >= n -> return
+    cur = LSPC-CA-PATH[0] ?? ''
+    doc = LSPC-PATH[0] ?? ''
+    cur != doc -> {
+        set-info('文档已切换，代码操作已失效')
+        return
+    }
+    src = LSPC-CA-SRC[i] ?? i
+    body = LSPC-CA-BODY[0] ?? ''
+    body == '' -> return
+    parsed = json.parse(body)
+    lo-arr = json.new()
+    okp = false
+    parsed: {
+        ok -> {
+            lo-arr = it
+            okp = true
+        }
+
+        -> _
+    }
+    ! okp -> return
+    ! lo-arr.is-arr() -> return
+    a = lo-arr.arr-get(src) ?? json.new()
+    ed = a.get('edit') ?? json.new()
+    ! ed.is-obj() -> {
+        set-info('该操作没有可应用的编辑')
+        return
+    }
+    changes = ed.get('changes') ?? json.new()
+    curu = LSPC-URI[0] ?? ''
+    nk = changes.obj-len()
+    total = 0
+    other = 0
+    ki = 0
+    (ki < nk) {
+        key = changes.obj-key(ki) ?? ''
+        key != '' -> {
+            lo-list = changes.get(key) ?? json.new()
+            key == curu -> {
+                total = util.add(total, apply-edits(lo-list))
+            }
+            key != curu -> {
+                other = util.add(other, 1)
+            }
+        }
+        ki = util.add(ki, 1)
+    }
+    total > 0 -> {
+        view.ensure-visible()
+        other > 0 -> {
+            set-info('已应用代码操作（' - total.to-str() - ' 处，另有 ' - other.to-str() - ' 个文件未修改）')
+            return
+        }
+        set-info('已应用代码操作')
+        return
+    }
+    set-info('无法应用代码操作')
+}
+
+ca-gen = () (n i64) {
+    n = LSPC-CA-GEN[0] ?? 0
+}
+
+ca-count = () (n i64) {
+    n = LSPC-CA-TITLE.len()
+}
+
+ca-title = (i i64) (s str) {
+    s = LSPC-CA-TITLE[i] ?? ''
+}
+
+; ---- 工作区符号（workspace/symbol）----
+
+request-workspace-symbol = (q str) {
+    ! up() -> return
+    ! ready() -> return
+    id = LSPC-NEXT-ID[0] ?? 2
+    LSPC-NEXT-ID[0] = util.add(id, 1)
+    LSPC-WS-ID[0] = id
+    p = json.new()
+    _ = p.set-str('query', q)
+    send-req(id, 'workspace/symbol', p)
+}
+
+on-workspace-symbol = (j json) {
+    LSPC-WS-NAME.clear()
+    LSPC-WS-PATH.clear()
+    LSPC-WS-LINE.clear()
+    LSPC-WS-COL.clear()
+    res = j.get('result') ?? json.new()
+    isarr = res.is-arr()
+    max = 500
+    isarr -> {
+        n = res.arr-len()
+        i = 0
+        (i < n && LSPC-WS-NAME.len() < max) {
+            s = res.arr-get(i) ?? json.new()
+            nm = s.get-str('name') ?? ''
+            loc = s.get('location') ?? json.new()
+            p = strip-uri(loc.get-str('uri') ?? '')
+            nm != '' && p != '' -> {
+                rg = loc.get('range') ?? json.new()
+                st = rg.get('start') ?? json.new()
+                LSPC-WS-NAME.push(nm)
+                LSPC-WS-PATH.push(p)
+                LSPC-WS-LINE.push(st.get-i64('line') ?? 0)
+                LSPC-WS-COL.push(st.get-i64('character') ?? 0)
+            }
+            i = util.add(i, 1)
+        }
+    }
+    LSPC-WS-GEN[0] = util.add(LSPC-WS-GEN[0] ?? 0, 1)
+}
+
+ws-gen = () (n i64) {
+    n = LSPC-WS-GEN[0] ?? 0
+}
+
+ws-count = () (n i64) {
+    n = LSPC-WS-NAME.len()
+}
+
+ws-name = (i i64) (s str) {
+    s = LSPC-WS-NAME[i] ?? ''
+}
+
+ws-path = (i i64) (s str) {
+    s = LSPC-WS-PATH[i] ?? ''
+}
+
+ws-line = (i i64) (v i64) {
+    v = LSPC-WS-LINE[i] ?? 0
+}
+
+ws-col = (i i64) (v i64) {
+    v = LSPC-WS-COL[i] ?? 0
+}
+
+; ---- 折叠范围（textDocument/foldingRange）----
+
+request-folding-range = () {
+    ! up() -> return
+    ! ready() -> return
+    uri = LSPC-URI[0] ?? ''
+    uri == '' -> return
+    flush()
+    id = LSPC-NEXT-ID[0] ?? 2
+    LSPC-NEXT-ID[0] = util.add(id, 1)
+    LSPC-FD-ID[0] = id
+    LSPC-FD-REV[0] = buf.revision()
+    LSPC-FD-PATH[0] = LSPC-PATH[0] ?? ''
+    td = json.new()
+    _ = td.set-str('uri', uri)
+    p = json.new()
+    _ = p.set-key('textDocument', td)
+    send-req(id, 'textDocument/foldingRange', p)
+}
+
+on-folding-range = (j json) {
+    LSPC-FD-START.clear()
+    LSPC-FD-END.clear()
+    res = j.get('result') ?? json.new()
+    isarr = res.is-arr()
+    isarr -> {
+        n = res.arr-len()
+        i = 0
+        (i < n && LSPC-FD-START.len() < 2000) {
+            f = res.arr-get(i) ?? json.new()
+            sl = f.get-i64('startLine') ?? 0
+            el = f.get-i64('endLine') ?? 0
+            el > sl -> {
+                LSPC-FD-START.push(sl)
+                LSPC-FD-END.push(el)
+            }
+            i = util.add(i, 1)
+        }
+    }
+    LSPC-FD-GEN[0] = util.add(LSPC-FD-GEN[0] ?? 0, 1)
+}
+
+; 每帧调用：文档已同步且尚无当前版本的折叠范围时请求
+sync-folding = () {
+    ! up() -> return
+    ! ready() -> return
+    fid = LSPC-FD-ID[0] ?? 0
+    fid > 0 -> return
+    uri = LSPC-URI[0] ?? ''
+    uri == '' -> return
+    rev = buf.revision()
+    rev != (LSPC-SHOWN-REV[0] ?? 0) -> return
+    lo-path = LSPC-PATH[0] ?? ''
+    ok = (LSPC-FD-REV[0] ?? -1) == rev && (LSPC-FD-PATH[0] ?? '') == lo-path
+    ok -> return
+    key = rev.to-str() - '|' - lo-path
+    key == (LSPC-FD-KEY[0] ?? '') -> return
+    LSPC-FD-KEY[0] = key
+    request-folding-range()
+}
+
+fd-gen = () (n i64) {
+    n = LSPC-FD-GEN[0] ?? 0
+}
+
+fd-count = () (n i64) {
+    n = LSPC-FD-START.len()
+}
+
+fd-start = (i i64) (v i64) {
+    v = LSPC-FD-START[i] ?? -1
+}
+
+fd-end = (i i64) (v i64) {
+    v = LSPC-FD-END[i] ?? -1
+}
+
+; 折叠范围是否对应当前缓冲区（revision + 当前文件路径都匹配）
+fd-valid = () (yes bool) {
+    yes = false
+    rev = LSPC-FD-REV[0] ?? -1
+    lo-path = LSPC-FD-PATH[0] ?? ''
+    cur = ws.tab-path(ws.active())
+    rev == buf.revision() && lo-path == cur && lo-path != '' -> {
+        yes = true
+    }
+}
+
+; ---- 语义令牌（textDocument/semanticTokens/full）----
+
+request-semantic-tokens = () {
+    ! up() -> return
+    ! ready() -> return
+    uri = LSPC-URI[0] ?? ''
+    uri == '' -> return
+    flush()
+    id = LSPC-NEXT-ID[0] ?? 2
+    LSPC-NEXT-ID[0] = util.add(id, 1)
+    LSPC-SM-ID[0] = id
+    LSPC-SM-REV[0] = buf.revision()
+    LSPC-SM-PATH[0] = LSPC-PATH[0] ?? ''
+    td = json.new()
+    _ = td.set-str('uri', uri)
+    p = json.new()
+    _ = p.set-key('textDocument', td)
+    send-req(id, 'textDocument/semanticTokens/full', p)
+}
+
+; 解码 LSP delta 编码的 data（每 5 个数：deltaLine, deltaChar, length, type, modifiers）
+on-semantic-tokens = (j json) {
+    LSPC-SM-LINE.clear()
+    LSPC-SM-COL.clear()
+    LSPC-SM-LEN.clear()
+    LSPC-SM-TYPE.clear()
+    LSPC-SM-MOD.clear()
+    res = j.get('result') ?? json.new()
+    data = res.get('data') ?? json.new()
+    isarr = data.is-arr()
+    max = 8000
+    isarr -> {
+        n = data.arr-len()
+        m = util.idiv(n, 5)
+        lo-line = 0
+        col = 0
+        i = 0
+        (i < m && LSPC-SM-LINE.len() < max) {
+            k = util.mul(i, 5)
+            e0 = data.arr-get(k) ?? json.new()
+            e1 = data.arr-get(util.add(k, 1)) ?? json.new()
+            e2 = data.arr-get(util.add(k, 2)) ?? json.new()
+            e3 = data.arr-get(util.add(k, 3)) ?? json.new()
+            e4 = data.arr-get(util.add(k, 4)) ?? json.new()
+            dl = e0.i64() ?? 0
+            dc = e1.i64() ?? 0
+            ln = e2.i64() ?? 0
+            tp = e3.i64() ?? -1
+            md = e4.i64() ?? 0
+            lo-line = util.add(lo-line, dl)
+            dl == 0 -> {
+                col = util.add(col, dc)
+            }
+            dl != 0 -> {
+                col = dc
+            }
+            ln > 0 && tp >= 0 -> {
+                LSPC-SM-LINE.push(lo-line)
+                LSPC-SM-COL.push(col)
+                LSPC-SM-LEN.push(ln)
+                LSPC-SM-TYPE.push(tp)
+                LSPC-SM-MOD.push(md)
+            }
+            i = util.add(i, 1)
+        }
+    }
+    LSPC-SM-GEN[0] = util.add(LSPC-SM-GEN[0] ?? 0, 1)
+}
+
+; 每帧调用：文档已同步且尚无当前版本的语义令牌时请求
+sync-semantic = () {
+    ! up() -> return
+    ! ready() -> return
+    sid = LSPC-SM-ID[0] ?? 0
+    sid > 0 -> return
+    uri = LSPC-URI[0] ?? ''
+    uri == '' -> return
+    rev = buf.revision()
+    rev != (LSPC-SHOWN-REV[0] ?? 0) -> return
+    lo-path = LSPC-PATH[0] ?? ''
+    ok = (LSPC-SM-REV[0] ?? -1) == rev && (LSPC-SM-PATH[0] ?? '') == lo-path
+    ok -> return
+    key = rev.to-str() - '|' - lo-path
+    key == (LSPC-SM-KEY[0] ?? '') -> return
+    LSPC-SM-KEY[0] = key
+    request-semantic-tokens()
+}
+
+sem-gen = () (n i64) {
+    n = LSPC-SM-GEN[0] ?? 0
+}
+
+sem-count = () (n i64) {
+    n = LSPC-SM-LINE.len()
+}
+
+sem-line = (i i64) (v i64) {
+    v = LSPC-SM-LINE[i] ?? -1
+}
+
+sem-col = (i i64) (v i64) {
+    v = LSPC-SM-COL[i] ?? 0
+}
+
+sem-len = (i i64) (v i64) {
+    v = LSPC-SM-LEN[i] ?? 0
+}
+
+sem-type = (i i64) (v i64) {
+    v = LSPC-SM-TYPE[i] ?? -1
+}
+
+; 语义令牌是否对应当前缓冲区（revision + 当前文件路径都匹配）
+sem-valid = () (yes bool) {
+    yes = false
+    rev = LSPC-SM-REV[0] ?? -1
+    lo-path = LSPC-SM-PATH[0] ?? ''
+    cur = ws.tab-path(ws.active())
+    rev == buf.revision() && lo-path == cur && lo-path != '' -> {
+        yes = true
+    }
+}

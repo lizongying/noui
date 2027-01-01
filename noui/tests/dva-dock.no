@@ -9,7 +9,7 @@
 ; 阶段 29 补：
 ;   - dv-dock-split(key, slot, minw, maxw, gw, parent)：C-DOCK 横向容器，gap = gw，
 ;     动作 DV-A-CHANGE + 载荷 = slot（左屏宽的真源），value / value2 = 夹紧界；
-;   - shim：左键抬起（type 6）—— 拖拽需要「按下抓住 / 移动 / 松开放手」三段，
+;   - 平台层：左键抬起（type 6）—— 拖拽需要「按下抓住 / 移动 / 松开放手」三段，
 ;     缺了抬起就只能靠再次按下结束拖拽；
 ;   - dva-drag-down / dva-drag-move / dva-drag-up：命中 -> 间隙判定 -> 光标换算
 ;     -> 夹紧 -> 写回状态槽。主循环 t==2 先试拖杆，抓住了就不走点击路径。

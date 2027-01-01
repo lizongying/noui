@@ -1,5 +1,7 @@
 # noui 实现叙事存档（原 README「已交付」正文）
 
+> **历史说明（2027-01-01）**：C shim（`noui/src/shim/`、`build-shims.sh`）已移除，平台能力全部迁至 `noui/src/plat/*.no`（`#{c}` FFI / `#{cstruct}` / `fn`/`fn!` 回调）。下文涉及 shim 的条目为阶段历史记录，不代表当前实现。
+
 > README 在工程化收尾时把阶段 9–32 的逐阶段实现叙事整体移入本文件；
 > 现状、目录索引与验收记录见 [README.md](README.md)，架构决策见
 > [ARCHITECTURE.md](ARCHITECTURE.md)。按阶段跳转用 README 的「目录索引」。

@@ -4,12 +4,12 @@
 ; 流水线：组件树（components.no）
 ;   -> cs-layout 布局（no-scene.no）
 ;   -> cs-paint  摊平成 Scene 指令池（rect / fill / text）
-;   -> app-draw-scene 逐条送 SDL shim 绘制
+;   -> app-draw-scene 逐条送 Nolang SDL 平台层绘制
 ;
 ; 交互：mousemove 命中测试置 hover，左键点击更新组件状态，ESC 退出。
 ; ============================================================================
 
-; ---- 平台 FFI（C shim） ----
+; ---- 平台 FFI（#{c} 直连 SDL3） ----
 
 # noui/src/plat/sdl
 # noui/src/plat/gpu
@@ -109,7 +109,7 @@ ok == 0 -> {
     print('SDL init failed')
     return
 }
-handle = sdl.noui-window-create('noui / component app', WIN-W, WIN-H)
+handle = sdl.noui-window-create('noui / component app', WIN-W.to-i32(), WIN-H.to-i32())
 handle == 0 -> {
     print('window create failed')
     sdl.noui-quit()

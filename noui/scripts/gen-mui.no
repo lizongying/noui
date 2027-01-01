@@ -317,7 +317,7 @@ kind-ctor = (k str) (s str) {
         s = 'input.new-input'
     }
     (k == 'select') -> {
-        s = 'select.new-select'
+        s = 'selectbox.new-selectbox'
     }
     (k == 'autocomplete') -> {
         s = 'autocomplete.new-autocomplete'

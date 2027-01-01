@@ -1,0 +1,340 @@
+; test-frame.no —— 按帧脏标记 / 主循环门控 / 场景指纹 测试
+
+# std/os
+# std/fs
+# noui/src/app
+# noui/src/plat/sdl
+# noui/src/no-scene
+# nocode/src/util
+# nocode/src/theme
+# nocode/src/buf
+# nocode/src/ws
+# nocode/src/view
+# nocode/src/paint
+# nocode/src/inp
+# nocode/src/frame
+
+FAILS = 0
+check = (ok bool, msg str) {
+    ok -> {
+        print('PASS ' - msg)
+    }
+    ! ok -> {
+        print('FAIL ' - msg)
+        FAILS = FAILS + 1: {
+            ok -> it
+
+            -> FAILS
+        }
+    }
+}
+
+; ---- 脏标记与 take ----
+frame.reset-state()
+check(frame.dirty(), 'reset-state starts dirty')
+check(frame.take(), 'take returns true when dirty')
+check(! frame.take(), 'take clears dirty')
+check(! frame.dirty(), 'dirty false after take')
+
+frame.mark()
+check(frame.dirty(), 'mark sets dirty')
+frame.take()
+
+; ---- 门控：首帧 / 空闲 / mark / mark-input ----
+frame.reset-state()
+d1, f1 = frame.gate(1280, 800)
+check(d1, 'first gate draws (initial dirty)')
+check(f1, 'first gate forces present (no recorded size yet)')
+d2, f2 = frame.gate(1280, 800)
+check(! d2, 'idle gate skips paint')
+check(! f2, 'idle gate does not force present')
+frame.mark()
+d3, f3 = frame.gate(1280, 800)
+check(d3, 'mark triggers redraw')
+check(! f3, 'plain mark does not force present')
+frame.mark-input()
+d4, f4 = frame.gate(1280, 800)
+check(d4, 'mark-input triggers redraw')
+check(f4, 'mark-input forces present')
+d5, f5 = frame.gate(1280, 800)
+check(! d5 && ! f5, 'input flag consumed after one gate')
+
+; ---- 窗口尺寸变化视为脏并强制上屏 ----
+frame.reset-state()
+frame.gate(1280, 800)
+d6, f6 = frame.gate(1440, 900)
+check(d6 && f6, 'window size change draws and forces present')
+d7, f7 = frame.gate(1440, 900)
+check(! d7 && ! f7, 'steady after resize')
+d8, f8 = frame.gate(1440, 901)
+check(d8 && f8, 'height-only change also triggers')
+
+; ---- 保活周期 ----
+frame.reset-state()
+frame.gate(1280, 800)
+kkeep = 2
+spurious = 0
+keep-draw = false
+keep-force = false
+(kkeep <= frame.FR-KEEPALIVE) {
+    gk, fk = frame.gate(1280, 800)
+    kkeep == frame.FR-KEEPALIVE -> {
+        keep-draw = gk
+        keep-force = fk
+    }
+    kkeep != frame.FR-KEEPALIVE -> {
+        gk -> {
+            spurious = util.add(spurious, 1)
+        }
+    }
+    kkeep = util.add(kkeep, 1)
+}
+check(spurious == 0, 'no spurious draws between keepalives')
+check(keep-draw, 'keepalive forces a redraw at FR-KEEPALIVE')
+check(keep-force, 'keepalive forces present')
+d9, f9 = frame.gate(1280, 800)
+check(! d9 && ! f9, 'idle resumes after keepalive')
+
+; ---- 场景指纹：确定性 ----
+no-scene.cs-clear()
+no-scene.cs-emit-rect(0, 0, 1000, 1000, 0x11223344)
+no-scene.cs-emit-text(100, 200, 0xffffffff, 'hello')
+h0 = frame.scene-hash()
+h0b = frame.scene-hash()
+check(h0 == h0b, 'scene hash deterministic')
+
+; rect 字段：x / y / w / h / color
+no-scene.cs-clear()
+no-scene.cs-emit-rect(1, 0, 1000, 1000, 0x11223344)
+no-scene.cs-emit-text(100, 200, 0xffffffff, 'hello')
+check(frame.scene-hash() != h0, 'hash changes when rect x changes')
+no-scene.cs-clear()
+no-scene.cs-emit-rect(0, 1, 1000, 1000, 0x11223344)
+no-scene.cs-emit-text(100, 200, 0xffffffff, 'hello')
+check(frame.scene-hash() != h0, 'hash changes when rect y changes')
+no-scene.cs-clear()
+no-scene.cs-emit-rect(0, 0, 1001, 1000, 0x11223344)
+no-scene.cs-emit-text(100, 200, 0xffffffff, 'hello')
+check(frame.scene-hash() != h0, 'hash changes when rect w changes')
+no-scene.cs-clear()
+no-scene.cs-emit-rect(0, 0, 1000, 1001, 0x11223344)
+no-scene.cs-emit-text(100, 200, 0xffffffff, 'hello')
+check(frame.scene-hash() != h0, 'hash changes when rect h changes')
+no-scene.cs-clear()
+no-scene.cs-emit-rect(0, 0, 1000, 1000, 0x11223345)
+no-scene.cs-emit-text(100, 200, 0xffffffff, 'hello')
+check(frame.scene-hash() != h0, 'hash changes when rect color changes')
+
+; text 字段：内容 / 颜色 / 位置
+no-scene.cs-clear()
+no-scene.cs-emit-rect(0, 0, 1000, 1000, 0x11223344)
+no-scene.cs-emit-text(100, 200, 0xffffffff, 'hellp')
+check(frame.scene-hash() != h0, 'hash changes when text content changes')
+no-scene.cs-clear()
+no-scene.cs-emit-rect(0, 0, 1000, 1000, 0x11223344)
+no-scene.cs-emit-text(100, 200, 0xfffffffe, 'hello')
+check(frame.scene-hash() != h0, 'hash changes when text color changes')
+no-scene.cs-clear()
+no-scene.cs-emit-rect(0, 0, 1000, 1000, 0x11223344)
+no-scene.cs-emit-text(100, 201, 0xffffffff, 'hello')
+check(frame.scene-hash() != h0, 'hash changes when text y changes')
+
+; 顺序与条数
+no-scene.cs-clear()
+no-scene.cs-emit-text(100, 200, 0xffffffff, 'hello')
+no-scene.cs-emit-rect(0, 0, 1000, 1000, 0x11223344)
+check(frame.scene-hash() != h0, 'hash changes when op order changes')
+no-scene.cs-clear()
+no-scene.cs-emit-rect(0, 0, 1000, 1000, 0x11223344)
+no-scene.cs-emit-text(100, 200, 0xffffffff, 'hello')
+no-scene.cs-emit-rect(0, 0, 2, 2, 0xffffffff)
+check(frame.scene-hash() != h0, 'hash changes when op count changes')
+
+; 圆角 / 投影 / 图片 / 旋转 与 裁剪
+no-scene.cs-clear()
+no-scene.cs-emit-round(10, 10, 200, 100, 800, 0x11223344)
+rh0 = frame.scene-hash()
+no-scene.cs-clear()
+no-scene.cs-emit-round(10, 10, 200, 100, 1600, 0x11223344)
+check(frame.scene-hash() != rh0, 'hash changes when corner radius changes')
+
+no-scene.cs-clear()
+no-scene.cs-emit-shadow(10, 10, 200, 100, 800, 400, 0x11223344)
+sh0 = frame.scene-hash()
+no-scene.cs-clear()
+no-scene.cs-emit-shadow(10, 10, 200, 100, 800, 600, 0x11223344)
+check(frame.scene-hash() != sh0, 'hash changes when shadow dy changes')
+
+no-scene.cs-clear()
+no-scene.cs-emit-img(10, 10, 200, 100, 7)
+ih0 = frame.scene-hash()
+no-scene.cs-clear()
+no-scene.cs-emit-img(10, 10, 200, 100, 8)
+check(frame.scene-hash() != ih0, 'hash changes when image id changes')
+
+no-scene.cs-clear()
+no-scene.cs-emit-img-rot(10, 10, 200, 100, 7, 500, 0)
+ir0 = frame.scene-hash()
+no-scene.cs-clear()
+no-scene.cs-emit-img-rot(10, 10, 200, 100, 7, 600, 0)
+check(frame.scene-hash() != ir0, 'hash changes when rotation angle changes')
+no-scene.cs-clear()
+no-scene.cs-emit-img-rot(10, 10, 200, 100, 7, 500, 1)
+check(frame.scene-hash() != ir0, 'hash changes when flip changes')
+
+no-scene.cs-clear()
+no-scene.cs-emit-rect(0, 0, 1000, 1000, 0x11223344)
+ch0 = frame.scene-hash()
+no-scene.cs-clear()
+no-scene.cs-clip-on(0, 0, 500, 500)
+no-scene.cs-emit-rect(0, 0, 1000, 1000, 0x11223344)
+no-scene.cs-clip-off()
+cc0 = frame.scene-hash()
+check(cc0 != ch0, 'hash changes when clip rect present')
+no-scene.cs-clear()
+no-scene.cs-clip-on(0, 0, 400, 500)
+no-scene.cs-emit-rect(0, 0, 1000, 1000, 0x11223344)
+no-scene.cs-clip-off()
+check(frame.scene-hash() != cc0, 'hash changes when clip rect changes')
+
+; 空场景
+no-scene.cs-clear()
+eh0 = frame.scene-hash()
+no-scene.cs-emit-rect(0, 0, 1, 1, 0xffffffff)
+check(frame.scene-hash() != eh0, 'hash changes from empty scene')
+
+; ---- 真实场景：paint 后指纹比对 ----
+ROOT = '/tmp/nocode-frame-test'
+os.mkdir(ROOT, 511)
+FILE = ROOT - '/a.no'
+CONTENT = 'fn main() {\n    print("hi")\n}\n'
+fs.write-str(FILE, CONTENT)
+
+app.app-init('nocode-frame-test')
+sdl.noui-window-set-size(1280, 800)
+app.app-set-bg(theme.th(theme.CT-BG))
+ws.init(ROOT)
+ws.open(FILE)
+view.reset()
+view.ensure-visible()
+app.app-sync-window-size()
+
+frame.reset-state()
+d10, f10 = frame.gate(app.app-win-wf(), app.app-win-hf())
+check(d10 && f10, 'real app first gate draws')
+paint.paint()
+check(no-scene.cs-scene-count() > 30, 'paint emits scene')
+p1, hp1 = frame.should-present(f10)
+check(p1, 'should-present true on first paint')
+frame.mark-presented(hp1)
+paint.paint()
+p2, hp2 = frame.should-present(false)
+check(hp2 == hp1, 'identical repaint has identical hash')
+check(! p2, 'identical repaint skips present')
+p3, hp3 = frame.should-present(true)
+check(p3, 'forced present ignores equal hash')
+
+buf.set-cursor(buf.char-count())
+buf.type-text('\nend')
+paint.paint()
+p4, hp4 = frame.should-present(false)
+check(p4, 'edited document changes scene hash and presents')
+check(hp4 != hp1, 'edited scene hash differs')
+frame.mark-presented(hp4)
+paint.paint()
+p5, hp5 = frame.should-present(false)
+check(! p5, 'settled repaint skips present again')
+
+; 门控：稳态空闲 → 不重绘
+frame.reset-state()
+frame.gate(app.app-win-wf(), app.app-win-hf())
+d11, f11 = frame.gate(app.app-win-wf(), app.app-win-hf())
+check(! d11 && ! f11, 'steady real app gate skips paint')
+
+; ---- 输入事件：标脏 + 强制上屏 ----
+frame.take()
+check(! frame.dirty(), 'clean before input')
+app.APP-MODS[0] = 0
+inp.handle(4, 27.0, 0.0)
+check(frame.dirty(), 'input event marks dirty')
+d12, f12 = frame.gate(app.app-win-wf(), app.app-win-hf())
+check(d12 && f12, 'input event forces present')
+
+; ---- tick：平滑滚动动画标脏 ----
+long-lines []str = with-len(0)
+lk = 0
+(lk < 100) {
+    long-lines.push('row ' - lk.to-str())
+    lk = util.add(lk, 1)
+}
+buf.reset(long-lines.join('\n'))
+view.reset()
+view.scroll-smooth(4)
+frame.reset-state()
+frame.take()
+inp.tick()
+check(frame.dirty(), 'tick marks dirty while smooth scroll animates')
+
+; 动画收敛后 tick 不再标脏
+steps = 0
+(view.anim-target() >= 0 && steps < 200) {
+    inp.tick()
+    steps = util.add(steps, 1)
+    view.anim-target() < 0 -> {
+        break
+    }
+}
+check(view.anim-target() < 0, 'smooth scroll animation converges')
+frame.take()
+inp.tick()
+check(! frame.dirty(), 'quiescent tick does not mark dirty')
+
+; ---- toast：出现与到期消失都标脏 ----
+inp.toast('frame test')
+check(frame.dirty(), 'toast marks dirty')
+frame.take()
+inp.tick()
+check(frame.dirty(), 'first tick syncs toast visibility')
+frame.take()
+inp.tick()
+check(! frame.dirty(), 'tick while toast stays visible is quiet')
+expired = false
+kk2 = 0
+(kk2 < 400) {
+    inp.tick()
+    d13 = frame.take()
+    d13 -> {
+        expired = true
+        break
+    }
+    kk2 = util.add(kk2, 1)
+}
+check(expired, 'toast expiry marks dirty')
+frame.take()
+inp.tick()
+check(! frame.dirty(), 'quiet again after toast expired')
+
+; ---- 主循环集成：空闲轮不重绘、输入轮强制上屏 ----
+frame.reset-state()
+app.app-sync-window-size()
+wf-a = app.app-win-wf()
+hf-a = app.app-win-hf()
+da, fa = frame.gate(wf-a, hf-a)
+check(da && fa, 'integration: first iteration renders')
+paint.paint()
+pa, ha = frame.should-present(fa)
+check(pa, 'integration: first iteration presents')
+frame.mark-presented(ha)
+db, fb = frame.gate(wf-a, hf-a)
+check(! db && ! fb, 'integration: idle iteration skips render')
+app.APP-MODS[0] = 0
+inp.handle(4, 27.0, 0.0)
+dc, fc = frame.gate(wf-a, hf-a)
+check(dc && fc, 'integration: key event renders next iteration')
+paint.paint()
+pc, hc = frame.should-present(fc)
+check(pc, 'integration: key event presents')
+frame.mark-presented(hc)
+
+fs.remove(FILE)
+print('FAILS=' - FAILS.to-str())

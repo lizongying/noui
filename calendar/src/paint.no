@@ -305,7 +305,7 @@ mc-days = () {
 
         ; selected 填充（含 shadow）
         ; CSS: box-shadow 0 2px 8px rgba(25,118,210,.4)。y 不再预偏移，
-        ; dy=200 由 shim 统一施加，避免旧版 4px 双重偏移 + 不透明色块的硬边。
+        ; dy=200 由平台层统一施加，避免旧版 4px 双重偏移 + 不透明色块的硬边。
         (isSel) -> {
             no-scene.cs-emit-shadow(x, y, w, ht, rad, 200, theme.CT-PRIMARY-SHADOW)
             no-scene.cs-emit-round(x, y, w, ht, rad, theme.CT-PRIMARY)
@@ -537,7 +537,7 @@ mc-side = () {
 
         ; active 细边框：先画外圈深色圆，再画内圈色点盖住中间，只露出一圈边。
         ; 关键：外圈 radius 必须 = 外圈盒半宽（正圆）。旧版盒 26px 却传 radius 11px，
-        ; shim 会当圆角矩形画，上下各留 4px 平段，看起来边框上下被削平/显示不全。
+        ; 平台层会当圆角矩形画，上下各留 4px 平段，看起来边框上下被削平/显示不全。
         (state.PICKED == ci) -> {
 
             ; 边框每边 1px：外圈盒 = 22+2 = 24px，radius = 12px（=盒半宽，正圆）

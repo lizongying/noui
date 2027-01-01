@@ -2653,7 +2653,7 @@ dv-create = (v i64) (h i64) {
         }
 
         kd == C-SELECT -> {
-            h = select.new-select(t2).h
+            h = selectbox.new-selectbox(t2).h
         }
 
         kd == C-COMBOBOX -> {
@@ -4019,7 +4019,7 @@ dv-edit-key = (slot i64, kk i64) {
         kk >= 32 -> {
             kk <= 126 -> {
                 i0 = no-scene.cs-sub(kk, 32)
-                ch = ED-PRINT.slice(i0, dv-inc(i0))
+                ch = ED-PRINT.slice(i0, dv-inc(i0)) ?? ''
                 dv-edit-insert(slot, ch)
             }
         }

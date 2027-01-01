@@ -1,0 +1,155 @@
+; test-complete.no —— 简易单词补全：候选收集、前缀触发、选择/接受、键盘与绘制
+
+# nocode/src/util
+# nocode/src/theme
+# nocode/src/buf
+# nocode/src/complete
+# nocode/src/ws
+# nocode/src/view
+# nocode/src/fold
+# nocode/src/hl
+# nocode/src/find
+# nocode/src/palette
+# nocode/src/menu
+# nocode/src/search
+# nocode/src/inp
+# nocode/src/paint
+# nocode/src/rx
+# std/env
+# noui/src/app
+# noui/src/plat/sdl
+# noui/src/no-scene
+
+FAILS = 0
+check = (ok bool, msg str) {
+    ok -> {
+        print('PASS ' - msg)
+    }
+    ! ok -> {
+        print('FAIL ' - msg)
+        FAILS = FAILS + 1: {
+            ok -> it
+
+            -> FAILS
+        }
+    }
+}
+
+; ---- 纯逻辑：候选收集 ----
+TXT = 'fn alpha\n    foobar = 1\n    fooz = 2\n    foobaz = 3\n    barfoo = 4\n    fo'
+buf.reset(TXT)
+total = buf.text().len()
+buf.set-cursor(total)
+buf.set-cursor-anchor(total, total)
+complete.refresh()
+check(complete.is-open(), 'refresh opens popup')
+check(complete.prefix() == 'fo', 'prefix fo')
+check(complete.item-count() == 3, 'three candidates')
+check(complete.item(0) == 'foobar', 'first candidate foobar')
+check(complete.item(1) == 'fooz', 'second candidate fooz')
+check(complete.item(2) == 'foobaz', 'third candidate foobaz')
+
+; 上下移动循环
+check(complete.sel() == 0, 'initial sel 0')
+complete.move(1)
+check(complete.sel() == 1, 'move down')
+complete.move(1)
+check(complete.sel() == 2, 'move down 2')
+complete.move(1)
+check(complete.sel() == 0, 'move wraps down')
+complete.move(-1)
+check(complete.sel() == 2, 'move wraps up')
+
+; 接受：替换前缀并定位光标
+complete.set-sel(1)
+complete.accept()
+check(! complete.is-open(), 'accept closes popup')
+check(buf.text() == 'fn alpha\n    foobar = 1\n    fooz = 2\n    foobaz = 3\n    barfoo = 4\n    fooz', 'accept replaces prefix')
+check(buf.cursor() == buf.text().len(), 'cursor after accepted word')
+
+; 前缀不足 2 关闭
+buf.reset('alpha\nal\nalpha')
+buf.set-cursor(buf.text().len())
+mid = buf.text().len()
+buf.set-cursor-anchor(mid, mid)
+complete.refresh()
+check(! complete.is-open(), 'single char prefix no popup')
+
+; 无匹配关闭
+buf.reset('alpha\nbeta')
+e2 = buf.text().len()
+buf.set-cursor(e2)
+buf.set-cursor-anchor(e2, e2)
+complete.refresh()
+check(! complete.is-open(), 'no match closes')
+
+; 去重
+buf.reset('foobar\nfoobar\nfooz\nfo')
+e3 = buf.text().len()
+buf.set-cursor(e3)
+buf.set-cursor-anchor(e3, e3)
+complete.refresh()
+check(complete.item-count() == 2, 'dedupe candidates')
+
+; 中间接受：只替换前缀保留后续文本
+buf.reset('foobar\nfooz\nxx fo yy')
+tail = 'xx fo yy'
+st = buf.text().len() - tail.len()
+pos = util.add(st, 5)
+buf.set-cursor(pos)
+buf.set-cursor-anchor(pos, pos)
+complete.refresh()
+check(complete.is-open() && complete.item(0) == 'foobar', 'mid-line refresh')
+complete.accept()
+check(buf.text().index('xx foobar yy') >= 0, 'mid-line accept keeps tail')
+
+; 非单词字符前缀关闭
+buf.reset('foobar\nfoo')
+e4 = buf.text().len()
+buf.set-cursor(e4)
+buf.set-cursor-anchor(e4, e4)
+complete.refresh()
+check(complete.is-open(), 'opens before non-word')
+buf.type-text(' ')
+complete.close()
+check(! complete.is-open(), 'close clears state')
+
+; ---- 键盘 / 绘制集成 ----
+app.app-init('nocode-complete-test')
+sdl.noui-window-set-size(1280, 800)
+app.app-set-bg(theme.th(theme.CT-BG))
+buf.reset('foobar = 1\nfooz = 2\nf')
+e5 = buf.text().len()
+buf.set-cursor(e5)
+buf.set-cursor-anchor(e5, e5)
+view.reset()
+view.ensure-visible()
+inp.type-editor-text('o')
+check(complete.is-open() && complete.prefix() == 'fo', 'typing triggers popup')
+bx = complete.box-x()
+by = complete.box-y()
+check(complete.hit(util.add(bx, 200), util.add(by, 100)) == 1, 'hit row 1')
+check(complete.hit(util.add(bx, 200), util.add(by, util.add(complete.row-h(), 100))) == 2, 'hit row 2')
+check(complete.hit(0, 0) == -1, 'hit outside')
+
+paint.paint()
+check(no-scene.cs-scene-count() > 20, 'paint with popup')
+
+; Enter 接受
+inp.key-down(13)
+check(! complete.is-open(), 'enter accepts and closes')
+check(buf.text() == 'foobar = 1\nfooz = 2\nfoobar', 'enter inserts candidate')
+check(buf.cursor() == buf.text().len(), 'cursor end after accept')
+
+; Esc 关闭
+buf.reset('foobar\nfo')
+e6 = buf.text().len()
+buf.set-cursor(e6)
+buf.set-cursor-anchor(e6, e6)
+complete.refresh()
+check(complete.is-open(), 'reopen')
+inp.key-down(27)
+check(! complete.is-open(), 'esc closes')
+app.app-shutdown()
+
+print('FAILS=' - FAILS.to-str())

@@ -1,0 +1,750 @@
+; ws.no —— 工作区状态：根目录、文件树、多标签页（文件 + 文本快照）
+;
+; 单活动缓冲区模型：buf.no 持有当前标签的编辑状态；切换标签前把当前
+; 文本/光标/脏标记快照进 TAB-* 向量，再把目标标签内容灌回 buf。
+; 撤销历史快照（bump）随标签保存；树支持新建/重命名/删除。
+
+# nocode/src/util
+# nocode/src/buf
+# nocode/src/fold
+# nocode/src/git
+# nocode/src/watch
+# nocode/src/config
+# std/fs
+# std/time
+
+; ---- 根目录 ----
+WS-ROOT []str = with-len(0)
+
+root = () (r str) {
+    r = WS-ROOT[0] ?? '.'
+}
+
+set-root = (r str) {
+    WS-ROOT.clear()
+    WS-ROOT.push(r)
+}
+
+; ---- 标签页（并行数组，索引 = 标签号）----
+WS-TAB-PATH []str = with-len(0)
+WS-TAB-TEXT []str = with-len(0)
+WS-TAB-CUR []i64 = with-len(0)
+WS-TAB-ANCHOR []i64 = with-len(0)
+WS-TAB-DIRTY []i64 = with-len(0)
+WS-TAB-UNDO []str = with-len(0)
+WS-TAB-REDO []str = with-len(0)
+WS-ACTIVE = 0
+
+; ---- 文件树（扁平化后按显示顺序）----
+WS-TR-NAME []str = with-len(0)
+WS-TR-PATH []str = with-len(0)
+WS-TR-DEPTH []i64 = with-len(0)
+WS-TR-DIR []i64 = with-len(0)
+WS-OPEN-DIRS []str = with-len(0)
+
+; 文件树目录签名（外部变更监听用）
+WS-TREE-SIG = ''
+WS-TREE-LAST = 0
+WS-TREE-INTERVAL = 900
+
+; ---- 标签页查询 ----
+tab-count = () (n i64) {
+    n = WS-TAB-PATH.len()
+}
+
+active = () (i i64) {
+    i = WS-ACTIVE
+}
+
+; 刷新当前活动标签的 git gutter 行级标记（路径为空 / 非仓库自动清空）
+sync-marks = () {
+    n = WS-TAB-PATH.len()
+    p0 = ''
+    n > 0 -> {
+        i0 = util.clamp(WS-ACTIVE, 0, util.sub(n, 1))
+        p0 = WS-TAB-PATH[i0] ?? ''
+    }
+    git.refresh-marks(p0)
+}
+
+tab-path = (i i64) (p str) {
+    p = WS-TAB-PATH[i] ?? ''
+}
+
+tab-title = (i i64) (t str) {
+    p = WS-TAB-PATH[i] ?? ''
+    t = 'untitled'
+    p != '' -> {
+        t = util.basename(p)
+    }
+}
+
+tab-dirty = (i i64) (yes bool) {
+    d = WS-TAB-DIRTY[i] ?? 0
+    yes = d != 0
+}
+
+tab-cursor = (i i64) (v i64) {
+    v = WS-TAB-CUR[i] ?? 0
+}
+
+tab-anchor = (i i64) (v i64) {
+    v = WS-TAB-ANCHOR[i] ?? 0
+}
+
+; 直接设置某标签保存的光标/锚点（会话恢复用；若为活动标签同步到 buf）
+set-tab-cursor = (i i64, cur i64, anchor i64) {
+    n = WS-TAB-PATH.len()
+    i < 0 || i >= n -> return
+    WS-TAB-CUR[i]: {
+        ok -> it = cur
+
+        -> _
+    }
+    WS-TAB-ANCHOR[i]: {
+        ok -> it = anchor
+
+        -> _
+    }
+    i == WS-ACTIVE -> {
+        buf.set-cursor-anchor(cur, anchor)
+    }
+}
+
+find-tab = (lo-path str) (idx i64) {
+    idx = -1
+    n = WS-TAB-PATH.len()
+    i = 0
+    (i < n) {
+        p = WS-TAB-PATH[i] ?? ''
+        p == lo-path && lo-path != '' -> {
+            idx = i
+            break
+        }
+        i = util.add(i, 1)
+    }
+}
+
+; ---- 活动缓冲区 <-> 标签快照 ----
+store-active = () {
+    n = WS-TAB-PATH.len()
+    n == 0 -> return
+    i = WS-ACTIVE
+    i < 0 || i >= n -> return
+    t = buf.text()
+    WS-TAB-TEXT.remove(i)
+    WS-TAB-TEXT.insert(i, t)
+    WS-TAB-CUR.remove(i)
+    WS-TAB-CUR.insert(i, buf.cursor())
+    WS-TAB-ANCHOR.remove(i)
+    WS-TAB-ANCHOR.insert(i, buf.anchor())
+    d = 0
+    buf.is-dirty() -> {
+        d = 1
+    }
+    WS-TAB-DIRTY.remove(i)
+    WS-TAB-DIRTY.insert(i, d)
+    u = buf.snapshot-undo()
+    r = buf.snapshot-redo()
+    WS-TAB-UNDO.remove(i)
+    WS-TAB-UNDO.insert(i, u)
+    WS-TAB-REDO.remove(i)
+    WS-TAB-REDO.insert(i, r)
+}
+
+load-active = () {
+    n = WS-TAB-PATH.len()
+    n == 0 -> return
+    i = util.clamp(WS-ACTIVE, 0, util.sub(n, 1))
+    t = WS-TAB-TEXT[i] ?? ''
+    buf.reset(t)
+    fold.clear()
+    u = WS-TAB-UNDO[i] ?? ''
+    r = WS-TAB-REDO[i] ?? ''
+    buf.restore-history(u, r)
+    buf.set-cursor-anchor(WS-TAB-CUR[i] ?? 0, WS-TAB-ANCHOR[i] ?? 0)
+    d = WS-TAB-DIRTY[i] ?? 0
+    d != 0 -> {
+        buf.mark-dirty()
+    }
+}
+
+; 追加标签（不切换）
+add-tab = (lo-path str, text str) (idx i64) {
+    idx = WS-TAB-PATH.len()
+    WS-TAB-PATH.push(lo-path)
+    WS-TAB-TEXT.push(text)
+    WS-TAB-CUR.push(0)
+    WS-TAB-ANCHOR.push(0)
+    WS-TAB-DIRTY.push(0)
+    WS-TAB-UNDO.push('')
+    WS-TAB-REDO.push('')
+}
+
+switch-to = (i i64) {
+    n = WS-TAB-PATH.len()
+    n == 0 -> return
+    i < 0 || i >= n -> return
+    i == WS-ACTIVE -> return
+    store-active()
+    WS-ACTIVE = i
+    load-active()
+    sync-marks()
+}
+
+; 重排标签：把 from 移到 to（最终索引），活动标签随其内容移动，不切换缓冲区
+move-tab = (from i64, to i64) (ok bool) {
+    ok = false
+    n = WS-TAB-PATH.len()
+    from < 0 || from >= n || to < 0 || to >= n || from == to -> return
+    p = WS-TAB-PATH[from] ?? ''
+    t = WS-TAB-TEXT[from] ?? ''
+    c = WS-TAB-CUR[from] ?? 0
+    a = WS-TAB-ANCHOR[from] ?? 0
+    d = WS-TAB-DIRTY[from] ?? 0
+    u = WS-TAB-UNDO[from] ?? ''
+    r = WS-TAB-REDO[from] ?? ''
+    WS-TAB-PATH.remove(from)
+    WS-TAB-PATH.insert(to, p)
+    WS-TAB-TEXT.remove(from)
+    WS-TAB-TEXT.insert(to, t)
+    WS-TAB-CUR.remove(from)
+    WS-TAB-CUR.insert(to, c)
+    WS-TAB-ANCHOR.remove(from)
+    WS-TAB-ANCHOR.insert(to, a)
+    WS-TAB-DIRTY.remove(from)
+    WS-TAB-DIRTY.insert(to, d)
+    WS-TAB-UNDO.remove(from)
+    WS-TAB-UNDO.insert(to, u)
+    WS-TAB-REDO.remove(from)
+    WS-TAB-REDO.insert(to, r)
+    aw = WS-ACTIVE
+    aw == from -> {
+        WS-ACTIVE = to
+    }
+    aw != from -> {
+        from < to -> {
+            aw > from && aw <= to -> {
+                WS-ACTIVE = util.sub(aw, 1)
+            }
+        }
+        from > to -> {
+            aw >= to && aw < from -> {
+                WS-ACTIVE = util.add(aw, 1)
+            }
+        }
+    }
+    ok = true
+}
+
+; 新建未命名标签并激活
+new = () {
+    store-active()
+    idx = add-tab('', '')
+    WS-ACTIVE = idx
+    load-active()
+    sync-marks()
+}
+
+; 打开文件（已打开则切换）
+open = (lo-path str) (ok bool) {
+    ok = true
+    ex = find-tab(lo-path)
+    ex >= 0 -> {
+        switch-to(ex)
+        config.add-recent(lo-path)
+        return
+    }
+    content = fs.read-str(lo-path): {
+        ok -> it
+
+        -> ''
+    }
+    store-active()
+    idx = add-tab(lo-path, content)
+    WS-ACTIVE = idx
+    load-active()
+    config.add-recent(lo-path)
+    watch.note(lo-path)
+    sync-marks()
+}
+
+; 关闭标签
+close = (i i64) {
+    n = WS-TAB-PATH.len()
+    n == 0 -> return
+    i < 0 || i >= n -> return
+    closing-active = i == WS-ACTIVE
+    ! closing-active -> {
+
+        ; 关非活动标签：先把活动编辑态存进快照，删除后索引平移但缓冲区不变
+        store-active()
+    }
+    closing-path = WS-TAB-PATH[i] ?? ''
+    closing-path != '' -> {
+        watch.forget(closing-path)
+    }
+    WS-TAB-PATH.remove(i)
+    WS-TAB-TEXT.remove(i)
+    WS-TAB-CUR.remove(i)
+    WS-TAB-ANCHOR.remove(i)
+    WS-TAB-DIRTY.remove(i)
+    WS-TAB-UNDO.remove(i)
+    WS-TAB-REDO.remove(i)
+    n2 = WS-TAB-PATH.len()
+    n2 == 0 -> {
+        WS-ACTIVE = 0
+        idx = add-tab('', '')
+        WS-ACTIVE = idx
+        load-active()
+        sync-marks()
+        return
+    }
+    closing-active -> {
+        WS-ACTIVE >= i -> {
+            WS-ACTIVE = util.sub(WS-ACTIVE, 1)
+        }
+        WS-ACTIVE = util.clamp(WS-ACTIVE, 0, util.sub(n2, 1))
+        load-active()
+        sync-marks()
+        return
+    }
+
+    ; 非活动：仅修正索引
+    WS-ACTIVE > i -> {
+        WS-ACTIVE = util.sub(WS-ACTIVE, 1)
+    }
+}
+
+; 保存当前标签到磁盘
+save-active = () (ok bool) {
+    ok = false
+    n = WS-TAB-PATH.len()
+    n == 0 -> return
+    i = WS-ACTIVE
+    lo-path = WS-TAB-PATH[i] ?? ''
+    lo-path == '' -> {
+        cand = 'untitled.txt'
+        k = 1
+        (fs.exists(util.join-path(root(), cand)) && k < 9999) {
+            cand = 'untitled-' - k.to-str() - '.txt'
+            k = util.add(k, 1)
+        }
+        lo-path = util.join-path(root(), cand)
+        WS-TAB-PATH.remove(i)
+        WS-TAB-PATH.insert(i, lo-path)
+    }
+    lo-txt = buf.text()
+    r = fs.write-str(lo-path, lo-txt)
+    wrote = 0
+    r: {
+        nil -> wrote = 1
+
+        -> _
+    }
+    wrote != 0 -> {
+        ok = true
+        buf.mark-saved()
+    }
+    ok -> {
+        WS-TAB-TEXT.remove(i)
+        WS-TAB-TEXT.insert(i, lo-txt)
+        WS-TAB-CUR.remove(i)
+        WS-TAB-CUR.insert(i, buf.cursor())
+        WS-TAB-ANCHOR.remove(i)
+        WS-TAB-ANCHOR.insert(i, buf.anchor())
+        WS-TAB-DIRTY.remove(i)
+        WS-TAB-DIRTY.insert(i, 0)
+        watch.note(lo-path)
+        refresh-tree()
+    }
+}
+
+; ---- 文件树 ----
+tree-count = () (n i64) {
+    n = WS-TR-NAME.len()
+}
+
+tree-name = (i i64) (s str) {
+    s = WS-TR-NAME[i] ?? ''
+}
+
+tree-path = (i i64) (s str) {
+    s = WS-TR-PATH[i] ?? ''
+}
+
+tree-depth = (i i64) (d i64) {
+    d = WS-TR-DEPTH[i] ?? 0
+}
+
+tree-is-dir = (i i64) (yes bool) {
+    d = WS-TR-DIR[i] ?? 0
+    yes = d != 0
+}
+
+dir-open = (lo-path str) (yes bool) {
+    yes = false
+    n = WS-OPEN-DIRS.len()
+    i = 0
+    (i < n) {
+        p = WS-OPEN-DIRS[i] ?? ''
+        p == lo-path -> {
+            yes = true
+            break
+        }
+        i = util.add(i, 1)
+    }
+}
+
+dir-open-set = (lo-path str, on bool) {
+    ex = -1
+    n = WS-OPEN-DIRS.len()
+    i = 0
+    (i < n) {
+        p = WS-OPEN-DIRS[i] ?? ''
+        p == lo-path -> {
+            ex = i
+            break
+        }
+        i = util.add(i, 1)
+    }
+    on && ex < 0 -> {
+        WS-OPEN-DIRS.push(lo-path)
+    }
+    ! on && ex >= 0 -> {
+        WS-OPEN-DIRS.remove(ex)
+    }
+}
+
+; 选择排序风格插入（本地向量）
+sort-str-vec = (v []str) {
+    i = 1
+    n = v.len()
+    (i < n) {
+        cur = v[i] ?? ''
+        j = i
+        (j > 0) {
+            prev = v[util.sub(j, 1)] ?? ''
+            cur.compare(prev) < 0 -> {
+                v.remove(j)
+                v.insert(util.sub(j, 1), cur)
+                j = util.sub(j, 1)
+            }
+            cur.compare(prev) >= 0 -> {
+                break
+            }
+        }
+        i = util.add(i, 1)
+    }
+}
+
+; 递归展开：root 展开，其他目录仅在 WS-OPEN-DIRS 时展开
+tree-add = (dir str, depth i64) {
+    names = fs.list-dir(dir)
+    dirs []str = with-len(0)
+    files []str = with-len(0)
+    i = 0
+    (i < names.len()) {
+        nm = names[i] ?? ''
+        skip = nm == '.' || nm == '..' || nm == '.git'
+        nm.len-bytes() > 0 && util.byte-at(nm, 0) == 46 -> {
+            skip = true
+        }
+        ! skip -> {
+            full = util.join-path(dir, nm)
+            fs.is-dir(full) -> {
+                dirs.push(nm)
+            }
+            ! fs.is-dir(full) -> {
+                files.push(nm)
+            }
+        }
+        i = util.add(i, 1)
+    }
+    sort-str-vec(dirs)
+    sort-str-vec(files)
+    k = 0
+    (k < dirs.len()) {
+        nm = dirs[k] ?? ''
+        full = util.join-path(dir, nm)
+        WS-TR-NAME.push(nm)
+        WS-TR-PATH.push(full)
+        WS-TR-DEPTH.push(depth)
+        WS-TR-DIR.push(1)
+        dir-open(full) -> {
+            tree-add(full, util.add(depth, 1))
+        }
+        k = util.add(k, 1)
+    }
+    k = 0
+    (k < files.len()) {
+        nm = files[k] ?? ''
+        full = util.join-path(dir, nm)
+        WS-TR-NAME.push(nm)
+        WS-TR-PATH.push(full)
+        WS-TR-DEPTH.push(depth)
+        WS-TR-DIR.push(0)
+        k = util.add(k, 1)
+    }
+}
+
+refresh-tree = () {
+    WS-TR-NAME.clear()
+    WS-TR-PATH.clear()
+    WS-TR-DEPTH.clear()
+    WS-TR-DIR.clear()
+    r = root()
+    fs.is-dir(r) -> {
+        tree-add(r, 0)
+        git.refresh(r)
+    }
+    WS-TREE-SIG = tree-sig()
+    sync-marks()
+}
+
+; 目录签名：根目录 + 所有已展开目录的条目列表（排序后拼接）
+tree-sig = () (sig str) {
+    sig = ''
+    r = root()
+    ! fs.is-dir(r) -> return
+    dirs []str = with-len(0)
+    dirs.push(r)
+    i = 0
+    (i < WS-OPEN-DIRS.len()) {
+        p = WS-OPEN-DIRS[i] ?? ''
+        p != r && fs.is-dir(p) -> {
+            dirs.push(p)
+        }
+        i = util.add(i, 1)
+    }
+    j = 0
+    (j < dirs.len()) {
+        d = dirs[j] ?? ''
+        names = fs.list-dir(d)
+        sort-str-vec(names)
+        out = d
+        k = 0
+        (k < names.len()) {
+            nm = names[k] ?? ''
+            skip = nm == '.' || nm == '..' || nm == '.git'
+            nm.len-bytes() > 0 && util.byte-at(nm, 0) == 46 -> {
+                skip = true
+            }
+            ! skip -> {
+                out = out - '/' - nm
+            }
+            k = util.add(k, 1)
+        }
+        sig = sig - '\n' - out
+        j = util.add(j, 1)
+    }
+}
+
+; 每帧可调用（内部节流）：根目录 / 已展开目录条目变化时刷新文件树，返回是否刷新
+check-tree-watch = () (changed bool) {
+    changed = false
+    now = time.now-ms()
+    now - WS-TREE-LAST < WS-TREE-INTERVAL -> return
+    WS-TREE-LAST = now
+    sig = tree-sig()
+    sig != WS-TREE-SIG -> {
+        refresh-tree()
+        changed = true
+    }
+}
+
+; 外部文件变更后重载指定标签（保持光标位置夹取、清空该标签撤销历史与折叠）
+reload-external = (i i64, text str) {
+    n = WS-TAB-PATH.len()
+    i < 0 || i >= n -> return
+    maxc = text.len()
+    WS-TAB-TEXT.remove(i)
+    WS-TAB-TEXT.insert(i, text)
+    WS-TAB-UNDO[i]: {
+        ok -> it = ''
+
+        -> _
+    }
+    WS-TAB-REDO[i]: {
+        ok -> it = ''
+
+        -> _
+    }
+    WS-TAB-DIRTY[i]: {
+        ok -> it = 0
+
+        -> _
+    }
+    cur = util.clamp(WS-TAB-CUR[i] ?? 0, 0, maxc)
+    anc = util.clamp(WS-TAB-ANCHOR[i] ?? 0, 0, maxc)
+    WS-TAB-CUR[i]: {
+        ok -> it = cur
+
+        -> _
+    }
+    WS-TAB-ANCHOR[i]: {
+        ok -> it = anc
+
+        -> _
+    }
+    i == WS-ACTIVE -> {
+        c2 = util.clamp(buf.cursor(), 0, maxc)
+        a2 = util.clamp(buf.anchor(), 0, maxc)
+        buf.reset(text)
+        buf.set-cursor-anchor(c2, a2)
+        fold.clear()
+        sync-marks()
+    }
+}
+
+; 文件树行对应的 git 状态标记（''=无）
+tree-git = (i i64) (code str) {
+    code = ''
+    n = WS-TR-PATH.len()
+    i < 0 || i >= n -> return
+    code = git.status-for(WS-TR-PATH[i] ?? '')
+}
+
+tree-click = (i i64) {
+    n = WS-TR-NAME.len()
+    i < 0 || i >= n -> return
+    full = WS-TR-PATH[i] ?? ''
+    isd = WS-TR-DIR[i] ?? 0
+    isd != 0 -> {
+        on = ! dir-open(full)
+        dir-open-set(full, on)
+        refresh-tree()
+        return
+    }
+    open(full)
+}
+
+; ---- 启动 ----
+init = (root str) {
+    set-root(root)
+    WS-OPEN-DIRS.clear()
+    WS-TAB-PATH.clear()
+    WS-TAB-TEXT.clear()
+    WS-TAB-CUR.clear()
+    WS-TAB-ANCHOR.clear()
+    WS-TAB-DIRTY.clear()
+    WS-TAB-UNDO.clear()
+    WS-TAB-REDO.clear()
+    WS-ACTIVE = 0
+    WS-TREE-SIG = ''
+    WS-TREE-LAST = 0
+    watch.reset()
+    refresh-tree()
+    idx = add-tab('', '')
+    WS-ACTIVE = idx
+    load-active()
+}
+
+; ---- 文件系统操作（重命名 / 删除）----
+
+; 标签路径同步：oldp 本身或其后代路径替换为 newp 前缀
+rename-path = (oldp str, newp str) {
+    oldp == '' -> return
+    n = WS-TAB-PATH.len()
+    pre = oldp - '/'
+    i = 0
+    (i < n) {
+        p = WS-TAB-PATH[i] ?? ''
+        p == oldp -> {
+            WS-TAB-PATH[i]: {
+                ok -> it = newp
+
+                -> _
+            }
+        }
+        p != oldp && p.starts-with(pre) -> {
+            rest = util.slice-b(p, oldp.len(), p.len-bytes())
+            np = newp - rest
+            WS-TAB-PATH[i]: {
+                ok -> it = np
+
+                -> _
+            }
+        }
+        i = util.add(i, 1)
+    }
+    o2 = WS-OPEN-DIRS.len()
+    j = 0
+    (j < o2) {
+        p = WS-OPEN-DIRS[j] ?? ''
+        p == oldp -> {
+            WS-OPEN-DIRS[j]: {
+                ok -> it = newp
+
+                -> _
+            }
+        }
+        p != oldp && p.starts-with(pre) -> {
+            rest = util.slice-b(p, oldp.len(), p.len-bytes())
+            np = newp - rest
+            WS-OPEN-DIRS[j]: {
+                ok -> it = np
+
+                -> _
+            }
+        }
+        j = util.add(j, 1)
+    }
+    watch.reset()
+}
+
+; 删除文件或空目录；同步关闭受影响标签并刷新文件树
+delete-path = (lo-path str) (ok bool) {
+    ok = false
+    lo-path == '' -> return
+    lo-path == root() -> return
+    isd = fs.is-dir(lo-path)
+    isd -> {
+        ok = fs.rmdir(lo-path)
+    }
+    ! isd -> {
+        fs.exists(lo-path) -> {
+            ok = fs.remove(lo-path)
+        }
+    }
+    ok -> {
+        pre = lo-path - '/'
+        i = util.sub(WS-TAB-PATH.len(), 1)
+        (i >= 0) {
+            tp = WS-TAB-PATH[i] ?? ''
+            hit = tp == lo-path
+            tp.starts-with(pre) -> {
+                hit = true
+            }
+            hit -> {
+                close(i)
+            }
+            i = util.sub(i, 1)
+        }
+        refresh-tree()
+    }
+}
+
+; 另存为：把当前标签路径切到新路径（写盘由调用方完成）
+set-active-path = (lo-path str) {
+    n = WS-TAB-PATH.len()
+    n == 0 -> return
+    i = WS-ACTIVE
+    i < 0 || i >= n -> return
+    oldp = WS-TAB-PATH[i] ?? ''
+    oldp != lo-path && oldp != '' -> {
+        watch.forget(oldp)
+    }
+    WS-TAB-PATH[i]: {
+        ok -> it = lo-path
+
+        -> _
+    }
+    WS-TAB-DIRTY[i]: {
+        ok -> it = 0
+
+        -> _
+    }
+    watch.note(lo-path)
+    refresh-tree()
+}

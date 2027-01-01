@@ -182,7 +182,7 @@ dialog_title_inst.auto-focus = (on bool) {
     core.mu-set-prop-b(.h, MP-AUTO-FOCUS, on)
 }
 
-dialog_title_inst.select = (on bool) {
+dialog_title_inst.selectable = (on bool) {
     core.mu-set-prop-b(.h, MP-SELECT, on)
 }
 

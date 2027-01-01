@@ -259,7 +259,7 @@ export default function Demo(): React.ReactElement {
           <Heading as="h2">为什么这样设计</Heading>
           <ul>
             <li>
-              noui 本体依赖 SDL3 + C shim，浏览器没有原生窗口；WASM 演示复刻绘制 FFI，用 Canvas 2D 作后端。
+              noui 本体依赖 SDL3 与 Nolang 平台层，浏览器没有原生窗口；WASM 演示复刻绘制 FFI，用 Canvas 2D 作后端。
             </li>
             <li>
               全部 86 个组件映射到 21 个视觉族（shape 0–20），由 <code>components.json</code> 数据驱动，新增组件只需加一行数据。

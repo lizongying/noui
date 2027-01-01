@@ -1,0 +1,114 @@
+; test-watch.no —— 外部文件变更监听（自动重载 / 冲突保护 / 删除提示 / 文件树监听）
+
+# nocode/src/util
+# nocode/src/buf
+# nocode/src/ws
+# nocode/src/watch
+# std/fs
+# std/os
+# std/env
+# std/time
+
+FAILS = 0
+check = (ok bool, msg str) {
+    ok -> {
+        print('PASS ' - msg)
+    }
+    ! ok -> {
+        print('FAIL ' - msg)
+        FAILS = FAILS + 1: {
+            ok -> it
+
+            -> FAILS
+        }
+    }
+}
+
+BASE = '/tmp/nocode-watch-test-' - time.now-ms().to-str()
+os.mkdir(BASE, 511)
+HOME0 = BASE - '/home'
+os.mkdir(HOME0, 511)
+env.set('HOME', HOME0)
+
+ROOT = BASE - '/ws'
+os.mkdir(ROOT, 511)
+A = ROOT - '/a.txt'
+B = ROOT - '/b.txt'
+fs.write-str(A, 'hello')
+fs.write-str(B, 'bbb')
+
+ws.init(ROOT)
+ws.open(A)
+ia = ws.find-tab(A)
+check(ia >= 0 && ws.active() == ia, 'opened file tab')
+check(watch.check-tab(A, false) == 0, 'baseline after open: no change')
+
+; ---- 干净缓冲区：外部修改 → 自动重载 ----
+fs.write-str(A, 'hello world')
+check(watch.check-tab(A, false) == 1, 'detect external modification')
+check(watch.pending-text() == 'hello world', 'pending text is new content')
+ws.reload-external(ia, watch.pending-text())
+check(buf.text() == 'hello world', 'buffer reloaded from disk')
+check(! buf.is-dirty(), 'reloaded buffer is clean')
+check(watch.check-tab(A, false) == 0, 'no repeated notification after reload')
+
+; 重载后光标夹取到新文本长度内
+buf.set-cursor(11)
+fs.write-str(A, 'hi')
+check(watch.check-tab(A, false) == 1, 'detect second change')
+ws.reload-external(ia, watch.pending-text())
+check(buf.text() == 'hi', 'reload shorter text')
+check(buf.cursor() <= 2, 'cursor clamped after reload')
+
+; ---- 脏缓冲区：外部修改 → 冲突提示，不覆盖本地内容 ----
+buf.type-text('X')
+check(buf.is-dirty(), 'local buffer dirty')
+fs.write-str(A, 'ext')
+check(watch.check-tab(A, true) == 2, 'dirty buffer reports conflict')
+check(buf.text() == 'hiX', 'local edits preserved on conflict')
+check(watch.check-tab(A, true) == 0, 'conflict notified only once')
+
+; 保存后基线同步：自己的保存不算外部修改
+ws.save-active()
+check(buf.text() == 'hiX', 'saved content')
+check(watch.check-tab(A, false) == 0, 'own save does not trigger external change')
+
+; ---- 删除：先延迟一次再提示，只提示一次 ----
+fs.remove(A)
+check(watch.check-tab(A, false) == 0, 'first missing poll deferred')
+check(watch.check-tab(A, false) == 3, 'deletion reported on second poll')
+check(watch.check-tab(A, false) == 0, 'deletion reported once')
+check(buf.text() == 'hiX', 'buffer kept after external deletion')
+
+; 重新创建 → 按外部修改重载
+fs.write-str(A, 'reborn')
+check(watch.check-tab(A, false) == 1, 'recreated file detected as change')
+check(watch.pending-text() == 'reborn', 'recreated content pending')
+ws.reload-external(ia, watch.pending-text())
+check(buf.text() == 'reborn', 'recreated content reloaded')
+
+; ---- 后台标签：重载写入标签快照 ----
+ws.open(B)
+ib = ws.find-tab(B)
+check(ib >= 0 && ws.active() == ib, 'b tab active')
+ws.switch-to(ia)
+check(ws.active() == ia, 'back to a')
+fs.write-str(B, 'b2')
+check(watch.check-tab(B, false) == 1, 'background tab change detected')
+ws.reload-external(ib, watch.pending-text())
+ws.switch-to(ib)
+check(buf.text() == 'b2', 'background tab reloaded in snapshot')
+ws.switch-to(ia)
+
+; ---- 文件树监听：目录条目变化刷新 ----
+ws.check-tree-watch()
+before = ws.tree-count()
+fs.write-str(ROOT - '/c.txt', 'ccc')
+time.sleep-ms(950)
+changed = ws.check-tree-watch()
+check(changed, 'tree watcher detects new file')
+check(ws.tree-count() == before + 1, 'tree refreshed with new file')
+time.sleep-ms(950)
+check(! ws.check-tree-watch(), 'tree watcher quiet when unchanged')
+
+print('FAILS=' - FAILS.to-str())

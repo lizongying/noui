@@ -182,7 +182,7 @@ input_label_inst.auto-focus = (on bool) {
     core.mu-set-prop-b(.h, MP-AUTO-FOCUS, on)
 }
 
-input_label_inst.select = (on bool) {
+input_label_inst.selectable = (on bool) {
     core.mu-set-prop-b(.h, MP-SELECT, on)
 }
 

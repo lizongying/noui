@@ -1,0 +1,561 @@
+; test-term.no —— 终端面板：PTY/VT 内核、ANSI 解析、布局/焦点/输入、面板切换
+
+# std/time
+# noui/src/app
+# noui/src/plat/sdl
+# noui/src/no-scene
+# nocode/src/theme
+# nocode/src/util
+# nocode/src/term
+# nocode/src/view
+# nocode/src/inp
+# nocode/src/palette
+# nocode/src/paint
+# nocode/src/frame
+
+FAILS = 0
+check = (ok bool, msg str) {
+    ok -> {
+        print('PASS ' - msg)
+    }
+    ! ok -> {
+        print('FAIL ' - msg)
+        FAILS = FAILS + 1: {
+            ok -> it
+
+            -> FAILS
+        }
+    }
+}
+
+; 场景中是否存在指定颜色与位置（左上角）的矩形
+has-rect = (x i64, y i64, c i64) (yes bool) {
+    yes = false
+    ri = 0
+    (ri < no-scene.cs-scene-count()) {
+        no-scene.cs-scene-kind(ri) == no-scene.CS-RECT && no-scene.cs-scene-c(ri) == c && no-scene.cs-scene-x(ri) == x && no-scene.cs-scene-y(ri) == y -> {
+            yes = true
+        }
+        ri = util.add(ri, 1)
+    }
+}
+
+; 在终端所有行中找包含 pat 且不含 ex 的行
+row-has = (pat str, ex str) (yes bool) {
+    yes = false
+    r = 0
+    (r < term.row-count()) {
+        s = term.line-text(r)
+        s.contains(pat) -> {
+            ok = true
+            ex != '' -> {
+                ok = ! s.contains(ex)
+            }
+            ok -> {
+                yes = true
+            }
+        }
+        r = util.add(r, 1)
+    }
+}
+
+; 轮询 pump 直到条件成立或超时（约 6 秒）
+wait-row = (pat str, ex str) (yes bool) {
+    yes = false
+    tries = 0
+    (tries < 600 && ! yes) {
+        term.pump()
+        yes = row-has(pat, ex)
+        ! yes -> {
+            time.sleep-ms(10)
+        }
+        tries = util.add(tries, 1)
+    }
+}
+
+app.app-init('nocode-term-test')
+sdl.noui-window-set-size(1280, 800)
+app.app-set-bg(theme.th(theme.CT-BG))
+
+check(! term.is-open(), 'term initially closed')
+check(! term.focused(), 'term initially unfocused')
+h0 = view.ge-editor-h()
+
+; 命令面板里注册了「切换终端面板」
+palette.open-command()
+palette.type-text('终端')
+check(palette.item-count() >= 1, 'command palette has terminal command')
+palette.close()
+
+; 打开终端面板（走命令入口）
+inp.run-command('toggle-term')
+check(term.is-open(), 'toggle-term opens panel')
+check(term.focused(), 'toggle-term focuses terminal')
+check(view.ge-editor-h() < h0, 'editor shrinks for terminal panel')
+check(view.ge-term-y() == util.add(view.ge-editor-y(), view.ge-editor-h()), 'term panel below editor')
+check(term.rows() >= 1, 'term rows from layout')
+check(term.cols() >= 20, 'term cols from layout')
+check(term.rows() == util.idiv(util.sub(view.ge-term-h(), 2700), theme.GE-LINE-H), 'term rows match panel height')
+paint.paint()
+check(true, 'terminal panel paints without crash')
+
+; ---- PTY：键盘输入 → shell 回显 / 命令输出 → VT 解析 ----
+term.write('echo TERM_OK_42')
+inp.key-term(13, 0)
+ok-out = wait-row('TERM_OK_42', 'echo TERM_OK_42')
+check(ok-out, 'shell output parsed into rows')
+check(term.row-count() == term.rows(), 'row count equals grid rows')
+check(term.seg-count() > 0, 'segments parsed')
+check(term.row-start(0) == 0, 'first row starts at seg 0')
+check(term.row-start(term.row-count()) == term.seg-count(), 'last row ends at seg count')
+
+; 终端屏幕刷新 → 帧标脏（主循环按帧脏标记重绘的依据）
+frame.reset-state()
+frame.take()
+term.feed('FRAME_MARK_Z\r\n')
+term.pump()
+check(frame.dirty(), 'terminal output marks frame dirty')
+frame.take()
+
+; ---- 回滚滚动 ----
+term.write('seq 1 60\r')
+ok-seq = wait-row('60', 'seq 1 60')
+check(ok-seq, 'seq output reaches 60')
+term.pump()
+term.scroll(20)
+check(term.scroll-offset() > 0, 'scroll back increases offset')
+off1 = term.scroll-offset()
+term.scroll(-20)
+check(term.scroll-offset() == 0, 'scroll forward resets offset')
+term.scroll(10)
+check(term.scroll-offset() > 0, 'scroll back again')
+
+; 输入时自动回到底部
+term.write('echo BACK_BOTTOM\r')
+ok-bottom = wait-row('BACK_BOTTOM', 'echo BACK_BOTTOM')
+check(ok-bottom && term.scroll-offset() == 0, 'typing resets scrollback to bottom')
+
+; ---- 多会话标签页 ----
+check(term.tab-count() == 1 && term.tab-active() == 0, 'initial one terminal tab')
+inp.run-command('new-term-tab')
+check(term.tab-count() == 2 && term.tab-active() == 1, 'command new-term-tab activates new tab')
+term.write('echo TAB_TWO_9\r')
+ok-two = wait-row('TAB_TWO_9', 'echo TAB_TWO_9')
+check(ok-two, 'second tab shell works')
+term.switch-tab(0)
+check(term.tab-active() == 0, 'switch back to first tab')
+term.write('echo TAB_ONE_8\r')
+ok-one = wait-row('TAB_ONE_8', 'echo TAB_ONE_8')
+check(ok-one, 'first tab shell still works')
+term.switch-tab(1)
+term.pump()
+check(term.tab-active() == 1, 'switch to second tab again')
+check(! row-has('TAB_ONE_8', ''), 'tabs keep separate content')
+check(row-has('TAB_TWO_9', ''), 'second tab keeps its output')
+term.next-tab()
+check(term.tab-active() == 0, 'next-tab wraps to first')
+term.next-tab()
+check(term.tab-active() == 1, 'next-tab cycles to second')
+
+; 标签栏几何与点击命中
+ex0 = view.ge-editor-x()
+ey0 = view.ge-term-y()
+hx, hy, hw, hh = term.tab-rect(0, ex0, ey0)
+hx2, hy2, hw2, hh2 = term.tab-rect(1, ex0, ey0)
+px1, py1, pw1, ph1 = term.plus-rect(ex0, ey0)
+check(term.tab-hit(util.add(hx, 100), util.add(hy, 100), ex0, ey0) == 0, 'tab hit first')
+check(term.tab-hit(util.add(hx2, 100), util.add(hy2, 100), ex0, ey0) == 1, 'tab hit second')
+check(term.tab-hit(util.add(px1, 100), util.add(py1, 100), ex0, ey0) == -2, 'plus hit')
+paint.paint()
+check(true, 'paint with two terminal tabs')
+inp.mouse-down(util.add(hx, 100), util.add(hy, 100), false)
+check(term.tab-active() == 0, 'click tab switches')
+inp.mouse-down(util.add(px1, 100), util.add(py1, 100), false)
+check(term.tab-count() == 3 && term.tab-active() == 2, 'click plus adds tab')
+paint.paint()
+check(true, 'paint with three terminal tabs')
+
+; 关闭标签
+inp.run-command('close-term-tab')
+check(term.tab-count() == 2 && term.tab-active() == 1, 'close-term-tab keeps panel and switches')
+inp.run-command('close-term-tab')
+check(term.tab-count() == 1 && term.tab-active() == 0, 'close second tab')
+inp.run-command('close-term-tab')
+check(! term.is-open(), 'closing last tab closes panel')
+
+; 重新打开后 Ctrl+Shift+` 新建标签
+inp.run-command('toggle-term')
+check(term.is-open() && term.tab-count() == 1, 'reopen after closing last tab')
+app.APP-MODS[0] = 3
+inp.key-down(96)
+app.APP-MODS[0] = 0
+check(term.tab-count() == 2 && term.tab-active() == 1, 'ctrl+shift+backtick adds tab')
+
+; ---- 终端标签拖拽重排 + 关闭按钮 ----
+inp.run-command('new-term-tab')
+check(term.tab-count() == 3 && term.tab-active() == 2, 'third terminal tab for drag')
+
+; 槽位 0 写标记 TSLOT_A，槽位 2 写标记 TSLOT_C
+term.switch-tab(0)
+term.pump()
+term.write('echo TSLOT_A\r')
+okA = wait-row('TSLOT_A', 'echo TSLOT_A')
+check(okA, 'slot 0 shell marker')
+term.switch-tab(2)
+term.pump()
+term.write('echo TSLOT_C\r')
+okC = wait-row('TSLOT_C', 'echo TSLOT_C')
+check(okC, 'slot 2 shell marker')
+
+d-ex = view.ge-editor-x()
+d-ey = view.ge-term-y()
+d-x0, d-y0, d-w0, d-h0 = term.tab-rect(0, d-ex, d-ey)
+d-x2, d-y2, d-w2, d-h2 = term.tab-rect(2, d-ex, d-ey)
+d-step = util.add(term.TM-TAB-W, term.TM-TAB-GAP)
+
+; 落点几何
+check(term.tab-drop-index(util.add(d-x0, 100), d-ex) == 0, 'drop index tab 0')
+check(term.tab-drop-index(util.add(d-x2, 100), d-ex) == 2, 'drop index tab 2')
+check(term.tab-drop-index(util.add(d-ex, 100), d-ex) == 0, 'drop index clamps left')
+far-x = util.add(d-ex, util.add(term.TM-TAB-X0, util.mul(d-step, 3)))
+check(term.tab-drop-index(far-x, d-ex) == 2, 'drop index clamps right')
+
+; 鼠标拖拽：按下标签 0 → 拖到槽位 2
+inp.mouse-down(util.add(d-x0, 100), util.add(d-y0, 100), false)
+check(term.tab-active() == 0, 'mouse down on terminal tab selects it')
+check(inp.ttab-dragging(0), 'terminal tab drag starts')
+inp.mouse-move(util.add(d-x2, 100), util.add(d-y2, 100))
+check(term.tab-active() == 2, 'drag tracks active slot')
+check(inp.ttab-dragging(2), 'drag index follows to slot 2')
+term.pump()
+check(row-has('TSLOT_A', 'TSLOT_C'), 'dragged tab keeps its session content')
+
+; 拖拽中标签顶部画强调条
+paint.paint()
+t-bar = false
+i-sc = 0
+t-acc = theme.th(theme.CT-ACCENT)
+(i-sc < no-scene.cs-scene-count()) {
+    no-scene.cs-scene-kind(i-sc) == no-scene.CS-RECT -> {
+        no-scene.cs-scene-c(i-sc) == t-acc && no-scene.cs-scene-x(i-sc) == d-x2 && no-scene.cs-scene-y(i-sc) == d-y2 -> {
+            t-bar = true
+        }
+    }
+    i-sc = util.add(i-sc, 1)
+}
+check(t-bar, 'paint draws accent bar on dragged terminal tab')
+
+; 松开结束拖拽，再移动不再重排
+inp.handle(6, 0.0, 0.0)
+check(! inp.ttab-dragging(2) && ! inp.ttab-dragging(0), 'mouse up ends terminal tab drag')
+inp.mouse-move(util.add(d-x0, 100), util.add(d-y0, 100))
+check(term.tab-active() == 2, 'move after release does not reorder')
+
+; 重排后的槽位内容：前拖后原槽位 2（C）落到槽位 1，槽位 0 为原槽位 1（无标记）
+term.switch-tab(1)
+term.pump()
+check(row-has('TSLOT_C', 'TSLOT_A'), 'forward drag shifts former last slot content to slot 1')
+
+; 反向移动：把末位（A）挪到首位，活动标签下标右移
+ok2 = term.move-tab(2, 0)
+check(ok2 && term.tab-active() == 2, 'backward move shifts active index')
+term.pump()
+check(row-has('TSLOT_C', 'TSLOT_A'), 'active session content kept after backward move')
+term.switch-tab(0)
+term.pump()
+check(row-has('TSLOT_A', 'TSLOT_C'), 'backward move puts dragged tab first')
+check(! term.move-tab(0, 0), 'move-tab same slot rejected')
+check(! term.move-tab(0, 5), 'move-tab out of range rejected')
+check(term.tab-count() == 3, 'tab count unchanged by moves')
+
+; 关闭按钮命中与点击
+d-x1, d-y1, d-w1, d-h1 = term.tab-rect(1, d-ex, d-ey)
+check(term.tab-close-hit(util.add(d-x1, 100), util.add(d-y1, 100), d-ex, d-ey) == -1, 'tab body not close button')
+check(term.tab-close-hit(util.sub(util.add(d-x1, d-w1), 200), util.add(d-y1, 100), d-ex, d-ey) == 1, 'close hit on tab 1')
+inp.mouse-down(util.sub(util.add(d-x1, d-w1), 200), util.add(d-y1, 100), false)
+check(term.tab-count() == 2 && term.is-open(), 'click x closes that terminal tab')
+check(term.tab-active() < 2, 'active index valid after close')
+paint.paint()
+check(true, 'paint after terminal tab drag and close')
+
+; ---- 终端分屏 ----
+inp.run-command('close-term-split')
+check(term.pane-count() == 1 && term.split-mode() == 0, 'single pane before split')
+
+; 重置终端会话：清空此前累积的回滚历史，保证分屏滚动条断言确定性
+term.shutdown()
+inp.run-command('toggle-term')
+check(term.is-open() && term.tab-count() == 1, 'fresh terminal session before split')
+sp-tabs0 = term.tab-count()
+sp-cols0 = term.cols()
+inp.run-command('split-term-right')
+check(term.pane-count() == 2 && term.split-mode() == 1, 'split right creates two panes')
+check(term.tab-count() == util.add(sp-tabs0, 1), 'split allocates a new tab slot')
+check(term.pane-active() == 0, 'first pane focused after split')
+sp-p0 = term.pane-slot(0)
+sp-p1 = term.pane-slot(1)
+check(sp-p0 == term.tab-active(), 'pane 0 owns active slot')
+check(sp-p1 >= 0 && sp-p1 != sp-p0, 'pane 1 owns another slot')
+check(term.pane-pid(1) >= 0, 'split pane spawned its own shell')
+
+; 布局几何
+sp-ex = view.ge-editor-x()
+sp-ey = view.ge-term-y()
+sp-ew = view.ge-editor-w()
+sp-eh = view.ge-term-h()
+sgx0, sgy0, sgw0, sgh0 = term.pane-rect(0, sp-ex, sp-ey, sp-ew, sp-eh)
+sgx1, sgy1, sgw1, sgh1 = term.pane-rect(1, sp-ex, sp-ey, sp-ew, sp-eh)
+check(sgx1 > util.add(sgx0, sgw0), 'right split pane 1 is right of pane 0')
+check(sgy1 == sgy0 && sgh1 == sgh0, 'right split panes share vertical band')
+check(util.add(sgw0, sgw1) < sp-ew, 'right split halves the width')
+sp-bx, sp-by, sp-bw, sp-bh = term.split-rect(sp-ex, sp-ey, sp-ew, sp-eh)
+check(sp-bw == term.TM-SPLIT-W && sp-bx >= util.add(sgx0, sgw0) && util.add(sp-bx, sp-bw) <= sgx1, 'vertical divider between side-by-side panes')
+
+; 分屏后各 pane 的网格列数缩小
+term.pane-begin(0)
+sp-c0 = term.cols()
+term.pane-begin(1)
+sp-c1 = term.cols()
+term.pane-end()
+check(sp-c0 == sp-c1 && sp-c0 < sp-cols0, 'split panes shrink grid cols')
+
+; 两 pane 独立 shell 与内容隔离
+term.write('echo SPLIT_A\r')
+sp-oka = wait-row('SPLIT_A', 'echo SPLIT_A')
+check(sp-oka, 'pane 0 shell works')
+sp-cx1 = util.add(sgx1, 1000)
+sp-cy1 = util.add(sgy1, 1000)
+inp.mouse-down(sp-cx1, sp-cy1, false)
+check(term.pane-active() == 1, 'click pane 1 focuses it')
+check(term.tab-active() == term.pane-slot(1), 'focused pane slot becomes active tab')
+term.write('echo SPLIT_B\r')
+sp-okb = wait-row('SPLIT_B', 'echo SPLIT_B')
+check(sp-okb, 'pane 1 shell works')
+check(! row-has('SPLIT_A', ''), 'focused pane shows only its own content')
+
+; 绘制：双 pane 与分隔条
+paint.paint()
+sp-dv = false
+sp-i = 0
+sp-bc = theme.th(theme.CT-BORDER)
+(sp-i < no-scene.cs-scene-count()) {
+    no-scene.cs-scene-kind(sp-i) == no-scene.CS-RECT -> {
+        no-scene.cs-scene-c(sp-i) == sp-bc && no-scene.cs-scene-x(sp-i) == sp-bx && no-scene.cs-scene-y(sp-i) == sp-by && no-scene.cs-scene-w(sp-i) == sp-bw && no-scene.cs-scene-h(sp-i) == sp-bh -> {
+            sp-dv = true
+        }
+    }
+    sp-i = util.add(sp-i, 1)
+}
+check(sp-dv, 'paint draws split divider')
+
+; 点回 pane 0：自身内容保留
+inp.mouse-down(util.add(sgx0, 1000), util.add(sgy0, 1000), false)
+check(term.pane-active() == 0, 'click pane 0 focuses it back')
+term.pump()
+check(row-has('SPLIT_A', 'SPLIT_B'), 'pane 0 keeps its own output')
+
+; 点击另一 pane 的标签 → 焦点切到那个 pane
+sp-lx, sp-ly, sp-lw, sp-lh = term.tab-rect(term.pane-slot(1), sp-ex, sp-ey)
+inp.mouse-down(util.add(sp-lx, 100), util.add(sp-ly, 100), false)
+check(term.pane-active() == 1 && term.tab-active() == term.pane-slot(1), 'clicking other pane tab focuses that pane')
+
+; 分屏下新建标签替换焦点 pane 的槽位
+sp-old = term.pane-slot(1)
+inp.run-command('new-term-tab')
+check(term.tab-count() == util.add(sp-tabs0, 2), 'new tab in split adds slot')
+check(term.pane-slot(1) != sp-old, 'new tab replaces focused pane slot')
+check(term.pane-active() == 1 && term.pane-slot(1) == term.tab-active(), 'new tab owns focused pane')
+check(! term.move-tab(0, 1), 'move-tab disabled while split')
+
+; ---- 分屏下每个 pane 独立滚动条 ----
+; 刚新建的 pane 还没有回滚历史：滚动条隐藏、命中无效
+p0mx0 = term.pane-scroll-max(0)
+check(term.pane-scroll-max(1) == 0, 'fresh split pane has no scrollback')
+check(! view.gsb-pane-visible(1), 'scrollbar hidden on pane without history')
+p1tx, p1ty, p1tw, p1th = view.gsb-pane-track(1)
+p0tx, p0ty, p0tw, p0th = view.gsb-pane-track(0)
+check(p1tx > p0tx, 'right split pane scrollbar sits in right half')
+check(p1ty == p0ty && p1th == p0th, 'right split scrollbars share vertical extent')
+check(view.gsb-pane-hit(1, util.add(p1tx, util.idiv(p1tw, 2)), util.add(p1ty, 20)) == 0, 'hidden pane scrollbar ignores hits')
+
+; 给焦点 pane（1）喂入大量输出产生回滚历史
+sp-feed = ''
+sp-k = 0
+(sp-k < 120) {
+    sp-feed = sp-feed - 'p1row' - sp-k.to-str() - '\r\n'
+    sp-k = util.add(sp-k, 1)
+}
+term.feed(sp-feed)
+p1mx = term.pane-scroll-max(1)
+check(p1mx > 0, 'focused split pane records scrollback')
+check(term.pane-scroll-max(0) == p0mx0, 'feeding pane 1 leaves pane 0 history unchanged')
+check(view.gsb-pane-visible(1), 'scrollbar visible on pane with history')
+check(view.gsb-pane-hit(1, util.add(p1tx, util.idiv(p1tw, 2)), util.add(p1ty, 20)) > 0, 'pane 1 scrollbar hit')
+check(view.gsb-pane-hit(1, util.add(p1tx, util.add(p1tw, 500)), util.add(p1ty, 20)) == 0, 'hit outside pane 1 track ignored')
+p1t0, p1h0 = view.gsb-pane-thumb(1)
+check(util.add(p1t0, p1h0) == util.add(p1ty, p1th), 'pane 1 thumb at bottom when offset 0')
+
+; 点击 pane 1 轨道顶部 → 只滚 pane 1
+inp.mouse-down(util.add(p1tx, util.idiv(p1tw, 2)), util.add(p1ty, 20), false)
+check(inp.INP-SB[0] == 3 && inp.INP-SB-PANE[0] == 1, 'pane scrollbar press remembers pane')
+check(term.pane-scroll-offset(1) > 0, 'clicking pane 1 track scrolls pane 1')
+check(term.pane-scroll-offset(0) == 0, 'pane 0 offset unaffected')
+p1t1, p1h1 = view.gsb-pane-thumb(1)
+check(p1t1 < p1t0, 'pane 1 thumb moves up when scrolled')
+
+; 拖到轨道底部 → 回到底部
+inp.mouse-move(util.add(p1tx, util.idiv(p1tw, 2)), util.add(p1ty, p1th))
+check(term.pane-scroll-offset(1) == 0, 'drag pane 1 thumb to bottom')
+inp.handle(6, 0.0, 0.0)
+check(inp.INP-SB[0] == 0, 'pane scrollbar release')
+
+; 切走焦点后，非活动 pane 仍可独立滚动且不影响焦点 pane
+inp.mouse-down(util.add(sgx0, 1000), util.add(sgy0, 1000), false)
+check(term.pane-active() == 0, 'focus pane 0 after scrolling pane 1')
+term.pane-scroll-to(1, util.idiv(p1mx, 2))
+check(term.pane-scroll-offset(1) == util.idiv(p1mx, 2), 'non-active pane scroll-to changes its own VT')
+check(term.pane-scroll-offset(0) == 0, 'non-active scroll does not touch focused pane')
+term.pane-scroll-to(1, 0)
+check(term.pane-scroll-offset(1) == 0, 'non-active pane scroll back to bottom')
+
+; 绘制：仅 pane 1 有历史 → 只画一条终端滚动条（位于 pane 1 轨道）
+term.pane-scroll-to(1, util.idiv(p1mx, 2))
+paint.paint()
+sp-sbt = 0
+sp-si = 0
+(sp-si < no-scene.cs-scene-count()) {
+    no-scene.cs-scene-kind(sp-si) == no-scene.CS-RECT && no-scene.cs-scene-c(sp-si) == theme.th(theme.CT-SB-TRACK) && no-scene.cs-scene-x(sp-si) == p1tx && no-scene.cs-scene-y(sp-si) == p1ty -> {
+        sp-sbt = util.add(sp-sbt, 1)
+    }
+    sp-si = util.add(sp-si, 1)
+}
+check(sp-sbt == 1, 'paint draws exactly one terminal scrollbar for pane 1')
+term.pane-scroll-to(1, 0)
+
+; 分屏下终端滚动条悬停高亮（按 pane 定位）
+p1ht, p1hh = view.gsb-pane-thumb(1)
+inp.mouse-move(util.add(p1tx, util.idiv(p1tw, 2)), util.add(p1ht, util.idiv(p1hh, 2)))
+g1h, g2h = inp.sb-hot-state(3, 1)
+check(g1h && g2h, 'terminal pane 1 thumb hover state')
+g1o, g2o = inp.sb-hot-state(3, 0)
+check(! g1o && ! g2o, 'other terminal pane not hot')
+paint.paint()
+check(has-rect(p1tx, p1ty, theme.th(theme.CT-SB-TRACK-HOVER)) && has-rect(p1tx, p1ht, theme.th(theme.CT-SB-THUMB-HOVER)), 'paint uses hover colors for hovered terminal pane scrollbar')
+inp.mouse-move(util.add(sgx0, 1000), util.add(sgy0, 1000))
+g1h, g2h = inp.sb-hot-state(3, 1)
+check(! g1h && ! g2h, 'moving away clears terminal pane hover')
+
+; 关闭分屏：另一 pane 的会话保留为普通标签
+inp.run-command('close-term-split')
+check(term.pane-count() == 1 && term.split-mode() == 0, 'close-term-split restores single pane')
+check(term.tab-count() == util.add(sp-tabs0, 2), 'other pane session kept as tab')
+
+; 腾出一个槽位给上下分屏（标签上限 4）
+inp.run-command('close-term-tab')
+check(term.tab-count() == util.add(sp-tabs0, 1), 'close one tab before stacked split')
+
+; 上下分屏
+inp.run-command('split-term-down')
+check(term.pane-count() == 2 && term.split-mode() == 2, 'split down creates stacked panes')
+vgx0, vgy0, vgw0, vgh0 = term.pane-rect(0, sp-ex, sp-ey, sp-ew, sp-eh)
+vgx1, vgy1, vgw1, vgh1 = term.pane-rect(1, sp-ex, sp-ey, sp-ew, sp-eh)
+check(vgy1 > util.add(vgy0, vgh0), 'stacked split pane 1 is below pane 0')
+check(vgx1 == vgx0 && vgw1 == vgw0, 'stacked split panes share width')
+sp-hx, sp-hy, sp-hw, sp-hh = term.split-rect(sp-ex, sp-ey, sp-ew, sp-eh)
+check(sp-hh == term.TM-SPLIT-W && sp-hw > 0 && sp-hy >= util.add(vgy0, vgh0) && sp-hy < vgy1, 'horizontal divider between stacked panes')
+
+; 上下分屏：滚动条随各 pane 的文本带纵向排列，只显示有历史的那条
+vg-feed = ''
+vg-k = 0
+(vg-k < 120) {
+    vg-feed = vg-feed - 'v0row' - vg-k.to-str() - '\r\n'
+    vg-k = util.add(vg-k, 1)
+}
+term.feed(vg-feed)
+check(term.pane-scroll-max(0) > 0, 'stacked top pane records scrollback')
+check(view.gsb-pane-visible(0), 'stacked top pane scrollbar visible with history')
+vg-m1 = term.pane-scroll-max(1)
+vg-v1 = vg-m1 > 0
+check(view.gsb-pane-visible(1) == vg-v1, 'stacked bottom pane visibility follows its own history')
+v0x, v0y, v0w, v0h = view.gsb-pane-track(0)
+v1x, v1y, v1w, v1h = view.gsb-pane-track(1)
+check(v0x == v1x && v0w == v1w, 'stacked scrollbars align horizontally')
+check(v0y == vgy0 && v1y == vgy1, 'stacked scrollbars follow pane text bands')
+check(v0h == vgh0 && v1h == vgh1, 'stacked scrollbar heights match panes')
+check(view.gsb-pane-hit(0, util.add(v0x, util.idiv(v0w, 2)), util.add(v0y, 20)) > 0, 'stacked top pane scrollbar hit')
+term.pane-scroll-to(0, 0)
+paint.paint()
+check(true, 'paint with stacked split panes')
+
+; 焦点循环命令与再次分屏被拒绝
+sp-a0 = term.pane-active()
+inp.run-command('next-term-pane')
+check(term.pane-active() != sp-a0, 'next-term-pane toggles focus')
+check(! term.split(1), 'second split rejected')
+check(term.pane-count() == 2, 'still two panes after rejected split')
+
+; 分屏下关闭当前标签会退出分屏
+inp.run-command('close-term-tab')
+check(term.pane-count() == 1 && term.split-mode() == 0, 'close-term-tab exits split')
+
+; 鼠标：点终端聚焦 / 点编辑器失焦 ----
+tp-x = util.add(view.ge-editor-x(), 2000)
+tp-y = util.add(view.ge-term-y(), 2000)
+inp.mouse-down(tp-x, tp-y, false)
+check(term.focused(), 'click panel focuses terminal')
+ed-x = util.add(view.ge-editor-x(), 3000)
+ed-y = util.add(view.ge-editor-y(), 1000)
+inp.mouse-down(ed-x, ed-y, false)
+check(! term.focused(), 'click editor blurs terminal')
+
+; ---- 键盘路由：终端聚焦时回车不落入编辑器 ----
+inp.mouse-down(tp-x, tp-y, false)
+check(term.focused(), 'refocus terminal')
+before = buf.text()
+app.APP-MODS[0] = 0
+inp.key-down(13)
+check(buf.text() == before, 'enter goes to terminal not editor')
+
+; ---- SGR 颜色解析（直接喂 VT：红字 + 恢复默认） ----
+term.feed('\x1b[31mREDZ\x1b[0m\r\nPLAINZ\r\n')
+red-fg = -2
+plain-fg = -3
+i = 0
+(i < term.seg-count()) {
+    t = term.seg-text(i)
+    t.contains('REDZ') -> {
+        red-fg = term.seg-fg(i)
+    }
+    t.contains('PLAINZ') -> {
+        plain-fg = term.seg-fg(i)
+    }
+    i = util.add(i, 1)
+}
+check(red-fg == 1, 'SGR 31 maps to ANSI red')
+check(plain-fg == -1, 'SGR 0 restores default fg')
+check(theme.term-color(1, -1) == 0xe06c75ff, 'ansi red -> palette color')
+check(theme.term-color(-1, -1) == -1, 'default color stays -1')
+check(theme.term-color(0x01000000 | 0x123456, 0) == 0x123456ff, 'truecolor decode')
+paint.paint()
+
+; ---- 快捷键 Ctrl+` 切换面板 ----
+app.APP-MODS[0] = 2
+inp.key-down(96)
+check(! term.is-open(), 'ctrl+` closes terminal panel')
+inp.key-down(96)
+check(term.is-open(), 'ctrl+` reopens terminal panel')
+app.APP-MODS[0] = 0
+
+; ---- 关闭面板保留会话，重新打开仍可用 ----
+inp.toggle-term()
+check(! term.is-open() && ! term.focused(), 'close panel')
+inp.toggle-term()
+check(term.is-open() && term.focused(), 'reopen panel focuses')
+
+term.shutdown()
+check(! term.is-open(), 'shutdown closes panel')
+check(term.row-count() == 0, 'shutdown clears parsed cache')
+check(term.tab-count() == 1 && term.tab-active() == 0, 'shutdown resets tabs')
+
+app.app-shutdown()
+print('FAILS=' - FAILS.to-str())

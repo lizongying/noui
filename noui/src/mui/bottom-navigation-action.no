@@ -182,7 +182,7 @@ bottom_navigation_action_inst.auto-focus = (on bool) {
     core.mu-set-prop-b(.h, MP-AUTO-FOCUS, on)
 }
 
-bottom_navigation_action_inst.select = (on bool) {
+bottom_navigation_action_inst.selectable = (on bool) {
     core.mu-set-prop-b(.h, MP-SELECT, on)
 }
 

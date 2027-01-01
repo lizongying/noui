@@ -1,0 +1,288 @@
+; test-gitdiff.no —— Git 面板 diff 预览与 hunk 级暂存 / 取消暂存 / 丢弃
+
+# std/os
+# std/fs
+# std/time
+# std/env
+# std/process
+# noui/src/app
+# noui/src/plat/sdl
+# noui/src/no-scene
+# nocode/src/theme
+# nocode/src/util
+# nocode/src/buf
+# nocode/src/ws
+# nocode/src/view
+# nocode/src/git
+# nocode/src/gitp
+# nocode/src/palette
+# nocode/src/inp
+# nocode/src/paint
+
+FAILS = 0
+check = (ok bool, msg str) {
+    ok -> {
+        print('PASS ' - msg)
+    }
+    ! ok -> {
+        print('FAIL ' - msg)
+        FAILS = FAILS + 1: {
+            ok -> it
+
+            -> FAILS
+        }
+    }
+}
+
+find-rel = (r str) (idx i64) {
+    idx = -1
+    k = 0
+    (k < git.entry-count() && idx < 0) {
+        git.entry-rel(k) == r -> {
+            idx = k
+        }
+        k = util.add(k, 1)
+    }
+}
+
+; 显示行中文本恰等于 s 的首个下标（找不到 -1）
+find-line-text = (s str) (idx i64) {
+    idx = -1
+    k = 0
+    (k < git.diff-line-count() && idx < 0) {
+        git.diff-line-text(k) == s -> {
+            idx = k
+        }
+        k = util.add(k, 1)
+    }
+}
+
+find-line-kind = (s str) (kd i64) {
+    kd = -1
+    k = 0
+    (k < git.diff-line-count() && kd < 0) {
+        git.diff-line-text(k) == s -> {
+            kd = git.diff-line-kind(k)
+        }
+        k = util.add(k, 1)
+    }
+}
+
+has-text = (s str) (yes bool) {
+    yes = false
+    k = 0
+    (k < no-scene.cs-scene-count()) {
+        no-scene.cs-scene-kind(k) == no-scene.CS-TEXT && no-scene.cs-scene-t(k) == s -> {
+            yes = true
+        }
+        k = util.add(k, 1)
+    }
+}
+
+has-text-color = (s str, col i64) (yes bool) {
+    yes = false
+    k = 0
+    (k < no-scene.cs-scene-count()) {
+        no-scene.cs-scene-kind(k) == no-scene.CS-TEXT && no-scene.cs-scene-t(k) == s && no-scene.cs-scene-c(k) == col -> {
+            yes = true
+        }
+        k = util.add(k, 1)
+    }
+}
+
+; 打开面板并定位到 a.txt 的 diff 视图（回列表 → 选中 → d）
+open-a-diff = () {
+    gitp.diff-close()
+    gitp.refresh-keep()
+    gitp.set-sel(find-rel('a.txt'))
+    inp.handle(4, 100.0, 0.0)
+}
+
+; 初始文件 16 行
+BASE-TXT = 'line1\nline2\nline3\nline4\nline5\nline6\nline7\nline8\nline9\nline10\nline11\nline12\nline13\nline14\nline15\nline16\n'
+
+BASE = '/tmp/nocode-gitdiff-test-' - time.now-ms().to-str()
+os.mkdir(BASE, 511)
+HOME0 = BASE - '/home'
+os.mkdir(HOME0, 511)
+env.set('HOME', HOME0)
+ROOT = BASE - '/ws'
+os.mkdir(ROOT, 511)
+
+out0, e0, c0, x0 = process.cmd('git', ['init', '-q', ROOT], '', '', [], 5000, false)
+check(c0 == 0, 'git init')
+process.cmd('git', ['-C', ROOT, 'config', 'user.email', 't@t'], '', '', [], 5000, false)
+process.cmd('git', ['-C', ROOT, 'config', 'user.name', 't'], '', '', [], 5000, false)
+
+A = ROOT - '/a.txt'
+C = ROOT - '/c.txt'
+fs.write-str(A, BASE-TXT)
+process.cmd('git', ['-C', ROOT, 'add', 'a.txt'], '', '', [], 5000, false)
+process.cmd('git', ['-C', ROOT, 'commit', '-q', '-m', 'init'], '', '', [], 5000, false)
+
+; 工作区两处不相邻修改 → 两个 hunk
+fs.write-str(A, 'line1\nline2\nline3x\nline4\nline5\nline6\nline7\nline8\nline9\nline10\nline11\nline12x\nline13\nline14\nline15\nline16\n')
+
+app.app-init('nocode-gitdiff-test')
+sdl.noui-window-set-size(1280, 1600)
+app.app-sync-window-size()
+app.app-set-bg(theme.th(theme.CT-BG))
+ws.init(ROOT)
+view.reset()
+view.ensure-visible()
+
+; ---- 数据层：diff 解析 ----
+check(git.available(), 'git available')
+okd, msgd = git.diff-load(A, false)
+check(okd && msgd == '', 'diff-load ok unstaged')
+check(git.diff-file() == A, 'diff file path recorded')
+check(git.diff-rel() == 'a.txt', 'diff rel path recorded')
+check(git.diff-cached() == 0, 'diff view is unstaged')
+check(git.diff-hunk-count() == 2, 'two hunks in unstaged diff')
+check(git.diff-line-count() > 0, 'diff has display lines')
+check(git.diff-line-kind(0) == 3, 'first line is hunk header')
+check(git.diff-line-text(0).starts-with('@@'), 'hunk header starts with @@')
+i-m = find-line-text('-line3')
+i-p = find-line-text('+line3x')
+check(i-m >= 0 && find-line-kind('-line3') == 2, 'deleted line kind 2')
+check(i-p >= 0 && find-line-kind('+line3x') == 1, 'added line kind 1')
+check(find-line-kind(' line2') == 0, 'context line kind 0')
+check(find-line-kind('-line12') == 2 && find-line-kind('+line12x') == 1, 'second hunk lines present')
+check(git.diff-line-hunk(i-m) == 0 && git.diff-line-hunk(i-p) == 0, 'first hunk lines belong to hunk 0')
+i-p2 = find-line-text('+line12x')
+check(i-p2 >= 0 && git.diff-line-hunk(i-p2) == 1, 'second hunk lines belong to hunk 1')
+check(git.diff-hunk-start(0) == 0, 'hunk 0 starts at line 0')
+check(git.diff-hunk-start(1) > git.diff-hunk-start(0), 'hunk 1 starts later')
+check(util.add(git.diff-hunk-len(0), git.diff-hunk-len(1)) == git.diff-line-count(), 'hunk lengths cover all lines')
+
+; ---- 面板进入 diff 视图 ----
+gitp.open()
+ia = find-rel('a.txt')
+check(ia >= 0, 'a.txt listed as changed')
+gitp.set-sel(ia)
+inp.handle(4, 100.0, 0.0)
+check(gitp.is-open() && gitp.mode() == 2, 'd key opens diff view')
+check(gitp.diff-sel() == 0, 'diff view starts at hunk 0')
+
+paint.paint()
+check(has-text('+line3x'), 'paint shows added line')
+check(has-text('-line3'), 'paint shows deleted line')
+check(has-text-color('+line3x', theme.th(theme.CT-GIT-ADD)), 'added line uses add color')
+check(has-text-color('-line3', theme.th(theme.CT-GIT-DEL)), 'deleted line uses del color')
+check(has-text('a.txt · 未暂存'), 'header shows rel and unstaged mode')
+
+; 上下键切换 hunk
+inp.handle(4, 1073741905.0, 0.0)
+check(gitp.diff-sel() == 1, 'down key selects next hunk')
+inp.handle(4, 1073741906.0, 0.0)
+check(gitp.diff-sel() == 0, 'up key selects previous hunk')
+
+; 点击 hunk 行切换选中：hunk1 头行在视口内，点击其可视行选中 hunk1
+tp = gitp.diff-top()
+hs1 = git.diff-hunk-start(1)
+rv = util.sub(hs1, tp)
+vrows = gitp.vis-rows()
+check(rv >= 0 && rv < vrows, 'hunk1 header reachable in view')
+inp.mouse-down(util.add(gitp.box-x(), 2000), util.add(gitp.list-y(), util.add(util.mul(rv, gitp.GP-ROW-H), 100)), false)
+check(gitp.diff-sel() == 1, 'click selects hunk row')
+
+; ---- 暂存第一个 hunk ----
+inp.handle(4, 1073741906.0, 0.0)
+check(gitp.diff-sel() == 0, 'selection back at hunk 0')
+inp.handle(4, 115.0, 0.0)
+check(gitp.status().index('已暂存') >= 0, 's stages selected hunk')
+check(gitp.mode() == 2 && gitp.diff-sel() == 0, 'diff view reloads remaining hunk')
+check(git.diff-hunk-count() == 1, 'one hunk remains in worktree diff')
+check(find-line-text('+line3x') < 0 && find-line-text('+line12x') >= 0, 'remaining hunk is the second one')
+txt1 = fs.read-str(A) ?? ''
+check(txt1.index('line3x') >= 0 && txt1.index('line12x') >= 0, 'worktree keeps both edits')
+okc, msgc = git.diff-load(A, true)
+check(okc && git.diff-cached() == 1, 'cached diff load ok')
+check(git.diff-hunk-count() == 1, 'only one hunk staged')
+check(find-line-text('+line3x') >= 0 && find-line-text('+line12x') < 0, 'staged hunk is the first one')
+
+; ---- 暂存剩余 hunk → diff 清空退回列表 ----
+open-a-diff()
+check(gitp.mode() == 2 && git.diff-cached() == 0, 'reopen worktree diff')
+check(git.diff-hunk-count() == 1, 'only remaining hunk shown')
+gitp.diff-move(-1)
+gitp.diff-stage()
+check(gitp.mode() == 0, 'no hunk left returns to list')
+check(gitp.status().index('无差异') >= 0, 'reload reports no diff')
+oka, msga = git.diff-load(A, true)
+check(oka && git.diff-hunk-count() == 2, 'both edits staged in two hunks')
+okw, msgw = git.diff-load(A, false)
+check(okw && git.diff-hunk-count() == 0, 'worktree diff empty after staging all')
+
+; ---- 已暂存视图：取消暂存一个 hunk ----
+open-a-diff()
+check(gitp.mode() == 2 && git.diff-cached() == 1, 'd opens staged diff when no worktree change')
+check(git.diff-hunk-count() == 2, 'staged diff has two hunks')
+inp.handle(4, 117.0, 0.0)
+check(gitp.status().index('取消暂存') >= 0, 'u unstages selected hunk')
+check(gitp.mode() == 2 && git.diff-hunk-count() == 1, 'one hunk still staged in view')
+check(find-line-text('+line3x') < 0 && find-line-text('+line12x') >= 0, 'first hunk unstaged')
+okw2, msgw2 = git.diff-load(A, false)
+check(okw2 && git.diff-hunk-count() == 1, 'unstaged hunk appears in worktree diff')
+
+; ---- 丢弃工作区 hunk（两次确认）----
+ws.open(A)
+open-a-diff()
+check(gitp.mode() == 2 && git.diff-cached() == 0, 'worktree diff view for discard')
+before = fs.read-str(A) ?? ''
+inp.handle(4, 114.0, 0.0)
+check(gitp.status().index('确认') >= 0, 'first r asks for confirmation')
+after1 = fs.read-str(A) ?? ''
+check(after1 == before, 'first r does not modify worktree')
+inp.handle(4, 114.0, 0.0)
+after2 = fs.read-str(A) ?? ''
+check(after2.index('line3x') < 0, 'second r discards worktree hunk')
+check(after2.index('line12x') >= 0, 'other (staged) edit untouched in worktree')
+check(gitp.mode() == 0 && gitp.status().index('无差异') >= 0, 'empty worktree diff returns to list')
+okc3, msgc3 = git.diff-load(A, true)
+check(okc3 && git.diff-hunk-count() == 1, 'staged hunk remains after discard')
+check(find-line-text('+line12x') >= 0, 'staged edit line12x remains')
+
+; 丢弃同步已打开标签
+txt3 = buf.text()
+check(txt3.index('line3x') < 0 && txt3.index('line12x') >= 0, 'opened tab reloaded after discard')
+check(ws.tab-path(ws.active()) == A, 'a.txt stays active tab')
+
+; ---- 未跟踪文件 ----
+fs.write-str(C, 'new\n')
+gitp.refresh-keep()
+ic = find-rel('c.txt')
+check(ic >= 0, 'untracked file listed')
+gitp.set-sel(ic)
+inp.handle(4, 100.0, 0.0)
+check(gitp.mode() == 0 && gitp.status().index('未跟踪') >= 0, 'untracked file does not open diff')
+
+; ---- 干净文件 ----
+process.cmd('git', ['-C', ROOT, 'add', '-A'], '', '', [], 5000, false)
+process.cmd('git', ['-C', ROOT, 'commit', '-q', '-m', 'second'], '', '', [], 5000, false)
+git.refresh(ROOT)
+gitp.refresh-keep()
+okc2, msgc2 = git.diff-load(A, false)
+check(okc2 && git.diff-hunk-count() == 0, 'clean file has no hunks')
+gitp.set-sel(find-rel('a.txt'))
+gitp.diff-open()
+check(gitp.mode() == 0 && gitp.status().index('没有可预览') >= 0, 'clean workspace has nothing to preview')
+okb, msgb = git.diff-load('', false)
+check(! okb && msgb != '', 'empty path rejected')
+okn, msgn = git.diff-load('/tmp', false)
+check(! okn, 'non-repo path rejected')
+okm, msgm = git.diff-apply(0, 1)
+check(! okm && msgm != '', 'diff-apply with no hunk rejected')
+
+; Esc 返回列表（重新制造改动）
+fs.write-str(A, BASE-TXT - 'tail\n')
+git.refresh(ROOT)
+gitp.refresh-keep()
+gitp.set-sel(find-rel('a.txt'))
+inp.handle(4, 100.0, 0.0)
+check(gitp.mode() == 2, 'diff view opened again')
+inp.handle(4, 27.0, 0.0)
+check(gitp.mode() == 0 && gitp.is-open(), 'esc returns to list keeping panel')
+
+fl = FAILS
+print('FAILS=' - fl.to-str())

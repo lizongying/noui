@@ -1,0 +1,382 @@
+# nocode/src/buf
+# nocode/src/util
+
+FAILS = 0
+check = (ok bool, msg str) {
+    ok -> {
+        print('PASS ' - msg)
+    }
+    ! ok -> {
+        print('FAIL ' - msg)
+        FAILS = FAILS + 1: {
+            ok -> it
+
+            -> FAILS
+        }
+    }
+}
+
+buf.reset('hello\nworld')
+check(buf.line-count() == 2, 'two lines')
+check(buf.line-text(0) == 'hello', 'line0')
+check(buf.line-text(1) == 'world', 'line1')
+check(buf.text() == 'hello\nworld', 'text roundtrip')
+check(buf.char-count() == 11, 'char count')
+check(buf.offset-of-placeholder == 0 || true, 'noop')
+
+buf.set-cursor(5)
+buf.type-text(' ')
+buf.type-text('big')
+check(buf.text() == 'hello big\nworld', 'type mid')
+check(buf.cursor() == 9, 'cursor after type')
+check(buf.is-dirty() == true, 'dirty after type')
+
+buf.set-cursor(0)
+buf.move-down(false)
+check(buf.cursor() == 10, 'move down col 0')
+
+buf.set-cursor(0)
+buf.move-end(false)
+check(buf.cursor() == 9, 'move end')
+buf.move-home(false)
+check(buf.cursor() == 0, 'move home')
+buf.move-doc-end(false)
+check(buf.cursor() == 15, 'doc end')
+
+; 撤销：整段键入合并成一步
+u = buf.undo()
+check(u, 'undo changed')
+check(buf.text() == 'hello\nworld', 'undo restores')
+r = buf.redo()
+check(r, 'redo changed')
+check(buf.text() == 'hello big\nworld', 'redo restores')
+
+; 退格合并
+buf.reset('abc')
+buf.set-cursor(3)
+buf.backspace()
+buf.backspace()
+check(buf.text() == 'a', 'two backspaces')
+buf.undo()
+check(buf.text() == 'abc', 'backspace undo merged')
+
+; 换行与删除
+buf.reset('ab\ncd')
+buf.set-cursor(1)
+buf.type-text('\n')
+check(buf.text() == 'a\nb\ncd', 'insert newline')
+check(buf.line-count() == 3, 'three lines')
+buf.set-cursor(0)
+buf.delete()
+check(buf.text() == '\nb\ncd', 'delete forward')
+
+; 选区
+buf.reset('one two three')
+buf.set-cursor(0)
+buf.set-cursor-extend(3)
+check(buf.selected-text() == 'one', 'selected text')
+buf.type-text('1')
+check(buf.text() == '1 two three', 'replace selection')
+check(buf.has-sel() == false, 'selection collapsed')
+
+; 中文（码点坐标）
+buf.reset('你好\n世界')
+check(buf.char-count() == 5, 'utf8 char count')
+buf.set-cursor(1)
+buf.type-text('X')
+check(buf.text() == '你X好\n世界', 'utf8 insert')
+check(buf.cursor() == 2, 'utf8 cursor')
+buf.move-right(false)
+check(buf.cursor() == 3, 'utf8 move right')
+buf.set-cursor(0)
+buf.move-down(false)
+check(buf.cursor() == 4, 'utf8 move down: line start')
+
+; 词移动
+buf.reset('foo bar baz')
+buf.set-cursor(0)
+buf.move-word-right(false)
+check(buf.cursor() == 3, 'word right 1')
+buf.move-word-right(false)
+check(buf.cursor() == 7, 'word right 2')
+buf.move-word-left(false)
+check(buf.cursor() == 4, 'word left')
+
+; 查找
+buf.reset('alpha beta ALPHA')
+check(buf.find-next('alpha', 0, false) == 0, 'find ci 1')
+check(buf.find-next('alpha', 1, false) == 11, 'find ci 2')
+check(buf.find-next('alpha', 12, false) == 0, 'find wrap')
+check(buf.find-next('ALPHA', 0, true) == 11, 'find cs')
+check(buf.find-prev('alpha', 11, false) == 0, 'find prev')
+check(buf.count-matches('alpha', false) == 2, 'count ci')
+
+; 选词
+a, b = buf.word-range-at(7)
+check(a == 6 && b == 10, 'word range')
+
+; CRLF
+buf.reset('a\r\nb')
+check(buf.line-count() == 2, 'crlf lines')
+check(buf.line-text(0) == 'a', 'crlf line0')
+check(buf.text() == 'a\r\nb', 'crlf preserved')
+
+; ---- 多光标 ----
+buf.reset('aa\nbb\ncc')
+buf.set-cursor(0)
+buf.add-cursor-below()
+check(buf.cursor-count() == 2, 'add cursor below')
+check(buf.cursor-pos(0) == 0 && buf.cursor-pos(1) == 3, 'second cursor on next line')
+buf.add-cursor-below()
+check(buf.cursor-count() == 3, 'add second cursor below')
+buf.add-cursor-below()
+check(buf.cursor-count() == 3, 'no cursor beyond last line')
+buf.type-text('X')
+check(buf.text() == 'Xaa\nXbb\nXcc', 'type at all cursors')
+check(buf.cursor-count() == 3, 'cursors preserved after typing')
+check(buf.cursor-pos(0) == 1 && buf.cursor-pos(1) == 5 && buf.cursor-pos(2) == 9, 'cursor positions after typing')
+buf.undo()
+check(buf.text() == 'aa\nbb\ncc', 'grouped undo restores all')
+check(buf.cursor-count() == 1, 'undo clears extra cursors')
+buf.redo()
+check(buf.text() == 'Xaa\nXbb\nXcc', 'grouped redo reapplies all')
+buf.undo()
+check(buf.text() == 'aa\nbb\ncc', 'undo again works')
+
+; 多光标退格
+buf.reset('aa\nbb\ncc')
+buf.set-cursor(2)
+buf.add-cursor-below()
+buf.add-cursor-below()
+buf.backspace()
+check(buf.text() == 'a\nb\nc', 'multi backspace')
+buf.undo()
+check(buf.text() == 'aa\nbb\ncc', 'multi backspace undo')
+
+; 多光标上下移动
+buf.reset('abc\ndef\nghi')
+buf.set-cursor(1)
+buf.add-cursor-below()
+buf.move-down(false)
+check(buf.cursor-pos(0) == 5 && buf.cursor-pos(1) == 9, 'multi move down')
+buf.move-up(false)
+check(buf.cursor-pos(0) == 1 && buf.cursor-pos(1) == 5, 'multi move up')
+
+; 向上添加光标
+buf.reset('aa\nbb\ncc')
+buf.set-cursor(5)
+buf.add-cursor-above()
+check(buf.cursor-count() == 2 && buf.cursor-pos(1) == 2, 'add cursor above at same column')
+buf.extra-clear()
+check(buf.cursor-count() == 1, 'extra clear')
+
+; 多光标选区替换
+buf.reset('foo bar\nbaz qux')
+buf.set-cursor(0)
+buf.set-cursor-extend(3)
+buf.extra-add(12, 15)
+check(buf.cursor-count() == 2, 'extra with selection')
+buf.type-text('X')
+check(buf.text() == 'X bar\nbaz X', 'multi selection replace')
+
+; 去重 / 删除
+buf.reset('abcd')
+buf.set-cursor(1)
+buf.extra-add(1, 1)
+check(buf.cursor-count() == 1, 'duplicate cursor ignored')
+buf.extra-add(3, 3)
+check(buf.cursor-count() == 2, 'distinct extra cursor added')
+buf.delete()
+check(buf.text() == 'ac', 'multi delete')
+check(buf.cursor-count() == 2, 'cursors kept after multi delete')
+
+; 多光标换行
+buf.reset('a\nb')
+buf.set-cursor(1)
+buf.add-cursor-below()
+buf.type-text('\nX')
+check(buf.text() == 'a\nX\nb\nX', 'multi newline insert')
+
+; ---- 分块行索引（大文档 / 块边界）----
+chk-idx = () (bad i64) {
+    bad = 0
+    cn = buf.line-count()
+    acc = 0
+    cbi = 0
+    (cbi < cn) {
+        cln = buf.line-text(cbi)
+        cst = buf.line-start(cbi)
+        cst != acc -> {
+            bad = util.add(bad, 1)
+        }
+        clo = buf.line-of(cst)
+        clo != cbi -> {
+            bad = util.add(bad, 1)
+        }
+        cln.len() > 0 -> {
+            cle = buf.line-of(util.add(cst, util.sub(cln.len(), 1)))
+            cle != cbi -> {
+                bad = util.add(bad, 1)
+            }
+        }
+        acc = util.add(acc, util.add(cln.len(), 1))
+        cbi = util.add(cbi, 1)
+    }
+    buf.char-count() != util.sub(acc, 1) -> {
+        bad = util.add(bad, 1)
+    }
+}
+
+; 块级 rope 结构不变量：块行数在 (0, BUF-BMAX]、窗口在池内、块总长 > 0、
+; 块行数之和 == line-count、块总长之和 == char-count + 1
+chk-blocks = () (bad i64) {
+    bad = 0
+    cb-nb = buf.block-count()
+    cb-sum-n = 0
+    cb-sum-l = 0
+    cb-k = 0
+    (cb-k < cb-nb) {
+        cb-n = buf.block-rows(cb-k)
+        cb-bs = buf.block-pool-start(cb-k)
+        cb-l = buf.block-len(cb-k)
+        cb-n < 1 || cb-n > 256 -> {
+            bad = util.add(bad, 1)
+        }
+        cb-bs < 0 || util.add(cb-bs, cb-n) > buf.pool-size() -> {
+            bad = util.add(bad, 1)
+        }
+        cb-l < 1 -> {
+            bad = util.add(bad, 1)
+        }
+        cb-sum-n = util.add(cb-sum-n, cb-n)
+        cb-sum-l = util.add(cb-sum-l, cb-l)
+        cb-k = util.add(cb-k, 1)
+    }
+    cb-sum-n != buf.line-count() -> {
+        bad = util.add(bad, 1)
+    }
+    cb-sum-l != util.add(buf.char-count(), 1) -> {
+        bad = util.add(bad, 1)
+    }
+}
+
+pks []str = with-len(0)
+pki = 0
+(pki < 1000) {
+    pks.push('row abcdefghij 0123456789 klmnop')
+    pki = util.add(pki, 1)
+}
+big = pks.join('\n')
+buf.reset(big)
+check(chk-idx() == 0, 'chunk index initial 1000 lines')
+check(buf.line-count() == 1000, 'chunk lines initial')
+buf.set-cursor(buf.off-of(127, 3))
+buf.type-text('\n')
+check(chk-idx() == 0, 'chunk index after split at block boundary')
+buf.set-cursor(buf.off-of(128, 0))
+buf.type-text('zz\n')
+check(chk-idx() == 0, 'chunk index after insert at new block head')
+check(buf.line-count() == 1002, 'chunk lines after two splits')
+ca0 = buf.off-of(126, 0)
+cb0 = buf.off-of(200, 0)
+buf.set-cursor(ca0)
+buf.set-cursor-extend(cb0)
+buf.delete()
+check(buf.line-count() == 928, 'chunk lines after cross-block delete')
+check(chk-idx() == 0, 'chunk index after cross-block delete')
+buf.set-cursor(buf.off-of(500, 4))
+ci2 = 0
+(ci2 < 50) {
+    buf.type-text('Q')
+    ci2 = util.add(ci2, 1)
+}
+check(chk-idx() == 0, 'chunk index after inline typing')
+check(buf.line-text(500).len() == 82, 'inline typing kept line position')
+pbs []str = with-len(0)
+pbi = 0
+(pbi < 400) {
+    pbs.push('paste line')
+    pbi = util.add(pbi, 1)
+}
+paste = pbs.join('\n')
+buf.set-cursor(buf.off-of(600, 0))
+buf.type-text(paste)
+check(buf.line-count() == 1327, 'chunk lines after 400-line paste')
+check(buf.line-text(600) == 'paste line', 'paste first line')
+check(buf.line-text(998) == 'paste line', 'paste last full line')
+check(buf.line-text(999).len() == 42, 'paste tail joins original line')
+check(chk-idx() == 0, 'chunk index after 400-line paste')
+more-u = true
+mcnt = 0
+(more-u) {
+    more-u = buf.undo()
+    more-u -> {
+        mcnt = util.add(mcnt, 1)
+    }
+}
+check(buf.text() == big, 'chunk edits fully undoable')
+check(chk-idx() == 0, 'chunk index after undo all')
+
+; ---- 块级 rope：结构不变量、块边界编辑、随机混合编辑对照参考串 ----
+buf.reset(big)
+check(buf.block-count() == 8, 'rope 1000 lines -> 8 blocks')
+check(chk-blocks() == 0, 'rope invariants after reset')
+check(chk-idx() == 0, 'rope index after reset')
+bnd0 = buf.line-start(128)
+buf.apply-range(util.sub(bnd0, 1), bnd0, '')
+check(buf.line-count() == 999, 'rope delete newline across block boundary')
+check(chk-idx() == 0, 'rope index after boundary merge')
+check(chk-blocks() == 0, 'rope invariants after boundary merge')
+buf.reset(big)
+buf.apply-range(buf.line-start(100), buf.line-start(990), '')
+check(buf.line-count() == 110, 'rope big middle delete line count')
+check(chk-idx() == 0, 'rope index after big delete')
+check(chk-blocks() == 0, 'rope invariants after big delete')
+rb-ref = big
+buf.reset(rb-ref)
+rb-seed = 7
+rb-i = 0
+(rb-i < 120) {
+    rb-cl = buf.char-count()
+    rb-seed = util.rem(util.add(util.mul(rb-seed, 1103515245), 12345), 2147483648)
+    rb-a = util.rem(rb-seed, util.add(rb-cl, 1))
+    rb-seed = util.rem(util.add(util.mul(rb-seed, 1103515245), 12345), 2147483648)
+    rb-span = util.rem(rb-seed, 8)
+    rb-span == 0 -> {
+        rb-seed = util.rem(util.add(util.mul(rb-seed, 1103515245), 12345), 2147483648)
+        rb-span = util.rem(rb-seed, 300)
+    }
+    rb-b = util.add(rb-a, rb-span)
+    rb-b > rb-cl -> {
+        rb-b = rb-cl
+    }
+    rb-seed = util.rem(util.add(util.mul(rb-seed, 1103515245), 12345), 2147483648)
+    rb-k = util.rem(rb-seed, 4)
+    rb-rep = 'Z'
+    rb-k == 1 -> {
+        rb-rep = ''
+    }
+    rb-k == 2 -> {
+        rb-rep = 'p\nq'
+    }
+    rb-k == 3 -> {
+        rb-rep = 'a\nb\nc\nd'
+    }
+    buf.apply-range(rb-a, rb-b, rb-rep)
+    rb-pre = util.slice(rb-ref, 0, rb-a)
+    rb-suf = util.slice(rb-ref, rb-b, rb-ref.len())
+    rb-ref = rb-pre - rb-rep - rb-suf
+    rb-i = util.add(rb-i, 1)
+}
+check(buf.text() == rb-ref, 'rope mixed edits match reference')
+check(chk-idx() == 0, 'rope index consistent after mixed edits')
+check(chk-blocks() == 0, 'rope block invariants after mixed edits')
+buf.apply-range(0, buf.char-count(), '')
+check(buf.line-count() == 1 && buf.char-count() == 0, 'rope clear to single empty line')
+check(buf.text() == '', 'rope cleared text empty')
+check(chk-blocks() == 0, 'rope invariants when empty')
+buf.apply-range(0, 0, 'hello')
+check(buf.text() == 'hello', 'rope revive from empty')
+check(chk-idx() == 0, 'rope index after revive')
+
+print('FAILS=' - FAILS.to-str())

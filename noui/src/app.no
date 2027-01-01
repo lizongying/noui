@@ -34,7 +34,7 @@
 ;   app-handle-close()              处理关窗请求（t==25）；返回 1 表示该退出
 ;   app-font-open(path,size) / APP-FONT[0] ?? 0  字体初始化（后端无关）/ 是否可用
 ;   阶段85：app-font-add/clear-cands/cand/cand-count  候选清单（空则内置默认；
-;           状态存在 C shim，Nolang 只按序尝试）
+;           候选状态存在两个平台模块（sdl.no / gpu.no），Nolang 只按序尝试）
 ;           app-font-try-all(fs) / app-font-defaults-count/default-at
 ;           app-font-path() / app-font-size()
 ;           app-font-reopen()  DPI 变化后用同一路径重开新字号
@@ -82,7 +82,7 @@ app-gpu-active = () (yes i64) {
 ; ============================================================================
 ; 阶段82/85：字体与 DPI 的后端无关封装
 ;
-; 两个后端的字体 / 窗口 API 名字不同（shim.c vs gpu_shim.c），但字号策略一致：
+; 两个后端的字体 / 窗口 API 名字不同（sdl.no vs gpu.no），但字号策略一致：
 ; 先乘窗口 DPI 缩放，再按候选清单逐个尝试。
 ;
 ; 阶段85 把「候选清单」从 app-init 的硬编码 5 条变成可声明状态：
@@ -95,7 +95,7 @@ app-gpu-active = () (yes i64) {
 ; ============================================================================
 ; 语言约束：Nolang 存不了多字符串状态（模块级 str 数组不能下标写，普通
 ; str 全局在函数内赋值不持久），所以候选清单 / 内置默认 / 最近成功路径与
-; 字号都放在 C shim（两个后端各一份），Nolang 只做「按序尝试」的循环与分发。
+; 字号都放在平台层模块（sdl.no / gpu.no 各一份），Nolang 只做「按序尝试」的循环与分发。
 ;   *_font_cands_add/clear/count/at
 ;   *_font_defaults_count/at
 ;   *_font_path / *_font_size / *_font_reopen
@@ -203,6 +203,23 @@ app-font-try-all = (fs f64) (ok i64) {
     ok
 }
 
+; 文本宽度（逻辑像素 ×100，定点）：与 cs-emit-text 的 x / 选坐标同一单位。
+; 软件后端走 TTF_GetStringSize（不渲染）；GPU 后端复用文字纹理缓存并取纹理宽。
+app-text-width = (text str) (w100 i64) {
+    w100 = 0
+    isgpu = APP-GPU[0] ?? 0
+    isgpu != 0 -> {
+        tid = gpu.noui-gpu-text-load(text)
+        (tid > 0) -> {
+            wh = gpu.noui-gpu-tex-size(tid)
+            w100 = no-scene.cs-mul(wh >> 32, 100)
+        }
+    }
+    isgpu == 0 -> {
+        w100 = sdl.noui-text-width(text)
+    }
+}
+
 ; 最近一次成功的字体路径（'' = 还没成功过）与字号
 app-font-path = () (p str) {
     isgpu = APP-GPU[0] ?? 0
@@ -289,7 +306,7 @@ app-scale1000 = () (v i64) {
 ; ============================================================================
 ; 阶段80：多窗口
 ;
-; 语义：shim 维护窗口注册表，全局 g_window/g_renderer 指向「当前 attach」的
+; 语义：sdl.no 维护窗口注册表，全局 CURWIN[0] 指向「当前 attach」的
 ; 窗口。既有 setter/getter/绘制函数因此逐窗复用。所有窗口共享同一份 Scene
 ; （镜像渲染），布局常量跟随各窗自己的尺寸。事件流用 APP-EVENT-WIN[0] ?? 0 区分
 ; 来源窗口。GPU 后端目前只有单窗，create-extra 在 GPU 模式返回 0。
@@ -417,7 +434,7 @@ app-quit = () (yes bool) {
     yes = x != 0
 }
 
-; 退出请求：ESC / 点窗口 X / SIGINT 都会让 shim 置 g_quit（noui_should_quit 返回非 0）。
+; 退出请求：ESC / 点窗口 X / SIGINT 都会让平台层置退出状态（sdl.noui-should-quit 返回非 0）。
 ; 注意 sdl.noui-should-quit 返回的是普通 i32（非 option），不能对其做
 ; `v: { ok -> it; -> 0 }` place-match —— 对非 option 的 ok 分支不匹配，恒取 fallback 0，
 ; 会让本函数永远 false（点 X / Ctrl+C 退不出的根因）。直接读值即可。
@@ -439,7 +456,7 @@ app-init = (title str) (ok i64) {
     isgpu = APP-GPU[0] ?? 0
     isgpu != 0 -> {
 
-        ; 阶段79：SDL_GPU 后端。设备/窗口都走 GPU shim，失败要清理掉半初始化的设备
+        ; 阶段79：SDL_GPU 后端。设备/窗口都走 gpu.no 平台层，失败要清理掉半初始化的设备
         r = gpu.noui-gpu-init()
         r == 0 -> {
             print('GPU init failed')
@@ -449,7 +466,7 @@ app-init = (title str) (ok i64) {
             ok = -1
             return
         }
-        h = gpu.noui-gpu-window-create(title, APP-WIN-W, APP-WIN-H)
+        h = gpu.noui-gpu-window-create(title, APP-WIN-W.to-i32(), APP-WIN-H.to-i32())
         h == 0 -> {
             print('GPU window create failed')
             gpu.noui-gpu-quit()
@@ -466,7 +483,7 @@ app-init = (title str) (ok i64) {
             ok = -1
             return
         }
-        h = sdl.noui-window-create(title, APP-WIN-W, APP-WIN-H)
+        h = sdl.noui-window-create(title, APP-WIN-W.to-i32(), APP-WIN-H.to-i32())
         h == 0 -> {
             print('window create failed')
             sdl.noui-quit()
@@ -574,7 +591,7 @@ app-event-decode = (e i64) (t i64, x f64, y f64, aux i64) {
     y = ry.to-f64()
     aux = e >> 56 & 0xff
 
-    ; 阶段77/81：键码超过 24 位（方向键在 0x40000000 段），shim 拆成 x(低 24)
+    ; 阶段77/81：键码超过 24 位（方向键在 0x40000000 段），平台层拆成 x(低 24)
     ; + y(高 8)；阶段81 起 y 的高位不再借给 Shift（修饰键走 aux）。
     t == 4 || t == 12 -> {
         hx i64 = ry & 0xff
@@ -639,8 +656,9 @@ app-drop = () (s str) {
 }
 
 ; ============================================================================
-; 阶段91：原生文件 / 文件夹选择对话框。
-;   app-open-file(default) / app-open-folder(default) 发起对话框后立即返回；
+; 阶段91：原生文件 / 文件夹 / 另存为选择对话框。
+;   app-open-file(default) / app-open-folder(default) / app-save-file(default)
+;   发起对话框后立即返回；
 ;   对话框异步，结果由 app-dialog-take() 在后续帧取（读完即空，"" = 未完成 /
 ;   取消 / 错误）。default 传 "" 交给系统默认位置。调用方主循环须持续
 ;   app-poll() 驱动底层事件泵，否则回调不会触发。
@@ -651,6 +669,12 @@ app-open-file = (loc str) {
 
 app-open-folder = (loc str) {
     sdl.noui-dialog-open-folder(loc)
+}
+
+; 阶段92：另存为对话框（SDL_ShowSaveFileDialog）；loc 为默认路径，结果同样由
+; app-dialog-take() 在后续帧取。
+app-save-file = (loc str) {
+    sdl.noui-dialog-save-file(loc)
 }
 
 app-dialog-ready = () (yes i64) {
@@ -671,16 +695,16 @@ app-event-push = (e i64) {
 ; 阶段83：颜色 / flip 原样传给 C（r/g/b/a 本来就是 0..255，flip 是枚举起量，
 ; 再过 pxi 会把它们除以 100 —— 圆角变全黑、翻转永远为 0）。
 app-draw-round-rect = (x f64, y f64, w f64, h f64, rad f64, r i64, g i64, b i64, a i64) {
-    sdl.noui-draw-round-rect(x, y, w, h, rad, r, g, b, a)
+    sdl.noui-draw-round-rect(x, y, w, h, rad, r.to-i32(), g.to-i32(), b.to-i32(), a.to-i32())
 }
 
 app-draw-shadow = (x f64, y f64, w f64, h f64, rad f64, dy f64, r i64, g i64, b i64, a i64) {
-    sdl.noui-draw-shadow(x, y, w, h, rad, dy, r, g, b, a)
+    sdl.noui-draw-shadow(x, y, w, h, rad, dy, r.to-i32(), g.to-i32(), b.to-i32(), a.to-i32())
 }
 
 ; 绕盒中心旋转 angle 度；flip 位 1=水平镜像、2=垂直镜像
 app-draw-image-rot = (x f64, y f64, w f64, h f64, id i64, angle f64, flip i64) {
-    sdl.noui-draw-image-rot(x, y, w, h, id, angle, flip)
+    sdl.noui-draw-image-rot(x, y, w, h, id, angle, flip.to-i32())
 }
 
 ; ============================================================================
@@ -708,7 +732,7 @@ app-clipboard-paste = () (s str) {
 ; ============================================================================
 ; 阶段78：图片 / 精灵
 ;
-; shim 侧把 PNG 解成 SDL_Texture，注册表 id 从 1 起；nolang 侧只持标量 id。
+; 平台层把 PNG 解成 SDL_Texture，注册表 id 从 1 起；nolang 侧只持标量 id。
 ; C-SPRITE 组件在 cs-paint 时按 id 发 CS-IMG 指令，app-draw-scene 拉伸绘制。
 ; ============================================================================
 ; 加载 PNG 建纹理；成功返回 id（>0），失败（文件不存在 / 解码失败）返回 0。
@@ -747,7 +771,7 @@ app-img-h = (id i64) (h i64) {
 
 ; 读回图片某像素（r<<24|g<<16|b<<8|a）。仅软件后端支持；GPU 纹理没有读回口。
 ; 失败（GPU 后端 / 越界 / 无效 id）统一返回 0，与 img-load / img-w 的失败约定一致
-; （shim 侧 noui_img_pixel 对非法输入返回 0）。
+; （sdl.noui-img-pixel 对非法输入返回 0）。
 app-img-pixel = (id i64, x i32, y i32) (rgba i64) {
     isgpu = APP-GPU[0] ?? 0
     rgba = 0
@@ -785,40 +809,40 @@ APP-WF-RESIZABLE = 32
 APP-WF-MAXIMIZED = 128
 APP-WF-ALWAYS-ON-TOP = 65536
 
-; 软件后端（SDL_Render）：shim.c 的 g_window
+; 软件后端（SDL_Render）：sdl.no 的 CURWIN[0]
 app-window-push-sdl = (h i64) {
     sdl.noui-window-set-title(core.we-title(h))
-    sdl.noui-window-set-resizable(core.we-resizable(h))
-    sdl.noui-window-set-min-size(core.we-min-x(h), core.we-min-y(h))
-    sdl.noui-window-set-max-size(core.we-max-x(h), core.we-max-y(h))
-    sdl.noui-window-set-fullscreen(core.we-fullscreen(h))
-    sdl.noui-window-set-maximized(core.we-maximized(h))
-    sdl.noui-window-set-always-on-top(core.we-always-on-top(h))
-    sdl.noui-window-set-bordered(core.we-bordered(h))
+    sdl.noui-window-set-resizable(core.we-resizable(h).to-i32())
+    sdl.noui-window-set-min-size(core.we-min-x(h).to-i32(), core.we-min-y(h).to-i32())
+    sdl.noui-window-set-max-size(core.we-max-x(h).to-i32(), core.we-max-y(h).to-i32())
+    sdl.noui-window-set-fullscreen(core.we-fullscreen(h).to-i32())
+    sdl.noui-window-set-maximized(core.we-maximized(h).to-i32())
+    sdl.noui-window-set-always-on-top(core.we-always-on-top(h).to-i32())
+    sdl.noui-window-set-bordered(core.we-bordered(h).to-i32())
     sdl.noui-window-set-opacity(core.we-opacity(h).to-f64() / 100.0)
 
     ; 显式尺寸：两边都 >0 才覆盖窗口大小
     core.we-w(h) > 0 -> {
         core.we-h(h) > 0 -> {
-            sdl.noui-window-set-size(core.we-w(h), core.we-h(h))
+            sdl.noui-window-set-size(core.we-w(h).to-i32(), core.we-h(h).to-i32())
         }
     }
 }
 
-; GPU 后端：窗口在 gpu_shim 的 g_win 里，接口同形
+; GPU 后端：窗口在 gpu.no 的 WIN[0] 里，接口同形
 app-window-push-gpu = (h i64) {
     gpu.noui-gpu-window-set-title(core.we-title(h))
-    gpu.noui-gpu-window-set-resizable(core.we-resizable(h))
-    gpu.noui-gpu-window-set-min-size(core.we-min-x(h), core.we-min-y(h))
-    gpu.noui-gpu-window-set-max-size(core.we-max-x(h), core.we-max-y(h))
-    gpu.noui-gpu-window-set-fullscreen(core.we-fullscreen(h))
-    gpu.noui-gpu-window-set-maximized(core.we-maximized(h))
-    gpu.noui-gpu-window-set-always-on-top(core.we-always-on-top(h))
-    gpu.noui-gpu-window-set-bordered(core.we-bordered(h))
+    gpu.noui-gpu-window-set-resizable(core.we-resizable(h).to-i32())
+    gpu.noui-gpu-window-set-min-size(core.we-min-x(h).to-i32(), core.we-min-y(h).to-i32())
+    gpu.noui-gpu-window-set-max-size(core.we-max-x(h).to-i32(), core.we-max-y(h).to-i32())
+    gpu.noui-gpu-window-set-fullscreen(core.we-fullscreen(h).to-i32())
+    gpu.noui-gpu-window-set-maximized(core.we-maximized(h).to-i32())
+    gpu.noui-gpu-window-set-always-on-top(core.we-always-on-top(h).to-i32())
+    gpu.noui-gpu-window-set-bordered(core.we-bordered(h).to-i32())
     gpu.noui-gpu-window-set-opacity(core.we-opacity(h).to-f64() / 100.0)
     core.we-w(h) > 0 -> {
         core.we-h(h) > 0 -> {
-            gpu.noui-gpu-window-set-size(core.we-w(h), core.we-h(h))
+            gpu.noui-gpu-window-set-size(core.we-w(h).to-i32(), core.we-h(h).to-i32())
         }
     }
 }
@@ -829,7 +853,7 @@ app-window-apply = (h i64) {
     core.no-kind(h) != C-WINDOW-EXT -> return
     core.we-on(h) == 0 -> return
 
-    ; 阶段52 补齐：两个后端各有一套出口。GPU 模式下 shim.c 的 g_window 为 NULL，
+    ; 阶段52 补齐：两个后端各有一套出口。GPU 模式下 sdl.no 的 CURWIN[0] 为 0，
     ; 软件后端那套 setter 全是空转，所以必须按后端分派，而不是一味跳过。
     isgpu = APP-GPU[0] ?? 0
     isgpu != 0 -> {
@@ -1076,7 +1100,7 @@ app-draw-scene = () {
                     ht = no-scene.cs-scene-h(i)
                     ang = no-scene.cs-scene-sa(i)
                     fl = no-scene.cs-scene-sf(i)
-                    gpu.noui-gpu-draw-tex-rot(xf, yf, w.to-f64() / 100.0, ht.to-f64() / 100.0, iid, ang.to-f64() / 100.0, fl)
+                    gpu.noui-gpu-draw-tex-rot(xf, yf, w.to-f64() / 100.0, ht.to-f64() / 100.0, iid, ang.to-f64() / 100.0, fl.to-i32())
                 }
             }
             isgpu == 0 -> {
@@ -1086,7 +1110,7 @@ app-draw-scene = () {
                     ht = no-scene.cs-scene-h(i)
                     ang = no-scene.cs-scene-sa(i)
                     fl = no-scene.cs-scene-sf(i)
-                    sdl.noui-draw-image-rot(xf, yf, w.to-f64() / 100.0, ht.to-f64() / 100.0, iid, ang.to-f64() / 100.0, fl)
+                    sdl.noui-draw-image-rot(xf, yf, w.to-f64() / 100.0, ht.to-f64() / 100.0, iid, ang.to-f64() / 100.0, fl.to-i32())
                 }
             }
         }
@@ -1100,7 +1124,7 @@ app-draw-scene = () {
 ; 覆盖回去（显式优先），未声明的窗口则跟随真实尺寸。
 app-sync-window-size = () {
 
-    ; 阶段79：GPU 后端的真窗口在 gpu shim 里，shim.c 的 g_window 是 NULL，
+    ; 阶段79：GPU 后端的真窗口在 gpu.no 的 WIN[0] 里，sdl.no 的 CURWIN[0] 是 0，
     ; 取尺寸要走 gpu.noui-gpu-window-get-size。
     isgpu = APP-GPU[0] ?? 0
     wh = 0

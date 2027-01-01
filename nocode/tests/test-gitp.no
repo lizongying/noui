@@ -1,0 +1,289 @@
+; test-gitp.no —— Git 面板：条目状态 / 暂存与取消暂存 / 提交 / 键鼠交互 / 绘制
+
+# std/os
+# std/fs
+# std/time
+# std/env
+# std/process
+# noui/src/app
+# noui/src/plat/sdl
+# noui/src/no-scene
+# nocode/src/theme
+# nocode/src/util
+# nocode/src/buf
+# nocode/src/ws
+# nocode/src/view
+# nocode/src/git
+# nocode/src/gitp
+# nocode/src/palette
+# nocode/src/inp
+# nocode/src/paint
+
+FAILS = 0
+check = (ok bool, msg str) {
+    ok -> {
+        print('PASS ' - msg)
+    }
+    ! ok -> {
+        print('FAIL ' - msg)
+        FAILS = FAILS + 1: {
+            ok -> it
+
+            -> FAILS
+        }
+    }
+}
+
+; 按相对路径查条目下标（找不到 -1）
+find-rel = (r str) (idx i64) {
+    idx = -1
+    k = 0
+    (k < git.entry-count() && idx < 0) {
+        git.entry-rel(k) == r -> {
+            idx = k
+        }
+        k = util.add(k, 1)
+    }
+}
+
+; 场景里是否存在完全相同的文本
+has-text = (s str) (yes bool) {
+    yes = false
+    k = 0
+    (k < no-scene.cs-scene-count()) {
+        no-scene.cs-scene-kind(k) == no-scene.CS-TEXT && no-scene.cs-scene-t(k) == s -> {
+            yes = true
+        }
+        k = util.add(k, 1)
+    }
+}
+
+; 场景里是否存在包含子串的文本
+has-text-part = (s str) (yes bool) {
+    yes = false
+    k = 0
+    (k < no-scene.cs-scene-count()) {
+        no-scene.cs-scene-kind(k) == no-scene.CS-TEXT && no-scene.cs-scene-t(k).index(s) >= 0 -> {
+            yes = true
+        }
+        k = util.add(k, 1)
+    }
+}
+
+BASE = '/tmp/nocode-gitp-test-' - time.now-ms().to-str()
+os.mkdir(BASE, 511)
+HOME0 = BASE - '/home'
+os.mkdir(HOME0, 511)
+env.set('HOME', HOME0)
+ROOT = BASE - '/ws'
+os.mkdir(ROOT, 511)
+
+out0, e0, c0, x0 = process.cmd('git', ['init', '-q', ROOT], '', '', [], 5000, false)
+check(c0 == 0, 'git init')
+process.cmd('git', ['-C', ROOT, 'config', 'user.email', 't@t'], '', '', [], 5000, false)
+process.cmd('git', ['-C', ROOT, 'config', 'user.name', 't'], '', '', [], 5000, false)
+
+A = ROOT - '/a.txt'
+B = ROOT - '/b.txt'
+C = ROOT - '/c.txt'
+fs.write-str(A, 'one\n')
+fs.write-str(B, 'bee\n')
+process.cmd('git', ['-C', ROOT, 'add', 'a.txt', 'b.txt'], '', '', [], 5000, false)
+process.cmd('git', ['-C', ROOT, 'commit', '-q', '-m', 'init'], '', '', [], 5000, false)
+
+; 工作区改动：a 修改、b 删除、c 未跟踪
+fs.write-str(A, 'two\n')
+fs.remove(B)
+fs.write-str(C, 'new\n')
+
+app.app-init('nocode-gitp-test')
+sdl.noui-window-set-size(1280, 800)
+app.app-set-bg(theme.th(theme.CT-BG))
+ws.init(ROOT)
+view.reset()
+view.ensure-visible()
+
+; ---- 数据层 ----
+check(git.available(), 'git available')
+check(git.branch() != '', 'branch name present')
+check(git.entry-count() == 3, 'three changed entries')
+ia = find-rel('a.txt')
+ib = find-rel('b.txt')
+ic = find-rel('c.txt')
+check(ia >= 0 && ib >= 0 && ic >= 0, 'entries found by rel path')
+check(git.entry-path(ia) == A, 'entry absolute path')
+check(gitp.ix(ia) == ' ' && gitp.wt(ia) == 'M', 'a unstaged modified')
+check(gitp.ix(ib) == ' ' && gitp.wt(ib) == 'D', 'b unstaged deleted')
+check(gitp.ix(ic) == '?' && gitp.wt(ic) == '?', 'c untracked')
+check(! gitp.is-staged(ia) && gitp.has-worktree(ia), 'a flags unstaged+worktree')
+check(! gitp.is-staged(ic) && gitp.has-worktree(ic), 'untracked flags')
+
+; ---- 面板状态与几何 ----
+gitp.open()
+check(gitp.is-open(), 'panel opens')
+check(gitp.count() == 3, 'panel lists 3 entries')
+check(gitp.mode() == 0 && gitp.sel() == 0 && gitp.top() == 0, 'panel initial state')
+check(gitp.status() == '', 'panel initial status empty')
+bx = gitp.box-x()
+by = gitp.box-y()
+bw = gitp.box-w()
+bh = gitp.box-h()
+ly = gitp.list-y()
+check(gitp.hit(util.add(bx, 2000), util.add(ly, 100)) == 1, 'hit row 1')
+check(gitp.hit(util.add(bx, 2000), util.add(ly, gitp.GP-ROW-H)) == 2, 'hit row 2')
+check(gitp.hit(util.add(bx, 2000), util.add(ly, util.mul(gitp.GP-ROW-H, 2))) == 3, 'hit row 3')
+check(gitp.hit(util.sub(bx, 5000), by) == -1, 'hit outside left')
+check(gitp.hit(util.add(bx, 2000), util.add(by, 100)) == 0, 'hit header not row')
+check(gitp.hit(util.add(bx, 2000), gitp.foot-y()) == 0, 'hit footer not row')
+check(gitp.hit(util.add(bx, bw), by) == -1, 'hit outside right edge')
+
+; 移动循环
+gitp.move(1)
+check(gitp.sel() == 1, 'move down selects row 2')
+gitp.move(1)
+gitp.move(1)
+check(gitp.sel() == 0, 'move wraps to first row')
+gitp.move(-1)
+check(gitp.sel() == 2, 'move wraps to last row')
+gitp.set-sel(0)
+
+; ---- 暂存 / 取消暂存 ----
+gitp.toggle-stage(ia)
+check(gitp.ix(ia) == 'M' && gitp.wt(ia) == ' ', 'a staged after toggle')
+check(gitp.is-staged(ia) && ! gitp.has-worktree(ia), 'a flags staged')
+check(gitp.status().index('已暂存') >= 0, 'stage status message')
+gitp.toggle-stage(ia)
+check(gitp.ix(ia) == ' ' && gitp.wt(ia) == 'M', 'a unstaged again after toggle')
+check(gitp.status().index('已取消暂存') >= 0, 'unstage status message')
+
+; 暂存未跟踪文件
+gitp.toggle-stage(ic)
+check(gitp.ix(ic) == 'A' && gitp.wt(ic) == ' ', 'untracked staged as A')
+
+; 全部暂存
+gitp.stage-all()
+check(gitp.status() == '已全部暂存', 'stage all status')
+staged-all = true
+k0 = 0
+(k0 < gitp.count()) {
+    ! gitp.is-staged(k0) || gitp.has-worktree(k0) -> {
+        staged-all = false
+    }
+    k0 = util.add(k0, 1)
+}
+check(staged-all, 'all entries staged and no worktree change')
+
+; 取消暂存未跟踪（已暂存的 A）→ 回到 ?? 
+ic2 = find-rel('c.txt')
+gitp.toggle-stage(ic2)
+check(gitp.ix(ic2) == '?' && gitp.wt(ic2) == '?', 'staged new file unstaged back to ??')
+ic3 = find-rel('c.txt')
+gitp.toggle-stage(ic3)
+check(gitp.ix(ic3) == 'A' && gitp.wt(ic3) == ' ', 're-staged new file')
+
+; ---- 提交 ----
+gitp.commit-start()
+check(gitp.mode() == 1, 'commit input mode')
+check(gitp.input() == '', 'commit input empty')
+gitp.commit-submit()
+check(gitp.mode() == 1 && gitp.status() == '提交信息为空', 'empty commit message rejected')
+gitp.type-text('first')
+check(gitp.input() == 'first', 'commit input typing')
+gitp.backspace()
+check(gitp.input() == 'firs', 'commit input backspace')
+gitp.type-text('t commit')
+check(gitp.input() == 'first commit', 'commit input append')
+gitp.commit-submit()
+check(gitp.mode() == 0, 'commit leaves input mode')
+check(gitp.input() == '', 'commit clears input')
+check(gitp.status().index('已提交') >= 0, 'commit success status')
+check(gitp.count() == 0, 'no changes after commit')
+outl, el, cl, xl = process.cmd('git', ['-C', ROOT, 'log', '-1', '--pretty=%s'], '', '', [], 5000, false)
+check(cl == 0 && outl.index('first commit') >= 0, 'commit recorded in git log')
+
+; 空工作区绘制
+paint.paint()
+check(has-text('Git'), 'paint header Git')
+check(has-text('工作区干净，没有更改'), 'paint clean empty state')
+
+; ---- 键鼠交互 ----
+fs.write-str(A, 'three\n')
+fs.write-str(ROOT - '/d.txt', 'dee\n')
+gitp.refresh-keep()
+check(gitp.count() == 2, 'two entries after new changes')
+gitp.set-sel(0)
+inp.handle(4, 1073741905.0, 0.0)
+check(gitp.sel() == 1, 'down key moves selection')
+inp.handle(4, 1073741906.0, 0.0)
+check(gitp.sel() == 0, 'up key moves selection')
+
+; s 键暂存选中行（a.txt 修改）
+inp.handle(4, 115.0, 0.0)
+ia3 = find-rel('a.txt')
+check(gitp.ix(ia3) == 'M' && gitp.wt(ia3) == ' ', 's key stages selected row')
+
+; c 进入提交输入，Esc 取消
+inp.handle(4, 99.0, 0.0)
+check(gitp.mode() == 1, 'c key opens commit input')
+inp.handle(4, 27.0, 0.0)
+check(gitp.mode() == 0 && gitp.is-open(), 'esc cancels commit input keeps panel')
+
+; 提交输入绘制
+gitp.commit-start()
+gitp.type-text('abc')
+paint.paint()
+check(has-text('abc'), 'paint commit input text')
+gitp.commit-cancel()
+
+; 列表绘制
+paint.paint()
+check(has-text('a.txt'), 'paint lists a.txt')
+check(has-text('d.txt'), 'paint lists d.txt')
+
+; 点击行打开文件并选中
+gitp.set-sel(0)
+first-rel = gitp.row-rel(0)
+first-path = gitp.row-path(0)
+inp.mouse-down(util.add(bx, 2000), util.add(ly, 100), false)
+check(gitp.sel() == 0 && gitp.is-open(), 'click row selects keeps panel open')
+check(ws.tab-path(ws.active()) == first-path, 'click row opens file in tab')
+check(first-rel != '', 'row rel nonempty')
+
+; 点击面板外关闭
+inp.mouse-down(util.sub(bx, 5000), by, false)
+check(! gitp.is-open(), 'click outside closes panel')
+
+; Ctrl+Shift+G 打开；Ctrl+G 仍是跳转行
+app.APP-MODS[0] = 3
+inp.handle(4, 103.0, 0.0)
+check(gitp.is-open(), 'ctrl+shift+g opens git panel')
+inp.handle(4, 27.0, 0.0)
+check(! gitp.is-open(), 'esc closes git panel')
+app.APP-MODS[0] = 2
+inp.handle(4, 103.0, 0.0)
+check(! gitp.is-open() && palette.is-open() && palette.mode() == 3, 'ctrl+g still goto line')
+palette.close()
+app.APP-MODS[0] = 0
+
+; 命令面板三条 Git 命令
+palette.open-command()
+palette.type-text('git')
+check(palette.item-count() == 3, 'palette filters three git commands')
+check(palette.payload(0) == 'git-panel', 'first git command is git-panel')
+inp.handle(4, 13.0, 0.0)
+check(! palette.is-open() && gitp.is-open(), 'git-panel command opens panel')
+paint.paint()
+check(has-text-part('处更改'), 'status bar shows change count with branch')
+inp.handle(4, 27.0, 0.0)
+
+; 命令：Git 提交… 直接进入输入模式
+inp.run-command('git-commit')
+check(gitp.is-open() && gitp.mode() == 1, 'git-commit command opens input mode')
+inp.run-command('git-stage-all')
+check(gitp.status() == '已全部暂存', 'git-stage-all command stages all')
+gitp.commit-start()
+gitp.type-text('second')
+gitp.commit-submit()
+check(gitp.count() == 0, 'second commit clears changes')
+
+print('FAILS=' - FAILS.to-str())

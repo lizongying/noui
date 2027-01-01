@@ -1,0 +1,692 @@
+; git.no —— 工作区 git 状态与操作：调用 git status --porcelain 解析
+;
+; 状态码：U 未跟踪 / M 修改 / A 新增 / D 删除 / R 重命名 / C 复制
+; 存储绝对路径 → 单字符状态（文件树标记）；另存结构化条目（rel 路径 + index /
+; worktree 两列状态）与当前分支名，并提供 add / restore --staged / commit 操作
+; 供 Git 面板使用。仅追踪仓库工作树内的文件。
+
+# nocode/src/util
+# std/fs
+# std/process
+
+GIT-PATH []str = with-len(0)
+GIT-CODE []str = with-len(0)
+GIT-REL []str = with-len(0)
+GIT-IX []str = with-len(0)
+GIT-WT []str = with-len(0)
+GIT-TOP = [
+    '',
+]
+GIT-BRANCH []str = with-len(1)
+GIT-AVAIL = [0]
+
+; 是否已探测过仓库（非仓库环境下 refresh-marks 据此跳过 rev-parse）
+GIT-PROBED = [0]
+
+branch = () (s str) {
+    s = GIT-BRANCH[0] ?? ''
+}
+
+entry-count = () (n i64) {
+    n = GIT-PATH.len()
+}
+
+entry-path = (i i64) (s str) {
+    s = GIT-PATH[i] ?? ''
+}
+
+entry-rel = (i i64) (s str) {
+    s = GIT-REL[i] ?? ''
+}
+
+index-code = (i i64) (s str) {
+    s = GIT-IX[i] ?? ''
+}
+
+worktree-code = (i i64) (s str) {
+    s = GIT-WT[i] ?? ''
+}
+
+status-for = (path str) (code str) {
+    code = ''
+    n = GIT-PATH.len()
+    i = 0
+    found = false
+    (i < n) {
+        p = GIT-PATH[i] ?? ''
+        ! found && p == path -> {
+            code = GIT-CODE[i] ?? ''
+            found = true
+        }
+        i = util.add(i, 1)
+    }
+}
+
+available = () (yes bool) {
+    yes = (GIT-AVAIL[0] ?? 0) != 0
+}
+
+refresh = (root str) {
+    GIT-PROBED[0] = 1
+    GIT-PATH.clear()
+    GIT-CODE.clear()
+    GIT-REL.clear()
+    GIT-IX.clear()
+    GIT-WT.clear()
+    GIT-AVAIL[0] = 0
+    GIT-TOP.clear()
+    GIT-TOP.push('')
+    GIT-BRANCH[0] = ''
+    ! fs.is-dir(root) -> return
+    out, lo-err, code, e = process.cmd('git', ['-C', root, 'rev-parse', '--show-toplevel'], '', '', [], 3000, false)
+    code != 0 -> return
+    olines = util.split-lines(out)
+    top = ''
+    olines.len() > 0 -> {
+        top = olines[0] ?? ''
+    }
+    top = trim-nl(util.strip-cr(top))
+    top == '' -> return
+    GIT-TOP[0] = top
+    out2, err2, code2, e2 = process.cmd('git', ['-C', top, 'status', '--porcelain=v1', '-uall'], '', '', [], 5000, false)
+    code2 != 0 -> return
+    GIT-AVAIL[0] = 1
+
+    ; 当前分支名（未提交仓库也有分支名；detached 时退回短哈希）
+    outb, errb, codeb, eb = process.cmd('git', ['-C', top, 'branch', '--show-current'], '', '', [], 3000, false)
+    br = trim-nl(util.strip-cr(outb))
+    br == '' -> {
+        outh, errh, codeh, eh = process.cmd('git', ['-C', top, 'rev-parse', '--short', 'HEAD'], '', '', [], 3000, false)
+        codeh == 0 -> {
+            br = trim-nl(util.strip-cr(outh))
+        }
+    }
+    GIT-BRANCH[0] = br
+
+    root-real = fs.realpath(root)
+    root-pre = root-real - '/'
+    lines = util.split-lines(out2)
+    i = 0
+    (i < lines.len()) {
+        lo-raw = util.strip-cr(lines[i] ?? '')
+        i = util.add(i, 1)
+        lo-raw.len() < 4 -> {
+            continue
+        }
+        x = util.char-at(lo-raw, 0)
+        y = util.char-at(lo-raw, 1)
+        rest = util.slice(lo-raw, 3, lo-raw.len())
+        arrow = rest.index(' -> ')
+        arrow >= 0 -> {
+            rest = util.slice(rest, util.add(arrow, 4), rest.len())
+        }
+
+        ; 去掉可能的引号包裹
+        rest.len() >= 2 && util.char-at(rest, 0) == '"' -> {
+            rest = util.slice(rest, 1, util.sub(rest.len(), 1))
+        }
+        rest == '' -> {
+            continue
+        }
+        st = ''
+        x == '?' && y == '?' -> {
+            st = 'U'
+        }
+        x != '?' && x != ' ' -> {
+            st = x
+        }
+        x == ' ' && y != ' ' -> {
+            st = y
+        }
+        x == '!' -> {
+            st = ''
+        }
+        st == '' -> {
+            continue
+        }
+        full = top - '/' - rest
+
+        ; /tmp 在 macOS 上是指向 /private/tmp 的符号链接：把 canonical 路径映射回用户给的 root 前缀
+        full.starts-with(root-pre) -> {
+            tail = util.slice-b(full, root-real.len(), full.len-bytes())
+            full = root - tail
+        }
+        GIT-PATH.push(full)
+        GIT-CODE.push(st)
+        GIT-REL.push(rest)
+        ixc = ' '
+        x == '?' -> {
+            ixc = '?'
+        }
+        x != '?' && x != '!' -> {
+            ixc = x
+        }
+        wtc = ' '
+        y == '?' -> {
+            wtc = '?'
+        }
+        y != '?' && y != '!' -> {
+            wtc = y
+        }
+        GIT-IX.push(ixc)
+        GIT-WT.push(wtc)
+    }
+}
+
+; 首行（去掉尾部空白），供操作结果提示
+first-line = (s str) (out str) {
+    out = ''
+    lines = util.split-lines(s)
+    i = 0
+    (i < lines.len()) {
+        t = trim-nl(util.strip-cr(lines[i] ?? ''))
+        t != '' -> {
+            out = t
+            return
+        }
+        i = util.add(i, 1)
+    }
+}
+
+; 暂存指定相对路径（未跟踪 / 修改 / 删除均可）
+stage = (lo-rel str) (ok bool, msg str) {
+    ok = false
+    msg = ''
+    t = GIT-TOP[0] ?? ''
+    t == '' -> {
+        msg = '不在 git 仓库中'
+        return
+    }
+    o, e, c, er = process.cmd('git', ['-C', t, 'add', '--', lo-rel], '', '', [], 5000, true)
+    ok = c == 0
+    msg = first-line(o)
+    ! ok && msg == '' -> {
+        msg = 'git add 失败'
+    }
+}
+
+; 取消暂存指定相对路径：已提交仓库走 restore --staged，未提交仓库（无 HEAD）退回 rm --cached
+unstage = (lo-rel str) (ok bool, msg str) {
+    ok = false
+    msg = ''
+    t = GIT-TOP[0] ?? ''
+    t == '' -> {
+        msg = '不在 git 仓库中'
+        return
+    }
+    o, e, c, er = process.cmd('git', ['-C', t, 'restore', '--staged', '--', lo-rel], '', '', [], 5000, true)
+    c != 0 -> {
+        o2, e2, c2, er2 = process.cmd('git', ['-C', t, 'rm', '--cached', '-q', '--', lo-rel], '', '', [], 5000, true)
+        o = o2
+        c = c2
+    }
+    ok = c == 0
+    msg = first-line(o)
+    ! ok && msg == '' -> {
+        msg = 'git 取消暂存失败'
+    }
+}
+
+; 暂存所有改动
+stage-all = () (ok bool, msg str) {
+    ok = false
+    msg = ''
+    t = GIT-TOP[0] ?? ''
+    t == '' -> {
+        msg = '不在 git 仓库中'
+        return
+    }
+    o, e, c, er = process.cmd('git', ['-C', t, 'add', '-A'], '', '', [], 5000, true)
+    ok = c == 0
+    msg = first-line(o)
+    ! ok && msg == '' -> {
+        msg = 'git add -A 失败'
+    }
+}
+
+; 以给定消息提交已暂存内容
+commit = (message str) (ok bool, msg str) {
+    ok = false
+    msg = ''
+    t = GIT-TOP[0] ?? ''
+    t == '' -> {
+        msg = '不在 git 仓库中'
+        return
+    }
+    m = trim-nl(message)
+    m == '' -> {
+        msg = '提交信息为空'
+        return
+    }
+    o, e, c, er = process.cmd('git', ['-C', t, 'commit', '-q', '-m', m], '', '', [], 10000, true)
+    ok = c == 0
+    msg = first-line(o)
+    ! ok && msg == '' -> {
+        msg = 'git commit 失败'
+    }
+}
+
+; 去尾部换行/空白
+trim-nl = (s str) (out str) {
+    out = s
+    n = out.len()
+    (n > 0) {
+        c = util.char-at(out, util.sub(n, 1))
+        c == '\n' || c == '\r' || c == ' ' || c == '\t' -> {
+            out = util.slice(out, 0, util.sub(n, 1))
+            n = util.sub(n, 1)
+            continue
+        }
+        break
+    }
+}
+
+; ---- Git gutter：当前文档相对 HEAD 的行级变更标记 ----
+; kind：1 新增 / 2 修改 / 3 删除（删除以单行短条标在删除点处）。
+; 数据来自 `git diff -U0 --no-color HEAD -- <rel>` 的 hunk 头：
+;   @@ -a,b +c,d @@   （count 省略时为 1）
+;   - d == 0：b 行被删，删除点记在 0-based 行 max(c-1, 0)
+;   - b == 0 且 d > 0：新增 0-based c-1 .. c+d-2
+;   - b > 0 且 d > 0：修改 0-based c-1 .. c+d-2；b > d 时在段后补一个删除点
+GIT-MARK-KIND []i64 = with-len(0)
+GIT-MARK-S []i64 = with-len(0)
+GIT-MARK-E []i64 = with-len(0)
+GIT-MARK-PATH = [
+    '',
+]
+
+mark-count = () (n i64) {
+    n = GIT-MARK-KIND.len()
+}
+
+mark-kind = (i i64) (v i64) {
+    v = GIT-MARK-KIND[i] ?? 0
+}
+
+mark-start = (i i64) (v i64) {
+    v = GIT-MARK-S[i] ?? 0
+}
+
+mark-end = (i i64) (v i64) {
+    v = GIT-MARK-E[i] ?? 0
+}
+
+marks-path = () (p str) {
+    p = GIT-MARK-PATH[0] ?? ''
+}
+
+marks-clear = () {
+    GIT-MARK-KIND.clear()
+    GIT-MARK-S.clear()
+    GIT-MARK-E.clear()
+    GIT-MARK-PATH[0] = ''
+}
+
+mark-push = (kind i64, m-s i64, m-e i64) {
+    GIT-MARK-KIND.push(kind)
+    GIT-MARK-S.push(m-s)
+    GIT-MARK-E.push(m-e)
+}
+
+; 行（0-based）的变更类型：0 无 / 1 新增 / 2 修改 / 3 删除
+mark-at = (line i64) (kind i64) {
+    kind = 0
+    n = GIT-MARK-KIND.len()
+    i = 0
+    (i < n) {
+        s0 = GIT-MARK-S[i] ?? 0
+        e0 = GIT-MARK-E[i] ?? 0
+        line >= s0 && line <= e0 -> {
+            kind = GIT-MARK-KIND[i] ?? 0
+            return
+        }
+        i = util.add(i, 1)
+    }
+}
+
+; 从 pos 起解析十进制整数：返回 (值, 下一位)；无数字时值 -1
+parse-dec = (s str, p0 i64) (pval i64, pnext i64) {
+    pval = -1
+    pnext = p0
+    ppos = p0
+    pn = s.len()
+    (ppos < pn) {
+        pb = util.char-byte(s, ppos)
+        pb < 48 || pb > 57 -> break
+        pval < 0 -> {
+            pval = 0
+        }
+        pval = util.add(util.mul(pval, 10), util.sub(pb, 48))
+        ppos = util.add(ppos, 1)
+        pnext = ppos
+    }
+}
+
+; 解析 hunk 头（以 '@@' 开头）：返回 (hb = -a,b 的 b, hd = +c,d 的 d, hc = +c,d 的 c)
+hunk-parse = (raw str) (hb i64, hd i64, hc i64) {
+    hb = 0
+    hd = 1
+    hc = -1
+    mi = raw.index('-')
+    pi = raw.index('+')
+    mi < 0 || pi < 0 -> return
+    a1, nb1 = parse-dec(raw, util.add(mi, 1))
+    a1 < 0 -> return
+    hb = 1
+    cb1 = util.char-at(raw, nb1)
+    cb1 == ',' -> {
+        b1, nb2 = parse-dec(raw, util.add(nb1, 1))
+        b1 >= 0 -> {
+            hb = b1
+        }
+    }
+    c1, nc1 = parse-dec(raw, util.add(pi, 1))
+    c1 < 0 -> return
+    hc = c1
+    cc1 = util.char-at(raw, nc1)
+    cc1 == ',' -> {
+        d1, nc2 = parse-dec(raw, util.add(nc1, 1))
+        d1 >= 0 -> {
+            hd = d1
+        }
+    }
+}
+
+; 刷新当前文档的行级变更标记（path 为空 / 非文件 / 非仓库 / 无 HEAD → 清空）
+refresh-marks = (lo-path str) {
+    marks-clear()
+    lo-path == '' -> return
+    ! fs.exists(lo-path) -> return
+    fs.is-dir(lo-path) -> return
+    top = GIT-TOP[0] ?? ''
+    top == '' && GIT-PROBED[0] != 0 -> return
+    top == '' -> {
+        o0, e0, c0, x0 = process.cmd('git', ['-C', lo-path, 'rev-parse', '--show-toplevel'], '', '', [], 3000, false)
+        c0 != 0 -> return
+        ls0 = util.split-lines(o0)
+        ls0.len() > 0 -> {
+            top = trim-nl(util.strip-cr(ls0[0] ?? ''))
+        }
+    }
+    top == '' -> return
+    rp = fs.realpath(lo-path)
+    tp = fs.realpath(top)
+    pre = tp - '/'
+    rel = ''
+    rp.starts-with(pre) -> {
+        rel = util.slice-b(rp, pre.len-bytes(), rp.len-bytes())
+    }
+    rel == '' -> return
+    o, e, c, x = process.cmd('git', ['-C', tp, 'diff', '-U0', '--no-color', 'HEAD', '--', rel], '', '', [], 5000, false)
+    c != 0 -> return
+    GIT-MARK-PATH[0] = lo-path
+    lines = util.split-lines(o)
+    hn = 0
+    i = 0
+    (i < lines.len()) {
+        raw = util.strip-cr(lines[i] ?? '')
+        i = util.add(i, 1)
+        ! raw.starts-with('@@') -> continue
+        hn >= 2000 -> break
+        hn = util.add(hn, 1)
+        hb, hd, hc = hunk-parse(raw)
+        hc < 0 -> continue
+        hd == 0 -> {
+            s2 = util.sub(hc, 1)
+            s2 < 0 -> {
+                s2 = 0
+            }
+            mark-push(3, s2, s2)
+            continue
+        }
+        s2 = util.sub(hc, 1)
+        s2 < 0 -> {
+            s2 = 0
+        }
+        e2 = util.add(s2, util.sub(hd, 1))
+        k2 = 1
+        hb > 0 -> {
+            k2 = 2
+        }
+        mark-push(k2, s2, e2)
+        hb > hd -> {
+            mark-push(3, util.add(e2, 1), util.add(e2, 1))
+        }
+    }
+}
+
+; ---- Git diff 预览与 hunk 级操作 ----
+; 显示行 kind：0 上下文 / 1 新增 / 2 删除 / 3 hunk 头 / 4 其它（\ No newline 等）。
+; GIT-D-HEAD 保存补丁文件头（diff --git / index / --- / +++ 等），
+; 单 hunk 操作时与 hunk 头 + 行重组为补丁经 stdin 交给 `git apply --recount`。
+GIT-D-KIND []i64 = with-len(0)
+GIT-D-TEXT []str = with-len(0)
+GIT-D-HUNK []i64 = with-len(0)
+GIT-D-HEAD []str = with-len(0)
+GIT-D-HH []str = with-len(0)
+GIT-D-HSTART []i64 = with-len(0)
+GIT-D-FILE = [
+    '',
+]
+GIT-D-REL = [
+    '',
+]
+GIT-D-TOP = [
+    '',
+]
+GIT-D-CACHED = [0]
+
+; 绝对路径 → 仓库根与仓库内相对路径（不写 GIT-TOP 缓存）
+repo-rel = (lo-path str) (ok bool, top str, rel str) {
+    ok = false
+    top = ''
+    rel = ''
+    lo-path == '' -> return
+    t0 = GIT-TOP[0] ?? ''
+    t0 == '' -> {
+        o0, e0, c0, x0 = process.cmd('git', ['-C', lo-path, 'rev-parse', '--show-toplevel'], '', '', [], 3000, false)
+        c0 != 0 -> return
+        ls0 = util.split-lines(o0)
+        ls0.len() > 0 -> {
+            t0 = trim-nl(util.strip-cr(ls0[0] ?? ''))
+        }
+    }
+    t0 == '' -> return
+    rp = fs.realpath(lo-path)
+    tp = fs.realpath(t0)
+    pre = tp - '/'
+    rp.starts-with(pre) -> {
+        rel = util.slice-b(rp, pre.len-bytes(), rp.len-bytes())
+    }
+    rel == '' -> return
+    top = t0
+    ok = true
+}
+
+diff-reset = () {
+    GIT-D-KIND.clear()
+    GIT-D-TEXT.clear()
+    GIT-D-HUNK.clear()
+    GIT-D-HEAD.clear()
+    GIT-D-HH.clear()
+    GIT-D-HSTART.clear()
+    GIT-D-FILE[0] = ''
+    GIT-D-REL[0] = ''
+    GIT-D-TOP[0] = ''
+    GIT-D-CACHED[0] = 0
+}
+
+diff-file = () (p str) {
+    p = GIT-D-FILE[0] ?? ''
+}
+
+diff-rel = () (p str) {
+    p = GIT-D-REL[0] ?? ''
+}
+
+diff-cached = () (v i64) {
+    v = GIT-D-CACHED[0] ?? 0
+}
+
+diff-line-count = () (n i64) {
+    n = GIT-D-TEXT.len()
+}
+
+diff-line-kind = (i i64) (k i64) {
+    k = GIT-D-KIND[i] ?? 4
+}
+
+diff-line-text = (i i64) (s str) {
+    s = GIT-D-TEXT[i] ?? ''
+}
+
+diff-line-hunk = (i i64) (h i64) {
+    h = GIT-D-HUNK[i] ?? -1
+}
+
+diff-hunk-count = () (n i64) {
+    n = GIT-D-HH.len()
+}
+
+diff-hunk-start = (h i64) (n i64) {
+    n = GIT-D-HSTART[h] ?? 0
+}
+
+diff-hunk-len = (h i64) (n i64) {
+    n = 0
+    hc = GIT-D-HH.len()
+    h < 0 || h >= hc -> return
+    s0 = GIT-D-HSTART[h] ?? 0
+    e0 = GIT-D-TEXT.len()
+    h1 = util.add(h, 1)
+    h1 < hc -> {
+        e0 = GIT-D-HSTART[h1] ?? e0
+    }
+    n = util.sub(e0, s0)
+}
+
+; 载入指定文件的 diff（cached=false：工作区相对索引；cached=true：索引相对 HEAD）
+diff-load = (lo-path str, cached bool) (ok bool, msg str) {
+    ok = false
+    msg = ''
+    diff-reset()
+    lo-path == '' -> {
+        msg = '路径为空'
+        return
+    }
+    ! fs.exists(lo-path) -> {
+        msg = '文件不存在'
+        return
+    }
+    relok, top, rel = repo-rel(lo-path)
+    ! relok -> {
+        msg = '不在 git 仓库中'
+        return
+    }
+    args = ['-C', top, 'diff', '-U3', '--no-color']
+    cached -> {
+        args.push('--cached')
+    }
+    args.push('--')
+    args.push(rel)
+    o, e, c, x = process.cmd('git', args, '', '', [], 5000, false)
+    c != 0 -> {
+        msg = first-line(e)
+        msg == '' -> {
+            msg = 'git diff 失败'
+        }
+        return
+    }
+    GIT-D-FILE[0] = lo-path
+    GIT-D-REL[0] = rel
+    GIT-D-TOP[0] = top
+    cached -> {
+        GIT-D-CACHED[0] = 1
+    }
+    lines = util.split-lines(o)
+    i = 0
+    (i < lines.len()) {
+        raw = util.strip-cr(lines[i] ?? '')
+        i = util.add(i, 1)
+        raw == '' -> continue
+        raw.starts-with('@@') -> {
+            hh = GIT-D-HH.len()
+            GIT-D-HH.push(raw)
+            GIT-D-HSTART.push(GIT-D-TEXT.len())
+            GIT-D-KIND.push(3)
+            GIT-D-TEXT.push(raw)
+            GIT-D-HUNK.push(hh)
+            continue
+        }
+        GIT-D-HH.len() == 0 -> {
+            GIT-D-HEAD.push(raw)
+            continue
+        }
+        ch0 = util.char-at(raw, 0)
+        k0 = 4
+        ch0 == '+' -> {
+            k0 = 1
+        }
+        ch0 == '-' -> {
+            k0 = 2
+        }
+        ch0 == ' ' -> {
+            k0 = 0
+        }
+        ch0 == '\\' -> {
+            k0 = 4
+        }
+        GIT-D-KIND.push(k0)
+        GIT-D-TEXT.push(raw)
+        GIT-D-HUNK.push(util.sub(GIT-D-HH.len(), 1))
+    }
+    ok = true
+}
+
+; 把当前 diff 的第 h 个 hunk 应用为补丁：
+; which 1 = 暂存到索引（--cached）/ 2 = 从索引取消暂存（--cached -R）/ 3 = 丢弃工作区改动（-R）
+diff-apply = (h i64, which i64) (ok bool, msg str) {
+    ok = false
+    msg = ''
+    hc = GIT-D-HH.len()
+    h < 0 || h >= hc -> {
+        msg = '无效的 hunk'
+        return
+    }
+    top = GIT-D-TOP[0] ?? ''
+    top == '' -> {
+        msg = '不在 git 仓库中'
+        return
+    }
+    patch = ''
+    j = 0
+    (j < GIT-D-HEAD.len()) {
+        patch = patch - (GIT-D-HEAD[j] ?? '') - '\n'
+        j = util.add(j, 1)
+    }
+    s0 = GIT-D-HSTART[h] ?? 0
+    len0 = diff-hunk-len(h)
+    k = 0
+    (k < len0) {
+        patch = patch - (GIT-D-TEXT[util.add(s0, k)] ?? '') - '\n'
+        k = util.add(k, 1)
+    }
+    args = ['-C', top, 'apply', '--recount']
+    which == 1 -> {
+        args.push('--cached')
+    }
+    which == 2 -> {
+        args.push('--cached')
+        args.push('-R')
+    }
+    which == 3 -> {
+        args.push('-R')
+    }
+    args.push('-')
+    o, e, c, x = process.cmd('git', args, '', patch, [], 5000, true)
+    ok = c == 0
+    msg = first-line(o)
+    ! ok && msg == '' -> {
+        msg = 'git apply 失败'
+    }
+}

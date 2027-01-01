@@ -1,0 +1,114 @@
+; test-fold.no —— 代码折叠：块检测、折叠/展开、行号映射、光标与绘制
+
+# nocode/src/util
+# nocode/src/theme
+# nocode/src/buf
+# nocode/src/fold
+# nocode/src/ws
+# nocode/src/view
+# nocode/src/hl
+# nocode/src/find
+# nocode/src/palette
+# nocode/src/menu
+# nocode/src/search
+# nocode/src/inp
+# nocode/src/paint
+# nocode/src/rx
+# std/fs
+# std/env
+# noui/src/app
+# noui/src/plat/sdl
+# noui/src/no-scene
+
+FAILS = 0
+check = (ok bool, msg str) {
+    ok -> {
+        print('PASS ' - msg)
+    }
+    ! ok -> {
+        print('FAIL ' - msg)
+        FAILS = FAILS + 1: {
+            ok -> it
+
+            -> FAILS
+        }
+    }
+}
+
+CODE = 'fn a {\n    x = 1\n    if x {\n        y = 2\n    }\n}\ntail'
+buf.reset(CODE)
+check(buf.line-count() == 7, 'seven lines')
+check(fold.foldable(0), 'line0 foldable')
+check(! fold.foldable(1), 'line1 not foldable')
+check(fold.foldable(2), 'line2 foldable')
+check(fold.fold-end(0) == 4, 'line0 fold end 4')
+check(fold.fold-end(2) == 3, 'line2 fold end 3')
+check(fold.visible-count() == 7, 'all visible initially')
+
+fold.toggle(0)
+check(fold.is-folded(0), 'line0 folded')
+check(fold.hidden(1) && fold.hidden(2) && fold.hidden(4), 'hidden inside fold')
+check(! fold.hidden(0) && ! fold.hidden(5), 'visible outside fold')
+check(fold.visible-count() == 3, 'three visible rows when folded')
+check(fold.row-of-line(5) == 1, 'row of line 5')
+check(fold.line-at-row(0) == 0, 'row0 line0')
+check(fold.line-at-row(1) == 5, 'row1 line5')
+check(fold.line-at-row(2) == 6, 'row2 line6')
+check(fold.line-at-row(3) == -1, 'row3 out of range')
+
+; 折叠时若光标在块内，跳回折叠起点
+buf.goto-line(3)
+fold.unfold-all()
+check(! fold.hidden(2), 'unfold all')
+fold.toggle(0)
+check(buf.cursor-line() == 0, 'cursor moved to fold start')
+
+; 嵌套折叠
+fold.unfold-all()
+fold.toggle(2)
+check(fold.hidden(3) && ! fold.hidden(1), 'nested fold hides inner')
+check(fold.visible-count() == 6, 'visible 6 after inner fold')
+fold.toggle(2)
+check(! fold.is-folded(2), 'toggle unfolds')
+
+; 切换标签清空折叠
+fold.toggle(0)
+check(fold.visible-count() == 3, 'folded before reload')
+buf.reset(CODE)
+fold.clear()
+check(fold.visible-count() == 7, 'clear resets folds')
+
+; 命令：折叠当前块 / 展开全部
+fold.toggle(0)
+inp.run-command('unfold-all')
+check(fold.visible-count() == 7, 'command unfold-all')
+inp.run-command('fold')
+check(fold.is-folded(0), 'command fold current line')
+inp.run-command('unfold-all')
+
+; 视图映射 + 绘制
+app.app-init('nocode-fold-test')
+sdl.noui-window-set-size(1280, 800)
+app.app-set-bg(theme.th(theme.CT-BG))
+buf.reset(CODE)
+fold.clear()
+fold.toggle(0)
+view.reset()
+view.ensure-visible()
+l0 = view.line-at(view.ge-editor-x() + 100, util.add(view.ge-text-y0(), 10))
+check(l0 == 0, 'view line-at row0')
+l1 = view.line-at(view.ge-editor-x() + 100, util.add(view.ge-text-y0(), util.add(theme.GE-LINE-H, 10)))
+check(l1 == 5, 'view line-at row1 skips hidden')
+paint.paint()
+check(no-scene.cs-scene-count() > 20, 'paint with fold')
+
+; 点击 gutter 折叠行
+gx = util.add(view.ge-editor-x(), 300)
+gy = util.add(view.ge-text-y0(), 10)
+inp.mouse-down(gx, gy, false)
+check(! fold.is-folded(0), 'gutter click unfolds')
+inp.mouse-down(gx, gy, false)
+check(fold.is-folded(0), 'gutter click folds again')
+app.app-shutdown()
+
+print('FAILS=' - FAILS.to-str())

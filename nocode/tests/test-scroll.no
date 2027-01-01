@@ -1,0 +1,449 @@
+; test-scroll.no —— 滚动条（编辑器 / 文件树 / 终端）：几何、命中、拖拽与绘制
+
+# std/os
+# std/fs
+# std/time
+# std/env
+# noui/src/app
+# noui/src/plat/sdl
+# noui/src/no-scene
+# nocode/src/theme
+# nocode/src/util
+# nocode/src/buf
+# nocode/src/ws
+# nocode/src/fold
+# nocode/src/view
+# nocode/src/term
+# nocode/src/inp
+# nocode/src/paint
+
+FAILS = 0
+check = (ok bool, msg str) {
+    ok -> {
+        print('PASS ' - msg)
+    }
+    ! ok -> {
+        print('FAIL ' - msg)
+        FAILS = FAILS + 1: {
+            ok -> it
+
+            -> FAILS
+        }
+    }
+}
+
+; 场景中是否存在指定颜色与位置（左上角）的矩形
+has-rect = (x i64, y i64, c i64) (yes bool) {
+    yes = false
+    i = 0
+    (i < no-scene.cs-scene-count()) {
+        no-scene.cs-scene-kind(i) == no-scene.CS-RECT && no-scene.cs-scene-c(i) == c && no-scene.cs-scene-x(i) == x && no-scene.cs-scene-y(i) == y -> {
+            yes = true
+        }
+        i = util.add(i, 1)
+    }
+}
+
+BASE = '/tmp/nocode-scroll-test-' - time.now-ms().to-str()
+os.mkdir(BASE, 511)
+HOME0 = BASE - '/home'
+os.mkdir(HOME0, 511)
+env.set('HOME', HOME0)
+
+ROOT = BASE - '/ws'
+os.mkdir(ROOT, 511)
+FILE = ROOT - '/a.no'
+fs.write-str(FILE, 'a\nb\n')
+
+; 80 个文件，让文件树溢出出现滚动条
+k0 = 0
+(k0 < 80) {
+    nm0 = k0.to-str()
+    fs.write-str(ROOT - '/f' - nm0 - '.txt', 'x')
+    k0 = util.add(k0, 1)
+}
+
+app.app-init('nocode-scroll-test')
+sdl.noui-window-set-size(1280, 800)
+app.app-set-bg(theme.th(theme.CT-BG))
+ws.init(ROOT)
+ws.open(FILE)
+view.reset()
+
+; ---- 编辑器：短文档不显示滚动条 ----
+buf.reset('a\nbb\nccc\n')
+view.reset()
+check(! view.sb-visible(), 'short doc hides editor scrollbar')
+sx0, sy0, sw0, sh0 = view.sb-track()
+check(view.sb-hit(util.add(sx0, 100), util.add(sy0, 100)) == 0, 'hidden scrollbar ignores hits')
+paint.paint()
+check(true, 'paint short doc')
+
+; ---- 编辑器：长文档显示滚动条 ----
+long-txt = ''
+k1 = 0
+(k1 < 300) {
+    s1 = k1.to-str()
+    long-txt = long-txt - 'line' - s1 - '\n'
+    k1 = util.add(k1, 1)
+}
+buf.reset(long-txt)
+view.reset()
+vw-rows = view.rows()
+total = fold.visible-count()
+check(total > vw-rows, 'doc longer than viewport')
+check(view.sb-visible(), 'long doc shows scrollbar')
+
+sx, sy, sw, sh = view.sb-track()
+ty1, th1 = view.sb-thumb()
+check(sx > view.ge-editor-x(), 'track inside editor at right')
+check(ty1 == sy, 'thumb at track top when top=0')
+check(th1 >= view.VW-SB-MIN && th1 < sh, 'thumb height proportional and clamped')
+
+; 命中：滑块 / 轨道 / 轨道外
+spx = util.add(sx, util.idiv(sw, 2))
+check(view.sb-hit(spx, util.add(ty1, 10)) == 2, 'hit thumb')
+check(view.sb-hit(spx, util.add(sy, util.sub(sh, 50))) == 1, 'hit track below thumb')
+check(view.sb-hit(util.sub(sx, 2000), util.add(sy, 100)) == 0, 'miss left of track')
+check(view.sb-hit(spx, util.sub(sy, 500)) == 0, 'miss above track')
+
+; 拖动：按轨道底部 → 跳到末尾
+py-bot = util.add(util.add(sy, sh), -40)
+inp.mouse-down(spx, py-bot, false)
+check(inp.INP-SB[0] == 1, 'track press starts editor scrollbar drag')
+max-top = util.sub(total, vw-rows)
+check(view.top() == max-top, 'track click jumps to bottom')
+inp.handle(6, 0.0, 0.0)
+check(inp.INP-SB[0] == 0, 'release ends scrollbar drag')
+
+; 拖动滑块向上到顶
+view.reset()
+ty2, th2 = view.sb-thumb()
+check(ty2 == sy, 'thumb back at top after reset')
+inp.mouse-down(spx, util.add(ty2, util.idiv(th2, 2)), false)
+check(inp.INP-SB[0] == 1 && view.top() == 0, 'press thumb keeps top')
+inp.mouse-move(spx, util.add(ty2, util.idiv(th2, 2) + 1000))
+check(view.top() > 0 && view.top() < max-top, 'drag thumb down scrolls proportionally')
+inp.mouse-move(spx, util.add(sy, sh))
+check(view.top() == max-top, 'drag thumb to bottom hits max top')
+inp.mouse-move(spx, util.sub(sy, 5000))
+check(view.top() == 0, 'drag above track clamps to 0')
+inp.handle(6, 0.0, 0.0)
+inp.mouse-move(spx, util.add(sy, util.idiv(sh, 2)))
+check(view.top() == 0, 'no drag after release')
+
+; 绘制：场景出现滚动条滑块色块（先把鼠标移离滚动条，关闭悬停高亮）
+view.set-top(util.idiv(max-top, 2))
+inp.mouse-move(util.add(view.ge-editor-x(), 3000), util.add(view.ge-editor-y(), 1000))
+paint.paint()
+s-thumb = theme.th(theme.CT-SB-THUMB)
+s-track = theme.th(theme.CT-SB-TRACK)
+has-thumb = false
+has-track = false
+i-sc = 0
+(i-sc < no-scene.cs-scene-count()) {
+    no-scene.cs-scene-kind(i-sc) == no-scene.CS-RECT -> {
+        cc = no-scene.cs-scene-c(i-sc)
+        cc == s-thumb && no-scene.cs-scene-x(i-sc) == sx -> {
+            has-thumb = true
+        }
+        cc == s-track && no-scene.cs-scene-x(i-sc) == sx -> {
+            has-track = true
+        }
+    }
+    i-sc = util.add(i-sc, 1)
+}
+check(has-track, 'paint draws scrollbar track')
+check(has-thumb, 'paint draws scrollbar thumb')
+
+; 光标在视口外时滚动条位置随 ensure-visible 变化
+buf.set-cursor(buf.char-count())
+view.ensure-visible()
+check(view.top() > 0, 'ensure-visible scrolls to cursor')
+
+; ---- 文件树滚动条 ----
+W-NONE = view.tree-visible-rows()
+check(ws.tree-count() > W-NONE, 'tree overflow for test')
+check(view.tsb-visible(), 'tree scrollbar visible')
+tx0, ty0, tw0, th0 = view.tsb-track()
+tt1, tth1 = view.tsb-thumb()
+check(tx0 < theme.GE-SIDE-W, 'tree track inside sidebar')
+check(tth1 >= view.VW-SB-MIN && tth1 < th0, 'tree thumb height proportional')
+check(view.tsb-hit(util.add(tx0, 100), util.add(tt1, 10)) == 2, 'tree hit thumb')
+check(view.tsb-hit(util.add(tx0, 100), util.add(ty0, util.sub(th0, 50))) == 1, 'tree hit track')
+inp.mouse-down(util.add(tx0, 100), util.add(ty0, util.add(th0, -30)), false)
+check(inp.INP-SB[0] == 2, 'tree track press starts tree scrollbar drag')
+check(view.tree-top() > 0, 'tree click jumps down')
+inp.mouse-move(util.add(tx0, 100), ty0)
+check(view.tree-top() == 0, 'tree drag to top clamps')
+inp.handle(6, 0.0, 0.0)
+check(inp.INP-SB[0] == 0, 'tree scrollbar release')
+view.tree-scroll(1000)
+check(view.tree-top() > 0, 'tree wheel scroll still works')
+
+; ---- 终端滚动条 ----
+check(! view.gsb-visible(), 'terminal scrollbar hidden before open')
+inp.run-command('toggle-term')
+check(term.is-open(), 'terminal opened')
+
+; 喂入大量输出产生回滚历史
+feed-s = ''
+k3 = 0
+(k3 < 120) {
+    s3 = k3.to-str()
+    feed-s = feed-s - 'row' - s3 - '\r\n'
+    k3 = util.add(k3, 1)
+}
+term.feed(feed-s)
+tmax = term.scroll-max()
+check(tmax > 0, 'scrollback recorded')
+check(view.gsb-visible(), 'terminal scrollbar visible with scrollback')
+
+gx, gy, gw, gh = view.gsb-track()
+gt1, gth1 = view.gsb-thumb()
+check(gx > view.ge-editor-x() && gy >= view.ge-term-y(), 'terminal track inside panel')
+check(gth1 >= view.VW-SB-MIN && gth1 < gh, 'terminal thumb height proportional')
+
+; 偏移 0 时滑块在底部
+rel-bot = util.add(gy, gh)
+check(util.add(gt1, gth1) == rel-bot, 'terminal thumb at bottom when offset 0')
+
+; scroll-to / scroll-offset
+term.scroll-to(util.idiv(tmax, 2))
+check(term.scroll-offset() == util.idiv(tmax, 2), 'scroll-to sets offset')
+gt2, gth2 = view.gsb-thumb()
+check(gt2 < gt1, 'thumb moves up when scrolled into history')
+term.scroll-to(0)
+check(term.scroll-offset() == 0, 'scroll-to bottom resets offset')
+
+; 点击轨道顶部 → 滚到历史最顶
+gpx = util.add(gx, util.idiv(gw, 2))
+check(view.gsb-hit(gpx, util.add(gy, 20)) > 0, 'terminal scrollbar hit')
+inp.mouse-down(gpx, util.add(gy, 20), false)
+check(inp.INP-SB[0] == 3, 'terminal scrollbar press starts drag')
+check(term.scroll-offset() > 0, 'terminal track click scrolls into history')
+
+; 拖动滑块回到底部
+term.scroll-to(tmax)
+gt3, gth3 = view.gsb-thumb()
+inp.mouse-down(gpx, util.add(gt3, util.idiv(gth3, 2)), false)
+check(term.scroll-offset() == tmax, 'press thumb keeps offset at top')
+inp.mouse-move(gpx, util.add(gy, gh))
+check(term.scroll-offset() == 0, 'drag thumb to bottom reaches offset 0')
+inp.handle(6, 0.0, 0.0)
+check(inp.INP-SB[0] == 0, 'terminal scrollbar release')
+
+; 面板打开时绘制（含滚动条）
+term.scroll-to(util.idiv(tmax, 2))
+paint.paint()
+check(true, 'paint with terminal scrollbar')
+
+term.shutdown()
+check(! view.gsb-visible(), 'terminal scrollbar hidden after shutdown')
+
+; ---- 编辑器横向滚动条 ----
+buf.reset('short\nlines\n')
+view.reset()
+check(! view.hsb-visible(), 'short lines hide horizontal scrollbar')
+hx0, hy0, hw0, hh0 = view.hsb-track()
+check(view.hsb-hit(util.add(hx0, 100), util.add(hy0, 100)) == 0, 'hidden hsb ignores hits')
+
+long-line = util.repeat-char('x', 400)
+buf.reset('a\n' - long-line - '\nb\n')
+view.reset()
+check(view.hsb-visible(), 'long line shows horizontal scrollbar')
+check(view.hmax() > view.text-avail(), 'content wider than viewport')
+hx, hy, hw, hh = view.hsb-track()
+check(hx == view.ge-editor-x() && hy > view.ge-editor-y(), 'hsb track at editor bottom')
+ht1, htw1 = view.hsb-thumb()
+check(htw1 >= view.VW-SB-MIN && htw1 < hw, 'hsb thumb width proportional')
+check(ht1 == hx, 'hsb thumb at left when xoff 0')
+
+; 命中：滑块 / 轨道 / 轨道外
+check(view.hsb-hit(util.add(ht1, 10), util.add(hy, 100)) == 2, 'hsb hit thumb')
+check(view.hsb-hit(util.add(hx, util.sub(hw, 50)), util.add(hy, 100)) == 1, 'hsb hit track right of thumb')
+check(view.hsb-hit(util.add(hx, 10), util.sub(hy, 500)) == 0, 'hsb miss above')
+check(view.hsb-hit(util.sub(hx, 2000), util.add(hy, 100)) == 0, 'hsb miss left')
+
+; hsb 悬停状态
+inp.mouse-move(util.add(ht1, 10), util.add(hy, 100))
+h1h, h2h = inp.sb-hot-state(4, 0)
+check(h1h && h2h, 'hsb thumb hover state')
+inp.mouse-move(util.add(hx, util.sub(hw, 50)), util.add(hy, 100))
+h1h, h2h = inp.sb-hot-state(4, 0)
+check(h1h && ! h2h, 'hsb track hover state')
+inp.mouse-move(util.add(view.ge-editor-x(), 3000), util.add(view.ge-editor-y(), 1000))
+
+; 点击轨道靠右 → 向右跳转
+inp.mouse-down(util.add(hx, util.sub(hw, 10)), util.add(hy, 100), false)
+check(inp.INP-SB[0] == 4, 'hsb press starts drag')
+check(view.xoff() > 0, 'hsb track click scrolls right')
+inp.handle(6, 0.0, 0.0)
+check(inp.INP-SB[0] == 0, 'hsb release')
+
+; 拖动滑块
+view.reset()
+ht2, htw2 = view.hsb-thumb()
+inp.mouse-down(util.add(ht2, util.idiv(htw2, 2)), util.add(hy, 100), false)
+inp.mouse-move(util.add(hx, hw), util.add(hy, 100))
+check(view.xoff() == view.hrange(), 'hsb drag to right reaches max')
+inp.mouse-move(hx, util.add(hy, 100))
+check(view.xoff() == 0, 'hsb drag to left reaches 0')
+inp.handle(6, 0.0, 0.0)
+inp.mouse-move(util.add(hx, hw), util.add(hy, 100))
+check(view.xoff() == 0, 'hsb no drag after release')
+
+; 夹取
+view.set-xoff(util.add(view.hrange(), 50000))
+check(view.xoff() == view.hrange(), 'set-xoff clamps to max')
+view.set-xoff(-100)
+check(view.xoff() == 0, 'set-xoff clamps below 0')
+
+; 光标到长行末尾时 ensure-visible 自动横向滚动
+buf.set-cursor(util.add(buf.line-start(1), 400))
+view.ensure-visible()
+check(view.xoff() > 0, 'cursor at long line end scrolls horizontally')
+
+; 绘制：场景出现横向滚动条轨道与滑块（先把鼠标移离滚动条）
+inp.mouse-move(util.add(view.ge-editor-x(), 3000), util.add(view.ge-editor-y(), 1000))
+paint.paint()
+has-hthumb = false
+has-htrack = false
+i-h = 0
+(i-h < no-scene.cs-scene-count()) {
+    no-scene.cs-scene-kind(i-h) == no-scene.CS-RECT -> {
+        cc = no-scene.cs-scene-c(i-h)
+        cc == s-thumb && no-scene.cs-scene-y(i-h) == hy -> {
+            has-hthumb = true
+        }
+        cc == s-track && no-scene.cs-scene-y(i-h) == hy -> {
+            has-htrack = true
+        }
+    }
+    i-h = util.add(i-h, 1)
+}
+check(has-htrack, 'paint draws horizontal scrollbar track')
+check(has-hthumb, 'paint draws horizontal scrollbar thumb')
+
+; 短行后隐藏
+buf.reset('ok\n')
+view.reset()
+check(! view.hsb-visible(), 'short doc after long hides hsb')
+
+; ---- 滚动条悬停高亮 ----
+buf.reset(long-txt)
+view.reset()
+view.set-top(util.idiv(max-top, 2))
+check(view.sb-visible(), 'long doc scrollbar visible for hover test')
+h-sx, h-sy, h-sw, h-sh = view.sb-track()
+h-ty, h-th = view.sb-thumb()
+h-spx = util.add(h-sx, util.idiv(h-sw, 2))
+s-hot-track = theme.th(theme.CT-SB-TRACK-HOVER)
+s-hot-thumb = theme.th(theme.CT-SB-THUMB-HOVER)
+
+; 悬停滑块：轨道 + 滑块都高亮
+inp.mouse-move(h-spx, util.add(h-ty, util.idiv(h-th, 2)))
+ht1, ht2 = inp.sb-hot-state(1, 0)
+check(ht1 && ht2, 'hover thumb marks track and thumb hot')
+paint.paint()
+check(has-rect(h-sx, h-sy, s-hot-track) && has-rect(h-sx, h-ty, s-hot-thumb), 'paint uses hover colors for hovered scrollbar')
+
+; 悬停轨道：只高亮轨道
+h-below = util.add(h-sy, util.sub(h-sh, 20))
+inp.mouse-move(h-spx, h-below)
+ht1, ht2 = inp.sb-hot-state(1, 0)
+check(ht1 && ! ht2, 'hover track highlights only track')
+paint.paint()
+check(has-rect(h-sx, h-sy, s-hot-track) && has-rect(h-sx, h-ty, s-thumb), 'paint hover track keeps thumb base color')
+
+; 鼠标移开：恢复基础配色
+inp.mouse-move(util.add(view.ge-editor-x(), 3000), util.add(view.ge-editor-y(), 1000))
+ht1, ht2 = inp.sb-hot-state(1, 0)
+check(! ht1 && ! ht2, 'mouse away clears hover')
+paint.paint()
+check(has-rect(h-sx, h-sy, s-track) && has-rect(h-sx, h-ty, s-thumb), 'paint restores base colors after hover leaves')
+
+; 拖拽中保持高亮（即使指针不在滑块上）
+inp.mouse-down(h-spx, util.add(h-ty, util.idiv(h-th, 2)), false)
+ht1, ht2 = inp.sb-hot-state(1, 0)
+check(inp.INP-SB[0] == 1 && ht1 && ht2, 'dragging scrollbar highlights thumb and track')
+inp.handle(6, 0.0, 0.0)
+check(inp.INP-SB[0] == 0, 'release after hover drag')
+
+; 文件树滚动条悬停
+ttr-x, ttr-y, ttr-w, ttr-h = view.tsb-track()
+tt-hy, tt-hh = view.tsb-thumb()
+inp.mouse-move(util.add(ttr-x, 100), util.add(tt-hy, 10))
+t1h, t2h = inp.sb-hot-state(2, 0)
+check(t1h && t2h, 'tree thumb hover state')
+inp.mouse-move(util.add(view.ge-editor-x(), 3000), util.add(view.ge-editor-y(), 1000))
+
+; ---- 平滑滚动（滚轮缓动）----
+buf.reset(long-txt)
+view.reset()
+rows-s = view.rows()
+total-s = fold.visible-count()
+lim-s = util.sub(total-s, rows-s)
+check(lim-s > 60, 'smooth scroll test doc has room')
+view.scroll-smooth(10)
+check(view.anim-target() == 30, 'smooth scroll target accumulates delta*3')
+check(view.top() == 0, 'smooth scroll does not jump immediately')
+mv1 = view.anim-step()
+check(mv1 && view.top() > 0 && view.top() < 30, 'anim step moves partway to target')
+it-s = 0
+more-s = true
+(more-s && it-s < 100) {
+    more-s = view.anim-step()
+    it-s = util.add(it-s, 1)
+}
+check(view.top() == 30 && view.anim-target() == -1, 'anim converges and clears target')
+mv2 = view.anim-step()
+check(! mv2, 'anim step no-op when idle')
+
+; 目标夹取到可滚动范围
+view.scroll-smooth(100000)
+check(view.anim-target() == lim-s, 'smooth target clamps to max')
+it-s = 0
+more-s = true
+(more-s && it-s < 200) {
+    more-s = view.anim-step()
+    it-s = util.add(it-s, 1)
+}
+check(view.top() == lim-s, 'anim reaches clamped bottom')
+view.scroll-smooth(-100000)
+check(view.anim-target() == 0, 'smooth target clamps to zero')
+it-s = 0
+more-s = true
+(more-s && it-s < 200) {
+    more-s = view.anim-step()
+    it-s = util.add(it-s, 1)
+}
+check(view.top() == 0, 'anim reaches clamped top')
+
+; 直接跳转取消进行中的缓动
+view.scroll-smooth(10)
+check(view.anim-target() == 30, 'smooth target set again')
+view.ensure-visible()
+check(view.anim-target() == -1 && view.top() == 0, 'ensure-visible cancels smooth scroll')
+view.scroll-smooth(10)
+view.set-top(7)
+check(view.anim-target() == -1 && view.top() == 7, 'set-top cancels smooth scroll')
+
+; 滚轮事件走缓动，inp.tick 每帧推进
+view.reset()
+app.APP-WHEEL[0] = 4
+inp.handle(5, 0.0, 0.0)
+check(view.anim-target() == 12 && view.top() == 0, 'wheel sets smooth target')
+inp.tick()
+check(view.top() > 0 && view.top() < 12, 'tick advances smooth scroll')
+it-s = 0
+more-s = true
+(more-s && it-s < 100) {
+    more-s = view.anim-step()
+    it-s = util.add(it-s, 1)
+}
+check(view.top() == 12, 'smooth wheel scroll converges')
+app.APP-WHEEL[0] = 0
+
+app.app-shutdown()
+print('FAILS=' - FAILS.to-str())

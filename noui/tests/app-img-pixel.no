@@ -1,5 +1,5 @@
 ; ============================================================================
-; PNG 通道序回归（阶段86）—— app-img-load / app-img-pixel + shim noui_img_pixel
+; PNG 通道序回归（阶段86）—— app-img-load / app-img-pixel + sdl.noui-img-pixel
 ;
 ; 钉住：软件后端读回像素打包为 r<<24|g<<16|b<<8|a，且与 PNG 文件里的 RGBA
 ; 字节序一致。历史上这里踩过 SDL_PIXELFORMAT_RGBA8888 在小端机上内存序是

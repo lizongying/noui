@@ -5,13 +5,13 @@
 ;   L1 Entity registry  — 大写全局 SoA 池 + i64 句柄 + observe/dirty
 ;   L2 Element tree     — 大写全局 SoA 池 + parent/children 关系
 ;   L3 Scene            — 后端无关的绘制指令池（rect/text）
-;   L4 Backend          — C shim 摊平 SDL3（底层 Metal/Vulkan）
+;   L4 Backend          — Nolang 平台层直连 SDL3（底层 Metal/Vulkan）
 ;
 ; 语言要点：module 级数据用大写名开头（语言规范），配合编译器的
 ; with-len 全局修复，函数内可 push/get/set 同一份 module vec。
 ; ============================================================================
 
-; ---- 平台 FFI（C shim） ----
+; ---- 平台 FFI（#{c} 直连 SDL3） ----
 
 ; ============================================================================
 ; L1 Entity registry
@@ -132,7 +132,7 @@ scene-text = (x f64, y f64, color i64, txt str) {
     SC-TEXT.push(txt)
 }
 
-; 颜色分量（shim 用 RRGGBBAA 整数，这里拆分量）
+; 颜色分量（平台层用 RRGGBBAA 整数，这里拆分量）
 col-r = (c i64) (v i32) {
     v = c >> 24 & 0xff
 }

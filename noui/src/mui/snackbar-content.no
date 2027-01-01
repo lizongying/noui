@@ -182,7 +182,7 @@ snackbar_content_inst.auto-focus = (on bool) {
     core.mu-set-prop-b(.h, MP-AUTO-FOCUS, on)
 }
 
-snackbar_content_inst.select = (on bool) {
+snackbar_content_inst.selectable = (on bool) {
     core.mu-set-prop-b(.h, MP-SELECT, on)
 }
 

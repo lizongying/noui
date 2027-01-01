@@ -35,7 +35,7 @@
 # noui/src/mui/slider
 # noui/src/mui/rating
 # noui/src/mui/input
-# noui/src/mui/select
+# noui/src/mui/selectbox
 # noui/src/mui/autocomplete
 # noui/src/mui/button-group
 # noui/src/mui/toggle-button
@@ -265,7 +265,7 @@ c_mui_switch = mui-switch.new-mui-switch('X')
 c_slider = slider.new-slider('X')
 c_rating = rating.new-rating('X')
 c_input = input.new-input('X')
-c_select = select.new-select('X')
+c_select = selectbox.new-selectbox('X')
 c_autocomplete = autocomplete.new-autocomplete('X')
 c_button_group = button-group.new-button-group('X')
 c_toggle_button = toggle-button.new-toggle-button('X')

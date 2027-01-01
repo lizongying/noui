@@ -48,7 +48,7 @@ core.switch-toggle(sw.h)
 sw2 = core.switch-on(sw.h)
 
 ; ---- 5. Select：add-option / open / choose / close ----
-sel = select.new-select('choose')
+sel = selectbox.new-selectbox('choose')
 i0 = core.select-add-option(sel.h, 'Alpha')
 i1 = core.select-add-option(sel.h, 'Beta')
 core.select-open(sel.h)

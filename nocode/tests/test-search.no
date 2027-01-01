@@ -1,0 +1,330 @@
+; test-search.no —— 后台线程工作区搜索（awy + th + chan 通道）
+
+# std/fs
+# std/os
+# std/time
+# nocode/src/util
+# nocode/src/theme
+# nocode/src/buf
+# nocode/src/ws
+# nocode/src/view
+# nocode/src/hl
+# nocode/src/search
+# nocode/src/inp
+# nocode/src/paint
+# nocode/src/frame
+# noui/src/app
+# noui/src/plat/sdl
+# noui/src/no-scene
+
+FAILS = 0
+check = (ok bool, msg str) {
+    ok -> {
+        print('PASS ' - msg)
+    }
+    ! ok -> {
+        print('FAIL ' - msg)
+        FAILS = FAILS + 1: {
+            ok -> it
+
+            -> FAILS
+        }
+    }
+}
+
+ROOT = '/tmp/nocode-search-test-1'
+os.mkdir(ROOT, 511)
+os.mkdir(ROOT - '/sub', 511)
+fs.write-str(ROOT - '/hello.no', 'first line\nsecond needle here\nlast\n')
+fs.write-str(ROOT - '/other.txt', 'nothing\nNeedle uppercase\n')
+fs.write-str(ROOT - '/sub/deep.txt', 'alpha\nbeta\nneedle at line three\n')
+
+; 替换用例各自独立的根目录（替换会写盘，避免相互影响）
+REP-BASE = '/tmp/nocode-search-replace'
+os.mkdir(REP-BASE, 511)
+R1 = '/tmp/nocode-search-replace/c1'
+R2 = '/tmp/nocode-search-replace/c2'
+R3 = '/tmp/nocode-search-replace/c3'
+R4 = '/tmp/nocode-search-replace/c4'
+R5 = '/tmp/nocode-search-replace/c5'
+R6 = '/tmp/nocode-search-replace/c6'
+os.mkdir(R1, 511)
+os.mkdir(R2, 511)
+os.mkdir(R3, 511)
+os.mkdir(R4, 511)
+os.mkdir(R5, 511)
+os.mkdir(R6, 511)
+fs.write-str(R1 - '/r1.txt', 'foo bar foo\nbaz FOO\n')
+fs.write-str(R2 - '/r2.txt', 'cat scatter cat\n')
+fs.write-str(R3 - '/r3.txt', 'a1 b22 c333\n')
+fs.write-str(R4 - '/r4.txt', 'Foo foo\n')
+fs.write-str(R5 - '/r5.txt', 'aaa\n')
+fs.write-str(R6 - '/r6.txt', 'axbxc\n')
+
+set-repl = (val str) {
+    search.set-focus(1)
+    rr = search.replace-text()
+    nn = rr.len()
+    kk = 0
+    (kk < nn) {
+        search.backspace()
+        kk = util.add(kk, 1)
+    }
+    val != '' -> {
+        search.type-text(val)
+    }
+}
+
+scene-has-text = (val str) (yes bool) {
+    yes = false
+    kk = 0
+    (kk < no-scene.cs-scene-count()) {
+        no-scene.cs-scene-kind(kk) == no-scene.CS-TEXT && no-scene.cs-scene-t(kk) == val -> {
+            yes = true
+        }
+        kk = util.add(kk, 1)
+    }
+}
+
+wait-done = () (iters i64) {
+    k = 0
+    (k < 600) {
+        search.pump()
+        ! search.is-running() -> {
+            break
+        }
+        time.sleep-ms(5)
+        k = util.add(k, 1)
+    }
+    iters = k
+}
+
+run-body = () {
+    ws.init(ROOT)
+    search.open()
+    check(search.is-open(), 'search open')
+    search.start('needle')
+    check(search.is-running(), 'search running')
+    it = wait-done()
+    check(! search.is-running(), 'search finished')
+    check(search.result-count() == 3, 'search finds 3 case-insensitive matches')
+    lbl0 = search.result-label(0)
+    check(lbl0.contains('hello.no:2'), 'label includes file and line')
+    check(lbl0.contains('second needle here'), 'label includes line text')
+
+    ; 后台结果到达 → 帧标脏
+    frame.reset-state()
+    frame.take()
+    search.start('alpha')
+    wait-done()
+    check(frame.dirty(), 'search results mark frame dirty')
+    search.start('needle')
+    wait-done()
+
+    ; 选项：大小写 / 正则 / 整词
+    search.set-option(1)
+    wait-done()
+    check(search.case-sens(), 'search case option on')
+    check(search.result-count() == 2, 'case sensitive finds 2')
+    search.set-option(1)
+    wait-done()
+    check(! search.case-sens(), 'search case option off')
+    check(search.result-count() == 3, 'case insensitive back to 3')
+    search.set-option(2)
+    search.start('n.edle')
+    wait-done()
+    check(search.regex-mode(), 'search regex option on')
+    check(search.result-count() == 3, 'regex search finds 3')
+    search.set-option(2)
+    search.start('need')
+    wait-done()
+    check(search.result-count() == 3, 'substring need finds 3')
+    search.set-option(3)
+    wait-done()
+    check(search.whole-word(), 'search word option on')
+    check(search.result-count() == 0, 'whole word need finds 0')
+    search.set-option(3)
+    search.start('needle')
+    wait-done()
+    check(search.result-count() == 3, 'options off restores 3')
+
+    ; 再来一次异步搜索：旧结果清空
+    search.type-text('zzz')
+    it2 = wait-done()
+    check(search.result-count() == 0, 'no match query returns 0')
+
+    search.start('needle')
+    it3 = wait-done()
+    check(search.result-count() == 3, 'second search returns 3')
+
+    ; 选中第二条并打开
+    search.set-sel(1)
+    p = search.result-path(1)
+    ln = search.result-line(1)
+    search.open-result(1)
+    check(! search.is-open(), 'open-result closes panel')
+    check(ws.tab-path(ws.active()) == p, 'open-result opens target tab')
+    check(buf.cursor-line() == util.sub(ln, 1), 'open-result jumps to line')
+
+    ; UI 集成：搜索面板绘制 + 快捷键
+    app.app-init('nocode-search-test')
+    sdl.noui-window-set-size(1280, 800)
+    app.app-set-bg(theme.th(theme.CT-BG))
+    search.open()
+    search.start('needle')
+    it4 = wait-done()
+    paint.paint()
+    check(no-scene.cs-scene-count() > 30, 'paint search panel')
+    hx = util.add(search.box-x(), 2000)
+    hy = util.add(search.list-y(), 300)
+    code = search.hit(hx, hy)
+    check(code == 1, 'search hit first row')
+    cy = util.add(search.box-y(), 1000)
+    check(search.hit(util.add(search.chip-x(1), 100), cy) == 101, 'search hit case chip')
+    check(search.hit(util.add(search.chip-x(2), 100), cy) == 102, 'search hit regex chip')
+    check(search.hit(util.add(search.chip-x(3), 100), cy) == 103, 'search hit word chip')
+    search.set-focus(0)
+    search.set-focus(0)
+    check(search.hit(util.add(search.box-x(), 2000), util.add(search.box-y(), 800)) == 0, 'search hit query field')
+    ry2 = util.add(search.box-y(), search.SB-REPL-Y)
+    check(search.hit(util.add(search.box-x(), 2000), util.add(ry2, 600)) == 4, 'search hit replace field')
+    paint.paint()
+    check(scene-has-text('替换为（Enter 全部替换）'), 'replace placeholder painted')
+    inp.mouse-down(util.add(search.box-x(), 2000), util.add(ry2, 600), false)
+    check(search.focus() == 1, 'click replace field focuses it')
+    inp.handle(4, 9.0, 0.0)
+    check(search.focus() == 0, 'tab toggles focus back to query')
+    inp.handle(4, 9.0, 0.0)
+    check(search.focus() == 1, 'tab toggles focus to replace')
+    search.set-focus(0)
+    search.type-text('needle')
+    it5 = wait-done()
+    check(search.focus() == 0 && search.query().contains('needle'), 'typing routes to query field')
+    search.close()
+    app.app-shutdown()
+
+    ; ---- 工作区替换 ----
+    ws.init(R1)
+    ws.open(R1 - '/r1.txt')
+    search.open()
+    search.start('foo')
+    wait-done()
+    check(search.result-count() == 2, 'replace: pre-search finds 2 lines')
+    set-repl('qux')
+    check(search.replace-text() == 'qux', 'replace text typed into replace field')
+    search.backspace()
+    check(search.replace-text() == 'qu', 'backspace routes to replace field')
+    search.type-text('x')
+    check(search.replace-text() == 'qux', 'typing appends to replace field')
+    okr = search.replace-all()
+    check(okr && search.is-replacing(), 'replace-all starts background replace')
+    itr = wait-done()
+    check(! search.is-replacing(), 'replace finished')
+    check(fs.read-str(R1 - '/r1.txt') == 'qux bar qux\nbaz qux\n', 'literal case-insensitive replace writes file')
+    check(buf.text() == 'qux bar qux\nbaz qux\n', 'open tab reloaded after replace')
+    check(! buf.is-dirty(), 'reloaded tab is clean')
+    check(buf.cursor() <= buf.char-count(), 'cursor clamped after reload')
+    inf1 = search.take-info()
+    check(inf1.contains('已替换 3 处') && inf1.contains('1 个文件'), 'replace info reports count and files')
+    check(search.take-info() == '', 'info cleared after take')
+    check(search.result-count() == 0, 'results refreshed after replace')
+
+    ; 空查询不触发替换
+    set-repl('zzz')
+    search.start('')
+    wait-done()
+    ok0 = search.replace-all()
+    check(! ok0 && ! search.is-replacing(), 'empty query replace rejected')
+
+    ; 整词替换（Enter 键触发）
+    ws.init(R2)
+    search.open()
+    search.start('cat')
+    wait-done()
+    search.set-option(3)
+    wait-done()
+    check(search.whole-word(), 'whole word option on for replace')
+    set-repl('dog')
+    inp.handle(4, 13.0, 0.0)
+    check(search.is-replacing() || ! search.is-running(), 'enter in replace field triggers replace')
+    wait-done()
+    check(fs.read-str(R2 - '/r2.txt') == 'dog scatter dog\n', 'whole-word replace only whole words')
+    inf2 = search.take-info()
+    check(inf2.contains('2 处'), 'whole-word replace count 2')
+    search.set-option(3)
+    wait-done()
+
+    ; 正则替换（字面量替换文本，不展开反向引用）
+    search.set-option(2)
+    ws.init(R3)
+    search.open()
+    search.start('[a-z][0-9]+')
+    wait-done()
+    check(search.result-count() == 1, 'regex replace: pre-search')
+    set-repl('N')
+    search.replace-all()
+    wait-done()
+    check(fs.read-str(R3 - '/r3.txt') == 'N N N\n', 'regex replace replaces all matches on line')
+    inf3 = search.take-info()
+    check(inf3.contains('3 处'), 'regex replace count 3')
+    search.set-option(2)
+    wait-done()
+
+    ; 大小写敏感
+    search.set-option(1)
+    ws.init(R4)
+    search.open()
+    search.start('Foo')
+    wait-done()
+    set-repl('B')
+    search.replace-all()
+    wait-done()
+    check(fs.read-str(R4 - '/r4.txt') == 'B foo\n', 'case sensitive replace')
+    search.set-option(1)
+    wait-done()
+
+    ; 空替换文本 = 删除匹配
+    ws.init(R6)
+    search.open()
+    search.start('x')
+    wait-done()
+    set-repl('')
+    search.replace-all()
+    wait-done()
+    check(fs.read-str(R6 - '/r6.txt') == 'abc\n', 'empty replacement deletes matches')
+    inf6 = search.take-info()
+    check(inf6.contains('2 处'), 'delete replace count 2')
+
+    ; 替换文本包含匹配本身不死循环
+    ws.init(R5)
+    search.open()
+    search.start('a')
+    wait-done()
+    set-repl('aa')
+    search.replace-all()
+    wait-done()
+    check(fs.read-str(R5 - '/r5.txt') == 'aaaaaa\n', 'expanding replacement terminates with 3 matches')
+    inf5 = search.take-info()
+    check(inf5.contains('3 处'), 'expanding replace count 3')
+
+    ; 无匹配
+    search.start('qqq')
+    wait-done()
+    set-repl('zz')
+    search.replace-all()
+    wait-done()
+    check(fs.read-str(R5 - '/r5.txt') == 'aaaaaa\n', 'no-match replace leaves file unchanged')
+    infn = search.take-info()
+    check(infn.contains('没有可替换'), 'no-match replace info')
+
+    search.close()
+    search.shutdown()
+}
+
+awy {
+    th {
+        search.search-bg-loop()
+    }
+    run-body()
+}
+print('FAILS=' - FAILS.to-str())

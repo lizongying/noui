@@ -22,7 +22,7 @@ no version
 NO=/path/to/no ./scripts/run-noui-tests.sh
 ```
 
-noui 锁定编译器版本 `v0.4.90`（见 `noui/package.noml`）。
+noui 锁定编译器版本 `v0.4.97`（见 `noui/package.noml`）。
 
 ## 2. 系统依赖
 
@@ -44,19 +44,7 @@ ls /opt/homebrew/include/SDL3_ttf/SDL_ttf.h
 - CI 通过 `zig` 交叉编译源码构建 SDL3 / SDL3_ttf / zlib；参见 `noui/scripts/build-cross.sh`。
 - 发行版提供 6 平台 demo 资产（darwin / linux / windows × amd64 / arm64）与运行期 DLL。
 
-## 3. 构建 C shim
-
-```bash
-cd noui
-./build-shims.sh
-```
-
-产物位于 `noui/dist/`：
-
-- `libnoui-shim.a`（SDL_Render + TTF）
-- `libnoui-gpu-shim.a`（SDL_GPU）
-
-## 4. 跑全量测试
+## 3. 跑全量测试
 
 ```bash
 ./scripts/run-noui-tests.sh            # 全量 151 档

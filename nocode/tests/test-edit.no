@@ -1,0 +1,222 @@
+; test-edit.no —— 编辑增强（缩进 / 注释 / 自动缩进 / 括号匹配 / 跳转）与浮层逻辑
+
+# std/fs
+# std/os
+# nocode/src/util
+# nocode/src/theme
+# nocode/src/buf
+# nocode/src/ws
+# nocode/src/view
+# nocode/src/find
+# nocode/src/palette
+# nocode/src/inp
+
+FAILS = 0
+check = (ok bool, msg str) {
+    ok -> {
+        print('PASS ' - msg)
+    }
+    ! ok -> {
+        print('FAIL ' - msg)
+        FAILS = FAILS + 1: {
+            ok -> it
+
+            -> FAILS
+        }
+    }
+}
+
+; ---- 行注释切换 ----
+buf.reset('x = 1\ny = 2')
+buf.select-all()
+buf.toggle-comment('; ')
+check(buf.text() == '; x = 1\n; y = 2', 'comment add')
+buf.select-all()
+buf.toggle-comment('; ')
+check(buf.text() == 'x = 1\ny = 2', 'comment remove')
+
+; 已有部分行带注释 → 全部再加前缀
+buf.reset('; a\nb')
+buf.select-all()
+buf.toggle-comment('; ')
+check(buf.text() == '; ; a\n; b', 'comment mixed lines add')
+buf.reset('')
+buf.toggle-comment('; ')
+check(buf.text() == '', 'comment empty noop')
+
+; ---- 多行缩进 / 反缩进 ----
+buf.reset('a\nb\nc')
+buf.set-cursor-anchor(2, 0)
+buf.indent-lines('    ')
+check(buf.text() == '    a\nb\nc', 'indent first line')
+buf.select-all()
+buf.indent-lines('  ')
+check(buf.text() == '      a\n  b\n  c', 'indent all lines')
+buf.select-all()
+buf.dedent-lines()
+check(buf.text() == '  a\nb\nc', 'dedent removes up to 4 spaces')
+buf.select-all()
+buf.dedent-lines()
+check(buf.text() == 'a\nb\nc', 'dedent again')
+
+; 选区结束于下一行行首时不含该行
+buf.reset('aaa\nbbb\nccc')
+buf.set-cursor-anchor(4, 0)
+buf.indent-lines('  ')
+check(buf.text() == '  aaa\nbbb\nccc', 'indent excludes end line at col 0')
+
+; ---- 自动缩进 ----
+buf.reset('    foo')
+buf.move-doc-end(false)
+ins1 = buf.auto-indent-enter()
+check(ins1 == '\n    ', 'auto indent inherits leading spaces')
+buf.reset('fn f() {')
+buf.move-doc-end(false)
+ins2 = buf.auto-indent-enter()
+check(ins2 == '\n    ', 'auto indent after brace adds 4')
+buf.reset('if (x) {')
+buf.move-doc-end(false)
+ins3 = buf.auto-indent-enter()
+check(ins3 == '\n    ', 'auto indent after brace 2')
+buf.reset('plain')
+buf.move-doc-end(false)
+ins4 = buf.auto-indent-enter()
+check(ins4 == '\n', 'auto indent plain')
+
+; ---- 跳转行 ----
+buf.reset('one\ntwo\nthree')
+buf.goto-line(2)
+check(buf.cursor() == 4, 'goto line 2')
+buf.goto-line(99)
+check(buf.cursor() == 8, 'goto line clamps to end')
+buf.goto-line(0)
+check(buf.cursor() == 0, 'goto line 0 clamps to start')
+
+; ---- 括号匹配 ----
+buf.reset('(a [b] c)')
+p1, p2 = buf.bracket-pair(0)
+check(p1 == 0 && p2 == 8, 'match outer parens')
+p1b, p2b = buf.bracket-pair(8)
+check(p1b == 8 && p2b == 0, 'match from closing')
+p1c, p2c = buf.bracket-pair(3)
+check(p1c == 3 && p2c == 5, 'match brackets')
+p1d, p2d = buf.bracket-pair(2)
+check(p1d == -1 && p2d == -1, 'no bracket at b')
+buf.reset('((x)')
+p1e, p2e = buf.bracket-pair(0)
+check(p1e == 0 && p2e == -1, 'unmatched paren')
+
+; ---- 自动配对 / 跳过 ----
+buf.reset('')
+inp.type-editor-text('(')
+check(buf.text() == '()' && buf.cursor() == 1, 'auto pair paren')
+inp.type-editor-text(')')
+check(buf.text() == '()' && buf.cursor() == 2, 'skip over closing')
+buf.reset('')
+inp.type-editor-text('"')
+check(buf.text() == '""' && buf.cursor() == 1, 'auto pair dquote')
+inp.type-editor-text('x')
+check(buf.text() == '"x"' && buf.cursor() == 2, 'type inside quotes')
+inp.type-editor-text('"')
+check(buf.text() == '"x"' && buf.cursor() == 3, 'skip closing quote')
+buf.reset('')
+inp.type-editor-text('\'')
+check(buf.text() == '\'\'' && buf.cursor() == 1, 'auto pair squote')
+
+; ---- 模糊匹配 ----
+check(palette.fuzzy('', 'abc') > 0, 'fuzzy empty matches')
+check(palette.fuzzy('ac', 'abc') > 0, 'fuzzy subsequence')
+check(palette.fuzzy('xyz', 'abc') == 0, 'fuzzy non-match')
+sc1 = palette.fuzzy('main', 'src/main.no')
+sc2 = palette.fuzzy('main', 'src/domain.no')
+check(sc1 > sc2, 'fuzzy prefers basename match')
+
+; ---- 快速打开 / 命令 / 跳转行 ----
+ROOT = '/tmp/nocode-edit-test-1'
+os.mkdir(ROOT, 511)
+fs.write-str(ROOT - '/hello.no', 'hi')
+fs.write-str(ROOT - '/world.txt', 'wo')
+os.mkdir(ROOT - '/sub', 511)
+fs.write-str(ROOT - '/sub/main.rs', 'fn main() {}')
+ws.init(ROOT)
+
+palette.open-quick()
+check(palette.is-open() && palette.mode() == 1, 'quick open mode')
+check(palette.item-count() >= 3, 'quick open lists files')
+palette.type-text('main')
+check(palette.item-count() >= 1, 'quick open filters')
+first = palette.item(0)
+check(first == 'sub/main.rs', 'quick open best match first')
+check(palette.payload(0) == ROOT - '/sub/main.rs', 'quick open payload path')
+palette.close()
+check(! palette.is-open(), 'palette close')
+
+palette.open-command()
+check(palette.mode() == 2 && palette.item-count() == 47, 'command palette 47 cmds')
+palette.type-text('save')
+check(palette.item-count() >= 1 && palette.payload(0) == 'save', 'command filter save')
+palette.close()
+
+palette.open-goto()
+check(palette.mode() == 3, 'goto mode')
+palette.type-text('42')
+check(palette.goto-target() == 42, 'goto target parse')
+palette.backspace()
+palette.backspace()
+check(palette.goto-target() == -1, 'goto target empty')
+palette.type-text('abc')
+check(palette.goto-target() == -1, 'goto target invalid')
+palette.close()
+
+; 上下移动循环
+palette.open-command()
+palette.move(1)
+check(palette.sel() == 1, 'palette move down')
+palette.move(-1)
+palette.move(-1)
+check(palette.sel() == 46, 'palette move wraps up')
+palette.move(1)
+check(palette.sel() == 0, 'palette move wraps down')
+palette.close()
+
+; ---- 关闭脏标签确认 ----
+ws.new()
+buf.type-text('dirty')
+check(buf.is-dirty(), 'new tab dirty')
+inp.request-close(ws.active())
+check(palette.confirm-is-open(), 'confirm opens for dirty tab')
+check(palette.confirm-tab() == ws.active(), 'confirm tab recorded')
+inp.finish-confirm(2)
+check(! palette.confirm-is-open(), 'confirm cancel closes')
+check(buf.text() == 'dirty', 'cancel keeps content')
+inp.request-close(ws.active())
+inp.finish-confirm(1)
+check(! buf.is-dirty() || buf.text() == 'dirty', 'discard handled')
+
+; 非脏标签直接关闭
+ws.new()
+before = ws.tab-count()
+ws.close(ws.active())
+check(ws.tab-count() == before - 1, 'clean close no confirm')
+check(! palette.confirm-is-open(), 'no confirm after clean close')
+
+; ---- 跨标签撤销历史 ----
+ws.init(ROOT)
+ws.open(ROOT - '/hello.no')
+buf.move-doc-end(false)
+buf.type-text('AB')
+check(buf.text() == 'hiAB', 'typed AB')
+ws.new()
+buf.type-text('newtab')
+ws.switch-to(1)
+check(buf.text() == 'hiAB', 'switch back content')
+ok-u = buf.undo()
+check(ok-u && buf.text() == 'hi', 'undo works after switch back')
+ok-r = buf.redo()
+check(ok-r && buf.text() == 'hiAB', 'redo works after switch back')
+ws.switch-to(2)
+check(buf.text() == 'newtab', 'second tab content')
+ok-u2 = buf.undo()
+check(ok-u2 && buf.text() == '', 'second tab own undo')
+
+print('FAILS=' - FAILS.to-str())

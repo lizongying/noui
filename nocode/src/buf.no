@@ -1,0 +1,2526 @@
+; buf.no —— 当前活动文档的文本缓冲区模型（码点偏移 + 行块 rope + 撤销/重做）
+;
+; 设计：全部状态是本模块的全局量，外部只能通过函数读写（跨模块写全局无效）。
+; 偏移量一律为 Unicode 码点下标；行内容不含换行符，行与行之间是一个 '\n'。
+; 行存储为块级 rope（大文件性能）：
+;   - BUF-BL / BUF-BO / BUF-BN / BUF-BLEN：每块的行文本、块内相对偏移、
+;     行数、块内总码点长（Σ(len+1)）；
+;   - BUF-FWN / BUF-FWO：块行数 / 块总长的 Fenwick 前缀和（1-based）；
+;   - BUF-NROWS：总行数。
+; 块内编辑只改本块（<= 2*BUF-CH 行）并做 Fenwick 点更新 O(log 块数)，
+; 不动其它块、不做整行数组 memmove；仅当块数增减时重建受影响块与前缀和。
+
+# nocode/src/util
+
+add = (a i64, b i64) (r i64) {
+    r = util.add(a, b)
+}
+
+sub = (a i64, b i64) (r i64) {
+    r = util.sub(a, b)
+}
+
+mul = (a i64, b i64) (r i64) {
+    r = util.mul(a, b)
+}
+
+idiv = (a i64, b i64) (r i64) {
+    r = util.idiv(a, b)
+}
+
+; ---- 行存储：块级 rope（块目标 BUF-CH 行，窗口容量 BUF-BMAX 行）----
+; 行文本与块内相对偏移平铺在 BUF-POOL / BUF-OFFP 中：每块占一个容量固定的窗口，
+; 块元数据为窗口起始下标 BUF-BS、行数 BUF-BN、总长 BUF-BLEN。
+BUF-CH = 128
+BUF-BMAX = 256
+BUF-POOL []str = with-len(0)
+BUF-OFFP []i64 = with-len(0)
+BUF-BS []i64 = with-len(0)
+BUF-BN []i64 = with-len(0)
+BUF-BLEN []i64 = with-len(0)
+BUF-FREE []i64 = with-len(0)
+
+; Fenwick 前缀和（1-based，下标 0 不用；长度 = 块数 + 1）
+BUF-FWN []i64 = with-len(1)
+BUF-FWO []i64 = with-len(1)
+BUF-NROWS = 0
+
+BUF-CHARS = 0
+BUF-CUR = 0
+BUF-ANCHOR = 0
+BUF-DIRTY = false
+BUF-VERSION = 0
+BUF-REV = 0
+BUF-SAVED = 0
+BUF-EOL-CRLF = false
+
+; 最近一次内容变更的增量描述（供 hl / syntax 等缓存按脏行增量更新）：
+; BUF-EDIT-LINE 新文档中受影响首行；BUF-EDIT-LAST 受影响末行（新坐标）；
+; BUF-EDIT-DELTA 行数增量（新行数 - 旧行数，尾部行号平移量）。
+; -1 整篇失效（reset / 初始）；-2 组编辑（多次 apply-range，消费方应全量重建）。
+BUF-EDIT-LINE = -1
+BUF-EDIT-LAST = -1
+BUF-EDIT-DELTA = 0
+
+; 多光标：主光标仍是 BUF-CUR/BUF-ANCHOR，其余光标存在下面两个数组
+BUF-EC []i64 = with-len(0)
+BUF-EA []i64 = with-len(0)
+
+vec-set-i = (v []i64, i i64, x i64) {
+    v[i]: {
+        ok -> it = x
+
+        -> _
+    }
+}
+
+vec-set-s = (v []str, i i64, x str) {
+    v[i]: {
+        ok -> it = x
+
+        -> _
+    }
+}
+
+; 撤销 / 重做日志：每次变更记一条（起点、旧文本、新文本、类型）
+BUF-U-S []i64 = with-len(0)
+BUF-U-O []str = with-len(0)
+BUF-U-N []str = with-len(0)
+BUF-U-K []i64 = with-len(0)
+BUF-R-S []i64 = with-len(0)
+BUF-R-O []str = with-len(0)
+BUF-R-N []str = with-len(0)
+BUF-R-K []i64 = with-len(0)
+BUF-LAST-K = 0
+BUF-LAST-S = 0
+BUF-LAST-NLEN = 0
+BUF-LAST-O = ''
+BUF-LAST-N = ''
+BUF-U-TOP = 0
+BUF-R-TOP = 0
+
+; ---- 只读查询 ----
+
+line-count = () (n i64) {
+    n = BUF-NROWS
+}
+
+line-text = (i i64) (s str) {
+    s = ''
+    i < 0 || i >= BUF-NROWS -> return
+    k, acc = fw-find(0, i)
+    bs = BUF-BS[k] ?? 0
+    s = BUF-POOL[add(bs, sub(i, acc))] ?? ''
+}
+
+char-count = () (n i64) {
+    n = BUF-CHARS
+}
+
+cursor = () (v i64) {
+    v = BUF-CUR
+}
+
+anchor = () (v i64) {
+    v = BUF-ANCHOR
+}
+
+is-dirty = () (yes bool) {
+    yes = BUF-DIRTY
+}
+
+version = () (v i64) {
+    v = BUF-VERSION
+}
+
+; 单调递增的修订号（编辑与 reset 都递增；跨标签 / 重载同文件也不重复，
+; 供外部缓存（LSP 同步、高亮状态）判断内容是否真的变了）
+revision = () (v i64) {
+    v = BUF-REV
+}
+
+; 最近一次变更的受影响行范围（见 BUF-EDIT-* 注释；负值表示不可增量）
+edit-line = () (v i64) {
+    v = BUF-EDIT-LINE
+}
+
+edit-last = () (v i64) {
+    v = BUF-EDIT-LAST
+}
+
+edit-delta = () (v i64) {
+    v = BUF-EDIT-DELTA
+}
+
+edit-group = () {
+    BUF-EDIT-LINE = -2
+    BUF-EDIT-LAST = -1
+    BUF-EDIT-DELTA = 0
+}
+
+; ---- 行块结构只读访问（测试与诊断用）----
+
+block-count = () (n i64) {
+    n = BUF-BN.len()
+}
+
+block-rows = (k i64) (n i64) {
+    n = BUF-BN[k] ?? 0
+}
+
+block-pool-start = (k i64) (v i64) {
+    v = BUF-BS[k] ?? 0
+}
+
+block-len = (k i64) (v i64) {
+    v = BUF-BLEN[k] ?? 0
+}
+
+pool-size = () (n i64) {
+    n = BUF-POOL.len()
+}
+
+text = () (t str) {
+    sep = '\n'
+    BUF-EOL-CRLF -> {
+        sep = '\r\n'
+    }
+    nb = BUF-BN.len()
+    nb <= 0 -> {
+        t = ''
+        return
+    }
+    chunks []str = with-len(0)
+    k = 0
+    (k < nb) {
+        bs = BUF-BS[k] ?? 0
+        n = BUF-BN[k] ?? 0
+        bl []str = with-len(0)
+        j = 0
+        (j < n) {
+            bl.push(BUF-POOL[add(bs, j)] ?? '')
+            j = add(j, 1)
+        }
+        chunks.push(bl.join(sep))
+        k = add(k, 1)
+    }
+    t = chunks.join(sep)
+}
+
+; ---- Fenwick 前缀和（0 = 块行数，1 = 块总长）----
+
+fw-bit = (x i64) (v i64) {
+    v = x & sub(0, x)
+}
+
+fw-add = (which i64, k i64, d i64) {
+    j = add(k, 1)
+    which == 0 -> {
+        n0 = BUF-FWN.len()
+        (j < n0) {
+            BUF-FWN[j] = add(BUF-FWN[j] ?? 0, d)
+            j = add(j, fw-bit(j))
+        }
+        return
+    }
+    n1 = BUF-FWO.len()
+    (j < n1) {
+        BUF-FWO[j] = add(BUF-FWO[j] ?? 0, d)
+        j = add(j, fw-bit(j))
+    }
+}
+
+fw-sum = (which i64, cnt i64) (s i64) {
+    s = 0
+    which == 0 -> {
+        j0 = cnt
+        (j0 > 0) {
+            s = add(s, BUF-FWN[j0] ?? 0)
+            j0 = sub(j0, fw-bit(j0))
+        }
+        return
+    }
+    j1 = cnt
+    (j1 > 0) {
+        s = add(s, BUF-FWO[j1] ?? 0)
+        j1 = sub(j1, fw-bit(j1))
+    }
+}
+
+; 前缀和上二分：返回 (块号 k, 前 k 块累计 acc)，
+; 满足 prefix(k) <= target < prefix(k+1)
+fw-find = (which i64, target i64) (k i64, acc i64) {
+    k = 0
+    acc = 0
+    which == 0 -> {
+        nb0 = sub(BUF-FWN.len(), 1)
+        nb0 <= 0 -> return
+        step0 = 1
+        (mul(step0, 2) <= nb0) {
+            step0 = mul(step0, 2)
+        }
+        (step0 > 0) {
+            nxt0 = add(k, step0)
+            nxt0 <= nb0 -> {
+                v0 = BUF-FWN[nxt0] ?? 0
+                add(acc, v0) <= target -> {
+                    k = nxt0
+                    acc = add(acc, v0)
+                }
+            }
+            step0 = idiv(step0, 2)
+        }
+        k >= nb0 -> {
+            k = sub(nb0, 1)
+            acc = fw-sum(0, k)
+        }
+        return
+    }
+    nb1 = sub(BUF-FWO.len(), 1)
+    nb1 <= 0 -> return
+    step1 = 1
+    (mul(step1, 2) <= nb1) {
+        step1 = mul(step1, 2)
+    }
+    (step1 > 0) {
+        nxt1 = add(k, step1)
+        nxt1 <= nb1 -> {
+            v1 = BUF-FWO[nxt1] ?? 0
+            add(acc, v1) <= target -> {
+                k = nxt1
+                acc = add(acc, v1)
+            }
+        }
+        step1 = idiv(step1, 2)
+    }
+    k >= nb1 -> {
+        k = sub(nb1, 1)
+        acc = fw-sum(1, k)
+    }
+}
+
+fw-rebuild = () {
+    nb = BUF-BN.len()
+    BUF-FWN.clear()
+    BUF-FWO.clear()
+    BUF-FWN.push(0)
+    BUF-FWO.push(0)
+    k = 0
+    (k < nb) {
+        BUF-FWN.push(BUF-BN[k] ?? 0)
+        BUF-FWO.push(BUF-BLEN[k] ?? 0)
+        k = add(k, 1)
+    }
+    i = 1
+    (i <= nb) {
+        j = add(i, fw-bit(i))
+        j <= nb -> {
+            BUF-FWN[j] = add(BUF-FWN[j] ?? 0, BUF-FWN[i] ?? 0)
+            BUF-FWO[j] = add(BUF-FWO[j] ?? 0, BUF-FWO[i] ?? 0)
+        }
+        i = add(i, 1)
+    }
+}
+
+; ---- 行块操作 ----
+
+; 申请一个空块窗口（优先复用已释放窗口），返回窗口在池中的起始下标
+blk-alloc = () (bs i64) {
+    nf = BUF-FREE.len()
+    nf > 0 -> {
+        bs = BUF-FREE[sub(nf, 1)] ?? 0
+        BUF-FREE.truncate(sub(nf, 1))
+        return
+    }
+    bs = BUF-POOL.len()
+    j = 0
+    (j < BUF-BMAX) {
+        BUF-POOL.push('')
+        BUF-OFFP.push(0)
+        j = add(j, 1)
+    }
+}
+
+; 释放块窗口（清掉残留行文本，放回空闲表）
+blk-free = (bs i64) {
+    j = 0
+    (j < BUF-BMAX) {
+        BUF-POOL[add(bs, j)] = ''
+        BUF-OFFP[add(bs, j)] = 0
+        j = add(j, 1)
+    }
+    BUF-FREE.push(bs)
+}
+
+; 把 rows[from..from+cnt) 写入窗口 bs，重算块内相对偏移，返回块总长
+blk-write = (bs i64, rows []str, from i64, cnt i64) (tot i64) {
+    rel = 0
+    j = 0
+    (j < cnt) {
+        ln2 = rows[add(from, j)] ?? ''
+        BUF-POOL[add(bs, j)] = ln2
+        BUF-OFFP[add(bs, j)] = rel
+        rel = add(rel, add(ln2.len(), 1))
+        j = add(j, 1)
+    }
+    tot = rel
+}
+
+; 清掉窗口里 [from, old-n) 的残留行文本
+blk-clear = (bs i64, from i64, old-n i64) {
+    j = from
+    (j < old-n) {
+        BUF-POOL[add(bs, j)] = ''
+        BUF-OFFP[add(bs, j)] = 0
+        j = add(j, 1)
+    }
+}
+
+; 就地改写块 kk 的内容（复用其窗口），并用 Fenwick 点更新总量 O(log 块数)
+blk-store = (kk i64, bs i64, rows []str, from i64, sz i64) {
+    old-n2 = BUF-BN[kk] ?? 0
+    old-len2 = BUF-BLEN[kk] ?? 0
+    tot = blk-write(bs, rows, from, sz)
+    old-n2 > sz -> {
+        blk-clear(bs, sz, old-n2)
+    }
+    BUF-BN[kk] = sz
+    BUF-BLEN[kk] = tot
+    dn = sub(sz, old-n2)
+    dl = sub(tot, old-len2)
+    dn != 0 -> {
+        fw-add(0, kk, dn)
+        BUF-NROWS = add(BUF-NROWS, dn)
+    }
+    dl != 0 -> {
+        fw-add(1, kk, dl)
+        BUF-CHARS = add(BUF-CHARS, dl)
+    }
+}
+
+; 合并块 k 与 k+1（总量不变，合并后不超过窗口容量）
+ch-merge = (k i64) {
+    n1 = BUF-BN[k] ?? 0
+    n2 = BUF-BN[add(k, 1)] ?? 0
+    bs1 = BUF-BS[k] ?? 0
+    bs2 = BUF-BS[add(k, 1)] ?? 0
+    tot = BUF-BLEN[k] ?? 0
+    j = 0
+    (j < n2) {
+        ln2 = BUF-POOL[add(bs2, j)] ?? ''
+        BUF-POOL[add(bs1, add(n1, j))] = ln2
+        BUF-OFFP[add(bs1, add(n1, j))] = tot
+        tot = add(tot, add(ln2.len(), 1))
+        j = add(j, 1)
+    }
+    BUF-BN[k] = add(n1, n2)
+    BUF-BLEN[k] = tot
+    blk-free(bs2)
+    BUF-BS.remove(add(k, 1))
+    BUF-BN.remove(add(k, 1))
+    BUF-BLEN.remove(add(k, 1))
+    fw-rebuild()
+}
+
+; 块过小时与相邻块合并（合并后不超过 BUF-CH 行）
+ch-tidy = (k i64) {
+    nb = BUF-BN.len()
+    nb <= 1 -> return
+    n = BUF-BN[k] ?? 0
+    add(k, 1) < nb -> {
+        n2 = BUF-BN[add(k, 1)] ?? 0
+        add(n, n2) <= BUF-CH -> {
+            ch-merge(k)
+            return
+        }
+    }
+    k > 0 -> {
+        n0 = BUF-BN[sub(k, 1)] ?? 0
+        add(n0, n) <= BUF-CH -> {
+            ch-merge(sub(k, 1))
+        }
+    }
+}
+
+; 块窗口内就地替换行 [sa..eb] 为 rows（结果行数不超过窗口容量，零临时数组）。
+; 先搬移尾部行，再写入新行，从 sa 起重算相对偏移并做 Fenwick 点更新。
+blk-edit = (kk i64, sa i64, eb i64, rows []str) {
+    bs = BUF-BS[kk] ?? 0
+    old-n = BUF-BN[kk] ?? 0
+    old-len = BUF-BLEN[kk] ?? 0
+    nl = rows.len()
+    tail-n = sub(sub(old-n, eb), 1)
+    src0 = add(eb, 1)
+    dst0 = add(sa, nl)
+    dst0 != src0 -> {
+        dst0 < src0 -> {
+            j = 0
+            (j < tail-n) {
+                BUF-POOL[add(bs, add(dst0, j))] = BUF-POOL[add(bs, add(src0, j))] ?? ''
+                BUF-OFFP[add(bs, add(dst0, j))] = BUF-OFFP[add(bs, add(src0, j))] ?? 0
+                j = add(j, 1)
+            }
+        }
+        dst0 > src0 -> {
+            j = sub(tail-n, 1)
+            (j >= 0) {
+                BUF-POOL[add(bs, add(dst0, j))] = BUF-POOL[add(bs, add(src0, j))] ?? ''
+                BUF-OFFP[add(bs, add(dst0, j))] = BUF-OFFP[add(bs, add(src0, j))] ?? 0
+                j = sub(j, 1)
+            }
+        }
+    }
+    j = 0
+    (j < nl) {
+        BUF-POOL[add(bs, add(sa, j))] = rows[j] ?? ''
+        j = add(j, 1)
+    }
+    rel = 0
+    sa > 0 -> {
+        prev = BUF-OFFP[add(bs, sub(sa, 1))] ?? 0
+        prow = BUF-POOL[add(bs, sub(sa, 1))] ?? ''
+        rel = add(prev, add(prow.len(), 1))
+    }
+    new-n = add(add(sa, nl), tail-n)
+    j = sa
+    (j < new-n) {
+        BUF-OFFP[add(bs, j)] = rel
+        row = BUF-POOL[add(bs, j)] ?? ''
+        rel = add(rel, add(row.len(), 1))
+        j = add(j, 1)
+    }
+    old-n > new-n -> {
+        j = new-n
+        (j < old-n) {
+            BUF-POOL[add(bs, j)] = ''
+            BUF-OFFP[add(bs, j)] = 0
+            j = add(j, 1)
+        }
+    }
+    BUF-BN[kk] = new-n
+    BUF-BLEN[kk] = rel
+    dn = sub(new-n, old-n)
+    dl = sub(rel, old-len)
+    dn != 0 -> {
+        fw-add(0, kk, dn)
+        BUF-NROWS = add(BUF-NROWS, dn)
+    }
+    dl != 0 -> {
+        fw-add(1, kk, dl)
+        BUF-CHARS = add(BUF-CHARS, dl)
+    }
+    ch-tidy(kk)
+}
+
+; 用 rows 替换块 ka..kb（rows 非空）。
+; 块数不变时逐块就地写入 + Fenwick 点更新（常见编辑路径，无块增删）；
+; 仅当块数变化（跨块大删/大粘贴）才增删块、复用/释放窗口并重建前缀和。
+ch-replace = (ka i64, kb i64, rows []str) {
+    n = rows.len()
+    n <= 0 -> return
+    old-cnt = add(sub(kb, ka), 1)
+    m = idiv(add(n, sub(BUF-CH, 1)), BUF-CH)
+    m < 1 -> {
+        m = 1
+    }
+    base = idiv(n, m)
+    extra = sub(n, mul(base, m))
+    m == old-cnt -> {
+        pos = 0
+        q = 0
+        (q < m) {
+            sz = base
+            q < extra -> {
+                sz = add(base, 1)
+            }
+            kk = add(ka, q)
+            bs = BUF-BS[kk] ?? 0
+            blk-store(kk, bs, rows, pos, sz)
+            pos = add(pos, sz)
+            q = add(q, 1)
+        }
+        ch-tidy(sub(add(ka, m), 1))
+        return
+    }
+    old-n = 0
+    old-len = 0
+    q = 0
+    (q < old-cnt) {
+        bs0 = BUF-BS[ka] ?? 0
+        old-n = add(old-n, BUF-BN[ka] ?? 0)
+        old-len = add(old-len, BUF-BLEN[ka] ?? 0)
+        blk-free(bs0)
+        BUF-BS.remove(ka)
+        BUF-BN.remove(ka)
+        BUF-BLEN.remove(ka)
+        q = add(q, 1)
+    }
+    pos = 0
+    new-len = 0
+    q = 0
+    (q < m) {
+        sz = base
+        q < extra -> {
+            sz = add(base, 1)
+        }
+        bs = blk-alloc()
+        tot = blk-write(bs, rows, pos, sz)
+        BUF-BS.insert(add(ka, q), bs)
+        BUF-BN.insert(add(ka, q), sz)
+        BUF-BLEN.insert(add(ka, q), tot)
+        new-len = add(new-len, tot)
+        pos = add(pos, sz)
+        q = add(q, 1)
+    }
+    fw-rebuild()
+    BUF-NROWS = add(BUF-NROWS, sub(n, old-n))
+    BUF-CHARS = add(BUF-CHARS, sub(new-len, old-len))
+    ch-tidy(add(ka, sub(m, 1)))
+}
+
+; 行首码点偏移（块首偏移 = 前序块长度前缀和 + 块内相对偏移）
+line-start = (l i64) (v i64) {
+    BUF-NROWS <= 0 -> {
+        v = 0
+        return
+    }
+    ll = util.clamp(l, 0, sub(BUF-NROWS, 1))
+    k, acc = fw-find(0, ll)
+    base = fw-sum(1, k)
+    bs = BUF-BS[k] ?? 0
+    v = add(base, BUF-OFFP[add(bs, sub(ll, acc))] ?? 0)
+}
+
+; 偏移 -> 行号（前缀和定位块，再块内二分相对偏移）
+line-of = (off i64) (lo-line i64) {
+    lo-line = 0
+    BUF-NROWS <= 0 -> return
+    o = util.clamp(off, 0, BUF-CHARS)
+    k, base = fw-find(1, o)
+    racc = fw-sum(0, k)
+    bs = BUF-BS[k] ?? 0
+    n = BUF-BN[k] ?? 1
+    low = 0
+    high = sub(n, 1)
+    (low < high) {
+        mid = add(low, idiv(sub(high, low), 2))
+        rel = BUF-OFFP[add(bs, add(mid, 1))] ?? 0
+        add(base, rel) <= o -> {
+            low = add(mid, 1)
+        }
+        add(base, rel) > o -> {
+            high = mid
+        }
+    }
+    lo-line = add(racc, low)
+}
+
+; 偏移 -> (行, 列)
+line-col-of = (off i64) (l i64, c i64) {
+    o = util.clamp(off, 0, BUF-CHARS)
+    l = line-of(o)
+    c = sub(o, line-start(l))
+}
+
+; (行, 列) -> 偏移（行列夹取到合法范围）
+off-of = (l i64, c i64) (v i64) {
+    ll = util.clamp(l, 0, sub(BUF-NROWS, 1))
+    len = line-text(ll).len()
+    cc = util.clamp(c, 0, len)
+    v = add(line-start(ll), cc)
+}
+
+; 光标所在行列
+cursor-line = () (l i64) {
+    l = line-of(BUF-CUR)
+}
+
+cursor-col = () (c i64) {
+    l = line-of(BUF-CUR)
+    c = sub(BUF-CUR, line-start(l))
+}
+
+; 第 off 个码点处的字符；off == BUF-CHARS 返回 ''，换行位置返回 '\n'
+char-off = (off i64) (ch str) {
+    ch = ''
+    off < 0 -> return
+    off >= BUF-CHARS -> return
+    l = line-of(off)
+    c = sub(off, line-start(l))
+    lo-line = line-text(l)
+    c < lo-line.len() -> {
+        ch = util.char-at(lo-line, c)
+        return
+    }
+    ch = '\n'
+}
+
+; 是否为词字符（换行不属于词字符）
+is-word-at = (off i64) (yes bool) {
+    yes = false
+    off < 0 -> return
+    off >= BUF-CHARS -> return
+    l = line-of(off)
+    c = sub(off, line-start(l))
+    lo-line = line-text(l)
+    c < lo-line.len() -> {
+        yes = util.is-word-char(lo-line, c)
+    }
+}
+
+; ---- 初始化 / 替换全文 ----
+
+reset = (src str) {
+    BUF-POOL.clear()
+    BUF-OFFP.clear()
+    BUF-BS.clear()
+    BUF-BN.clear()
+    BUF-BLEN.clear()
+    BUF-FREE.clear()
+    BUF-FWN.clear()
+    BUF-FWO.clear()
+    BUF-NROWS = 0
+    BUF-U-S.clear()
+    BUF-U-O.clear()
+    BUF-U-N.clear()
+    BUF-U-K.clear()
+    BUF-R-S.clear()
+    BUF-R-O.clear()
+    BUF-R-N.clear()
+    BUF-R-K.clear()
+    BUF-EOL-CRLF = src.contains('\r\n')
+    norm = src
+    src.contains('\r') -> {
+        norm = src.replace-str('\r', '')
+    }
+    parts = util.split-lines(norm)
+    parts.len() == 0 -> {
+        parts.push('')
+    }
+
+    ; 整篇按 BUF-CH 行一块预分配池（每块窗口 BUF-BMAX 行），一次写满
+    n = parts.len()
+    nb = idiv(add(n, sub(BUF-CH, 1)), BUF-CH)
+    nb < 1 -> {
+        nb = 1
+    }
+    cap = mul(nb, BUF-BMAX)
+    np []str = with-len(cap)
+    op []i64 = with-len(cap)
+    BUF-POOL = np
+    BUF-OFFP = op
+    pos = 0
+    tot-all = 0
+    (pos < n) {
+        cnt = sub(n, pos)
+        cnt > BUF-CH -> {
+            cnt = BUF-CH
+        }
+        bs = mul(BUF-BS.len(), BUF-BMAX)
+        tot = blk-write(bs, parts, pos, cnt)
+        BUF-BS.push(bs)
+        BUF-BN.push(cnt)
+        BUF-BLEN.push(tot)
+        tot-all = add(tot-all, tot)
+        pos = add(pos, cnt)
+    }
+    BUF-NROWS = n
+    BUF-CHARS = sub(tot-all, 1)
+    BUF-CHARS < 0 -> {
+        BUF-CHARS = 0
+    }
+    fw-rebuild()
+    BUF-CUR = 0
+    BUF-ANCHOR = 0
+    BUF-EC.clear()
+    BUF-EA.clear()
+    BUF-DIRTY = false
+    BUF-VERSION = 0
+    BUF-REV = add(BUF-REV, 1)
+    BUF-EDIT-LINE = -1
+    BUF-EDIT-LAST = -1
+    BUF-EDIT-DELTA = 0
+    BUF-SAVED = 0
+    BUF-LAST-K = 0
+    BUF-LAST-S = 0
+    BUF-LAST-NLEN = 0
+    BUF-LAST-O = ''
+    BUF-LAST-N = ''
+    BUF-U-TOP = 0
+    BUF-R-TOP = 0
+}
+
+mark-saved = () {
+    BUF-SAVED = BUF-VERSION
+    BUF-DIRTY = false
+}
+
+; 用于切换标签恢复历史未保存状态（reset 本身会清 BUF-DIRTY）
+mark-dirty = () {
+    BUF-DIRTY = true
+}
+
+set-cursor = (off i64) {
+    BUF-CUR = util.clamp(off, 0, BUF-CHARS)
+    BUF-ANCHOR = BUF-CUR
+    BUF-EC.clear()
+    BUF-EA.clear()
+}
+
+set-cursor-extend = (off i64) {
+    BUF-CUR = util.clamp(off, 0, BUF-CHARS)
+}
+
+set-cursor-anchor = (cur i64, anc i64) {
+    BUF-CUR = util.clamp(cur, 0, BUF-CHARS)
+    BUF-ANCHOR = util.clamp(anc, 0, BUF-CHARS)
+    BUF-EC.clear()
+    BUF-EA.clear()
+}
+
+select-all = () {
+    BUF-ANCHOR = 0
+    BUF-CUR = BUF-CHARS
+    BUF-EC.clear()
+    BUF-EA.clear()
+}
+
+; ---- 选区 ----
+
+has-sel = () (yes bool) {
+    yes = BUF-ANCHOR != BUF-CUR
+}
+
+sel-start = () (v i64) {
+    v = BUF-CUR
+    BUF-ANCHOR < BUF-CUR -> {
+        v = BUF-ANCHOR
+    }
+}
+
+sel-end = () (v i64) {
+    v = BUF-CUR
+    BUF-ANCHOR > BUF-CUR -> {
+        v = BUF-ANCHOR
+    }
+}
+
+selection = () (a i64, b i64) {
+    a = sel-start()
+    b = sel-end()
+}
+
+; 任意 [start, end) 码点范围的文本
+range-text = (start i64, end i64) (s str) {
+    s = ''
+    a = util.clamp(start, 0, BUF-CHARS)
+    b = util.clamp(end, 0, BUF-CHARS)
+    a >= b -> return
+    sl, sc = line-col-of(a)
+    el, ec = line-col-of(b)
+    sl == el -> {
+        s = util.slice(line-text(sl), sc, ec)
+        return
+    }
+    out = ''
+    first = line-text(sl)
+    out = util.slice(first, sc, first.len())
+    i = add(sl, 1)
+    (i < el) {
+        out = out - '\n' - line-text(i)
+        i = add(i, 1)
+    }
+    out = out - '\n' - util.slice(line-text(el), 0, ec)
+    s = out
+}
+
+selected-text = () (s str) {
+    a = sel-start()
+    b = sel-end()
+    s = range-text(a, b)
+}
+
+; ---- 核心替换原语（不记撤销，不动 BUF-DIRTY/BUF-VERSION）----
+
+apply-range = (start i64, end i64, repl str) {
+    a = util.clamp(start, 0, BUF-CHARS)
+    b = util.clamp(end, 0, BUF-CHARS)
+    a > b -> {
+        t = a
+        a = b
+        b = t
+    }
+    sl, sc = line-col-of(a)
+    el, ec = line-col-of(b)
+    sline = line-text(sl)
+    eline = line-text(el)
+    prefix = util.slice(sline, 0, sc)
+    suffix = ''
+    ec < eline.len() -> {
+        suffix = util.slice(eline, ec, eline.len())
+    }
+    body = prefix - repl - suffix
+    newLines = util.split-lines(body)
+    newLines.len() == 0 -> {
+        newLines.push('')
+    }
+
+    ; 记录本次变更范围（组编辑时为 -2，由调用方负责置位）
+    BUF-EDIT-LINE != -2 -> {
+        BUF-EDIT-LINE = sl
+        BUF-EDIT-LAST = add(sl, sub(newLines.len(), 1))
+        BUF-EDIT-DELTA = sub(newLines.len(), add(sub(el, sl), 1))
+    }
+
+    ; 替换区域行：左块头部（< sa）+ newLines + 右块尾部（> eb）
+    ka, rowA = fw-find(0, sl)
+    kb, rowB = fw-find(0, el)
+    sa = sub(sl, rowA)
+    eb = sub(el, rowB)
+
+    ; 同块且结果不超过窗口容量：直接在块窗口内就地替换（最常见的编辑路径）
+    ka == kb -> {
+        old-n = BUF-BN[ka] ?? 0
+        new-n = add(add(sa, newLines.len()), sub(sub(old-n, eb), 1))
+        new-n <= BUF-BMAX -> {
+            blk-edit(ka, sa, eb, newLines)
+            BUF-CUR = add(a, repl.len())
+            BUF-ANCHOR = BUF-CUR
+            return
+        }
+    }
+    rows []str = with-len(0)
+    bsa = BUF-BS[ka] ?? 0
+    j = 0
+    (j < sa) {
+        rows.push(BUF-POOL[add(bsa, j)] ?? '')
+        j = add(j, 1)
+    }
+    j = 0
+    nl = newLines.len()
+    (j < nl) {
+        rows.push(newLines[j] ?? '')
+        j = add(j, 1)
+    }
+    bsb = BUF-BS[kb] ?? 0
+    nbk = BUF-BN[kb] ?? 0
+    j = add(eb, 1)
+    (j < nbk) {
+        rows.push(BUF-POOL[add(bsb, j)] ?? '')
+        j = add(j, 1)
+    }
+    ch-replace(ka, kb, rows)
+    BUF-CUR = add(a, repl.len())
+    BUF-ANCHOR = BUF-CUR
+}
+
+; ---- 撤销日志 ----
+;
+; 栈用「向量 + TOP 指针」实现而不是 pop()：[]str 元素为空串时 pop() 返回的
+; ?str 与 nil 不可区分（空串 data 为 NULL），会误判成失败并丢掉整条记录。
+; 读取一律走 `vec[idx] ?? 默认值`，空串与越界都安全。
+
+u-push = (s i64, o str, n str, k i64) {
+    BUF-U-S.truncate(BUF-U-TOP)
+    BUF-U-O.truncate(BUF-U-TOP)
+    BUF-U-N.truncate(BUF-U-TOP)
+    BUF-U-K.truncate(BUF-U-TOP)
+    BUF-U-S.push(s)
+    BUF-U-O.push(o)
+    BUF-U-N.push(n)
+    BUF-U-K.push(k)
+    BUF-U-TOP = add(BUF-U-TOP, 1)
+}
+
+r-push = (s i64, o str, n str, k i64) {
+    BUF-R-S.truncate(BUF-R-TOP)
+    BUF-R-O.truncate(BUF-R-TOP)
+    BUF-R-N.truncate(BUF-R-TOP)
+    BUF-R-K.truncate(BUF-R-TOP)
+    BUF-R-S.push(s)
+    BUF-R-O.push(o)
+    BUF-R-N.push(n)
+    BUF-R-K.push(k)
+    BUF-R-TOP = add(BUF-R-TOP, 1)
+}
+
+record-undo = (start i64, old str, new str, kind i64) {
+    BUF-R-TOP > 0 -> {
+        BUF-R-TOP = 0
+        BUF-R-S.clear()
+        BUF-R-O.clear()
+        BUF-R-N.clear()
+        BUF-R-K.clear()
+    }
+    merge = false
+    ms = start
+    mo = old
+    mn = new
+    BUF-LAST-K == kind -> {
+        kind == 1 -> {
+            old == '' && start == add(BUF-LAST-S, BUF-LAST-NLEN) -> {
+                merge = true
+                ms = BUF-LAST-S
+                mo = BUF-LAST-O
+                mn = BUF-LAST-N - new
+            }
+        }
+        kind == 2 -> {
+            new == '' && add(start, old.len()) == BUF-LAST-S -> {
+                merge = true
+                ms = start
+                mo = old - BUF-LAST-O
+                mn = ''
+            }
+        }
+        kind == 4 -> {
+            new == '' && start == BUF-LAST-S -> {
+                merge = true
+                ms = BUF-LAST-S
+                mo = BUF-LAST-O - old
+                mn = ''
+            }
+        }
+    }
+    merge -> {
+        BUF-U-TOP = sub(BUF-U-TOP, 1)
+    }
+    u-push(ms, mo, mn, kind)
+    BUF-LAST-K = kind
+    BUF-LAST-S = ms
+    BUF-LAST-NLEN = mn.len()
+    BUF-LAST-O = mo
+    BUF-LAST-N = mn
+    BUF-U-TOP > 1000 -> {
+
+        ; 超过 1000 步：丢弃最旧一条（整体前移一格），避免历史无界增长
+        BUF-U-S.remove(0)
+        BUF-U-O.remove(0)
+        BUF-U-N.remove(0)
+        BUF-U-K.remove(0)
+        BUF-U-TOP = sub(BUF-U-TOP, 1)
+        BUF-LAST-K = 0
+    }
+}
+
+; 记录一次替换（旧文本 == 新文本则忽略）
+replace-range = (start i64, end i64, repl str, kind i64) {
+    a = util.clamp(start, 0, BUF-CHARS)
+    b = util.clamp(end, 0, BUF-CHARS)
+    a > b -> {
+        t = a
+        a = b
+        b = t
+    }
+    old = range-text(a, b)
+    old == repl -> return
+    apply-range(a, b, repl)
+    record-undo(a, old, repl, kind)
+    BUF-VERSION = add(BUF-VERSION, 1)
+    BUF-REV = add(BUF-REV, 1)
+    BUF-DIRTY = BUF-VERSION != BUF-SAVED
+}
+
+; ---- 多光标 ----
+
+; 光标总数（含主光标）
+cursor-count = () (n i64) {
+    n = add(1, BUF-EC.len())
+}
+
+; 第 i 个光标位置（i==0 为主光标）
+cursor-pos = (i i64) (v i64) {
+    v = BUF-CUR
+    i > 0 -> {
+        v = BUF-EC[sub(i, 1)] ?? BUF-CUR
+    }
+}
+
+; 第 i 个光标的锚点
+anchor-pos = (i i64) (v i64) {
+    v = BUF-ANCHOR
+    i > 0 -> {
+        v = BUF-EA[sub(i, 1)] ?? BUF-ANCHOR
+    }
+}
+
+extra-active = () (yes bool) {
+    yes = BUF-EC.len() > 0
+}
+
+; 清空额外光标（Esc / 点击 / 切换文档）
+extra-clear = () {
+    BUF-EC.clear()
+    BUF-EA.clear()
+}
+
+; 添加一个额外光标（与已有光标重合则忽略）
+extra-add = (cur i64, anc i64) {
+    c = util.clamp(cur, 0, BUF-CHARS)
+    a = util.clamp(anc, 0, BUF-CHARS)
+    dup = c == BUF-CUR
+    j = 0
+    (j < BUF-EC.len()) {
+        ecj = BUF-EC[j] ?? -1
+        ecj == c -> {
+            dup = true
+        }
+        j = add(j, 1)
+    }
+    ! dup -> {
+        BUF-EC.push(c)
+        BUF-EA.push(a)
+    }
+}
+
+; 在改行同列的上、下方添加光标（上方 / 下方已有则忽略）
+add-cursor-line = (delta i64) {
+    n = cursor-count()
+    best = BUF-CUR
+    i = 1
+    (i < n) {
+        p = cursor-pos(i)
+        prefer = false
+        delta < 0 -> {
+            prefer = p < best
+        }
+        delta > 0 -> {
+            prefer = p > best
+        }
+        prefer -> {
+            best = p
+        }
+        i = add(i, 1)
+    }
+    l, c = line-col-of(best)
+    tl = add(l, delta)
+    tl >= 0 && tl < BUF-NROWS && tl != l -> {
+        t = off-of(tl, c)
+        extra-add(t, t)
+    }
+}
+
+add-cursor-above = () {
+    add-cursor-line(-1)
+}
+
+add-cursor-below = () {
+    add-cursor-line(1)
+}
+
+; ---- 选中下一个相同 / 全部相同（Ctrl+D / Ctrl+Shift+L）----
+
+; 字面量查找（区分大小写）；whole=true 时按词边界校验（首/尾为词字符才卡边界）。
+; 返回 [ms, me) 码点偏移，未找到 (-1, -1)。
+find-lit = (doc str, pat str, from i64, whole bool) (h-s i64, h-e i64) {
+    h-s = -1
+    h-e = -1
+    pl = pat.len()
+    pl <= 0 -> return
+    dl = doc.len()
+    i = util.clamp(from, 0, dl)
+    check-l = whole && util.is-word-char(pat, 0)
+    check-r = whole && util.is-word-char(pat, sub(pl, 1))
+    (add(i, pl) <= dl) {
+        same = true
+        j = 0
+        (j < pl) {
+            a = util.char-at(doc, add(i, j))
+            b = util.char-at(pat, j)
+            a != b -> {
+                same = false
+                break
+            }
+            j = add(j, 1)
+        }
+        same -> {
+            wok = true
+            check-l && i > 0 && util.is-word-char(doc, sub(i, 1)) -> {
+                wok = false
+            }
+            check-r && add(i, pl) < dl && util.is-word-char(doc, add(i, pl)) -> {
+                wok = false
+            }
+            wok -> {
+                h-s = i
+                h-e = add(i, pl)
+                return
+            }
+        }
+        i = add(i, 1)
+    }
+}
+
+; 选区是否是整词（两侧都不粘着词字符）
+sel-whole = (doc str, ps i64, pe i64) (yes bool) {
+    yes = true
+    pl = sub(pe, ps)
+    pl <= 0 -> {
+        yes = false
+        return
+    }
+    util.is-word-char(doc, ps) && ps > 0 && util.is-word-char(doc, sub(ps, 1)) -> {
+        yes = false
+    }
+    yes && util.is-word-char(doc, sub(pe, 1)) && pe < doc.len() && util.is-word-char(doc, pe) -> {
+        yes = false
+    }
+}
+
+; 选取下一个相同出现：无选区时先选中光标处单词；有选区时向后找下一个匹配并
+; 追加为光标（新出现成为主光标，其余按起点升序排列）。
+select-next-occurrence = () (ok bool) {
+    ok = false
+    doc = text()
+    cur = BUF-CUR
+    anc = BUF-ANCHOR
+    cur == anc -> {
+        ws, we = word-range-at(cur)
+        ws == we -> return
+        BUF-ANCHOR = ws
+        BUF-CUR = we
+        ok = true
+        return
+    }
+    lo = util.min2(cur, anc)
+    hi = util.max2(cur, anc)
+    pat = util.slice(doc, lo, hi)
+    pat == '' -> return
+    whole = sel-whole(doc, lo, hi)
+    ns, ne = find-lit(doc, pat, hi, whole)
+    ns < 0 -> return
+    cnt = cursor-count()
+    ncs []i64 = with-len(0)
+    nas []i64 = with-len(0)
+    ci = 0
+    (ci < cnt) {
+        ncs.push(cursor-pos(ci))
+        nas.push(anchor-pos(ci))
+        ci = add(ci, 1)
+    }
+    ncs.push(ne)
+    nas.push(ns)
+    tot = ncs.len()
+
+    ; 按起点（min(cur, anc)）升序插入排序
+    k = 1
+    (k < tot) {
+        kc = ncs[k] ?? 0
+        ka = nas[k] ?? 0
+        kkey = util.min2(kc, ka)
+        mi = sub(k, 1)
+        (mi >= 0) {
+            mc = ncs[mi] ?? 0
+            ma = nas[mi] ?? 0
+            mkey = util.min2(mc, ma)
+            mkey <= kkey -> {
+                break
+            }
+            vec-set-i(ncs, add(mi, 1), mc)
+            vec-set-i(nas, add(mi, 1), ma)
+            mi = sub(mi, 1)
+        }
+        vec-set-i(ncs, add(mi, 1), kc)
+        vec-set-i(nas, add(mi, 1), ka)
+        k = add(k, 1)
+    }
+    set-all-cursors(ne, ns, ncs, nas)
+    ok = true
+}
+
+; 选中全部相同出现：无选区时以光标处单词为模式；主光标保持当前选区，其余成为额外光标
+select-all-occurrences = () (ok bool) {
+    ok = false
+    doc = text()
+    cur = BUF-CUR
+    anc = BUF-ANCHOR
+    lo = util.min2(cur, anc)
+    hi = util.max2(cur, anc)
+    lo == hi -> {
+        ws, we = word-range-at(cur)
+        ws == we -> return
+        lo = ws
+        hi = we
+        BUF-ANCHOR = ws
+        BUF-CUR = we
+        cur = we
+        anc = ws
+    }
+    pat = util.slice(doc, lo, hi)
+    pat == '' -> return
+    whole = sel-whole(doc, lo, hi)
+    ss []i64 = with-len(0)
+    es []i64 = with-len(0)
+    from = 0
+    (ss.len() < 200) {
+        hs, he = find-lit(doc, pat, from, whole)
+        hs < 0 -> {
+            break
+        }
+        ss.push(hs)
+        es.push(he)
+        from = he
+    }
+    ss.len() <= 1 -> {
+        ok = true
+        return
+    }
+    ncs []i64 = with-len(0)
+    nas []i64 = with-len(0)
+    k = 0
+    (k < ss.len()) {
+        ks = ss[k] ?? 0
+        ke = es[k] ?? 0
+        same = ks == lo && ke == hi
+        same -> {
+            ncs.push(cur)
+            nas.push(anc)
+        }
+        ! same -> {
+            ncs.push(ke)
+            nas.push(ks)
+        }
+        k = add(k, 1)
+    }
+    set-all-cursors(cur, anc, ncs, nas)
+    ok = true
+}
+
+; 列（框）选择：为 l0..l1 每一行设置同列区间的光标/锚点；
+; 主光标落在起点行 l0 上（行、列均夹取到合法范围）。
+set-column-sel = (l0 i64, c0 i64, l1 i64, c1 i64) {
+    n = line-count()
+    n <= 0 -> return
+    a = util.clamp(l0, 0, sub(n, 1))
+    b = util.clamp(l1, 0, sub(n, 1))
+    lo = a
+    hi = b
+    lo > hi -> {
+        lo = b
+        hi = a
+    }
+
+    ; 保留拖拽方向：anchor 在 c0、cursor 在 c1
+    nc []i64 = with-len(0)
+    na []i64 = with-len(0)
+    k = lo
+    (k <= hi) {
+        na.push(off-of(k, c0))
+        nc.push(off-of(k, c1))
+        k = add(k, 1)
+    }
+    pidx = sub(a, lo)
+    pc = nc[pidx] ?? 0
+    pa = na[pidx] ?? 0
+    set-all-cursors(pc, pa, nc, na)
+}
+
+; 把整组光标移动到新位置（保持主光标身份；全等到同一位置时只剩主光标）
+set-all-cursors = (pc i64, pa i64, nc []i64, na []i64) {
+    BUF-CUR = util.clamp(pc, 0, BUF-CHARS)
+    BUF-ANCHOR = util.clamp(pa, 0, BUF-CHARS)
+    BUF-EC.clear()
+    BUF-EA.clear()
+    j = 0
+    (j < nc.len()) {
+        cur = nc[j] ?? 0
+        anc = na[j] ?? 0
+        same = cur == BUF-CUR && anc == BUF-ANCHOR
+        c2 = util.clamp(cur, 0, BUF-CHARS)
+        a2 = util.clamp(anc, 0, BUF-CHARS)
+        ! same -> {
+            BUF-EC.push(c2)
+            BUF-EA.push(a2)
+        }
+        j = add(j, 1)
+    }
+}
+
+; 单光标移动的纯函数（供多光标批量移动复用）
+step-left = (cur i64, anc i64, extend bool) (nc i64, na i64) {
+    nc = cur
+    na = anc
+    has = anc != cur
+    has && ! extend -> {
+        nc = anc
+        cur < anc -> {
+            nc = cur
+        }
+        na = nc
+        return
+    }
+    cur > 0 -> {
+        nc = sub(cur, 1)
+    }
+    ! extend -> {
+        na = nc
+    }
+}
+
+step-right = (cur i64, anc i64, extend bool) (nc i64, na i64) {
+    nc = cur
+    na = anc
+    has = anc != cur
+    has && ! extend -> {
+        nc = anc
+        cur > anc -> {
+            nc = cur
+        }
+        na = nc
+        return
+    }
+    cur < BUF-CHARS -> {
+        nc = add(cur, 1)
+    }
+    ! extend -> {
+        na = nc
+    }
+}
+
+step-updown = (cur i64, anc i64, delta i64, extend bool) (nc i64, na i64) {
+    l, c = line-col-of(cur)
+    tl = util.clamp(add(l, delta), 0, sub(BUF-NROWS, 1))
+    nc = off-of(tl, c)
+    na = anc
+    ! extend -> {
+        na = nc
+    }
+}
+
+move-all-cursors = (kind i64, extend bool) {
+    n = cursor-count()
+    n <= 1 -> return
+    nc []i64 = with-len(0)
+    na []i64 = with-len(0)
+    pcur = BUF-CUR
+    panc = BUF-ANCHOR
+    pnc, pna = step-left(pcur, panc, extend)
+    kind == 1 -> {
+        pnc, pna = step-right(pcur, panc, extend)
+    }
+    kind == 2 -> {
+        pnc, pna = step-updown(pcur, panc, -1, extend)
+    }
+    kind == 3 -> {
+        pnc, pna = step-updown(pcur, panc, 1, extend)
+    }
+    i = 1
+    (i < n) {
+        c = cursor-pos(i)
+        a = anchor-pos(i)
+        xc, xa = step-left(c, a, extend)
+        kind == 1 -> {
+            xc, xa = step-right(c, a, extend)
+        }
+        kind == 2 -> {
+            xc, xa = step-updown(c, a, -1, extend)
+        }
+        kind == 3 -> {
+            xc, xa = step-updown(c, a, 1, extend)
+        }
+        nc.push(xc)
+        na.push(xa)
+        i = add(i, 1)
+    }
+    set-all-cursors(pnc, pna, nc, na)
+}
+
+; 多光标编辑：mode 0 插入 src；1 退格；2 删除。从后往前应用，
+; 撤销记录按起点升序压栈并用「组位 64」标记，一次撤销/重做作用于整组。
+multi-edit = (mode i64, src str, kind i64) {
+    n = cursor-count()
+    sc []i64 = with-len(0)
+    ec []i64 = with-len(0)
+    own []i64 = with-len(0)
+    i = 0
+    (i < n) {
+        c = cursor-pos(i)
+        a = anchor-pos(i)
+        lo = c
+        hi = c
+        a < c -> {
+            lo = a
+            hi = c
+        }
+        a > c -> {
+            hi = a
+        }
+        mode == 1 && lo == hi -> {
+            lo = sub(c, 1)
+            hi = c
+            c <= 0 -> {
+                lo = 0
+                hi = 0
+            }
+        }
+        mode == 2 && lo == hi -> {
+            hi = add(c, 1)
+            c >= BUF-CHARS -> {
+                lo = c
+                hi = c
+            }
+        }
+        sc.push(lo)
+        ec.push(hi)
+        own.push(i)
+        i = add(i, 1)
+    }
+
+    ; 按起点升序插入排序（同步搬 ec / own）
+    i = 1
+    (i < n) {
+        ks = sc[i] ?? 0
+        ke = ec[i] ?? 0
+        ko = own[i] ?? 0
+        j = sub(i, 1)
+        (j >= 0) {
+            pv = sc[j] ?? 0
+            pv > ks -> {
+                vec-set-i(sc, add(j, 1), pv)
+                vec-set-i(ec, add(j, 1), ec[j] ?? 0)
+                vec-set-i(own, add(j, 1), own[j] ?? 0)
+                vec-set-i(sc, j, ks)
+                vec-set-i(ec, j, ke)
+                vec-set-i(own, j, ko)
+                j = sub(j, 1)
+            }
+            pv <= ks -> {
+                j = -1
+            }
+        }
+        i = add(i, 1)
+    }
+
+    ; 去重 / 跳过与上一个范围重叠的光标
+    us []i64 = with-len(0)
+    ue []i64 = with-len(0)
+    uo []i64 = with-len(0)
+    last-a = -1
+    last-b = -1
+    k = 0
+    (k < n) {
+        a = sc[k] ?? 0
+        b = ec[k] ?? 0
+        dup = a == last-a && b == last-b
+        overlap = a < last-b
+        ! dup && ! overlap -> {
+            us.push(a)
+            ue.push(b)
+            uo.push(own[k] ?? 0)
+            last-a = a
+            last-b = b
+        }
+        k = add(k, 1)
+    }
+    m = us.len()
+
+    ; 预计算新光标位置（累积位移）
+    rl = src.len()
+    newpos []i64 = with-len(0)
+    upos []i64 = with-len(0)
+    old []str = with-len(0)
+    cum = 0
+    i = 0
+    (i < m) {
+        a = us[i] ?? 0
+        b = ue[i] ?? 0
+        st = add(a, cum)
+        upos.push(st)
+        cum = add(cum, sub(rl, sub(b, a)))
+        newpos.push(add(st, rl))
+        old.push('')
+        i = add(i, 1)
+    }
+
+    ; 从高到低应用替换
+    edit-group()
+    j = sub(m, 1)
+    (j >= 0) {
+        a = us[j] ?? 0
+        b = ue[j] ?? 0
+        ot = range-text(a, b)
+        vec-set-s(old, j, ot)
+        ot != src -> {
+            apply-range(a, b, src)
+        }
+        j = sub(j, 1)
+    }
+
+    ; 撤销记录升序压栈（栈顶 = 最大起点；组位 64）
+    any = false
+    i = 0
+    (i < m) {
+        ot = old[i] ?? ''
+        ot != src -> {
+            record-undo(us[i] ?? 0, ot, src, add(kind, 64))
+            any = true
+        }
+        i = add(i, 1)
+    }
+    any -> {
+        BUF-VERSION = add(BUF-VERSION, 1)
+        BUF-REV = add(BUF-REV, 1)
+        BUF-DIRTY = BUF-VERSION != BUF-SAVED
+    }
+
+    ; 写回光标：找到原主光标对应的排序后位置
+    pidx = 0
+    k = 0
+    (k < m) {
+        orig = uo[k] ?? -1
+        orig == 0 -> {
+            pidx = k
+        }
+        k = add(k, 1)
+    }
+    ppos = newpos[pidx] ?? BUF-CUR
+    BUF-CUR = ppos
+    BUF-ANCHOR = ppos
+    BUF-EC.clear()
+    BUF-EA.clear()
+    k = 0
+    (k < m) {
+        k != pidx -> {
+            BUF-EC.push(newpos[k] ?? 0)
+            BUF-EA.push(newpos[k] ?? 0)
+        }
+        k = add(k, 1)
+    }
+}
+
+insert = (src str, kind i64) {
+    BUF-EC.len() > 0 -> {
+        multi-edit(0, src, kind)
+        return
+    }
+    a = sel-start()
+    b = sel-end()
+    replace-range(a, b, src, kind)
+}
+
+; 用户键入（可连续合并为一步撤销）
+type-text = (src str) {
+    insert(src, 1)
+}
+
+backspace = () {
+    BUF-EC.len() > 0 -> {
+        multi-edit(1, '', 2)
+        return
+    }
+    a = sel-start()
+    b = sel-end()
+    a != b -> {
+        replace-range(a, b, '', 2)
+        return
+    }
+    BUF-CUR > 0 -> {
+        replace-range(sub(BUF-CUR, 1), BUF-CUR, '', 2)
+    }
+}
+
+delete = () {
+    BUF-EC.len() > 0 -> {
+        multi-edit(2, '', 4)
+        return
+    }
+    a = sel-start()
+    b = sel-end()
+    a != b -> {
+        replace-range(a, b, '', 4)
+        return
+    }
+    BUF-CUR < BUF-CHARS -> {
+        replace-range(BUF-CUR, add(BUF-CUR, 1), '', 4)
+    }
+}
+
+undo = () (changed bool) {
+    changed = false
+    BUF-U-TOP == 0 -> {
+        BUF-LAST-K = 0
+        return
+    }
+    BUF-EC.clear()
+    BUF-EA.clear()
+    gs []i64 = with-len(0)
+    go []str = with-len(0)
+    gn []str = with-len(0)
+    BUF-U-TOP = sub(BUF-U-TOP, 1)
+    gk = BUF-U-K[BUF-U-TOP] ?? 0
+    gs.push(BUF-U-S[BUF-U-TOP] ?? 0)
+    go.push(BUF-U-O[BUF-U-TOP] ?? '')
+    gn.push(BUF-U-N[BUF-U-TOP] ?? '')
+    BUF-U-S.truncate(BUF-U-TOP)
+    BUF-U-O.truncate(BUF-U-TOP)
+    BUF-U-N.truncate(BUF-U-TOP)
+    BUF-U-K.truncate(BUF-U-TOP)
+
+    ; 组记录（kind 带 64 位）：继续弹出同组记录；弹出顺序 = 起点从高到低，
+    ; 依次回退互不干扰
+    gk >= 64 -> {
+        more = true
+        (more) {
+            more = false
+            BUF-U-TOP > 0 -> {
+                pk = BUF-U-K[sub(BUF-U-TOP, 1)] ?? 0
+                pk == gk -> {
+                    more = true
+                    BUF-U-TOP = sub(BUF-U-TOP, 1)
+                    gs.push(BUF-U-S[BUF-U-TOP] ?? 0)
+                    go.push(BUF-U-O[BUF-U-TOP] ?? '')
+                    gn.push(BUF-U-N[BUF-U-TOP] ?? '')
+                    BUF-U-S.truncate(BUF-U-TOP)
+                    BUF-U-O.truncate(BUF-U-TOP)
+                    BUF-U-N.truncate(BUF-U-TOP)
+                    BUF-U-K.truncate(BUF-U-TOP)
+                }
+            }
+        }
+    }
+
+    ; 记录里存的是原始起点；换算成当前文档中的位置（叠加更低记录的位移）
+    m = gs.len()
+    fpos []i64 = with-len(0)
+    k = 0
+    (k < m) {
+        fpos.push(0)
+        k = add(k, 1)
+    }
+    cum = 0
+    j0 = sub(m, 1)
+    (j0 >= 0) {
+        fpos[j0]: {
+            ok -> it = add(gs[j0] ?? 0, cum)
+
+            -> _
+        }
+        d = sub((gn[j0] ?? '').len(), (go[j0] ?? '').len())
+        cum = add(cum, d)
+        j0 = sub(j0, 1)
+    }
+    i = 0
+    (i < m) {
+        p0 = fpos[i] ?? 0
+        o0 = go[i] ?? ''
+        n0 = gn[i] ?? ''
+        edit-group()
+        apply-range(p0, add(p0, n0.len()), o0)
+        i = add(i, 1)
+    }
+
+    ; 反序压入重做栈，使重做栈顶 = 最大起点
+    j = sub(m, 1)
+    (j >= 0) {
+        r-push(gs[j] ?? 0, go[j] ?? '', gn[j] ?? '', gk)
+        j = sub(j, 1)
+    }
+    last = sub(m, 1)
+    BUF-CUR = fpos[last] ?? 0
+    BUF-ANCHOR = BUF-CUR
+    BUF-VERSION = add(BUF-VERSION, 1)
+    BUF-REV = add(BUF-REV, 1)
+    BUF-DIRTY = true
+    BUF-LAST-K = 0
+    changed = true
+}
+
+redo = () (changed bool) {
+    changed = false
+    BUF-R-TOP == 0 -> {
+        BUF-LAST-K = 0
+        return
+    }
+    BUF-EC.clear()
+    BUF-EA.clear()
+    gs []i64 = with-len(0)
+    go []str = with-len(0)
+    gn []str = with-len(0)
+    BUF-R-TOP = sub(BUF-R-TOP, 1)
+    gk = BUF-R-K[BUF-R-TOP] ?? 0
+    gs.push(BUF-R-S[BUF-R-TOP] ?? 0)
+    go.push(BUF-R-O[BUF-R-TOP] ?? '')
+    gn.push(BUF-R-N[BUF-R-TOP] ?? '')
+    BUF-R-S.truncate(BUF-R-TOP)
+    BUF-R-O.truncate(BUF-R-TOP)
+    BUF-R-N.truncate(BUF-R-TOP)
+    BUF-R-K.truncate(BUF-R-TOP)
+    gk >= 64 -> {
+        more = true
+        (more) {
+            more = false
+            BUF-R-TOP > 0 -> {
+                pk = BUF-R-K[sub(BUF-R-TOP, 1)] ?? 0
+                pk == gk -> {
+                    more = true
+                    BUF-R-TOP = sub(BUF-R-TOP, 1)
+                    gs.push(BUF-R-S[BUF-R-TOP] ?? 0)
+                    go.push(BUF-R-O[BUF-R-TOP] ?? '')
+                    gn.push(BUF-R-N[BUF-R-TOP] ?? '')
+                    BUF-R-S.truncate(BUF-R-TOP)
+                    BUF-R-O.truncate(BUF-R-TOP)
+                    BUF-R-N.truncate(BUF-R-TOP)
+                    BUF-R-K.truncate(BUF-R-TOP)
+                }
+            }
+        }
+    }
+    m = gs.len()
+    i = 0
+    (i < m) {
+        s0 = gs[i] ?? 0
+        o0 = go[i] ?? ''
+        n0 = gn[i] ?? ''
+        edit-group()
+        apply-range(s0, add(s0, o0.len()), n0)
+        i = add(i, 1)
+    }
+    j = sub(m, 1)
+    (j >= 0) {
+        u-push(gs[j] ?? 0, go[j] ?? '', gn[j] ?? '', gk)
+        j = sub(j, 1)
+    }
+    last = sub(m, 1)
+    BUF-CUR = add(gs[last] ?? 0, (gn[last] ?? '').len())
+    BUF-ANCHOR = BUF-CUR
+    BUF-VERSION = add(BUF-VERSION, 1)
+    BUF-REV = add(BUF-REV, 1)
+    BUF-DIRTY = true
+    BUF-LAST-K = 0
+    changed = true
+}
+
+; ---- 光标移动（extend=true 保留 anchor 形成选区）----
+
+move-left = (extend bool) {
+    cursor-count() > 1 -> {
+        move-all-cursors(0, extend)
+        return
+    }
+    has-sel() && ! extend -> {
+        a = sel-start()
+        BUF-CUR = a
+        BUF-ANCHOR = a
+        return
+    }
+    BUF-CUR > 0 -> {
+        BUF-CUR = sub(BUF-CUR, 1)
+    }
+    ! extend -> {
+        BUF-ANCHOR = BUF-CUR
+    }
+}
+
+move-right = (extend bool) {
+    cursor-count() > 1 -> {
+        move-all-cursors(1, extend)
+        return
+    }
+    has-sel() && ! extend -> {
+        b = sel-end()
+        BUF-CUR = b
+        BUF-ANCHOR = b
+        return
+    }
+    BUF-CUR < BUF-CHARS -> {
+        BUF-CUR = add(BUF-CUR, 1)
+    }
+    ! extend -> {
+        BUF-ANCHOR = BUF-CUR
+    }
+}
+
+move-up = (extend bool) {
+    cursor-count() > 1 -> {
+        move-all-cursors(2, extend)
+        return
+    }
+    l, c = line-col-of(BUF-CUR)
+    tl = l
+    l > 0 -> {
+        tl = sub(l, 1)
+    }
+    BUF-CUR = off-of(tl, c)
+    ! extend -> {
+        BUF-ANCHOR = BUF-CUR
+    }
+}
+
+move-down = (extend bool) {
+    cursor-count() > 1 -> {
+        move-all-cursors(3, extend)
+        return
+    }
+    l, c = line-col-of(BUF-CUR)
+    tl = l
+    l < sub(BUF-NROWS, 1) -> {
+        tl = add(l, 1)
+    }
+    BUF-CUR = off-of(tl, c)
+    ! extend -> {
+        BUF-ANCHOR = BUF-CUR
+    }
+}
+
+; 智能行首：列在首个非空白之后先跳到首个非空白，否则跳到 0 列
+move-home = (extend bool) {
+    l, c = line-col-of(BUF-CUR)
+    lo-line = line-text(l)
+    first = 0
+    (first < lo-line.len()) {
+        ch = util.char-at(lo-line, first)
+        ch == ' ' || ch == '\t' -> {
+            first = add(first, 1)
+        }
+        ch != ' ' && ch != '\t' -> {
+            break
+        }
+    }
+    target = 0
+    c > first -> {
+        target = first
+    }
+    BUF-CUR = off-of(l, target)
+    ! extend -> {
+        BUF-ANCHOR = BUF-CUR
+    }
+}
+
+move-end = (extend bool) {
+    l, c = line-col-of(BUF-CUR)
+    BUF-CUR = off-of(l, line-text(l).len())
+    ! extend -> {
+        BUF-ANCHOR = BUF-CUR
+    }
+}
+
+move-line-start = (extend bool) {
+    l, c = line-col-of(BUF-CUR)
+    BUF-CUR = off-of(l, 0)
+    ! extend -> {
+        BUF-ANCHOR = BUF-CUR
+    }
+}
+
+move-doc-start = (extend bool) {
+    BUF-CUR = 0
+    ! extend -> {
+        BUF-ANCHOR = BUF-CUR
+    }
+}
+
+move-doc-end = (extend bool) {
+    BUF-CUR = BUF-CHARS
+    ! extend -> {
+        BUF-ANCHOR = BUF-CUR
+    }
+}
+
+move-word-left = (extend bool) {
+    has-sel() && ! extend -> {
+        a = sel-start()
+        BUF-CUR = a
+        BUF-ANCHOR = a
+        return
+    }
+    (BUF-CUR > 0) {
+        is-word-at(sub(BUF-CUR, 1)) == false -> {
+            BUF-CUR = sub(BUF-CUR, 1)
+        }
+        is-word-at(sub(BUF-CUR, 1)) -> {
+            break
+        }
+    }
+    (BUF-CUR > 0) {
+        is-word-at(sub(BUF-CUR, 1)) -> {
+            BUF-CUR = sub(BUF-CUR, 1)
+        }
+        is-word-at(sub(BUF-CUR, 1)) == false -> {
+            break
+        }
+    }
+    ! extend -> {
+        BUF-ANCHOR = BUF-CUR
+    }
+}
+
+move-word-right = (extend bool) {
+    has-sel() && ! extend -> {
+        b = sel-end()
+        BUF-CUR = b
+        BUF-ANCHOR = b
+        return
+    }
+    (BUF-CUR < BUF-CHARS) {
+        is-word-at(BUF-CUR) == false -> {
+            BUF-CUR = add(BUF-CUR, 1)
+        }
+        is-word-at(BUF-CUR) -> {
+            break
+        }
+    }
+    (BUF-CUR < BUF-CHARS) {
+        is-word-at(BUF-CUR) -> {
+            BUF-CUR = add(BUF-CUR, 1)
+        }
+        is-word-at(BUF-CUR) == false -> {
+            break
+        }
+    }
+    ! extend -> {
+        BUF-ANCHOR = BUF-CUR
+    }
+}
+
+move-lines = (delta i64, extend bool) {
+    l, c = line-col-of(BUF-CUR)
+    tl = util.clamp(add(l, delta), 0, sub(BUF-NROWS, 1))
+    BUF-CUR = off-of(tl, c)
+    ! extend -> {
+        BUF-ANCHOR = BUF-CUR
+    }
+}
+
+; 鼠标拖拽：anchor 固定，cursor 跟到 off
+drag-to = (off i64) {
+    BUF-CUR = util.clamp(off, 0, BUF-CHARS)
+}
+
+; 选词（双击）：返回 [a, b)
+word-range-at = (off i64) (a i64, b i64) {
+    o = util.clamp(off, 0, BUF-CHARS)
+    a = o
+    b = o
+    o < BUF-CHARS && is-word-at(o) -> {
+        (a > 0) {
+            is-word-at(sub(a, 1)) -> {
+                a = sub(a, 1)
+            }
+            is-word-at(sub(a, 1)) == false -> {
+                break
+            }
+        }
+        b = o
+        (b < BUF-CHARS) {
+            is-word-at(b) -> {
+                b = add(b, 1)
+            }
+            is-word-at(b) == false -> {
+                break
+            }
+        }
+        return
+    }
+    o > 0 && is-word-at(sub(o, 1)) -> {
+        a = sub(o, 1)
+        (a > 0) {
+            is-word-at(sub(a, 1)) -> {
+                a = sub(a, 1)
+            }
+            is-word-at(sub(a, 1)) == false -> {
+                break
+            }
+        }
+        b = o
+        return
+    }
+    o > 0 && char-off(sub(o, 1)) != '\n' && o < BUF-CHARS && char-off(o) != '\n' -> {
+        a = o
+        (a > 0) {
+            char-off(sub(a, 1)) != '\n' -> {
+                a = sub(a, 1)
+            }
+            char-off(sub(a, 1)) == '\n' -> {
+                break
+            }
+        }
+        b = o
+        (b < BUF-CHARS) {
+            char-off(b) != '\n' -> {
+                b = add(b, 1)
+            }
+            char-off(b) == '\n' -> {
+                break
+            }
+        }
+    }
+}
+
+; 全文档查找（区间 [from, to)），返回匹配起点或 -1
+find-in = (hay str, needle str, from i64, to i64) (pos i64) {
+    pos = -1
+    needle == '' -> return
+    f = from
+    t = to
+    f < 0 -> {
+        f = 0
+    }
+    t > hay.len() -> {
+        t = hay.len()
+    }
+    f >= t -> return
+    part = util.slice(hay, f, t)
+    r = part.index(needle)
+    r >= 0 -> {
+        pos = add(f, r)
+    }
+}
+
+; 从 from 向后找，找不到则从头回绕；case-sens=false 时大小写不敏感
+find-next = (needle str, from i64, case-sens bool) (pos i64) {
+    pos = -1
+    needle == '' -> return
+    hay = text()
+    target = needle
+    ! case-sens -> {
+        hay = hay.to-lower()
+        target = target.to-lower()
+    }
+    f = util.clamp(from, 0, hay.len())
+    pos = find-in(hay, target, f, hay.len())
+    pos < 0 -> {
+        pos = find-in(hay, target, 0, f)
+    }
+}
+
+; 从 from 向前找，找不到则回绕到末尾
+find-prev = (needle str, from i64, case-sens bool) (pos i64) {
+    pos = -1
+    needle == '' -> return
+    hay = text()
+    target = needle
+    ! case-sens -> {
+        hay = hay.to-lower()
+        target = target.to-lower()
+    }
+    f = util.clamp(from, 0, hay.len())
+    part = util.slice(hay, 0, f)
+    r = part.rindex(target)
+    r >= 0 -> {
+        pos = r
+    }
+    pos < 0 -> {
+        r2 = hay.rindex(target)
+        r2 >= 0 -> {
+            pos = r2
+        }
+    }
+}
+
+; 统计 needle 在全文中的出现次数（可区分大小写）
+count-matches = (needle str, case-sens bool) (n i64) {
+    n = 0
+    needle == '' -> return
+    hay = text()
+    target = needle
+    ! case-sens -> {
+        hay = hay.to-lower()
+        target = target.to-lower()
+    }
+    from = 0
+    !! {
+        p = find-in(hay, target, from, hay.len())
+        p < 0 -> {
+            break
+        }
+        n = add(n, 1)
+        from = add(p, target.len())
+        from > hay.len() -> {
+            break
+        }
+    }
+}
+
+; ---- 行缩进 / 行注释 / 跳转 / 括号匹配 ----
+
+; 选区覆盖的行范围（选区结束于某行行首时不含该行）
+sel-line-range = () (l0 i64, l1 i64) {
+    a = sel-start()
+    b = sel-end()
+    l0 = line-of(a)
+    l1 = line-of(b)
+    b > a && b == line-start(l1) && l1 > l0 -> {
+        l1 = sub(l1, 1)
+    }
+}
+
+; 行首空白字符数
+line-indent-len = (s str) (n i64) {
+    n = 0
+    (n < s.len()) {
+        ch = util.char-at(s, n)
+        ch == ' ' || ch == '\t' -> {
+            n = add(n, 1)
+        }
+        ch != ' ' && ch != '\t' -> {
+            break
+        }
+    }
+}
+
+; 给选区覆盖的行加前缀（单次撤销）
+indent-lines = (prefix str) {
+    l0, l1 = sel-line-range()
+    start = line-start(l0)
+    end = add(line-start(l1), line-text(l1).len())
+    old = range-text(start, end)
+    parts = util.split-lines(old)
+    out = ''
+    i = 0
+    (i < parts.len()) {
+        seg = parts[i] ?? ''
+        out = out - prefix - seg
+        add(i, 1) < parts.len() -> {
+            out = out - '\n'
+        }
+        i = add(i, 1)
+    }
+    replace-range(start, end, out, 0)
+}
+
+; 去掉每行最多 4 个前导空白（单次撤销）
+dedent-lines = () {
+    l0, l1 = sel-line-range()
+    start = line-start(l0)
+    end = add(line-start(l1), line-text(l1).len())
+    old = range-text(start, end)
+    parts = util.split-lines(old)
+    out = ''
+    i = 0
+    (i < parts.len()) {
+        seg = parts[i] ?? ''
+        k = 0
+        (k < 4) {
+            k < seg.len() -> {
+                ch = util.char-at(seg, k)
+                ch == ' ' || ch == '\t' -> {
+                    k = add(k, 1)
+                }
+                ch != ' ' && ch != '\t' -> {
+                    break
+                }
+            }
+            k >= seg.len() -> {
+                break
+            }
+        }
+        out = out - util.slice(seg, k, seg.len())
+        add(i, 1) < parts.len() -> {
+            out = out - '\n'
+        }
+        i = add(i, 1)
+    }
+    replace-range(start, end, out, 0)
+}
+
+; 切换行注释：prefix 含尾随空格（如 '; ' / '// ' / '# '）
+; 范围内非空行全部已有 prefix → 去掉；否则给每个非空行加上
+toggle-comment = (prefix str) {
+    prefix == '' -> return
+    l0, l1 = sel-line-range()
+    all-have = true
+    any-line = false
+    plen = prefix.len()
+    i = l0
+    (i <= l1) {
+        lo-raw = line-text(i)
+        ind = line-indent-len(lo-raw)
+        body = util.slice(lo-raw, ind, lo-raw.len())
+        body.len() > 0 -> {
+            any-line = true
+            body.len() >= plen -> {
+                part = util.slice(body, 0, plen)
+                part != prefix -> {
+                    all-have = false
+                }
+            }
+            body.len() < plen -> {
+                all-have = false
+            }
+        }
+        i = add(i, 1)
+    }
+    ! any-line -> return
+    start = line-start(l0)
+    end = add(line-start(l1), line-text(l1).len())
+    old = range-text(start, end)
+    parts = util.split-lines(old)
+    out = ''
+    j = 0
+    (j < parts.len()) {
+        seg = parts[j] ?? ''
+        ind = line-indent-len(seg)
+        body = util.slice(seg, ind, seg.len())
+        body.len() == 0 -> {
+            out = out - seg
+        }
+        body.len() > 0 -> {
+            lead = util.slice(seg, 0, ind)
+            all-have -> {
+                out = out - lead - util.slice(body, plen, body.len())
+            }
+            ! all-have -> {
+                out = out - lead - prefix - body
+            }
+        }
+        add(j, 1) < parts.len() -> {
+            out = out - '\n'
+        }
+        j = add(j, 1)
+    }
+    replace-range(start, end, out, 0)
+}
+
+; 跳到 1 基行号
+goto-line = (n i64) {
+    l = util.clamp(sub(n, 1), 0, sub(BUF-NROWS, 1))
+    BUF-CUR = line-start(l)
+    BUF-ANCHOR = BUF-CUR
+}
+
+; 回车自动缩进：继承当前行前导空白；前一字符是开括号时多缩进 4 空格
+auto-indent-enter = () (ins str) {
+    l = cursor-line()
+    c = cursor-col()
+    lo-raw = line-text(l)
+    ind = line-indent-len(lo-raw)
+    n = util.min2(ind, c)
+    lead = util.slice(lo-raw, 0, n)
+    extra = ''
+    c > 0 -> {
+        ch = util.char-at(lo-raw, sub(c, 1))
+        ch == '{' || ch == '(' || ch == '[' -> {
+            extra = '    '
+        }
+    }
+    ins = '\n' - lead - extra
+}
+
+is-open-bracket = (ch str) (yes bool) {
+    yes = ch == '(' || ch == '[' || ch == '{'
+}
+
+is-close-bracket = (ch str) (yes bool) {
+    yes = ch == ')' || ch == ']' || ch == '}'
+}
+
+bracket-open-of = (close str) (open str) {
+    open = ''
+    close == ')' -> {
+        open = '('
+    }
+    close == ']' -> {
+        open = '['
+    }
+    close == '}' -> {
+        open = '{'
+    }
+}
+
+bracket-close-of = (open str) (close str) {
+    close = ''
+    open == '(' -> {
+        close = ')'
+    }
+    open == '[' -> {
+        close = ']'
+    }
+    open == '{' -> {
+        close = '}'
+    }
+}
+
+; 在 off 处匹配括号：优先 off 处字符，否则 off-1 处；返回 (p1, p2) 匹配对
+bracket-pair = (off i64) (p1 i64, p2 i64) {
+    p1 = -1
+    p2 = -1
+    pos = -1
+    off >= 0 && off < BUF-CHARS -> {
+        ch = char-off(off)
+        is-open-bracket(ch) || is-close-bracket(ch) -> {
+            pos = off
+        }
+    }
+    pos < 0 && off > 0 -> {
+        ch2 = char-off(sub(off, 1))
+        is-open-bracket(ch2) || is-close-bracket(ch2) -> {
+            pos = sub(off, 1)
+        }
+    }
+    pos < 0 -> return
+    p1 = pos
+    ch3 = char-off(pos)
+    is-open-bracket(ch3) -> {
+        want = bracket-close-of(ch3)
+        depth = 1
+        i = add(pos, 1)
+        (i < BUF-CHARS) {
+            c = char-off(i)
+            c == ch3 -> {
+                depth = add(depth, 1)
+            }
+            c == want -> {
+                depth = sub(depth, 1)
+                depth == 0 -> {
+                    p2 = i
+                    break
+                }
+            }
+            i = add(i, 1)
+        }
+    }
+    is-close-bracket(ch3) -> {
+        want2 = bracket-open-of(ch3)
+        depth2 = 1
+        j = sub(pos, 1)
+        (j >= 0) {
+            c2 = char-off(j)
+            c2 == ch3 -> {
+                depth2 = add(depth2, 1)
+            }
+            c2 == want2 -> {
+                depth2 = sub(depth2, 1)
+                depth2 == 0 -> {
+                    p2 = j
+                    break
+                }
+            }
+            j = sub(j, 1)
+        }
+    }
+}
+
+; ---- 撤销历史快照（供跨标签保存/恢复）----
+; 打包格式（字节游标顺序读）：top '\n'，随后每条：
+; start '\n' olen '\n' old nlen '\n' new kind '\n'
+
+pack-stack = (sv []i64, ov []str, nv []str, kv []i64, top i64) (out str) {
+    out = top.to-str() - '\n'
+    i = 0
+    (i < top) {
+        lo-os = ov[i] ?? ''
+        ns = nv[i] ?? ''
+        ss = (sv[i] ?? 0).to-str()
+        ks = (kv[i] ?? 0).to-str()
+        out = out - ss - '\n' - lo-os.len-bytes().to-str() - '\n' - lo-os - ns.len-bytes().to-str() - '\n' - ns - ks - '\n'
+        i = add(i, 1)
+    }
+}
+
+read-token = (src str, pos i64) (tok str, next i64) {
+    tok = ''
+    next = pos
+    n = src.len-bytes()
+    pos >= n -> return
+    tail = util.slice-b(src, pos, n)
+    p = tail.index('\n')
+    p < 0 -> {
+        tok = tail
+        next = n
+        return
+    }
+    tok = util.slice-b(src, pos, add(pos, p))
+    next = add(add(pos, p), 1)
+}
+
+unpack-stack = (src str, pos i64, sv []i64, ov []str, nv []str, kv []i64) (ok bool, next i64) {
+    ok = false
+    next = pos
+    sv.clear()
+    ov.clear()
+    nv.clear()
+    kv.clear()
+    src == '' -> return
+    cur = pos
+    ht, np = read-token(src, pos)
+    cur = np
+    top = ht.to-i64(): {
+        ok -> it
+
+        -> -1
+    }
+    top < 0 -> return
+    i = 0
+    (i < top) {
+        ss, p2 = read-token(src, cur)
+        ol, p3 = read-token(src, p2)
+        olen = ol.to-i64(): {
+            ok -> it
+
+            -> -1
+        }
+        olen < 0 -> {
+            sv.clear()
+            ov.clear()
+            nv.clear()
+            kv.clear()
+            return
+        }
+        old = util.slice-b(src, p3, add(p3, olen))
+        p4 = add(p3, olen)
+        nl, p5 = read-token(src, p4)
+        nlen = nl.to-i64(): {
+            ok -> it
+
+            -> -1
+        }
+        nlen < 0 -> {
+            sv.clear()
+            ov.clear()
+            nv.clear()
+            kv.clear()
+            return
+        }
+        nw = util.slice-b(src, p5, add(p5, nlen))
+        p6 = add(p5, nlen)
+        ks, p7 = read-token(src, p6)
+        svv = ss.to-i64(): {
+            ok -> it
+
+            -> 0
+        }
+        kvv = ks.to-i64(): {
+            ok -> it
+
+            -> 0
+        }
+        sv.push(svv)
+        ov.push(old)
+        nv.push(nw)
+        kv.push(kvv)
+        cur = p7
+        i = add(i, 1)
+    }
+    ok = true
+    next = cur
+}
+
+snapshot-undo = () (u str) {
+    u = pack-stack(BUF-U-S, BUF-U-O, BUF-U-N, BUF-U-K, BUF-U-TOP)
+}
+
+snapshot-redo = () (r str) {
+    r = pack-stack(BUF-R-S, BUF-R-O, BUF-R-N, BUF-R-K, BUF-R-TOP)
+}
+
+restore-history = (u str, r str) {
+    ok1, n1 = unpack-stack(u, 0, BUF-U-S, BUF-U-O, BUF-U-N, BUF-U-K)
+    ok1 -> {
+        BUF-U-TOP = BUF-U-S.len()
+    }
+    ! ok1 -> {
+        BUF-U-TOP = 0
+    }
+    ok2, n2 = unpack-stack(r, 0, BUF-R-S, BUF-R-O, BUF-R-N, BUF-R-K)
+    ok2 -> {
+        BUF-R-TOP = BUF-R-S.len()
+    }
+    ! ok2 -> {
+        BUF-R-TOP = 0
+    }
+    BUF-LAST-K = 0
+    BUF-LAST-S = 0
+    BUF-LAST-NLEN = 0
+    BUF-LAST-O = ''
+    BUF-LAST-N = ''
+}

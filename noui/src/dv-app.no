@@ -351,14 +351,14 @@ dva-keyboard = (kk i64) {
             kk >= 48 -> {
                 kk <= 57 -> {
                     i0 = no-scene.cs-sub(kk, 48)
-                    ch = DVA-DIG.slice(i0, no-scene.cs-inc(i0))
+                    ch = DVA-DIG.slice(i0, no-scene.cs-inc(i0)) ?? ''
                     core.input-append(fh, ch)
                 }
             }
             kk >= 97 -> {
                 kk <= 122 -> {
                     i0 = no-scene.cs-sub(kk, 97)
-                    ch = DVA-AZ.slice(i0, no-scene.cs-inc(i0))
+                    ch = DVA-AZ.slice(i0, no-scene.cs-inc(i0)) ?? ''
                     core.input-append(fh, ch)
                 }
             }
@@ -400,7 +400,7 @@ dva-pal-keyboard = (S []i64, kk i64) {
         kk >= 32 -> {
             kk <= 126 -> {
                 i0 = no-scene.cs-sub(kk, 32)
-                ch = ED-PRINT.slice(i0, dv.dv-inc(i0))
+                ch = ED-PRINT.slice(i0, dv.dv-inc(i0)) ?? ''
                 dv.dv-pal-type(pk, ch)
             }
         }
@@ -439,7 +439,7 @@ dva-type = (s str) {
             i >= n -> {
                 break
             }
-            dv.dv-pal-type(pk, s.slice(i, no-scene.cs-inc(i)))
+            dv.dv-pal-type(pk, s.slice(i, no-scene.cs-inc(i)) ?? '')
             i = no-scene.cs-inc(i)
         }
     }
@@ -451,7 +451,7 @@ dva-type = (s str) {
                 i >= n -> {
                     break
                 }
-                core.input-append(fh, s.slice(i, no-scene.cs-inc(i)))
+                core.input-append(fh, s.slice(i, no-scene.cs-inc(i)) ?? '')
                 i = no-scene.cs-inc(i)
             }
         }
@@ -467,7 +467,7 @@ dva-type = (s str) {
                             i >= n -> {
                                 break
                             }
-                            dv.dv-edit-insert(slot, s.slice(i, no-scene.cs-inc(i)))
+                            dv.dv-edit-insert(slot, s.slice(i, no-scene.cs-inc(i)) ?? '')
                             i = no-scene.cs-inc(i)
                         }
                     }

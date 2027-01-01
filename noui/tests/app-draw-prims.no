@@ -3,7 +3,7 @@
 ;
 ; 钉住：CS-ROUND / CS-SHADOW / CS-TEXT / CS-IMG / CS-IMGR 都能走完
 ; app-draw-scene 的 FFI 分流而不崩；旋转 / 翻转图片的 flip 位按原值传给
-; shim（阶段82 回归：曾经过 pxi() 被归零，两个后端都画不出翻转）。
+; 平台层（阶段82 回归：曾经过 pxi() 被归零，两个后端都画不出翻转）。
 ;
 ; 默认走 SDL_Render 软件后端，dummy 视频驱动下也可跑：
 ;   ../bin/no run -cc ./ccwrap.sh tests/app-draw-prims.no

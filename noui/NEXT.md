@@ -1,5 +1,7 @@
 # noui 下一步
 
+> **历史说明（2027-01-01）**：C shim（`noui/src/shim/`、`build-shims.sh`）已移除，平台能力全部迁至 `noui/src/plat/*.no`（`#{c}` FFI / `#{cstruct}` / `fn`/`fn!` 回调）。下文涉及 shim 的条目为阶段历史记录，不代表当前实现。
+
 > 状态：**代码与流程均已完成**（截至阶段 90：上一轮审查的低优先级遗留全部清零；
 > 全量套件 151/151，含新增的文字纹理缓存 / 关窗请求 / 实体退订 / 测量缓存 /
 > 图片释放五个回归档）。「尚未做」为空，已知边界见 `ARCHITECTURE-NOTES.md`
@@ -63,7 +65,7 @@ GPU 纹理管线；阶段 83 统一鼠标 / 手指 / 压感笔的主指针语义
 
 ## 约定
 
-- 新增平台能力：先加 shim C 函数 + `src/app.no` 的 FFI 包装 + 解码函数，
+- 新增平台能力：先在 `src/plat/{sdl,gpu,native}.no` 用 `#{c}` 直连 SDL3/SDL3_ttf（必要时用 `#{cstruct}` 声明布局），再在 `src/app.no` 做后端无关封装 + 解码函数，
   再补 `tests/*.no`（纯逻辑优先，避免依赖真窗口），最后过全量套件。
 - 全量基线：`cd noui && ./scripts/run-noui-tests.sh`，必须 100% 通过；
   CI job 同名同路（`.github/workflows/test.yml` 的 `noui-test`）。

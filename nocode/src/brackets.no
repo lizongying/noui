@@ -1,0 +1,651 @@
+; brackets.no —— 语言感知的括号树（扫描 / 配对 / 深度 / 所在行区间）
+;
+; 复用 hl.lang-of 判定语言，按语言跳过字符串与注释中的括号：
+;   Nolang：; 行注释、;; 块注释（行尾仅空白的 ;; 开始，行首仅空白的 ;; 结束）、
+;           ' / " 字符串、` 原始多行字符串（行尾仅空白的 ` 开始，行首仅空白的 ` 结束）
+;   Rust  ：// 行注释、/* */ 块注释、双引号字符串、'x' 字符字面量（生命周期 'a 不当作字符串）
+;   JSON  ：双引号字符串
+;   TOML  ：# 行注释、' / " 字符串
+;   Markdown / Plain：不跳过（所有括号都计入）
+; 普通字符串与行注释不跨行（与 hl 词法一致），块注释 / 原始字符串跨行。
+;
+; 全量扫描结果按 (active 标签, buf.revision, lang) 缓存到平铺数组（码点偏移，与 buf 一致）：
+;   BR-POS/BR-KIND/BR-PAIR/BR-DEPTH 每个括号一项（配对项索引 / 嵌套深度，未配对 -1）
+;   BR-LFIRST 每行首个括号项索引（末尾哨兵 = 总项数），BR-LDEPTH 每行起始有效深度
+; 哈希表容量上限 BR-MAXB 字节；超过时禁用（BR-DIS=1），pair-at/jump-target 回退到字符级
+; buf.bracket-pair，彩虹括号不绘制。
+;
+; 约定：pair-at / unmatched-at / jump-target / expand-select 内部自行 ensure()；
+; line-first / line-last / line-depth / item-* 为轻量读，调用前需 brackets.ensure()。
+; 编辑后（revision 变化）或切标签后由 ensure() 检测到 key 变化自动重建。
+
+# nocode/src/util
+# nocode/src/buf
+# nocode/src/ws
+# nocode/src/hl
+
+; 扫描字节上限（超过后禁用）
+BR-MAXB = 2097152
+
+BR-POS []i64 = with-len(0)
+BR-KIND []i64 = with-len(0)
+BR-PAIR []i64 = with-len(0)
+BR-DEPTH []i64 = with-len(0)
+BR-LFIRST []i64 = with-len(0)
+BR-LDEPTH []i64 = with-len(0)
+BR-STACK []i64 = with-len(0)
+
+; 缓存 key：active 标签 / revision / 语言码
+BR-KA = [-1]
+BR-KR = [-1]
+BR-KL = [-1]
+
+; 1 = 文档超限禁用
+BR-DIS = [0]
+
+; ---- 小工具 ----
+
+br-is-open = (k i64) (yes bool) {
+    yes = k == 0 || k == 2 || k == 4
+}
+
+; 字节 -> 括号种类：0 '(' / 1 ')' / 2 '[' / 3 ']' / 4 '{' / 5 '}'；非括号 -1
+br-kind-of = (b i64) (k i64) {
+    k = -1
+    b == 40 -> {
+        k = 0
+    }
+    b == 41 -> {
+        k = 1
+    }
+    b == 91 -> {
+        k = 2
+    }
+    b == 93 -> {
+        k = 3
+    }
+    b == 123 -> {
+        k = 4
+    }
+    b == 125 -> {
+        k = 5
+    }
+}
+
+br-kind-char = (k i64) (c str) {
+    c = ''
+    k == 0 -> {
+        c = '('
+    }
+    k == 1 -> {
+        c = ')'
+    }
+    k == 2 -> {
+        c = '['
+    }
+    k == 3 -> {
+        c = ']'
+    }
+    k == 4 -> {
+        c = '{'
+    }
+    k == 5 -> {
+        c = '}'
+    }
+}
+
+; 开括号种类与闭括号种类是否配对
+br-match = (open-k i64, close-k i64) (yes bool) {
+    yes = false
+    open-k == 0 && close-k == 1 -> {
+        yes = true
+    }
+    open-k == 2 && close-k == 3 -> {
+        yes = true
+    }
+    open-k == 4 && close-k == 5 -> {
+        yes = true
+    }
+}
+
+; 行首首个非空白字节位置（空白：空格 / tab / CR）
+br-first-nonspace = (bs []byte, n i64) (k i64) {
+    k = 0
+    (k < n) {
+        b = bs[k] ?? 0
+        b == 32 || b == 9 || b == 13 -> {
+            k = util.add(k, 1)
+        }
+        b != 32 && b != 9 && b != 13 -> {
+            break
+        }
+    }
+}
+
+; [from, n) 是否全为空白（行尾空白判定；空区间为真）
+br-blank-from = (bs []byte, from i64, n i64) (yes bool) {
+    yes = true
+    j = from
+    (j < n) {
+        b = bs[j] ?? 0
+        b == 32 || b == 9 || b == 13 -> {
+            j = util.add(j, 1)
+        }
+        b != 32 && b != 9 && b != 13 -> {
+            yes = false
+            break
+        }
+    }
+}
+
+; ---- 缓存校验 ----
+
+ensure = () {
+    act = ws.active()
+    rev = buf.revision()
+    lo-path = ws.tab-path(act)
+    lang = hl.lang-of(lo-path)
+    ka = BR-KA[0] ?? -1
+    kr = BR-KR[0] ?? -1
+    kl = BR-KL[0] ?? -1
+    ka == act && kr == rev && kl == lang -> {
+        return
+    }
+    rebuild(lang)
+    BR-KA[0] = act
+    BR-KR[0] = rev
+    BR-KL[0] = lang
+}
+
+; 失效缓存（测试 / 强制重建用）
+invalidate = () {
+    BR-KA[0] = -1
+    BR-KR[0] = -1
+    BR-KL[0] = -1
+}
+
+; 是否因文档超过 BR-MAXB 被禁用
+disabled = () (yes bool) {
+    yes = (BR-DIS[0] ?? 0) != 0
+}
+
+; 当前表内括号项数（调用前先 ensure）
+item-count = () (n i64) {
+    n = BR-POS.len()
+}
+
+item-pos = (i i64) (v i64) {
+    v = -1
+    i >= 0 && i < BR-POS.len() -> {
+        v = BR-POS[i] ?? -1
+    }
+}
+
+item-kind = (i i64) (v i64) {
+    v = -1
+    i >= 0 && i < BR-KIND.len() -> {
+        v = BR-KIND[i] ?? -1
+    }
+}
+
+item-depth = (i i64) (v i64) {
+    v = 0
+    i >= 0 && i < BR-DEPTH.len() -> {
+        v = BR-DEPTH[i] ?? 0
+    }
+}
+
+; 配对项索引（未配对 -1）
+item-pair = (i i64) (v i64) {
+    v = -1
+    i >= 0 && i < BR-PAIR.len() -> {
+        v = BR-PAIR[i] ?? -1
+    }
+}
+
+kind-char = (k i64) (c str) {
+    c = br-kind-char(k)
+}
+
+; 第 ln 行起始有效嵌套深度（专注：ensure 后调用；禁用 / 越界返回 0）
+line-depth = (ln i64) (d i64) {
+    d = 0
+    ln >= 0 && ln < BR-LDEPTH.len() -> {
+        d = BR-LDEPTH[ln] ?? 0
+    }
+}
+
+; 第 ln 行括号项区间 [first, last)
+line-first = (ln i64) (idx i64) {
+    idx = 0
+    n = BR-LFIRST.len()
+    ln >= 0 && util.add(ln, 1) < n -> {
+        idx = BR-LFIRST[ln] ?? 0
+    }
+    ln >= 0 && util.add(ln, 1) >= n -> {
+        idx = BR-POS.len()
+    }
+}
+
+line-last = (ln i64) (idx i64) {
+    idx = 0
+    n = BR-LFIRST.len()
+    ln >= 0 && util.add(ln, 1) < n -> {
+        idx = BR-LFIRST[util.add(ln, 1)] ?? 0
+    }
+    ln >= 0 && util.add(ln, 1) >= n -> {
+        idx = BR-POS.len()
+    }
+}
+
+; ---- 全量扫描（按行走，逐字节状态机）----
+
+; 清空结构表（保留 key / 禁用状态）
+br-clear = () {
+    BR-POS.clear()
+    BR-KIND.clear()
+    BR-PAIR.clear()
+    BR-DEPTH.clear()
+    BR-LFIRST.clear()
+    BR-LDEPTH.clear()
+    BR-STACK.clear()
+}
+
+rebuild = (lang i64) {
+    br-clear()
+    BR-DIS[0] = 0
+    rows = buf.line-count()
+    dep = 0
+
+    ; st：0 普通 / 1 行注释 / 2 Nolang 块注释 / 3 Nolang 原始串 / 5 Rust 块注释 / 6 字符串
+    st = 0
+    q6 = 0
+    esc = 0
+    tbytes = 0
+    li = 0
+    (li < rows) {
+        lo-txt = buf.line-text(li)
+        bs = lo-txt.to-bytes()
+        lb = lo-txt.len-bytes()
+        tbytes = util.add(tbytes, util.add(lb, 1))
+        tbytes > BR-MAXB -> {
+            br-clear()
+            BR-DIS[0] = 1
+            return
+        }
+        BR-LFIRST.push(BR-POS.len())
+        BR-LDEPTH.push(dep)
+        cpos = buf.line-start(li)
+        i = 0
+
+        ; 行首跨行状态：Nolang 块注释 / 原始串的结束判定
+        st == 2 -> {
+            k = br-first-nonspace(bs, lb)
+            k + 1 < lb && (bs[k] ?? 0) == 59 && (bs[k + 1] ?? 0) == 59 && br-blank-from(bs, util.add(k, 2), lb) -> {
+                st = 0
+                i = lb
+            }
+        }
+        st == 3 -> {
+            k2 = br-first-nonspace(bs, lb)
+            k2 < lb && (bs[k2] ?? 0) == 96 && br-blank-from(bs, util.add(k2, 1), lb) -> {
+                st = 0
+                i = util.add(k2, 1)
+            }
+        }
+
+        (i < lb) {
+            st0 = st
+            b = bs[i] ?? 0
+
+            st0 == 0 -> {
+                handled = 0
+                lang == 1 -> {
+
+                    ; Nolang
+                    b == 59 -> {
+                        st = 1
+                        i + 1 < lb && (bs[i + 1] ?? 0) == 59 && br-blank-from(bs, util.add(i, 2), lb) -> {
+                            st = 2
+                        }
+                        handled = 1
+                    }
+                    b == 39 -> {
+                        st = 6
+                        q6 = 39
+                        esc = 0
+                        handled = 1
+                    }
+                    b == 34 -> {
+                        st = 6
+                        q6 = 34
+                        esc = 0
+                        handled = 1
+                    }
+                    b == 96 -> {
+                        ow = br-blank-from(bs, util.add(i, 1), lb)
+                        ow -> {
+                            st = 3
+                        }
+                        ! ow -> {
+                            st = 6
+                            q6 = 96
+                            esc = 0
+                        }
+                        handled = 1
+                    }
+                }
+                lang == 2 -> {
+
+                    ; Rust
+                    b == 47 && i + 1 < lb -> {
+                        n1 = bs[i + 1] ?? 0
+                        n1 == 47 -> {
+                            st = 1
+                            handled = 1
+                        }
+                        n1 == 42 -> {
+                            st = 5
+                            handled = 1
+                        }
+                    }
+                    b == 34 -> {
+                        st = 6
+                        q6 = 34
+                        esc = 0
+                        handled = 1
+                    }
+                    b == 39 -> {
+                        i + 1 < lb -> {
+                            n2 = bs[i + 1] ?? 0
+                            n2 == 92 -> {
+                                st = 6
+                                q6 = 39
+                                esc = 0
+                                handled = 1
+                            }
+                            n2 != 92 && i + 2 < lb && (bs[i + 2] ?? 0) == 39 -> {
+                                st = 6
+                                q6 = 39
+                                esc = 0
+                                handled = 1
+                            }
+                        }
+                    }
+                }
+                lang == 3 -> {
+
+                    ; JSON
+                    b == 34 -> {
+                        st = 6
+                        q6 = 34
+                        esc = 0
+                        handled = 1
+                    }
+                }
+                lang == 5 -> {
+
+                    ; TOML
+                    b == 35 -> {
+                        st = 1
+                        handled = 1
+                    }
+                    b == 34 -> {
+                        st = 6
+                        q6 = 34
+                        esc = 0
+                        handled = 1
+                    }
+                    b == 39 -> {
+                        st = 6
+                        q6 = 39
+                        esc = 0
+                        handled = 1
+                    }
+                }
+
+                handled == 0 -> {
+                    bk = br-kind-of(b)
+                    bk >= 0 -> {
+                        idx = BR-POS.len()
+                        BR-POS.push(cpos)
+                        BR-KIND.push(bk)
+                        BR-PAIR.push(-1)
+                        BR-DEPTH.push(dep)
+                        br-is-open(bk) -> {
+                            BR-STACK.push(idx)
+                            dep = util.add(dep, 1)
+                        }
+                        ! br-is-open(bk) -> {
+                            nstk = BR-STACK.len()
+                            nstk > 0 -> {
+                                top = BR-STACK[util.sub(nstk, 1)] ?? -1
+                                tk = BR-KIND[top] ?? -1
+                                br-match(tk, bk) -> {
+                                    BR-PAIR[top] = idx
+                                    BR-PAIR[idx] = top
+                                    BR-DEPTH[idx] = util.sub(dep, 1)
+                                    dep = util.sub(dep, 1)
+                                    BR-STACK.truncate(util.sub(nstk, 1))
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            st0 == 5 -> {
+
+                ; Rust 块注释：找 */
+                b == 42 && i + 1 < lb && (bs[i + 1] ?? 0) == 47 -> {
+                    st = 0
+                    i = util.add(i, 2)
+                    cpos = util.add(cpos, 2)
+                    continue
+                }
+            }
+
+            st0 == 6 -> {
+
+                ; 字符串：反斜杠转义
+                was-esc = esc
+                esc = 0
+                was-esc == 0 -> {
+                    b == 92 -> {
+                        esc = 1
+                    }
+                    b != 92 -> {
+                        b == q6 -> {
+                            st = 0
+                        }
+                    }
+                }
+            }
+
+            ; 普通状态或行注释 / 块注释 / 原始串内部：只推进位置
+            b < 128 || b >= 192 -> {
+                cpos = util.add(cpos, 1)
+            }
+            i = util.add(i, 1)
+        }
+
+        ; 行尾：行注释与单行字符串不跨行（与 hl 词法一致）
+        st == 1 -> {
+            st = 0
+        }
+        st == 6 -> {
+            st = 0
+            esc = 0
+        }
+        li = util.add(li, 1)
+    }
+    BR-LFIRST.push(BR-POS.len())
+}
+
+; ---- 查询 ----
+
+; 二分查找位置恰为 target 的括号项下标（未找到 -1）
+br-find-pos = (target i64) (idx i64) {
+    idx = -1
+    n = BR-POS.len()
+    low = 0
+    high = util.sub(n, 1)
+    (low <= high) {
+        mid = util.idiv(util.add(low, high), 2)
+        p = BR-POS[mid] ?? -1
+        p == target -> {
+            idx = mid
+            break
+        }
+        p < target -> {
+            low = util.add(mid, 1)
+        }
+        p > target -> {
+            high = util.sub(mid, 1)
+        }
+    }
+}
+
+; 光标附近（off 处，其次 off-1 处）的括号项下标
+br-index-at = (off i64) (idx i64) {
+    idx = -1
+    off >= 0 -> {
+        idx = br-find-pos(off)
+    }
+    off > 0 && idx < 0 -> {
+        idx = br-find-pos(util.sub(off, 1))
+    }
+}
+
+; 匹配括号对（左位置, 右位置）；无匹配返回 (-1, -1)；超限回退 buf.bracket-pair
+pair-at = (off i64) (p1 i64, p2 i64) {
+    p1 = -1
+    p2 = -1
+    ensure()
+    BR-DIS[0] != 0 -> {
+        p1, p2 = buf.bracket-pair(off)
+        return
+    }
+    idx = br-index-at(off)
+    idx >= 0 -> {
+        m = BR-PAIR[idx] ?? -1
+        m >= 0 -> {
+            a = BR-POS[idx] ?? 0
+            b = BR-POS[m] ?? 0
+            a < b -> {
+                p1 = a
+                p2 = b
+            }
+            a >= b -> {
+                p1 = b
+                p2 = a
+            }
+        }
+    }
+}
+
+; 光标附近括号若未配对返回 (位置, 种类)，否则 (-1, -1)
+unmatched-at = (off i64) (pos i64, kind i64) {
+    pos = -1
+    kind = -1
+    ensure()
+    BR-DIS[0] != 0 -> return
+    idx = br-index-at(off)
+    idx >= 0 -> {
+        m = BR-PAIR[idx] ?? -1
+        m < 0 -> {
+            pos = BR-POS[idx] ?? -1
+            kind = BR-KIND[idx] ?? -1
+        }
+    }
+}
+
+; 跳转目标：光标附近括号的配对位置（开 -> 闭，闭 -> 开）；无配对返回 -1
+jump-target = (off i64) (target i64) {
+    target = -1
+    ensure()
+    BR-DIS[0] != 0 -> {
+
+        ; 回退：字符级匹配；按光标侧别跳
+        p1, p2 = buf.bracket-pair(off)
+        p2 >= 0 -> {
+            side = p1
+            off == util.add(p2, 1) -> {
+                side = p2
+            }
+            ch = buf.char-off(side)
+            buf.is-open-bracket(ch) -> {
+                target = p2
+            }
+            ! buf.is-open-bracket(ch) -> {
+                target = p1
+            }
+        }
+        return
+    }
+    idx = br-index-at(off)
+    idx >= 0 -> {
+        m = BR-PAIR[idx] ?? -1
+        m >= 0 -> {
+
+            ; 无论当前是开括号还是闭括号，目标都是配对项的位置
+            target = BR-POS[m] ?? -1
+        }
+    }
+}
+
+; 扩展选区到外层括号对（含括号，光标置末端）：
+;   无选区：选中最内层包含光标的括号对；有选区：扩展到严格包含选区的最小外层括号对
+expand-select = () (ok bool) {
+    ok = false
+    ensure()
+    BR-DIS[0] != 0 -> return
+    has = buf.has-sel()
+    sa = buf.cursor()
+    sb = sa
+    has -> {
+        sa = buf.sel-start()
+        sb = buf.sel-end()
+    }
+    best = -1
+    best-span = -1
+    n = BR-POS.len()
+    i = 0
+    (i < n) {
+        m = BR-PAIR[i] ?? -1
+        m > i -> {
+            o = BR-POS[i] ?? 0
+            c = BR-POS[m] ?? 0
+            take = false
+            has -> {
+                o <= sa && util.add(c, 1) >= sb && (o < sa || util.add(c, 1) > sb) -> {
+                    take = true
+                }
+            }
+            ! has -> {
+                o <= sa && sa <= c -> {
+                    take = true
+                }
+            }
+            take -> {
+                span = util.sub(c, o)
+                best < 0 -> {
+                    best = i
+                    best-span = span
+                }
+                best >= 0 && span < best-span -> {
+                    best = i
+                    best-span = span
+                }
+            }
+        }
+        i = util.add(i, 1)
+    }
+    best >= 0 -> {
+        o2 = BR-POS[best] ?? 0
+        mo = BR-PAIR[best] ?? -1
+        c2 = BR-POS[mo] ?? 0
+        buf.set-cursor-anchor(util.add(c2, 1), o2)
+        ok = true
+    }
+}

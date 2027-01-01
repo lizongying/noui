@@ -1,0 +1,176 @@
+#{native}
+
+; ============================================================================
+; noui/src/plat/native.no —— signal handler 与原生文件对话框（纯 Nolang）
+;
+; signal handler 与文件对话框基于编译器 C 回调 FFI（fn / fn!）与 #{cstruct}
+; 落地后全部迁来 Nolang：
+;   - signal handler 用 `fn!(i32) ()` signal-safe thunk，只做一次原子写；
+;   - SDL_ShowOpenFileDialog / SDL_ShowOpenFolderDialog / SDL_ShowSaveFileDialog 用 `fn(*byte, **byte,
+;     i32) ()` 回调 thunk，回调可能在别的线程执行，因此用 std/atomic 握手；
+;   - 图片过滤器是静态存活的 NUL 结尾字节数组 + #{cstruct} 指针表，满足 SDL
+;     「filters 至少活到回调」的生命周期要求。
+; ============================================================================
+
+# std/atomic
+
+; ---------- C 回调与 libc FFI ----------
+#{c}
+_signal = (sig i32, h fn!(i32) ()) (old i64)
+
+#{c}
+_memcpy = (dst *byte, src *byte, n i64) (r *byte)
+
+#{c}
+_strlen = (s *byte) (n i64)
+
+; SDL 在对话框回调完成前持续持有 cb / userdata / filters：用 retains 显式声明，
+; 避免局部变量作为异步回调的悬垂缓冲；filters 直接以 #{cstruct} 指针类型传递。
+#{c, retains=['cb', 'userdata', 'filters']}
+_SDL-ShowOpenFileDialog = (cb fn(*byte, **byte, i32) (), userdata *byte,
+    win i64, filters *dialog-filters, nfilters i32, default-location str, allow-many bool)
+
+#{c, retains=['cb', 'userdata']}
+_SDL-ShowOpenFolderDialog = (cb fn(*byte, **byte, i32) (), userdata *byte,
+    win i64, default-location str, allow-many bool)
+
+#{c, retains=['cb', 'userdata', 'filters']}
+_SDL-ShowSaveFileDialog = (cb fn(*byte, **byte, i32) (), userdata *byte,
+    win i64, filters *dialog-filters, nfilters i32, default-location str)
+
+; ---------- SDL_DialogFileFilter { const char *name; const char *pattern; } ----------
+#{cstruct, size=16, align=8}
+dialog-filter {
+    name *byte #{offset=0}
+    pattern *byte #{offset=8}
+}
+
+#{cstruct, size=32, align=8}
+dialog-filters {
+    f0 dialog-filter #{offset=0}
+    f1 dialog-filter #{offset=16}
+}
+
+; 静态 NUL 结尾 C 字符串（字面量字节，生命周期为整个程序）
+F-NAME-IMAGES []byte = [73, 109, 97, 103, 101, 115, 0]
+F-PAT-IMAGES []byte = [
+    112, 110, 103, 59, 106, 112, 103, 59, 106, 112, 101, 103, 59, 98, 109, 112,
+    59, 103, 105, 102, 59, 116, 105, 102, 59, 116, 105, 102, 102, 59, 119, 101,
+    98, 112, 59, 116, 103, 97, 59, 112, 110, 109, 59, 112, 112, 109, 59, 112,
+    103, 109, 59, 112, 98, 109, 59, 112, 97, 109, 0]
+F-NAME-ALL []byte = [65, 108, 108, 32, 102, 105, 108, 101, 115, 0]
+F-PAT-ALL []byte = [42, 0]
+
+; ---------- 信号处理 ----------
+; 注意：atomic.word 是含 []i64 缓冲与字地址 p 的 struct，必须 atomic.new 分配；
+; 仅写类型声明会使 p==0，atomic.store/swap 直接写地址 0 崩溃。
+SIGQUIT = atomic.new(0)
+
+sig-handler = (sig i32) {
+    atomic.store(SIGQUIT, 1)
+}
+
+signal-install = () (ok i32) {
+    ; SIGINT=2, SIGTERM=15（macOS / Linux 一致）
+    _ = _signal(2, sig-handler)
+    _ = _signal(15, sig-handler)
+    ok = 1
+}
+
+signal-pending = () (yes i64) {
+    yes = atomic.load(SIGQUIT)
+}
+
+signal-take = () (ok i64) {
+    ok = atomic.swap(SIGQUIT, 0)
+}
+
+; ---------- 文件 / 文件夹对话框 ----------
+; 4096 字节路径缓冲 + 长度与就绪原子字。回调写字节后先发布长度再发布就绪；
+; 主线程取走时先 exchange(ready, 0) 获得独占权，再按长度拷出 Nolang str。
+DLG-PATH []byte = with-len(4096)
+DLG-LEN = atomic.new(0)
+DLG-READY = atomic.new(0)
+
+DIALOG-CAP = 4095
+
+dialog-cb = (userdata *byte, filelist **byte, filter i32) {
+    ptrbuf []i64 = with-len(1)
+    filelist == 0 -> {
+        atomic.store(DLG-LEN, 0)
+        atomic.store(DLG-READY, 1)
+        return
+    }
+    ; *filelist（第一个 const char*）；filelist==NULL 表示错误，*filelist==NULL 表示取消
+    _memcpy(ptrbuf as *byte, filelist as *byte, 8)
+    first = ptrbuf[0] ?? 0
+    n = 0
+    first != 0 -> {
+        ; strlen 不可能失败，按声明语义直接取裸值（无 `??`）
+        n = _strlen(first as *byte)
+        n > DIALOG-CAP -> n = DIALOG-CAP
+        _memcpy(DLG-PATH as *byte, first as *byte, n)
+    }
+    atomic.store(DLG-LEN, n)
+    atomic.store(DLG-READY, 1)
+}
+
+dialog-filters-init = () (flt dialog-filters) {
+    n1 = F-NAME-IMAGES as *byte
+    p1 = F-PAT-IMAGES as *byte
+    n2 = F-NAME-ALL as *byte
+    p2 = F-PAT-ALL as *byte
+    flt = dialog-filters{
+        f0: dialog-filter{ name: n1, pattern: p1 },
+        f1: dialog-filter{ name: n2, pattern: p2 }
+    }
+}
+
+FILTERS = dialog-filters-init()
+
+; 保存对话框过滤器：只有 "All files (*)"（另存为不强制扩展名）
+dialog-filters-init-save = () (flt dialog-filters) {
+    n1 = F-NAME-ALL as *byte
+    p1 = F-PAT-ALL as *byte
+    flt = dialog-filters{
+        f0: dialog-filter{ name: n1, pattern: p1 },
+        f1: dialog-filter{ name: n1, pattern: p1 }
+    }
+}
+
+SAVE-FILTERS = dialog-filters-init-save()
+
+dialog-open-file = (win i64, loc str) {
+    atomic.store(DLG-READY, 0)
+    atomic.store(DLG-LEN, 0)
+    _SDL-ShowOpenFileDialog(dialog-cb, nil, win, FILTERS as *dialog-filters, 2, loc, false)
+}
+
+dialog-open-folder = (win i64, loc str) {
+    atomic.store(DLG-READY, 0)
+    atomic.store(DLG-LEN, 0)
+    _SDL-ShowOpenFolderDialog(dialog-cb, nil, win, loc, false)
+}
+
+; 另存为：回调格式与打开对话框相同（filelist[0] 为选定路径；NULL / 空表示取消 / 错误）
+dialog-save-file = (win i64, loc str) {
+    atomic.store(DLG-READY, 0)
+    atomic.store(DLG-LEN, 0)
+    _SDL-ShowSaveFileDialog(dialog-cb, nil, win, SAVE-FILTERS as *dialog-filters, 1, loc)
+}
+
+dialog-ready = () (yes i64) {
+    yes = atomic.load(DLG-READY)
+}
+
+dialog-take = () (s str) {
+    atomic.swap(DLG-READY, 0) != 0 -> {
+        n = atomic.load(DLG-LEN)
+        n > DIALOG-CAP -> n = DIALOG-CAP
+        n > 0 -> {
+            buf []byte = with-len(n)
+            _memcpy(buf as *byte, DLG-PATH as *byte, n)
+            s = str.from-bytes(buf)
+        }
+    }
+}

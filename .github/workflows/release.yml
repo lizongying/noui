@@ -2,13 +2,13 @@ name: Release
 
 # Tag push (vX.Y.Z) 或手动触发时发布 GitHub Release：
 #   - body 取 HISTORY.md 首个 "## " 段落（history.sh）
-#   - 6 平台 demo（darwin/linux/windows × amd64/arm64）+ macOS 的 2 个 shim 静态库
+#   - 6 平台 demo（darwin/linux/windows × amd64/arm64）
 #     （Render/GPU）+ 平台无关的 noui-ast.zip，共 9 个核心生成物
 #   - Windows demo 附带各架构 SDL3/SDL3_ttf 运行时 DLL；checksums 覆盖全部资产
 #
-# noui 是 UI 框架：核心产物是 C shim（依赖 SDL3/SDL3_ttf），不是纯 Nolang 程序，
+# noui 是 UI 框架：平台层已全部 Nolang 化（无 C shim），产物是 Nolang 源码/AST + demo，
 # 无法直接用 build-nolang 交叉编译。noui/scripts/build-cross.sh 负责 6 平台：
-#   - macOS arm64 原生编两个 shim（GPU/MSL 专属）+ Render demo
+#   - macOS arm64 原生编 demo（GPU/MSL 可用）
 #   - macOS amd64 用 Apple clang -arch x86_64 + 源码静态库
 #   - Linux 两架构用 zig 从源码交叉编 SDL3/ttf/zlib + demo（dummy/offscreen）
 #   - Windows amd64 用 mingw 预编译包，arm64 用 VC.zip 的 MSVC arm64 库
@@ -43,7 +43,7 @@ jobs:
       # latest 会让同一 tag 在不同时间重跑得到不同二进制。
       - uses: ./.github/actions/setup-nolang
         with:
-          version: v0.4.90
+          version: v0.4.97
 
       - name: Install LLVM + SDL3 + TTF + zig + cmake (brew)
         run: brew install llvm sdl3 sdl3_ttf zig cmake
@@ -82,7 +82,7 @@ jobs:
           no pack -o dist/noui-ast.zip .
           ls -lh dist/noui-ast.zip
 
-      - name: Build 6-platform demos + shims (zig cross + Apple clang)
+      - name: Build 6-platform demos (zig cross + Apple clang)
         shell: bash
         env:
           VER: ${{ steps.ver.outputs.version }}
@@ -91,7 +91,7 @@ jobs:
           set -e
           export PATH="/opt/homebrew/bin:/opt/homebrew/opt/llvm/bin:$PATH"
           cd noui
-          chmod +x build-shims.sh ccwrap.sh scripts/build-cross.sh
+          chmod +x ccwrap.sh scripts/build-cross.sh
           ./scripts/build-cross.sh "$VER" all
           ls -lh dist
 
@@ -109,9 +109,6 @@ jobs:
           cp "noui/dist/noui-demo-linux-arm64-${VER}"   "dist-release/"
           cp "noui/dist/noui-demo-windows-amd64-${VER}.exe" "dist-release/"
           cp "noui/dist/noui-demo-windows-arm64-${VER}.exe" "dist-release/"
-          # macOS 的 2 个 shim 静态库（Render / GPU，arm64 原生）
-          cp noui/dist/libnoui-shim.a      "dist-release/libnoui-shim-${VER}.a"
-          cp noui/dist/libnoui-gpu-shim.a  "dist-release/libnoui-gpu-shim-${VER}.a"
           # AST 包不带版本后缀（no add 按 tag 取），原样复制
           cp "noui/dist/noui-ast.zip"      "dist-release/noui-ast.zip"
           # Windows demo 动态链接 SDL3/SDL3_ttf，按架构附带运行时 DLL

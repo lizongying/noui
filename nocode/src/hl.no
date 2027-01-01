@@ -1,0 +1,945 @@
+; hl.no —— 行级语法高亮（Nolang / Rust / JSON / Markdown / TOML）
+;
+; 纯字节扫描，不依赖 tree-sitter；只对当前可见行调用，复杂度 O(行字节数)。
+; 输出写到模块全局 NC-HL-T / NC-HL-C（相邻同色片段已合并），由 paint 读取。
+; 跨行状态：Rust 块注释 /* */ 与 Markdown ``` 围栏（state-at 按文档版本缓存每行起始状态）。
+; 仍为逐行扫描；字符串不跨行（行尾未闭合字符串在下一行重新开始）。
+
+# nocode/src/util
+# nocode/src/theme
+# nocode/src/buf
+# nocode/src/ws
+
+add = (a i64, b i64) (r i64) {
+    r = util.add(a, b)
+}
+
+sub = (a i64, b i64) (r i64) {
+    r = util.sub(a, b)
+}
+
+NC-HL-T []str = with-len(0)
+NC-HL-C []i64 = with-len(0)
+
+LANG-PLAIN = 0
+LANG-NOLANG = 1
+LANG-RUST = 2
+LANG-JSON = 3
+LANG-MARKDOWN = 4
+LANG-TOML = 5
+
+lang-of = (path str) (code i64) {
+    code = LANG-PLAIN
+    e = util.extname(path)
+    e == 'no' -> {
+        code = LANG-NOLANG
+    }
+    e == 'noml' -> {
+        code = LANG-NOLANG
+    }
+    e == 'rs' -> {
+        code = LANG-RUST
+    }
+    e == 'json' -> {
+        code = LANG-JSON
+    }
+    e == 'md' -> {
+        code = LANG-MARKDOWN
+    }
+    e == 'markdown' -> {
+        code = LANG-MARKDOWN
+    }
+    e == 'toml' -> {
+        code = LANG-TOML
+    }
+}
+
+lang-name = (code i64) (nm str) {
+    nm = 'Plain Text'
+    code == 1 -> {
+        nm = 'Nolang'
+    }
+    code == 2 -> {
+        nm = 'Rust'
+    }
+    code == 3 -> {
+        nm = 'JSON'
+    }
+    code == 4 -> {
+        nm = 'Markdown'
+    }
+    code == 5 -> {
+        nm = 'TOML'
+    }
+}
+
+; ---- 输出缓冲 ----
+
+hl-count = () (n i64) {
+    n = NC-HL-T.len()
+}
+
+hl-text = (i i64) (s str) {
+    s = NC-HL-T[i] ?? ''
+}
+
+hl-color = (i i64) (c i64) {
+    c = NC-HL-C[i] ?? 0
+}
+
+push-run = (t str, c i64) {
+    t == '' -> return
+    n = NC-HL-T.len()
+    n > 0 -> {
+        last = NC-HL-C[sub(n, 1)] ?? -1
+        last == c -> {
+            i = sub(n, 1)
+            cur = NC-HL-T[i] ?? ''
+            m = util.concat(cur, t)
+            NC-HL-T.remove(i)
+            NC-HL-T.insert(i, m)
+            return
+        }
+    }
+    NC-HL-T.push(t)
+    NC-HL-C.push(c)
+}
+
+; ---- 字符分类 ----
+
+is-digit = (b i64) (yes bool) {
+    yes = b >= 48 && b <= 57
+}
+
+is-alpha = (b i64) (yes bool) {
+    yes = b >= 65 && b <= 90 || b >= 97 && b <= 122
+}
+
+is-upper = (b i64) (yes bool) {
+    yes = b >= 65 && b <= 90
+}
+
+is-ident-start = (b i64) (yes bool) {
+    yes = is-alpha(b) || b == 95 || b >= 128
+}
+
+is-ident-cont = (b i64, hyphen bool) (yes bool) {
+    yes = is-alpha(b) || is-digit(b) || b == 95 || b >= 128
+    hyphen && b == 45 -> {
+        yes = true
+    }
+}
+
+; 标识符结尾（不含首字符）：返回下一个位置
+word-end = (line str, i0 i64, hyphen bool) (j i64) {
+    n = line.len-bytes()
+    j = add(i0, 1)
+    (j < n) {
+        b = util.byte-at(line, j)
+        is-ident-cont(b, hyphen) -> {
+            j = add(j, 1)
+        }
+        is-ident-cont(b, hyphen) == false -> {
+            break
+        }
+    }
+}
+
+; 字符串 / 字符 / 原始串：从引号位置 i 找到结束后的位置
+scan-quote = (line str, i i64, q i64) (j i64) {
+    n = line.len-bytes()
+    j = add(i, 1)
+    (j < n) {
+        b = util.byte-at(line, j)
+        b == 92 -> {
+            j = add(j, 2)
+            j > n -> {
+                j = n
+                break
+            }
+        }
+        b != 92 -> {
+            b == q -> {
+                j = add(j, 1)
+                break
+            }
+            j = add(j, 1)
+        }
+    }
+    j > n -> {
+        j = n
+    }
+}
+
+scan-number = (line str, i0 i64) (j i64) {
+    n = line.len-bytes()
+    j = add(i0, 1)
+    (j < n) {
+        b = util.byte-at(line, j)
+        ok = is-digit(b) || is-alpha(b) || b == 46 || b == 95
+        ok -> {
+            j = add(j, 1)
+        }
+        ! ok -> {
+            break
+        }
+    }
+}
+
+; 跳过空白后的下一个字节（越界返回 0）
+next-nonspace = (line str, i0 i64) (b i64, at i64) {
+    n = line.len-bytes()
+    at = i0
+    b = 0
+    (at < n) {
+        c = util.byte-at(line, at)
+        c == 32 || c == 9 -> {
+            at = add(at, 1)
+        }
+        c != 32 && c != 9 -> {
+            b = c
+            break
+        }
+    }
+}
+
+; ---- 关键字表 ----
+
+KW-NOLANG = ',let,var,fn,if,else,while,for,in,return,break,continue,match,case,struct,enum,impl,trait,type,use,with,where,import,export,module,pub,const,static,class,new,self,super,and,or,not,is,as,do,loop,yield,async,await,ref,mut,priv,get,set,value,component,props,state,true,false,nil,'
+TY-NOLANG = ',i8,i16,i32,i64,i128,u8,u16,u32,u64,u128,f32,f64,bool,byte,char,str,txt,usize,vec,slice,arr,map,obj,any,bigint,err,'
+KW-RUST = ',as,break,const,continue,crate,else,enum,extern,false,fn,for,if,impl,in,let,loop,match,mod,move,mut,pub,ref,return,self,Self,static,struct,super,trait,true,type,unsafe,use,where,while,async,await,dyn,yield,try,'
+TY-RUST = ',i8,i16,i32,i64,i128,isize,u8,u16,u32,u64,u128,usize,f32,f64,bool,char,str,String,Vec,Option,Result,Box,Rc,Arc,HashMap,HashSet,BTreeMap,'
+
+is-kw-in = (hay str, w str) (yes bool) {
+    pat = ',' - w - ','
+    yes = hay.index(pat) >= 0
+}
+
+; ---- Nolang ----
+
+; `;;` 是否开启多行块注释：;; 之后到行尾仅空白（与词法器 isBlockCommentStart 一致）
+is-bc-start = (line str, i i64) (yes bool) {
+    n = line.len-bytes()
+    yes = false
+    i + 1 < n && util.byte-at(line, i) == 59 && util.byte-at(line, add(i, 1)) == 59 -> {
+        k = add(i, 2)
+        (k < n) {
+            c = util.byte-at(line, k)
+            c == 32 || c == 9 || c == 13 -> {
+                k = add(k, 1)
+            }
+            c != 32 && c != 9 && c != 13 -> {
+                break
+            }
+        }
+        yes = k >= n
+    }
+}
+
+; 块注释结束 `;;` 的位置（其后到行尾仅空白），没有返回 -1
+bc-end-pos = (line str, from i64) (at i64) {
+    n = line.len-bytes()
+    at = -1
+    k = from
+    (k + 1 < n) {
+        c = util.byte-at(line, k)
+        c == 59 && util.byte-at(line, add(k, 1)) == 59 -> {
+            q = add(k, 2)
+            (q < n) {
+                d = util.byte-at(line, q)
+                d == 32 || d == 9 || d == 13 -> {
+                    q = add(q, 1)
+                }
+                d != 32 && d != 9 && d != 13 -> {
+                    break
+                }
+            }
+            q >= n -> {
+                at = k
+                break
+            }
+        }
+        k = add(k, 1)
+    }
+}
+
+; 反引号是否开启原始多行字符串：` 之后到行尾仅空白
+raw-open = (line str, i i64) (yes bool) {
+    n = line.len-bytes()
+    yes = false
+    util.byte-at(line, i) == 96 -> {
+        k = add(i, 1)
+        (k < n) {
+            c = util.byte-at(line, k)
+            c == 32 || c == 9 || c == 13 -> {
+                k = add(k, 1)
+            }
+            c != 32 && c != 9 && c != 13 -> {
+                break
+            }
+        }
+        yes = k >= n
+    }
+}
+
+; 原始字符串的结束反引号位置：行首仅空白后是 `（与 closingRawBacktick 一致）
+raw-close-at = (line str) (at i64) {
+    n = line.len-bytes()
+    k = 0
+    (k < n) {
+        c = util.byte-at(line, k)
+        c == 32 || c == 9 || c == 13 -> {
+            k = add(k, 1)
+        }
+        c != 32 && c != 9 && c != 13 -> {
+            break
+        }
+    }
+    at = -1
+    k < n && util.byte-at(line, k) == 96 -> {
+        at = k
+    }
+}
+
+; st：0 普通；3 块注释内；4 反引号原始字符串内。返回下一行起始状态。
+lex-nolang = (line str, st i64) (nst i64) {
+    n = line.len-bytes()
+    nst = 0
+    i = 0
+    st == 3 -> {
+        p = bc-end-pos(line, 0)
+        p < 0 -> {
+            push-run(line, theme.th(theme.CX-COMMENT))
+            nst = 3
+            return
+        }
+        push-run(util.slice-b(line, 0, add(p, 2)), theme.th(theme.CX-COMMENT))
+        return
+    }
+    st == 4 -> {
+        p = raw-close-at(line)
+        p < 0 -> {
+            push-run(line, theme.th(theme.CX-STRING))
+            nst = 4
+            return
+        }
+        i = add(p, 1)
+        push-run(util.slice-b(line, 0, i), theme.th(theme.CX-STRING))
+        ; 反引号后同一行可继续跟代码
+    }
+    (i < n) {
+        b = util.byte-at(line, i)
+        b == 59 -> {
+            is-bc-start(line, i) -> {
+                push-run(util.slice-b(line, i, n), theme.th(theme.CX-COMMENT))
+                nst = 3
+                break
+            }
+
+            ; ; 行注释
+            push-run(util.slice-b(line, i, n), theme.th(theme.CX-COMMENT))
+            break
+        }
+        b == 96 -> {
+            raw-open(line, i) -> {
+                push-run(util.slice-b(line, i, n), theme.th(theme.CX-STRING))
+                nst = 4
+                break
+            }
+            j = scan-quote(line, i, b)
+            push-run(util.slice-b(line, i, j), theme.th(theme.CX-STRING))
+            i = j
+        }
+        b == 39 || b == 34 -> {
+            j = scan-quote(line, i, b)
+            push-run(util.slice-b(line, i, j), theme.th(theme.CX-STRING))
+            i = j
+        }
+        is-digit(b) -> {
+            j = scan-number(line, i)
+            push-run(util.slice-b(line, i, j), theme.th(theme.CX-NUMBER))
+            i = j
+        }
+        is-ident-start(b) -> {
+            j = word-end(line, i, true)
+            w = util.slice-b(line, i, j)
+            c = theme.th(theme.CX-PLAIN)
+            is-kw-in(KW-NOLANG, w) -> {
+                is-kw-in(TY-NOLANG, w) -> {
+                    c = theme.th(theme.CX-TYPE)
+                }
+                is-kw-in(TY-NOLANG, w) == false -> {
+                    c = theme.th(theme.CX-KEYWORD)
+                    w == 'true' || w == 'false' || w == 'nil' -> {
+                        c = theme.th(theme.CX-CONST)
+                    }
+                }
+            }
+            is-kw-in(KW-NOLANG, w) == false -> {
+                nb, at = next-nonspace(line, j)
+                nb == 40 -> {
+                    c = theme.th(theme.CX-FUNC)
+                }
+                nb != 40 -> {
+                    is-upper(b) -> {
+                        c = theme.th(theme.CX-TYPE)
+                    }
+                }
+            }
+            push-run(w, c)
+            i = j
+        }
+        b != 39 && b != 34 && b != 96 && is-digit(b) == false && is-ident-start(b) == false -> {
+            push-run(util.slice-b(line, i, add(i, 1)), theme.th(theme.CX-PLAIN))
+            i = add(i, 1)
+        }
+    }
+}
+
+; ---- Rust ----
+
+; 块注释 / 行注释 / 字符串；st=1 表示行首处于块注释内，返回下一行状态
+lex-rust = (line str, st i64) (nst i64) {
+    n = line.len-bytes()
+    i = 0
+    nst = 0
+    st == 1 -> {
+        p = -1
+        j = 0
+        (util.add(j, 1) < n) {
+            hit = util.byte-at(line, j) == 42 && util.byte-at(line, util.add(j, 1)) == 47
+            hit -> {
+                p = j
+                break
+            }
+            j = util.add(j, 1)
+        }
+        p < 0 -> {
+            push-run(util.slice-b(line, 0, n), theme.th(theme.CX-COMMENT))
+            nst = 1
+            return
+        }
+        p >= 0 -> {
+            push-run(util.slice-b(line, 0, util.add(p, 2)), theme.th(theme.CX-COMMENT))
+            i = util.add(p, 2)
+        }
+    }
+    (i < n) {
+        b = util.byte-at(line, i)
+        b == 47 && i < sub(n, 1) && util.byte-at(line, add(i, 1)) == 47 -> {
+            push-run(util.slice-b(line, i, n), theme.th(theme.CX-COMMENT))
+            break
+        }
+        b == 47 && i < sub(n, 1) && util.byte-at(line, add(i, 1)) == 42 -> {
+            p = -1
+            j = util.add(i, 2)
+            (util.add(j, 1) < n) {
+                hit = util.byte-at(line, j) == 42 && util.byte-at(line, util.add(j, 1)) == 47
+                hit -> {
+                    p = j
+                    break
+                }
+                j = util.add(j, 1)
+            }
+            p < 0 -> {
+                push-run(util.slice-b(line, i, n), theme.th(theme.CX-COMMENT))
+                i = n
+                nst = 1
+                break
+            }
+            p >= 0 -> {
+                push-run(util.slice-b(line, i, util.add(p, 2)), theme.th(theme.CX-COMMENT))
+                i = util.add(p, 2)
+            }
+        }
+        b == 34 -> {
+            j = scan-quote(line, i, 34)
+            push-run(util.slice-b(line, i, j), theme.th(theme.CX-STRING))
+            i = j
+        }
+        b == 39 -> {
+
+            ; 'x' 字符字面量 / 'a 生命周期
+            ch = 0
+            add(i, 2) < n -> {
+                ch = util.byte-at(line, add(i, 2))
+            }
+            ch == 39 -> {
+                j = add(i, 3)
+                push-run(util.slice-b(line, i, j), theme.th(theme.CX-STRING))
+                i = j
+            }
+            ch != 39 -> {
+                add(i, 1) < n && is-ident-start(util.byte-at(line, add(i, 1))) -> {
+                    j = word-end(line, add(i, 1), false)
+                    push-run(util.slice-b(line, i, j), theme.th(theme.CX-TYPE))
+                    i = j
+                }
+                ch != 39 && ! (add(i, 1) < n && is-ident-start(util.byte-at(line, add(i, 1)))) -> {
+                    push-run(util.slice-b(line, i, add(i, 1)), theme.th(theme.CX-PLAIN))
+                    i = add(i, 1)
+                }
+            }
+        }
+        is-digit(b) -> {
+            j = scan-number(line, i)
+            push-run(util.slice-b(line, i, j), theme.th(theme.CX-NUMBER))
+            i = j
+        }
+        is-ident-start(b) -> {
+            j = word-end(line, i, false)
+            w = util.slice-b(line, i, j)
+            c = theme.th(theme.CX-PLAIN)
+            is-kw-in(KW-RUST, w) -> {
+                c = theme.th(theme.CX-KEYWORD)
+                w == 'true' || w == 'false' -> {
+                    c = theme.th(theme.CX-CONST)
+                }
+            }
+            is-kw-in(KW-RUST, w) == false -> {
+                is-kw-in(TY-RUST, w) -> {
+                    c = theme.th(theme.CX-TYPE)
+                }
+                is-kw-in(TY-RUST, w) == false -> {
+                    nb, at = next-nonspace(line, j)
+                    nb == 40 -> {
+                        c = theme.th(theme.CX-FUNC)
+                    }
+                    nb == 33 -> {
+                        c = theme.th(theme.CX-ATTR)
+                    }
+                    nb != 40 && nb != 33 && is-upper(b) -> {
+                        c = theme.th(theme.CX-TYPE)
+                    }
+                }
+            }
+            push-run(w, c)
+            i = j
+        }
+        b != 34 && b != 39 && is-digit(b) == false && is-ident-start(b) == false -> {
+            push-run(util.slice-b(line, i, add(i, 1)), theme.th(theme.CX-FUNC))
+            i = add(i, 1)
+        }
+    }
+}
+
+; ---- JSON ----
+
+lex-json = (line str) {
+    n = line.len-bytes()
+    i = 0
+    (i < n) {
+        b = util.byte-at(line, i)
+        b == 34 -> {
+            j = scan-quote(line, i, 34)
+            tok = util.slice-b(line, i, j)
+            nb, at = next-nonspace(line, j)
+            nb == 58 -> {
+                push-run(tok, theme.th(theme.CX-PROP))
+            }
+            nb != 58 -> {
+                push-run(tok, theme.th(theme.CX-STRING))
+            }
+            i = j
+        }
+        is-digit(b) || b == 45 -> {
+            j = scan-number(line, i)
+            push-run(util.slice-b(line, i, j), theme.th(theme.CX-NUMBER))
+            i = j
+        }
+        is-ident-start(b) -> {
+            j = word-end(line, i, false)
+            w = util.slice-b(line, i, j)
+            c = theme.th(theme.CX-PLAIN)
+            w == 'true' || w == 'false' || w == 'null' -> {
+                c = theme.th(theme.CX-CONST)
+            }
+            push-run(w, c)
+            i = j
+        }
+        b != 34 && b != 45 && is-digit(b) == false && is-ident-start(b) == false -> {
+            push-run(util.slice-b(line, i, add(i, 1)), theme.th(theme.CX-PLAIN))
+            i = add(i, 1)
+        }
+    }
+}
+
+; ---- TOML ----
+
+lex-toml = (line str) {
+    n = line.len-bytes()
+    i = 0
+    (i < n) {
+        b = util.byte-at(line, i)
+        b == 35 -> {
+            push-run(util.slice-b(line, i, n), theme.th(theme.CX-COMMENT))
+            break
+        }
+        b == 34 || b == 39 -> {
+            j = scan-quote(line, i, b)
+            tok = util.slice-b(line, i, j)
+            nb, at = next-nonspace(line, j)
+            nb == 61 -> {
+                push-run(tok, theme.th(theme.CX-PROP))
+            }
+            nb != 61 -> {
+                push-run(tok, theme.th(theme.CX-STRING))
+            }
+            i = j
+        }
+        b == 91 -> {
+
+            ; [section]
+            j = add(i, 1)
+            (j < n) {
+                cb = util.byte-at(line, j)
+                cb == 93 -> {
+                    j = add(j, 1)
+                    break
+                }
+                j = add(j, 1)
+            }
+            push-run(util.slice-b(line, i, j), theme.th(theme.CX-TYPE))
+            i = j
+        }
+        is-digit(b) -> {
+            j = scan-number(line, i)
+            push-run(util.slice-b(line, i, j), theme.th(theme.CX-NUMBER))
+            i = j
+        }
+        is-ident-start(b) -> {
+            j = word-end(line, i, true)
+            w = util.slice-b(line, i, j)
+            c = theme.th(theme.CX-PLAIN)
+            nb, at = next-nonspace(line, j)
+            nb == 61 -> {
+                c = theme.th(theme.CX-PROP)
+            }
+            nb != 61 && (w == 'true' || w == 'false') -> {
+                c = theme.th(theme.CX-CONST)
+            }
+            push-run(w, c)
+            i = j
+        }
+        b != 34 && b != 39 && b != 91 && is-digit(b) == false && is-ident-start(b) == false -> {
+            push-run(util.slice-b(line, i, add(i, 1)), theme.th(theme.CX-PLAIN))
+            i = add(i, 1)
+        }
+    }
+}
+
+; ---- Markdown ----
+
+; 围栏代码块跨行：st=2 行首处于 ``` 内，返回下一行状态
+lex-markdown = (line str, st i64) (nst i64) {
+    n = line.len-bytes()
+    nst = 0
+    st == 2 -> {
+        isf = line.starts-with('```')
+        isf -> {
+            push-run(line, theme.th(theme.CX-COMMENT))
+            nst = 0
+            return
+        }
+        ! isf -> {
+            push-run(util.slice-b(line, 0, n), theme.th(theme.CX-STRING))
+            nst = 2
+            return
+        }
+    }
+    n == 0 -> return
+    b0 = util.byte-at(line, 0)
+    b0 == 35 -> {
+        push-run(line, theme.th(theme.CX-FUNC))
+        return
+    }
+    b0 == 62 -> {
+        push-run(line, theme.th(theme.CX-COMMENT))
+        return
+    }
+    line.starts-with('```') -> {
+        push-run(line, theme.th(theme.CX-COMMENT))
+        nst = 2
+        return
+    }
+    line.starts-with('- ') || line.starts-with('* ') -> {
+        push-run(util.slice-b(line, 0, 2), theme.th(theme.CX-ORANGE))
+        lex-md-inline(line, 2)
+        return
+    }
+    lex-md-inline(line, 0)
+}
+
+lex-md-inline = (line str, from i64) {
+    n = line.len-bytes()
+
+    ; 前缀普通文本：到第一个特殊符号
+    i = from
+    start = from
+    (i < n) {
+        b = util.byte-at(line, i)
+        b == 96 -> {
+
+            ; `code`
+            push-run(util.slice-b(line, start, i), theme.th(theme.CX-PLAIN))
+            j = add(i, 1)
+            (j < n) {
+                cb = util.byte-at(line, j)
+                cb == 96 -> {
+                    j = add(j, 1)
+                    break
+                }
+                j = add(j, 1)
+            }
+            push-run(util.slice-b(line, i, j), theme.th(theme.CX-STRING))
+            i = j
+            start = j
+        }
+        b == 91 -> {
+
+            ; [text](url)
+            push-run(util.slice-b(line, start, i), theme.th(theme.CX-PLAIN))
+            j = add(i, 1)
+            (j < n) {
+                cb = util.byte-at(line, j)
+                cb == 41 -> {
+                    j = add(j, 1)
+                    break
+                }
+                j = add(j, 1)
+            }
+            push-run(util.slice-b(line, i, j), theme.th(theme.CX-FUNC))
+            i = j
+            start = j
+        }
+        b != 96 && b != 91 -> {
+            i = add(i, 1)
+        }
+    }
+    push-run(util.slice-b(line, start, n), theme.th(theme.CX-PLAIN))
+}
+
+; ---- 跨行状态缓存 ----
+;
+; 状态编码：0 普通；1 Rust 块注释内；2 Markdown 围栏代码块内；
+; 3 Nolang 块注释（;; ... ;;）内；4 Nolang 反引号原始字符串内。
+; NC-HL-CST[k] = 第 k 行起始状态（k=0 恒为 0）。
+; 增量：编辑后（同一标签 / 同一语言、revision 恰 +1 且 buf 报告了受影响首行 d）
+; 只保留 d 行及之前的起始状态（前面的行起始状态不受编辑影响），从 d 行起按需重算；
+; 否则（切标签 / 重载 / 组编辑等）整表作废。
+
+NC-HL-CST []i64 = with-len(1)
+NC-HL-CVER = [-1]
+NC-HL-CTAB = [-1]
+NC-HL-CCNT = [-1]
+NC-HL-CLANG = [-1]
+
+; 第 line 行起始状态（只依赖行文本，与是否折叠无关）
+state-at = (code i64, line i64) (st i64) {
+    st = 0
+    ver = buf.revision()
+    tab = ws.active()
+    cnt = buf.line-count()
+    v0 = NC-HL-CVER[0] ?? -1
+    t0 = NC-HL-CTAB[0] ?? -1
+    c0 = NC-HL-CCNT[0] ?? -1
+    l0 = NC-HL-CLANG[0] ?? -1
+    dirty = ver != v0 || tab != t0 || cnt != c0 || code != l0
+    dirty -> {
+        d = buf.edit-line()
+        inc = ver == add(v0, 1) && tab == t0 && code == l0 && d >= 0 && d < cnt
+        inc -> {
+            keep = add(d, 1)
+            NC-HL-CST.len() > keep -> {
+                NC-HL-CST.truncate(keep)
+            }
+        }
+        ! inc -> {
+            NC-HL-CST.clear()
+            NC-HL-CST.push(0)
+        }
+        NC-HL-CVER[0] = ver
+        NC-HL-CTAB[0] = tab
+        NC-HL-CCNT[0] = cnt
+        NC-HL-CLANG[0] = code
+    }
+    line < 0 -> return
+    line >= cnt -> return
+    (NC-HL-CST.len() <= line) {
+        i = util.sub(NC-HL-CST.len(), 1)
+        prev = NC-HL-CST[i] ?? 0
+        lo-txt = buf.line-text(i)
+        nxt = hline-state(code, lo-txt, prev)
+        NC-HL-CST.push(nxt)
+    }
+    st = NC-HL-CST[line] ?? 0
+}
+
+; 纯状态转移（不产生着色输出）：从行起始状态 st 推到下一行起始状态
+hline-state = (code i64, line str, st i64) (nst i64) {
+    nst = 0
+    code == 1 -> {
+        nst = nolang-state(line, st)
+    }
+    code == 2 -> {
+        nst = rust-state(line, st)
+    }
+    code == 4 -> {
+        nst = md-state(line, st)
+    }
+}
+
+; Nolang 行尾状态：块注释 ;; ... ;; 与反引号原始字符串（含续行）
+nolang-state = (line str, st i64) (nst i64) {
+    n = line.len-bytes()
+    nst = 0
+    i = 0
+    st == 3 -> {
+        p = bc-end-pos(line, 0)
+        p < 0 -> {
+            nst = 3
+        }
+        return
+    }
+    st == 4 -> {
+        p = raw-close-at(line)
+        p < 0 -> {
+            nst = 4
+            return
+        }
+        i = add(p, 1)
+    }
+    (i < n) {
+        b = util.byte-at(line, i)
+        b == 59 -> {
+            is-bc-start(line, i) -> {
+                nst = 3
+            }
+            break
+        }
+        b == 96 -> {
+            raw-open(line, i) -> {
+                nst = 4
+                break
+            }
+            j = scan-quote(line, i, 96)
+            i = j
+        }
+        b == 39 || b == 34 -> {
+            j = scan-quote(line, i, b)
+            i = j
+        }
+        b != 39 && b != 34 && b != 96 -> {
+            i = add(i, 1)
+        }
+    }
+}
+
+; Rust 行尾状态：识别块注释（含续行）与字符串（避免串内 /* 误判）
+rust-state = (line str, st i64) (nst i64) {
+    n = line.len-bytes()
+    i = 0
+    nst = st
+    (i < n) {
+        in-cm = nst == 1
+        b = util.byte-at(line, i)
+        in-cm -> {
+            close = b == 42 && util.add(i, 1) < n && util.byte-at(line, util.add(i, 1)) == 47
+            close -> {
+                nst = 0
+                i = util.add(i, 2)
+            }
+            ! close -> {
+                i = util.add(i, 1)
+            }
+        }
+        ! in-cm -> {
+            b == 47 && util.add(i, 1) < n && util.byte-at(line, util.add(i, 1)) == 47 -> {
+                break
+            }
+            b == 47 && util.add(i, 1) < n && util.byte-at(line, util.add(i, 1)) == 42 -> {
+                nst = 1
+                i = util.add(i, 2)
+            }
+            b == 34 -> {
+                j = scan-quote(line, i, 34)
+                i = j
+            }
+            b != 47 && b != 34 -> {
+                i = util.add(i, 1)
+            }
+        }
+    }
+}
+
+; Markdown 行尾状态：``` 围栏开关（行首三反引号）
+md-state = (line str, st i64) (nst i64) {
+    nst = st
+    isf = line.starts-with('```')
+    st == 2 -> {
+        isf -> {
+            nst = 0
+        }
+        ! isf -> {
+            nst = 2
+        }
+    }
+    st == 0 -> {
+        isf -> {
+            nst = 2
+        }
+    }
+}
+
+; ---- 入口 ----
+
+; 行注释前缀（含尾随空格）；不支持注释的语言返回 ''
+comment-prefix = (code i64) (p str) {
+    p = ''
+    code == 1 -> {
+        p = '; '
+    }
+    code == 2 -> {
+        p = '// '
+    }
+    code == 5 -> {
+        p = '# '
+    }
+}
+
+; 带跨行状态的着色：返回下一行起始状态
+lex-st = (code i64, line str, st i64) (nst i64) {
+    NC-HL-T.clear()
+    NC-HL-C.clear()
+    nst = 0
+    line == '' -> {
+        nst = st
+        return
+    }
+    code == 1 -> {
+        nst = lex-nolang(line, st)
+        return
+    }
+    code == 2 -> {
+        nst = lex-rust(line, st)
+        return
+    }
+    code == 3 -> {
+        lex-json(line)
+        return
+    }
+    code == 4 -> {
+        nst = lex-markdown(line, st)
+        return
+    }
+    code == 5 -> {
+        lex-toml(line)
+        return
+    }
+    push-run(line, theme.th(theme.CX-PLAIN))
+}
+
+; 无状态便捷入口（测试 / 单行高亮）
+lex = (code i64, line str) {
+    lex-st(code, line, 0)
+}

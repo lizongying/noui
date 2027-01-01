@@ -1,7 +1,7 @@
 # CONTRIBUTING.md — noui 贡献指南
 
 本文件面向参与 noui 开发的贡献者（人类与 AI agent）。noui 是一个 GPUI 风格 UI 框架的
-可运行纵切面：内核用 Nolang 实现，C shim 摊平 SDL3（Metal / Vulkan），FFI 只传标量与 `str`。
+可运行纵切面：内核与平台层全部用 Nolang 实现（SDL3 直连 FFI + `#{cstruct}` 布局声明 + `fn`/`fn!` C 回调），无 C shim。
 
 > 权威性顺序：**实测 > `AGENTS.md` > `.agents/rules/` > 角色 skill > `nolang-core`**。
 > AI agent 动手前先按 `AGENTS.md` 的路由读取 `.agents/skills/` 中对应 skill。
@@ -14,9 +14,9 @@
 
 | 工具 | 说明 |
 | --- | --- |
-| `no`（Nolang 编译器） | 版本由 `noui/package.noml` 的 `compiler.version` 锁定，当前 **v0.4.70** |
+| `no`（Nolang 编译器） | 版本由 `noui/package.noml` 的 `compiler.version` 锁定，当前 **v0.4.97** |
 | SDL3 / SDL3_ttf | 图形与字体后端 |
-| LLVM clang | 链接 shim |
+| LLVM clang | 链接 SDL3 / SDL3_ttf |
 
 ```sh
 # 安装编译器（若尚无）
@@ -45,10 +45,10 @@ hex 大小写等），在旧格式文件上跑新版 `fmt -w` 会造成大范围
 │   ├── ui.html                 # noml → HTML 产物
 │   ├── ui-round.noml           # HTML → noml 往返产物
 │   ├── src/                    # 内核 / 组件 / 声明式视图 / 生成产物 ui-gen.no
-│   │   └── shim/               # C shim（SDL_Render+TTF / SDL_GPU）
+│   │   └── plat/               # SDL 直连层（sdl / gpu / native / abi，纯 Nolang）
 │   ├── scripts/                # .no 工具（生成器 / 转换器 / 测试运行器）
 │   ├── tests/                  # 151 个测试档
-│   ├── build-shims.sh ccwrap.sh
+│   ├── ccwrap.sh
 │   └── README.md               # 完整阶段进度与验收记录（权威，体量大）
 ├── .agents/ scripts/            # AI agent 配置与软链同步
 └── docs/                        # GitHub Pages 文档站
@@ -64,7 +64,6 @@ hex 大小写等），在旧格式文件上跑新版 `fmt -w` 会造成大范围
 在 `noui/` 包目录下：
 
 ```sh
-./build-shims.sh                          # 构建 C shim 静态库（改过 shim/*.c 后必须重建）
 ./scripts/run-noui-tests.sh               # 全量无头测试（dummy 视频/音频 + 帧闸）
 ./scripts/run-noui-tests.sh tests/dv.no   # 只跑指定档
 NO=/path/to/no ./scripts/run-noui-tests.sh  # 显式指定编译器，否则从 PATH 查找
@@ -72,7 +71,7 @@ NO=/path/to/no ./scripts/run-noui-tests.sh  # 显式指定编译器，否则从 
 
 窗口 demo：`./run.sh`（组件总览）、`./run-dashboard.sh`（组件 Dashboard）。
 
-包目录内的 `no run` / `no build` 会因 `package.noml` 的 `link-libs` 去链接 shim，因此：
+包目录内的 `no run` / `no build` 会因 `package.noml` 的 `link-libs` 去链接 SDL3/SDL3_ttf，因此：
 - 图形程序用 `no build -cc ./ccwrap.sh ...`；
 - 纯文本工具（生成器、转换器）也需加 `-cc ./ccwrap.sh`，或改在包目录外运行。
 
@@ -186,7 +185,7 @@ DY = (CS-LINE-H − line_h100) / 2
 line_h100 = TTF_GetFontHeight / DPI-scale × 100
 ```
 
-- `shim.c` / `gpu_shim.c` 各提供 `noui_font_line_h100()` / `noui_gpu_font_line_h100()`，无字体返回 0；
+- `src/plat/sdl.no` / `src/plat/gpu.no` 的字体行高函数在无字体时返回 0；
 - `app.no` 的 `app-text-vdy()` 按后端分派算 `vdy`，`line_h100=0` 时回退 `400`（即 4.0px，DebugText 路径）；
 - `app-draw-scene` 循环外算一次 `vdy`，CS-TEXT 分支 `tyf = yf + vdy`，GPU / TTF / DebugText 三条路径共用。
 
@@ -232,7 +231,7 @@ scene 层持久全局 `CS-RADIUS`（默认 `0`）控制：
 | 递归解析子节点覆盖父字段 | 进入 `children` 前先 emit 当前节点 |
 | `expected []str, got module` | 变量名撞 std 模块名（如 `raw`），改名 |
 | `split('"')` 属性错乱 | 按偶数位取属性名、奇数位取值；首属性名带 `<div` 前缀需清理 |
-| 包目录内 `no run` 报 `noui-gpu-shim not found` | 加 `-cc ./ccwrap.sh` 或在包目录外运行 |
+| 包目录内 `no run` 报 SDL3 符号找不到 | 加 `-cc ./ccwrap.sh` 或在包目录外运行 |
 
 ---
 
@@ -257,7 +256,7 @@ scene 层持久全局 `CS-RADIUS`（默认 `0`）控制：
 
 - [ ] 改动文件只含明确目标路径；未使用 `git add -A`
 - [ ] 相关 package 测试通过；必要时 `go test -race -count=3` 零竞态
-- [ ] 改过 shim 则已重建（`./build-shims.sh`），demo 可编译运行
+- [ ] demo 可编译运行（无 C shim；改过 `src/plat/*` 时跑无头全量）
 - [ ] `.no` / `.noml` 已按当前锁定版本走 `fmt -d` → `fmt -w`；漂移文件未误格式化
 - [ ] noml 对象属性全部独立成行（含单属性）
 - [ ] 生成产物由生成器重新生成，未手改 `src/ui-gen.no`

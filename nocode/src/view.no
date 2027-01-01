@@ -1,0 +1,883 @@
+; view.no —— 视口滚动（首行 / 水平偏移）、几何布局与坐标命中
+;
+; 坐标全部定点 px×100。布局依赖 app 窗口尺寸（实时读取），
+; 因此窗口 resize 后自动生效。
+
+# nocode/src/util
+# nocode/src/theme
+# nocode/src/buf
+# nocode/src/fold
+# nocode/src/term
+# nocode/src/ws
+# noui/src/app
+
+VW-VIEW-TOP = 0
+VW-VIEW-XOFF = 0
+
+; 横向滚动范围缓存（按缓冲区修订号失效）
+VW-HMAX-REV = -1
+VW-HMAX-W = 0
+VW-HSB-H = 800; 横向滚动条高（px×100）
+VW-HSB-PAD = 200; 距编辑器底缘留白
+
+; 平滑滚动（滚轮缓动）目标行：-1 = 无动画
+VW-ANIM-TARGET = [-1]
+
+top = () (v i64) {
+    v = VW-VIEW-TOP
+}
+
+xoff = () (v i64) {
+    v = VW-VIEW-XOFF
+}
+
+set-top = (v i64) {
+    anim-cancel()
+    VW-VIEW-TOP = v
+    clamp()
+}
+
+set-xoff = (v i64) {
+    VW-VIEW-XOFF = v
+    clamp-x()
+}
+
+reset = () {
+    anim-cancel()
+    VW-VIEW-TOP = 0
+    VW-VIEW-XOFF = 0
+    VW-HMAX-REV = -1
+    VW-HMAX-W = 0
+}
+
+; ---- 几何 ----
+ge-title-h = () (v i64) {
+    v = theme.GE-TITLE-H
+}
+
+ge-tabs-h = () (v i64) {
+    v = theme.GE-TAB-H
+}
+
+ge-status-h = () (v i64) {
+    v = theme.GE-STATUS-H
+}
+
+ge-side-w = () (v i64) {
+    v = theme.GE-SIDE-W
+}
+
+ge-side-y = () (v i64) {
+    v = util.add(theme.GE-TITLE-H, theme.GE-TAB-H)
+}
+
+ge-editor-y = () (v i64) {
+    v = util.add(theme.GE-TITLE-H, theme.GE-TAB-H)
+}
+
+ge-editor-x = () (v i64) {
+    v = theme.GE-SIDE-W
+}
+
+ge-editor-w = () (w i64) {
+    w = util.sub(app.app-win-wf(), theme.GE-SIDE-W)
+    w < 0 -> {
+        w = 0
+    }
+}
+
+; 编辑器 + 终端面板的总高度（未扣除终端面板）
+ge-editor-total-h = () (h i64) {
+    h = util.sub(app.app-win-hf(), util.add(util.add(theme.GE-TITLE-H, theme.GE-TAB-H), theme.GE-STATUS-H))
+    h < 0 -> {
+        h = 0
+    }
+}
+
+; 底部终端面板高度：约占三分之一，至少 6 行、保证编辑器至少 3 行
+ge-term-h = () (h i64) {
+    h = 0
+    term.is-open() -> {
+        total = ge-editor-total-h()
+        h = util.idiv(total, 3)
+        min-h = util.add(util.mul(theme.GE-LINE-H, 6), 800)
+        h < min-h -> {
+            h = min-h
+        }
+        max-h = util.sub(total, util.mul(theme.GE-LINE-H, 3))
+        max-h < 0 -> {
+            max-h = 0
+        }
+        h > max-h -> {
+            h = max-h
+        }
+    }
+}
+
+ge-editor-h = () (h i64) {
+    h = util.sub(ge-editor-total-h(), ge-term-h())
+    h < 0 -> {
+        h = 0
+    }
+}
+
+ge-term-y = () (y i64) {
+    y = util.add(ge-editor-y(), ge-editor-h())
+}
+
+ge-status-y = () (v i64) {
+    v = util.sub(app.app-win-hf(), theme.GE-STATUS-H)
+}
+
+; 行号栏宽度：按最大行号的位数测量 '0' 的宽度
+ge-gutter-w = () (w i64) {
+    n = buf.line-count()
+    digits = 1
+    n >= 10 -> {
+        digits = 2
+    }
+    n >= 100 -> {
+        digits = 3
+    }
+    n >= 1000 -> {
+        digits = 4
+    }
+    n >= 10000 -> {
+        digits = 5
+    }
+    n >= 100000 -> {
+        digits = 6
+    }
+    dw = app.app-text-width('0')
+    dw <= 0 -> {
+        dw = 600
+    }
+    w = util.add(theme.GE-GUTTER-PAD, util.mul(util.mul(digits, dw), 1))
+    w = util.add(w, 400)
+}
+
+; 文本绘制起点 x（编辑器内，已扣滚动）
+ge-text-x = () (x i64) {
+    x = util.add(ge-editor-x(), ge-gutter-w())
+    x = util.add(x, theme.GE-TEXT-PAD)
+    x = util.sub(x, VW-VIEW-XOFF)
+}
+
+ge-text-y0 = () (y i64) {
+    y = util.add(ge-editor-y(), theme.GE-PAD-TOP)
+}
+
+rows = () (n i64) {
+    n = util.idiv(util.sub(ge-editor-h(), util.mul(theme.GE-PAD-TOP, 2)), theme.GE-LINE-H)
+    n < 1 -> {
+        n = 1
+    }
+}
+
+clamp = () {
+    rows = rows()
+    max-top = util.sub(fold.visible-count(), rows)
+    max-top < 0 -> {
+        max-top = 0
+    }
+    VW-VIEW-TOP < 0 -> {
+        VW-VIEW-TOP = 0
+    }
+    VW-VIEW-TOP > max-top -> {
+        VW-VIEW-TOP = max-top
+    }
+}
+
+scroll = (delta i64) {
+    anim-cancel()
+    VW-VIEW-TOP = util.add(VW-VIEW-TOP, util.mul(delta, 3))
+    clamp()
+}
+
+; ---- 平滑滚动（滚轮缓动）----
+
+anim-cancel = () {
+    VW-ANIM-TARGET[0] = -1
+}
+
+anim-target = () (t i64) {
+    t = VW-ANIM-TARGET[0] ?? -1
+}
+
+; 可滚动的最大首行
+anim-limit = () (n i64) {
+    n = util.sub(fold.visible-count(), rows())
+    n < 0 -> {
+        n = 0
+    }
+}
+
+; 滚轮缓动：沿当前目标（无则从当前首行）累加 delta*3 并夹取到可滚动范围，不立即跳转
+scroll-smooth = (delta i64) {
+    tgt = VW-ANIM-TARGET[0] ?? -1
+    tgt < 0 -> {
+        tgt = VW-VIEW-TOP
+    }
+    tgt = util.add(tgt, util.mul(delta, 3))
+    lim = anim-limit()
+    tgt < 0 -> {
+        tgt = 0
+    }
+    tgt > lim -> {
+        tgt = lim
+    }
+    VW-ANIM-TARGET[0] = tgt
+    VW-VIEW-TOP == tgt -> {
+        VW-ANIM-TARGET[0] = -1
+    }
+}
+
+; 每帧推进一步缓动：差值按 1/3 收敛（至少 1 行），到达目标即清除
+anim-step = () (moved bool) {
+    moved = false
+    tgt = VW-ANIM-TARGET[0] ?? -1
+    tgt < 0 -> return
+    lim = anim-limit()
+    tgt > lim -> {
+        tgt = lim
+    }
+    tgt < 0 -> {
+        tgt = 0
+    }
+    VW-ANIM-TARGET[0] = tgt
+    cur = VW-VIEW-TOP
+    cur == tgt -> {
+        VW-ANIM-TARGET[0] = -1
+        return
+    }
+    d = util.sub(tgt, cur)
+    step = util.idiv(d, 3)
+    step == 0 -> {
+        d > 0 -> {
+            step = 1
+        }
+        d < 0 -> {
+            step = -1
+        }
+    }
+    nxt = util.add(cur, step)
+    d > 0 && nxt > tgt -> {
+        nxt = tgt
+    }
+    d < 0 && nxt < tgt -> {
+        nxt = tgt
+    }
+    VW-VIEW-TOP = nxt
+    clamp()
+    moved = true
+    VW-VIEW-TOP == tgt -> {
+        VW-ANIM-TARGET[0] = -1
+    }
+}
+
+; 滚动到指定行居中（查找跳转用）
+center-line = (lo-line i64) {
+    anim-cancel()
+    rows = rows()
+    r = fold.row-of-line(lo-line)
+    t = util.sub(r, util.idiv(rows, 2))
+    t < 0 -> {
+        t = 0
+    }
+    VW-VIEW-TOP = t
+    clamp()
+}
+
+; 行内前缀（制表符按 4 空格展开）的像素宽度
+line-prefix-w = (lo-line str, col i64) (w i64) {
+    pre = util.slice(lo-line, 0, col)
+    ex = util.expand-tabs(pre, 4)
+    w = app.app-text-width(ex)
+}
+
+; 文本区可用宽度（扣 gutter 与左右 padding）
+text-avail = () (w i64) {
+    w = util.sub(ge-editor-w(), util.add(ge-gutter-w(), util.mul(theme.GE-TEXT-PAD, 2)))
+    w < 1000 -> {
+        w = 1000
+    }
+}
+
+; 全文档最长行的像素宽度（按修订号缓存）
+hmax = () (w i64) {
+    rev = buf.revision()
+    rev == VW-HMAX-REV -> {
+        w = VW-HMAX-W
+        return
+    }
+    dw = app.app-text-width('0')
+    dw <= 0 -> {
+        dw = 600
+    }
+    n = buf.line-count()
+    mx = 0
+    i = 0
+    (i < n) {
+        t = buf.line-text(i)
+        ex = util.expand-tabs(t, 4)
+        n1 = ex.len()
+        w1 = util.mul(n1, dw)
+        w1 > mx -> {
+            mx = w1
+        }
+        i = util.add(i, 1)
+    }
+    VW-HMAX-REV = rev
+    VW-HMAX-W = mx
+    w = mx
+}
+
+; 横向可滚动范围：内容宽 - 视口宽
+hrange = () (r i64) {
+    r = util.sub(hmax(), text-avail())
+    r < 0 -> {
+        r = 0
+    }
+}
+
+clamp-x = () {
+    r = hrange()
+    VW-VIEW-XOFF < 0 -> {
+        VW-VIEW-XOFF = 0
+    }
+    VW-VIEW-XOFF > r -> {
+        VW-VIEW-XOFF = r
+    }
+}
+
+; 保证光标在视口内：纵向滚动 + 横向滚动
+ensure-visible = () {
+    anim-cancel()
+    l = buf.cursor-line()
+    r = fold.row-of-line(l)
+    rows = rows()
+    VW-VIEW-TOP > r -> {
+        VW-VIEW-TOP = r
+    }
+    bottom = util.add(VW-VIEW-TOP, rows)
+    r >= bottom -> {
+        VW-VIEW-TOP = util.sub(util.add(r, 1), rows)
+    }
+    clamp()
+
+    ; 横向
+    col = buf.cursor-col()
+    lo-line = buf.line-text(l)
+    cw = line-prefix-w(lo-line, col)
+    avail = text-avail()
+    rel = util.sub(cw, VW-VIEW-XOFF)
+    rel > avail -> {
+        VW-VIEW-XOFF = util.sub(util.add(cw, 1200), avail)
+    }
+    rel < 0 -> {
+        VW-VIEW-XOFF = cw
+    }
+    clamp-x()
+}
+
+; ---- 垂直滚动条 ----
+; 编辑器（sb-*）、文件树（tsb-*）、终端（gsb-*）三处共用同一套几何约定：
+; 轨道贴区域右缘，滑块高度按「视口 / 总数」比例，位置按滚动比例，
+; 命中返回 0 无 / 1 轨道 / 2 滑块；点轨道时以滑块半高为抓取偏移居中跳转。
+
+VW-SB-W = 1000; 滚动条宽（px×100）
+VW-SB-PAD = 300; 距区域右缘留白
+VW-SB-MIN = 1600; 滑块最小高度
+
+sb-hit-of = (px i64, py i64, tx i64, ty i64, tw i64, th i64, ty1 i64, th1 i64) (code i64) {
+    code = 0
+    px < tx || px >= util.add(tx, tw) -> return
+    py < ty || py >= util.add(ty, th) -> return
+    code = 1
+    py >= ty1 && py < util.add(ty1, th1) -> {
+        code = 2
+    }
+}
+
+sb-grab-of = (py i64, code i64, ty1 i64, th1 i64) (g i64) {
+    g = util.idiv(th1, 2)
+    code == 2 -> {
+        g = util.sub(py, ty1)
+        g < 0 -> {
+            g = 0
+        }
+        g >= th1 -> {
+            g = util.sub(th1, 1)
+        }
+    }
+}
+
+; 按体积比计算滑块高度与位置（y 已含轨道起点，r 为区间 [0, range] 内的滚动位置）
+sb-geom = (ty i64, th i64, total i64, nn i64, r i64) (y i64, h i64) {
+    h = th
+    y = ty
+    total <= nn || nn <= 0 -> return
+    h = util.idiv(util.mul(th, nn), total)
+    h < VW-SB-MIN -> {
+        h = VW-SB-MIN
+    }
+    h > th -> {
+        h = th
+    }
+    span = util.sub(th, h)
+    range = util.sub(total, nn)
+    span <= 0 || range <= 0 -> return
+    r < 0 -> {
+        r = 0
+    }
+    r > range -> {
+        r = range
+    }
+    y = util.add(ty, util.idiv(util.mul(span, r), range))
+}
+
+; 滑块位置反算滚动位置（rel 为 [0, span] 内的相对位移）
+sb-rel-of = (ty i64, th i64, total i64, nn i64, py i64, grab i64) (r i64) {
+    r = 0
+    ty1, th1 = sb-geom(ty, th, total, nn, 0)
+    span = util.sub(th, th1)
+    range = util.sub(total, nn)
+    span <= 0 || range <= 0 -> return
+    rel = util.sub(util.sub(py, grab), ty)
+    rel < 0 -> {
+        rel = 0
+    }
+    rel > span -> {
+        rel = span
+    }
+    r = util.idiv(util.mul(rel, range), span)
+}
+
+; ---- 编辑器滚动条 ----
+
+sb-visible = () (yes bool) {
+    yes = fold.visible-count() > rows()
+}
+
+sb-track = () (x i64, y i64, w i64, h i64) {
+    ex = ge-editor-x()
+    ew = ge-editor-w()
+    w = VW-SB-W
+    x = util.sub(util.add(ex, ew), util.add(w, VW-SB-PAD))
+    x < ex -> {
+        x = ex
+    }
+    y = ge-editor-y()
+    h = ge-editor-h()
+}
+
+sb-thumb = () (y i64, h i64) {
+    tx, ty, tw, th = sb-track()
+    y, h = sb-geom(ty, th, fold.visible-count(), rows(), VW-VIEW-TOP)
+}
+
+sb-hit = (px i64, py i64) (code i64) {
+    code = 0
+    ! sb-visible() -> return
+    tx, ty, tw, th = sb-track()
+    ty1, th1 = sb-thumb()
+    code = sb-hit-of(px, py, tx, ty, tw, th, ty1, th1)
+}
+
+sb-grab = (py i64, code i64) (g i64) {
+    ty1, th1 = sb-thumb()
+    g = sb-grab-of(py, code, ty1, th1)
+}
+
+sb-drag = (py i64, grab i64) {
+    anim-cancel()
+    tx, ty, tw, th = sb-track()
+    VW-VIEW-TOP = sb-rel-of(ty, th, fold.visible-count(), rows(), py, grab)
+    clamp()
+}
+
+; ---- 编辑器横向滚动条 ----
+
+hsb-visible = () (yes bool) {
+    yes = hrange() > 0 && hmax() > text-avail()
+}
+
+hsb-track = () (x i64, y i64, w i64, h i64) {
+    x = ge-editor-x()
+    w = ge-editor-w()
+    h = VW-HSB-H
+    y = util.sub(util.add(ge-editor-y(), ge-editor-h()), util.add(VW-HSB-H, VW-HSB-PAD))
+    ey0 = ge-editor-y()
+    y < ey0 -> {
+        y = ey0
+    }
+}
+
+hsb-thumb = () (x i64, w i64) {
+    tx, ty, tw, th = hsb-track()
+    x, w = sb-geom(tx, tw, hmax(), text-avail(), VW-VIEW-XOFF)
+}
+
+hsb-hit = (px i64, py i64) (code i64) {
+    code = 0
+    ! hsb-visible() -> return
+    tx, ty, tw, th = hsb-track()
+    tx1, tw1 = hsb-thumb()
+    px < tx || px >= util.add(tx, tw) -> return
+    py < ty || py >= util.add(ty, th) -> return
+    code = 1
+    px >= tx1 && px < util.add(tx1, tw1) -> {
+        code = 2
+    }
+}
+
+hsb-grab = (px i64, code i64) (g i64) {
+    tx1, tw1 = hsb-thumb()
+    g = util.idiv(tw1, 2)
+    code == 2 -> {
+        g = util.sub(px, tx1)
+        g < 0 -> {
+            g = 0
+        }
+        g >= tw1 -> {
+            g = util.sub(tw1, 1)
+        }
+    }
+}
+
+hsb-drag = (px i64, grab i64) {
+    tx, ty, tw, th = hsb-track()
+    VW-VIEW-XOFF = sb-rel-of(tx, tw, hmax(), text-avail(), px, grab)
+    clamp-x()
+}
+
+; ---- 文件树滚动条 ----
+
+tsb-visible = () (yes bool) {
+    yes = ws.tree-count() > tree-visible-rows()
+}
+
+tsb-track = () (x i64, y i64, w i64, h i64) {
+    w = VW-SB-W
+    x = util.sub(theme.GE-SIDE-W, util.add(w, VW-SB-PAD))
+    y = util.add(ge-side-y(), theme.GE-SIDE-HEAD)
+    h = util.sub(util.sub(ge-status-y(), y), 400)
+    h < 0 -> {
+        h = 0
+    }
+}
+
+tsb-thumb = () (y i64, h i64) {
+    tx, ty, tw, th = tsb-track()
+    y, h = sb-geom(ty, th, ws.tree-count(), tree-visible-rows(), VW-TREE-TOP)
+}
+
+tsb-hit = (px i64, py i64) (code i64) {
+    code = 0
+    ! tsb-visible() -> return
+    tx, ty, tw, th = tsb-track()
+    ty1, th1 = tsb-thumb()
+    code = sb-hit-of(px, py, tx, ty, tw, th, ty1, th1)
+}
+
+tsb-grab = (py i64, code i64) (g i64) {
+    ty1, th1 = tsb-thumb()
+    g = sb-grab-of(py, code, ty1, th1)
+}
+
+tsb-drag = (py i64, grab i64) {
+    tx, ty, tw, th = tsb-track()
+    VW-TREE-TOP = sb-rel-of(ty, th, ws.tree-count(), tree-visible-rows(), py, grab)
+    tree-clamp()
+}
+
+; ---- 终端滚动条（回滚历史，分屏下每个 pane 各自一条）----
+
+gsb-pane-visible = (i i64) (yes bool) {
+    yes = false
+    term.is-open() -> {
+        yes = term.pane-scroll-max(i) > 0
+    }
+}
+
+; 第 i 个 pane 的轨道：单 pane 沿用整面板高度；分屏时贴合该 pane 的文本区
+gsb-pane-track = (i i64) (x i64, y i64, w i64, h i64) {
+    w = VW-SB-W
+    n = term.pane-count()
+    ex = ge-editor-x()
+    ey = ge-term-y()
+    ew = ge-editor-w()
+    eh = ge-term-h()
+    n <= 1 -> {
+        x = util.sub(util.add(ex, ew), util.add(w, VW-SB-PAD))
+        y = util.add(ey, 100)
+        h = util.sub(eh, 100)
+        h < 0 -> {
+            h = 0
+        }
+        return
+    }
+    px, py, pw, ph = term.pane-rect(i, ex, ey, ew, eh)
+
+    ; 分屏：轨道贴 pane 文本区右缘（单 pane 的 x 等价于 文本右缘 - 900）
+    x = util.sub(util.add(px, pw), 900)
+    y = py
+    h = ph
+    h < 0 -> {
+        h = 0
+    }
+}
+
+gsb-pane-thumb = (i i64) (y i64, h i64) {
+    mx = term.pane-scroll-max(i)
+    nn = term.pane-rows(i)
+    tx, ty, tw, th = gsb-pane-track(i)
+
+    ; 历史在「上方」：偏移 0 在底部，偏移 mx 在顶部
+    y, h = sb-geom(ty, th, util.add(nn, mx), nn, 0)
+    mx <= 0 || nn <= 0 -> return
+    off = term.pane-scroll-offset(i)
+    off < 0 -> {
+        off = 0
+    }
+    off > mx -> {
+        off = mx
+    }
+    span = util.sub(th, h)
+    y = util.add(ty, util.idiv(util.mul(span, util.sub(mx, off)), mx))
+}
+
+gsb-pane-hit = (i i64, px i64, py i64) (code i64) {
+    code = 0
+    ! gsb-pane-visible(i) -> return
+    tx, ty, tw, th = gsb-pane-track(i)
+    ty1, th1 = gsb-pane-thumb(i)
+    code = sb-hit-of(px, py, tx, ty, tw, th, ty1, th1)
+}
+
+gsb-pane-grab = (i i64, py i64, code i64) (g i64) {
+    ty1, th1 = gsb-pane-thumb(i)
+    g = sb-grab-of(py, code, ty1, th1)
+}
+
+gsb-pane-drag = (i i64, py i64, grab i64) {
+    mx = term.pane-scroll-max(i)
+    tx, ty, tw, th = gsb-pane-track(i)
+    ty1, th1 = gsb-pane-thumb(i)
+    span = util.sub(th, th1)
+    span <= 0 || mx <= 0 -> return
+    rel = util.sub(util.sub(py, grab), ty)
+    rel < 0 -> {
+        rel = 0
+    }
+    rel > span -> {
+        rel = span
+    }
+    rev = util.sub(mx, util.idiv(util.mul(rel, mx), span))
+    term.pane-scroll-to(i, rev)
+}
+
+; 兼容单 pane / 焦点 pane 的旧接口
+gsb-visible = () (yes bool) {
+    yes = gsb-pane-visible(term.pane-active())
+}
+
+gsb-track = () (x i64, y i64, w i64, h i64) {
+    x, y, w, h = gsb-pane-track(term.pane-active())
+}
+
+gsb-thumb = () (y i64, h i64) {
+    y, h = gsb-pane-thumb(term.pane-active())
+}
+
+gsb-hit = (px i64, py i64) (code i64) {
+    code = gsb-pane-hit(term.pane-active(), px, py)
+}
+
+gsb-grab = (py i64, code i64) (g i64) {
+    g = gsb-pane-grab(term.pane-active(), py, code)
+}
+
+gsb-drag = (py i64, grab i64) {
+    gsb-pane-drag(term.pane-active(), py, grab)
+}
+
+; ---- 命中测试 ----
+; 鼠标定点 (x,y) 所在编辑器行（0 基缓冲行号），不在编辑区返回 -1
+line-at = (x i64, y i64) (lo-line i64) {
+    lo-line = -1
+    y < ge-editor-y() || y >= util.add(ge-editor-y(), ge-editor-h()) -> return
+    x < ge-editor-x() -> return
+    rel = util.sub(y, ge-text-y0())
+    rel < 0 -> return
+    row = util.idiv(rel, theme.GE-LINE-H)
+    l = fold.line-at-row(util.add(VW-VIEW-TOP, row))
+    l >= 0 && l < buf.line-count() -> {
+        lo-line = l
+    }
+}
+
+; 行内最近字符边界列（0..line.len）
+col-at = (lo-line i64, x i64) (col i64) {
+    col = 0
+    lo-line < 0 || lo-line >= buf.line-count() -> return
+    lo-txt = buf.line-text(lo-line)
+    n = lo-txt.len()
+    tx = ge-text-x()
+    rel = util.sub(x, tx)
+    rel <= 0 -> return
+    ex = util.expand-tabs(lo-txt, 4)
+
+    ; 逐字符前缀测量：比例字体下按实际宽度累加
+    lo-raw = lo-txt
+    acc = 0
+    i = 0
+    col = n
+    (i < n) {
+
+        ; 制表符展开为 4 空格后再量前缀（与绘制一致）
+        pre = util.expand-tabs(util.slice(lo-raw, 0, util.add(i, 1)), 4)
+        w = app.app-text-width(pre)
+        acc = w
+        w > rel -> {
+            col = i
+            break
+        }
+        i = util.add(i, 1)
+    }
+}
+
+; 鼠标定点 -> 文档码点偏移（不在编辑器返回 -1）
+off-at = (x i64, y i64) (off i64) {
+    off = -1
+    l = line-at(x, y)
+    l < 0 -> return
+    c = col-at(l, x)
+    off = buf.off-of(l, c)
+}
+
+; ---- 标签栏 / 文件树命中 ----
+; 标签栏内第 i 个标签的 x / 宽
+tab-x = (i i64) (x i64) {
+    x = util.mul(i, theme.GE-TAB-W)
+}
+
+; 命中标签下标（不含关闭按钮文字区域）；不在标签栏返回 -1
+tab-at = (x i64, y i64) (idx i64) {
+    idx = -1
+    y0 = theme.GE-TITLE-H
+    y < y0 || y >= util.add(y0, theme.GE-TAB-H) -> return
+    x < 0 -> return
+    i = util.idiv(x, theme.GE-TAB-W)
+    n = 0
+    n = ws.tab-count()
+    i >= n -> return
+    idx = i
+}
+
+; 标签拖拽落点：px 向右过半个标签宽即进入下一个槽位，夹取到 [0, n-1]
+tab-drop-index = (x i64) (idx i64) {
+    idx = 0
+    n = ws.tab-count()
+    n <= 1 -> return
+    half = util.idiv(theme.GE-TAB-W, 2)
+    v = util.idiv(util.add(x, half), theme.GE-TAB-W)
+    v < 0 -> {
+        v = 0
+    }
+    v >= n -> {
+        v = util.sub(n, 1)
+    }
+    idx = v
+}
+
+; 命中标签关闭按钮
+tab-close-at = (x i64, y i64) (idx i64) {
+    idx = -1
+    y0 = theme.GE-TITLE-H
+    y < y0 || y >= util.add(y0, theme.GE-TAB-H) -> return
+    x < 0 -> return
+    i = util.idiv(x, theme.GE-TAB-W)
+    n = ws.tab-count()
+    i >= n -> return
+    right = util.add(util.mul(i, theme.GE-TAB-W), theme.GE-TAB-W)
+    x >= util.sub(right, theme.GE-TAB-CLOSE) -> {
+        idx = i
+    }
+}
+
+; 文件树行命中
+tree-at = (x i64, y i64) (idx i64) {
+    idx = -1
+    x < 0 || x >= theme.GE-SIDE-W -> return
+    y0 = ge-side-y()
+    y < y0 -> return
+    y >= ge-status-y() -> return
+    rel = util.sub(util.sub(y, y0), theme.GE-SIDE-HEAD)
+    rel < 0 -> return
+    row = util.idiv(rel, theme.GE-SIDE-ROW)
+    i = util.add(VW-TREE-TOP, row)
+    n = ws.tree-count()
+    i >= n -> return
+    idx = i
+}
+
+; ---- 文件树滚动 ----
+VW-TREE-TOP = 0
+
+tree-top = () (v i64) {
+    v = VW-TREE-TOP
+}
+
+tree-visible-rows = () (n i64) {
+    h = util.sub(util.sub(util.sub(ge-status-y(), ge-side-y()), theme.GE-SIDE-HEAD), 400)
+    n = util.idiv(h, theme.GE-SIDE-ROW)
+    n < 1 -> {
+        n = 1
+    }
+}
+
+tree-scroll = (delta i64) {
+    VW-TREE-TOP = util.add(VW-TREE-TOP, delta)
+    max-t = util.sub(ws.tree-count(), tree-visible-rows())
+    max-t < 0 -> {
+        max-t = 0
+    }
+    VW-TREE-TOP > max-t -> {
+        VW-TREE-TOP = max-t
+    }
+    VW-TREE-TOP < 0 -> {
+        VW-TREE-TOP = 0
+    }
+}
+
+tree-clamp = () {
+    max-t = util.sub(ws.tree-count(), tree-visible-rows())
+    max-t < 0 -> {
+        max-t = 0
+    }
+    VW-TREE-TOP > max-t -> {
+        VW-TREE-TOP = max-t
+    }
+    VW-TREE-TOP < 0 -> {
+        VW-TREE-TOP = 0
+    }
+}
+
+; 光标所在矩形（定点），供 IME 候选窗定位
+caret-rect = () (x i64, y i64, w i64, h i64) {
+    l = buf.cursor-line()
+    row = util.sub(fold.row-of-line(l), VW-TOP)
+    rows-n = rows()
+    w = 800
+    h = theme.GE-LINE-H
+    row < 0 || row >= rows-n -> {
+        x = ge-text-x()
+        y = ge-text-y0()
+        return
+    }
+    lo-raw = buf.line-text(l)
+    cw = line-prefix-w(lo-raw, buf.cursor-col())
+    x = util.add(ge-text-x(), cw)
+    y = util.add(ge-text-y0(), util.mul(row, theme.GE-LINE-H))
+}

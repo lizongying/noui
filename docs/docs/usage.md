@@ -7,7 +7,7 @@ sidebar_position: 3
 noui 的 UI 由三层组成：
 
 ```
-组件树 (src/components.no)  →  Scene 指令池 (src/no-scene.no)  →  SDL3 绘制 (shim)
+组件树 (src/components.no)  →  Scene 指令池 (src/no-scene.no)  →  SDL3 绘制 (plat/ 平台层)
         ↑
    声明式视图 (src/dv.no)
 ```

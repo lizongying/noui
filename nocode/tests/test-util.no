@@ -1,0 +1,39 @@
+# nocode/src/theme
+# nocode/src/util
+
+FAILS = 0
+check = (ok bool, msg str) {
+    ok -> {
+        print('PASS ' - msg)
+    }
+    ! ok -> {
+        print('FAIL ' - msg)
+        FAILS = FAILS + 1: {
+            ok -> it
+
+            -> FAILS
+        }
+    }
+}
+check(util.add(1, 2) == 3, 'add')
+check(util.sub(5, 2) == 3, 'sub')
+check(util.mul(3, 4) == 12, 'mul')
+check(util.idiv(9, 3) == 3, 'div')
+check(util.idiv(9, 0) == 0, 'div zero')
+check(util.clamp(5, 0, 3) == 3, 'clamp')
+check(util.slice('abcdef', 1, 3) == 'bc', 'slice')
+check(util.slice-b('abcdef', 1, 3) == 'bc', 'slice-b')
+check(util.char-at('abcdef', 2) == 'c', 'char-at')
+check(util.char-at('世界a', 2) == 'a', 'char-at utf8')
+check(util.spaces(3) == '   ', 'spaces')
+check(util.expand-tabs('\tx\ty', 4) == '    x   y', 'expand-tabs')
+check(util.basename('/a/b/c.no') == 'c.no', 'basename')
+check(util.dirname('/a/b/c.no') == '/a/b', 'dirname')
+check(util.dirname('c.no') == '.', 'dirname none')
+check(util.extname('/a/b/c.NO') == 'no', 'extname')
+check(util.join-path('/a/b', 'c') == '/a/b/c', 'join-path')
+check(util.join-path('/a/b/', 'c') == '/a/b/c', 'join-path slash')
+check(util.is-word-char('a', 0) == true, 'word a')
+check(util.is-word-char(' ', 0) == false, 'word space')
+check(theme.th(theme.CT-BG) == 0x282c34ff, 'theme const')
+print('FAILS=' - FAILS.to-str())

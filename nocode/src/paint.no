@@ -1,0 +1,1663 @@
+; paint.no —— 每帧场景绘制（标题栏 / 标签栏 / 文件树 / 编辑器 / 查找面板 / 状态栏 / toast）
+
+# nocode/src/util
+# nocode/src/theme
+# nocode/src/buf
+# nocode/src/fold
+# nocode/src/hl
+# nocode/src/brackets
+# nocode/src/config
+# nocode/src/ws
+# nocode/src/view
+# nocode/src/find
+# nocode/src/complete
+# nocode/src/lspc
+# nocode/src/term
+# nocode/src/palette
+# nocode/src/menu
+# nocode/src/search
+# nocode/src/git
+# nocode/src/gitp
+# nocode/src/inp
+# noui/src/app
+# noui/src/no-scene
+
+; 文本盒高（与 no-scene.CS-LINE-H 一致）
+PT-TEXT-BOX-H = 2400
+
+; 让文字在纵向 [y, y+ht) 中居中时传给 cs-emit-text 的 y
+text-y = (y i64, ht i64) (ty i64) {
+    ty = util.add(y, util.idiv(util.sub(ht, PT-TEXT-BOX-H), 2))
+}
+
+; 一行文字（基线用 text-y 已算好），贴左放
+emit = (x i64, ty i64, color i64, t str) {
+    t == '' -> return
+    no-scene.cs-emit-text(x, ty, color, t)
+}
+
+; 前导空白折算为列数（空格 +1，tab 按 4 列折算）
+lead-cols = (line str) (c i64) {
+    n = line.len-bytes()
+    c = 0
+    i = 0
+    (i < n) {
+        b = util.byte-at(line, i)
+        b == 32 -> {
+            c = util.add(c, 1)
+            i = util.add(i, 1)
+        }
+        b == 9 -> {
+            c = util.add(c, 4)
+            i = util.add(i, 1)
+        }
+        b != 32 && b != 9 -> {
+            break
+        }
+    }
+}
+
+; 垂直滚动条：轨道 + 滑块（滑块竖向范围 [ty, ty+th) 已由 view 算好）
+sb-draw = (x i64, y i64, w i64, h i64, ty i64, th i64, trk-hot bool, thm-hot bool) {
+    h <= 0 || th <= 0 -> return
+    tc = theme.th(theme.CT-SB-TRACK)
+    trk-hot -> {
+        tc = theme.th(theme.CT-SB-TRACK-HOVER)
+    }
+    no-scene.cs-emit-rect(x, y, w, h, tc)
+    th > h -> {
+        th = h
+    }
+    hc = theme.th(theme.CT-SB-THUMB)
+    thm-hot -> {
+        hc = theme.th(theme.CT-SB-THUMB-HOVER)
+    }
+    no-scene.cs-emit-rect(x, ty, w, th, hc)
+}
+
+; 横向滚动条：轨道 + 滑块（滑块横向范围 [tx, tx+tw) 已由 view 算好）
+sb-draw-h = (x i64, y i64, w i64, h i64, tx i64, tw i64, trk-hot bool, thm-hot bool) {
+    w <= 0 || tw <= 0 -> return
+    tc = theme.th(theme.CT-SB-TRACK)
+    trk-hot -> {
+        tc = theme.th(theme.CT-SB-TRACK-HOVER)
+    }
+    no-scene.cs-emit-rect(x, y, w, h, tc)
+    tw > w -> {
+        tw = w
+    }
+    hc = theme.th(theme.CT-SB-THUMB)
+    thm-hot -> {
+        hc = theme.th(theme.CT-SB-THUMB-HOVER)
+    }
+    no-scene.cs-emit-rect(tx, y, tw, h, hc)
+}
+
+; ---- 标题栏 ----
+paint-title = () {
+    w = app.app-win-wf()
+    h = theme.GE-TITLE-H
+    no-scene.cs-emit-rect(0, 0, w, h, theme.th(theme.CT-BG-DARKER))
+    root = ws.root()
+    ptxt = 'nocode  ·  ' - root
+    emit(theme.GE-TEXT-PAD, text-y(0, h), theme.th(theme.CT-FG-DIM), ptxt)
+    no-scene.cs-emit-rect(0, util.sub(h, 100), w, 100, theme.th(theme.CT-BORDER))
+}
+
+; ---- 标签栏 ----
+paint-tabs = () {
+    w = app.app-win-wf()
+    y = theme.GE-TITLE-H
+    h = theme.GE-TAB-H
+    no-scene.cs-emit-rect(0, y, w, h, theme.th(theme.CT-BG-DARK))
+    no-scene.cs-clip-on(0, y, w, h)
+    n = ws.tab-count()
+    act = ws.active()
+    i = 0
+    (i < n) {
+        tx = view.tab-x(i)
+        tx >= w -> {
+            break
+        }
+        active = i == act
+        bg = theme.th(theme.CT-TAB-IDLE)
+        fg = theme.th(theme.CT-FG-DIM)
+        active -> {
+            bg = theme.th(theme.CT-TAB-ACTIVE)
+            fg = theme.th(theme.CT-FG)
+        }
+        no-scene.cs-emit-rect(tx, y, theme.GE-TAB-W, h, bg)
+
+        ; 正在拖拽重排的标签：顶部强调条
+        inp.tab-dragging(i) -> {
+            no-scene.cs-emit-rect(tx, y, theme.GE-TAB-W, 100, theme.th(theme.CT-ACCENT))
+        }
+
+        ; 标签右分隔线
+        no-scene.cs-emit-rect(util.sub(util.add(tx, theme.GE-TAB-W), 100), y, 100, h, theme.th(theme.CT-BORDER))
+
+        ; 标题（脏标记前缀 •）
+        dirty = ws.tab-dirty(i)
+        active -> {
+            dirty = buf.is-dirty()
+        }
+        title = ws.tab-title(i)
+        dirty -> {
+            title = '● ' - title
+        }
+        clip-w = util.sub(theme.GE-TAB-W, util.add(util.mul(theme.GE-TAB-PAD, 2), theme.GE-TAB-CLOSE))
+        no-scene.cs-clip-on(util.add(tx, theme.GE-TAB-PAD), y, clip-w, h)
+        emit(util.add(tx, theme.GE-TAB-PAD), text-y(y, h), fg, title)
+
+        ; 恢复标签栏外层裁剪
+        no-scene.cs-clip-on(0, y, w, h)
+
+        ; 关闭 x
+        cx = util.sub(util.add(tx, theme.GE-TAB-W), util.sub(theme.GE-TAB-CLOSE, 400))
+        emit(cx, text-y(y, h), theme.th(theme.CT-FG-MUTED), 'x')
+        i = util.add(i, 1)
+    }
+    no-scene.cs-clip-off()
+    no-scene.cs-emit-rect(0, util.sub(util.add(y, h), 100), w, 100, theme.th(theme.CT-BORDER))
+}
+
+; ---- 文件树 ----
+paint-sidebar = () {
+    x = 0
+    y = view.ge-side-y()
+    w = theme.GE-SIDE-W
+    h = util.sub(view.ge-status-y(), y)
+    h <= 0 -> return
+    no-scene.cs-emit-rect(x, y, w, h, theme.th(theme.CT-BG-DARK))
+
+    ; 头部：根目录名 + 文件数
+    no-scene.cs-emit-rect(x, y, w, theme.GE-SIDE-HEAD, theme.th(theme.CT-BG-DARKER))
+    root = ws.root()
+    nm = util.basename(root)
+    nm == '' -> {
+        nm = root
+    }
+    emit(theme.GE-TEXT-PAD, text-y(y, theme.GE-SIDE-HEAD), theme.th(theme.CT-FG-DIM), nm)
+
+    ; 树区
+    ty = util.add(y, theme.GE-SIDE-HEAD)
+    th = util.sub(h, theme.GE-SIDE-HEAD)
+    no-scene.cs-clip-on(x, ty, w, th)
+    view.tree-clamp()
+    n = ws.tree-count()
+    top = view.tree-top()
+    rows = view.tree-visible-rows()
+    r = 0
+    (r < util.add(rows, 1)) {
+        i = util.add(top, r)
+        i >= n -> {
+            break
+        }
+        row-y = util.add(ty, util.mul(r, theme.GE-SIDE-ROW))
+        p = ws.tree-path(i)
+        isd = ws.tree-is-dir(i)
+
+        ; 当前活动文件高亮
+        active-path = ws.tab-path(ws.active())
+        ! isd && p == active-path -> {
+            no-scene.cs-emit-rect(x, row-y, w, theme.GE-SIDE-ROW, theme.th(theme.CT-BG-ACTIVE))
+        }
+        ind = util.add(theme.GE-TEXT-PAD, util.mul(ws.tree-depth(i), 1400))
+        label = ws.tree-name(i)
+        col = theme.th(theme.CT-ICON-FILE)
+        isd -> {
+            col = theme.th(theme.CT-ICON-DIR)
+            arrow = '>'
+            ws.dir-open(p) -> {
+                arrow = 'v'
+            }
+            emit(ind, text-y(row-y, theme.GE-SIDE-ROW), theme.th(theme.CT-FG-MUTED), arrow)
+            ind = util.add(ind, 1300)
+        }
+        emit(ind, text-y(row-y, theme.GE-SIDE-ROW), col, label)
+
+        ; git 状态标记（右侧对齐）
+        g = ws.tree-git(i)
+        g != '' -> {
+            gc = theme.th(theme.CT-GREEN)
+            g == 'M' -> {
+                gc = theme.th(theme.CT-ORANGE)
+            }
+            g == 'D' -> {
+                gc = theme.th(theme.CT-RED)
+            }
+            g == 'R' -> {
+                gc = theme.th(theme.CT-CYAN)
+            }
+            gw = app.app-text-width(g)
+            gx = util.sub(w, util.add(gw, 2200))
+            emit(gx, text-y(row-y, theme.GE-SIDE-ROW), gc, g)
+        }
+        r = util.add(r, 1)
+    }
+    no-scene.cs-clip-off()
+    no-scene.cs-emit-rect(util.sub(w, 100), y, 100, h, theme.th(theme.CT-BORDER))
+
+    ; 文件树滚动条
+    view.tsb-visible() -> {
+        sx, sy, sw, sh = view.tsb-track()
+        st, sh1 = view.tsb-thumb()
+        thtr, thth = inp.sb-hot-state(2, 0)
+        sb-draw(sx, sy, sw, sh, st, sh1, thtr, thth)
+    }
+}
+
+; ---- 编辑器 ----
+paint-editor = () {
+    ex = view.ge-editor-x()
+    ey = view.ge-editor-y()
+    ew = view.ge-editor-w()
+    eh = view.ge-editor-h()
+    ew <= 0 || eh <= 0 -> return
+    no-scene.cs-emit-rect(ex, ey, ew, eh, theme.th(theme.CT-BG))
+    no-scene.cs-clip-on(ex, ey, ew, eh)
+    gutter-w = view.ge-gutter-w()
+
+    ; gutter 背景
+    no-scene.cs-emit-rect(ex, ey, gutter-w, eh, theme.th(theme.CT-BG-DARK))
+    no-scene.cs-emit-rect(util.sub(util.add(ex, gutter-w), 100), ey, 100, eh, theme.th(theme.CT-BORDER))
+
+    lc = buf.line-count()
+    cur-line = buf.cursor-line()
+    top = view.top()
+    rows = view.rows()
+    ty0 = view.ge-text-y0()
+    tx0 = view.ge-text-x()
+    indent-unit = app.app-text-width('    ')
+
+    lo-path = ws.tab-path(ws.active())
+    lang = hl.lang-of(lo-path)
+
+    has-sel = buf.has-sel()
+    sa, sb = buf.selection()
+    curn = buf.cursor-count()
+
+    ; 语义令牌（LSP semanticTokens）：可见行按行推进游标叠加着色
+    sem-ok = lspc.sem-valid()
+    sem-n = lspc.sem-count()
+    sem-i = 0
+
+    ; 括号匹配：光标旁的括号与配对位置（语言感知：跳过字符串与注释）
+    brackets.ensure()
+    bp1 = -1
+    bp2 = -1
+    bp1, bp2 = brackets.pair-at(buf.cursor())
+    bp1-l = -1
+    bp2-l = -1
+    bp2 >= 0 -> {
+        bp1-l = buf.line-of(bp1)
+        bp2-l = buf.line-of(bp2)
+    }
+
+    ; 未配对括号（光标旁）与彩虹括号开关
+    up = -1
+    uk = -1
+    bp2 < 0 -> {
+        up, uk = brackets.unmatched-at(buf.cursor())
+    }
+    up-l = -1
+    up >= 0 -> {
+        up-l = buf.line-of(up)
+    }
+    rb-on = config.rainbow-enabled()
+
+    r = 0
+    (r < rows) {
+        li = fold.line-at-row(util.add(top, r))
+        li < 0 || li >= lc -> {
+            break
+        }
+        ly = util.add(ty0, util.mul(r, theme.GE-LINE-H))
+
+        ; 当前行高亮
+        li == cur-line -> {
+            no-scene.cs-emit-rect(ex, ly, ew, theme.GE-LINE-H, theme.th(theme.CT-CURRENT-LINE))
+        }
+        lo-raw = buf.line-text(li)
+        ls = buf.line-start(li)
+        le = util.add(ls, lo-raw.len())
+
+        ; LSP 占用高亮（光标处符号在本文档中的其它出现位置）
+        ocn = lspc.oc-count()
+        oi = 0
+        (oi < ocn) {
+            lspc.oc-line(oi) == li -> {
+                oc0 = lspc.oc-start(oi)
+                oc1 = lspc.oc-end(oi)
+                cl0 = lo-raw.len()
+                oc0 > cl0 -> {
+                    oc0 = cl0
+                }
+                oc1 > cl0 -> {
+                    oc1 = cl0
+                }
+                oc1 <= oc0 -> {
+                    oc1 = util.add(oc0, 1)
+                }
+                ox1 = util.add(tx0, view.line-prefix-w(lo-raw, oc0))
+                ox2 = util.add(tx0, view.line-prefix-w(lo-raw, oc1))
+                ox2 > ox1 -> {
+                    no-scene.cs-emit-rect(ox1, ly, util.sub(ox2, ox1), theme.GE-LINE-H, theme.th(theme.CT-BG-HOVER))
+                }
+            }
+            oi = util.add(oi, 1)
+        }
+
+        ; 选区背景（在文字之下）
+        has-sel && sb > ls && sa < le + 1 -> {
+            col-a = 0
+            col-b = lo-raw.len()
+            sa > ls -> {
+                col-a = util.sub(sa, ls)
+            }
+            sb < le -> {
+                col-b = util.sub(sb, ls)
+            }
+            x1 = util.add(tx0, view.line-prefix-w(lo-raw, col-a))
+            x2 = util.add(tx0, view.line-prefix-w(lo-raw, col-b))
+            sb > le -> {
+
+                ; 选区跨过行尾：铺到行末并加宽一字符表示换行
+                x2 = util.add(x2, 800)
+            }
+            x2 < x1 -> {
+                t2 = x1
+                x1 = x2
+                x2 = t2
+            }
+            x2 > x1 -> {
+                no-scene.cs-emit-rect(x1, ly, util.sub(x2, x1), theme.GE-LINE-H, theme.th(theme.CT-SELECTION))
+            }
+        }
+
+        ; 多光标：其余光标的选区背景
+        ci = 1
+        (ci < curn) {
+            cp = buf.cursor-pos(ci)
+            ap = buf.anchor-pos(ci)
+            elo = cp
+            ehi = ap
+            cp > ap -> {
+                elo = ap
+                ehi = cp
+            }
+            ehi > elo && ehi > ls && elo < le + 1 -> {
+                eca = 0
+                ecb = lo-raw.len()
+                elo > ls -> {
+                    eca = util.sub(elo, ls)
+                }
+                ehi < le -> {
+                    ecb = util.sub(ehi, ls)
+                }
+                ex1 = util.add(tx0, view.line-prefix-w(lo-raw, eca))
+                ex2 = util.add(tx0, view.line-prefix-w(lo-raw, ecb))
+                ehi > le -> {
+                    ex2 = util.add(ex2, 800)
+                }
+                ex2 < ex1 -> {
+                    t3 = ex1
+                    ex1 = ex2
+                    ex2 = t3
+                }
+                ex2 > ex1 -> {
+                    no-scene.cs-emit-rect(ex1, ly, util.sub(ex2, ex1), theme.GE-LINE-H, theme.th(theme.CT-SELECTION))
+                }
+            }
+            ci = util.add(ci, 1)
+        }
+
+        ; git gutter 行级变更标记（gutter 最左端 3px 竖条：新增绿 / 修改黄 / 删除红短条）
+        gitmk = git.mark-at(li)
+        gitmk > 0 -> {
+            gitc = theme.th(theme.CT-GIT-ADD)
+            gitmk == 2 -> {
+                gitc = theme.th(theme.CT-GIT-MOD)
+            }
+            gitmk == 3 -> {
+                gitc = theme.th(theme.CT-GIT-DEL)
+            }
+            gitmk == 3 -> {
+                no-scene.cs-emit-rect(ex, util.add(ly, util.sub(theme.GE-LINE-H, 400)), 300, 400, gitc)
+            }
+            gitmk != 3 -> {
+                no-scene.cs-emit-rect(ex, ly, 300, theme.GE-LINE-H, gitc)
+            }
+        }
+
+        ; 行号
+        lnum = util.add(li, 1).to-str()
+        nw = app.app-text-width(lnum)
+        nx = util.sub(util.add(ex, gutter-w), util.add(theme.GE-GUTTER-PAD, nw))
+        gcol = theme.th(theme.CT-GUTTER)
+        li == cur-line -> {
+            gcol = theme.th(theme.CT-GUTTER-ACTIVE)
+        }
+
+        ; LSP 诊断：行号按最高严重度着色
+        dix = lspc.line-diag(li)
+        dix >= 0 -> {
+            gcol = theme.th(theme.CT-ORANGE)
+            lspc.diag-sev(dix) <= 1 -> {
+                gcol = theme.th(theme.CT-RED)
+            }
+        }
+        emit(nx, text-y(ly, theme.GE-LINE-H), gcol, lnum)
+
+        ; 折叠标记（可折叠行在 gutter 左侧显示 + / -）
+        fold.foldable(li) -> {
+            mk = '-'
+            fold.is-folded(li) -> {
+                mk = '+'
+            }
+            mcol = theme.th(theme.CT-FG-MUTED)
+            fold.is-folded(li) -> {
+                mcol = theme.th(theme.CT-ACCENT)
+            }
+            emit(util.add(ex, 400), text-y(ly, theme.GE-LINE-H), mcol, mk)
+        }
+
+        ; 缩进参考线（每 4 列一条，只在缩进内部）
+        lead = lead-cols(lo-raw)
+        lv = 1
+        (util.mul(lv, 4) < lead) {
+            gx = util.add(tx0, util.mul(lv, indent-unit))
+            no-scene.cs-emit-rect(gx, ly, 100, theme.GE-LINE-H, theme.th(theme.CT-INDENT-GUIDE))
+            lv = util.add(lv, 1)
+        }
+
+        ; 语法高亮分段（带跨行状态：块注释 / Markdown 围栏）
+        exp = util.expand-tabs(lo-raw, 4)
+        hst = hl.state-at(lang, li)
+        hl.lex-st(lang, exp, hst)
+        sx = tx0
+        k = 0
+        (k < hl.hl-count()) {
+            seg = hl.hl-text(k)
+            sc = hl.hl-color(k)
+            emit(sx, text-y(ly, theme.GE-LINE-H), sc, seg)
+            sx = util.add(sx, app.app-text-width(seg))
+            sx > util.add(ex, ew) -> {
+                ; 已越过视口右缘，后面不用画（仍在 clip 内）
+            }
+            k = util.add(k, 1)
+        }
+
+        ; 语义令牌叠加：在词法高亮之上按语义类别重绘（函数 / 变量 / 参数 / 属性等）
+        sem-ok -> {
+            (sem-i < sem-n) {
+                sl = lspc.sem-line(sem-i)
+                sl < li -> {
+                    sem-i = util.add(sem-i, 1)
+                    continue
+                }
+                break
+            }
+            (sem-i < sem-n) {
+                sl = lspc.sem-line(sem-i)
+                sl == li -> {
+                    st = lspc.sem-type(sem-i)
+                    pc = theme.sem-color(st)
+                    pc >= 0 -> {
+                        s0 = lspc.sem-col(sem-i)
+                        s1 = util.add(s0, lspc.sem-len(sem-i))
+                        cl = lo-raw.len()
+                        s0 < cl && s1 > s0 -> {
+                            s1 > cl -> {
+                                s1 = cl
+                            }
+                            stx = util.slice-b(lo-raw, s0, s1)
+                            sx0 = util.add(tx0, view.line-prefix-w(lo-raw, s0))
+                            emit(sx0, text-y(ly, theme.GE-LINE-H), theme.th(pc), stx)
+                        }
+                    }
+                    sem-i = util.add(sem-i, 1)
+                    continue
+                }
+                break
+            }
+        }
+
+        ; 彩虹括号：按嵌套深度三色循环重绘括号字符（未配对用红色；可开关）
+        rb-on -> {
+            rbi = brackets.line-first(li)
+            rbe = brackets.line-last(li)
+            (rbi < rbe) {
+                rpos = brackets.item-pos(rbi)
+                rk = brackets.item-kind(rbi)
+                rcol = util.sub(rpos, ls)
+                rch = brackets.kind-char(rk)
+                rdep = brackets.item-depth(rbi)
+                rcolor = theme.th(theme.CT-YELLOW)
+                rmod = util.rem(rdep, 3)
+                rmod == 1 -> {
+                    rcolor = theme.th(theme.CT-PURPLE)
+                }
+                rmod == 2 -> {
+                    rcolor = theme.th(theme.CT-CYAN)
+                }
+                rpair = brackets.item-pair(rbi)
+                rpair < 0 -> {
+                    rcolor = theme.th(theme.CT-RED)
+                }
+                rx = util.add(tx0, view.line-prefix-w(lo-raw, rcol))
+                emit(rx, text-y(ly, theme.GE-LINE-H), rcolor, rch)
+                rbi = util.add(rbi, 1)
+            }
+        }
+
+        ; 光标
+        li == cur-line -> {
+            cc = buf.cursor-col()
+            cx = util.add(tx0, view.line-prefix-w(lo-raw, cc))
+            no-scene.cs-emit-rect(cx, util.add(ly, 200), 200, util.sub(theme.GE-LINE-H, 400), theme.th(theme.CT-CURSOR))
+        }
+
+        ; 多光标：额外光标的竖条
+        ci2 = 1
+        (ci2 < curn) {
+            cp2 = buf.cursor-pos(ci2)
+            buf.line-of(cp2) == li -> {
+                cc2 = util.sub(cp2, ls)
+                cc2 < 0 -> {
+                    cc2 = 0
+                }
+                cc2 > lo-raw.len() -> {
+                    cc2 = lo-raw.len()
+                }
+                cx2 = util.add(tx0, view.line-prefix-w(lo-raw, cc2))
+                no-scene.cs-emit-rect(cx2, util.add(ly, 200), 200, util.sub(theme.GE-LINE-H, 400), theme.th(theme.CT-CURSOR))
+            }
+            ci2 = util.add(ci2, 1)
+        }
+
+        ; LSP 诊断下划线（同一行可能有多条）
+        dn = lspc.diag-count()
+        dj = 0
+        (dj < dn) {
+            dl = lspc.diag-line(dj)
+            dl == li -> {
+                dcl = lspc.diag-col(dj)
+                den = lspc.diag-end(dj)
+                cl = lo-raw.len()
+                dcl > cl -> {
+                    dcl = cl
+                }
+                den > cl -> {
+                    den = cl
+                }
+                den <= dcl -> {
+                    den = util.add(dcl, 1)
+                }
+                ux1 = util.add(tx0, view.line-prefix-w(lo-raw, dcl))
+                ux2 = util.add(tx0, view.line-prefix-w(lo-raw, den))
+                ux2 <= ux1 -> {
+                    ux2 = util.add(ux1, 800)
+                }
+                ucol = theme.th(theme.CT-ORANGE)
+                lspc.diag-sev(dj) <= 1 -> {
+                    ucol = theme.th(theme.CT-RED)
+                }
+                no-scene.cs-emit-rect(ux1, util.sub(util.add(ly, theme.GE-LINE-H), 160), util.sub(ux2, ux1), 160, ucol)
+            }
+            dj = util.add(dj, 1)
+        }
+
+        ; 括号匹配下划线
+        bp2 >= 0 -> {
+            ly2 = util.sub(util.add(ly, theme.GE-LINE-H), 200)
+            li == bp1-l -> {
+                bc1 = util.sub(bp1, buf.line-start(bp1-l))
+                bx1 = util.add(tx0, view.line-prefix-w(lo-raw, bc1))
+                bw1 = app.app-text-width(util.slice(lo-raw, bc1, util.add(bc1, 1)))
+                bw1 <= 0 -> {
+                    bw1 = 700
+                }
+                no-scene.cs-emit-rect(bx1, ly2, bw1, 160, theme.th(theme.CT-ACCENT))
+            }
+            li == bp2-l -> {
+                bc2 = util.sub(bp2, buf.line-start(bp2-l))
+                bx2 = util.add(tx0, view.line-prefix-w(lo-raw, bc2))
+                bw2 = app.app-text-width(util.slice(lo-raw, bc2, util.add(bc2, 1)))
+                bw2 <= 0 -> {
+                    bw2 = 700
+                }
+                no-scene.cs-emit-rect(bx2, ly2, bw2, 160, theme.th(theme.CT-ACCENT))
+            }
+        }
+
+        ; 未配对括号（光标旁）红色下划线
+        up >= 0 && li == up-l -> {
+            uy2 = util.sub(util.add(ly, theme.GE-LINE-H), 200)
+            uc = util.sub(up, buf.line-start(up-l))
+            ux = util.add(tx0, view.line-prefix-w(lo-raw, uc))
+            uw = app.app-text-width(util.slice(lo-raw, uc, util.add(uc, 1)))
+            uw <= 0 -> {
+                uw = 700
+            }
+            no-scene.cs-emit-rect(ux, uy2, uw, 160, theme.th(theme.CT-RED))
+        }
+        r = util.add(r, 1)
+    }
+    no-scene.cs-clip-off()
+
+    ; 编辑器滚动条（内容超出视口时显示）
+    view.sb-visible() -> {
+        sx, sy, sw, sh = view.sb-track()
+        st, sth = view.sb-thumb()
+        vhtr, vhth = inp.sb-hot-state(1, 0)
+        sb-draw(sx, sy, sw, sh, st, sth, vhtr, vhth)
+    }
+
+    ; 编辑器横向滚动条（长行超出视口时显示）
+    view.hsb-visible() -> {
+        hx, hy, hw, hh = view.hsb-track()
+        hst, hsth = view.hsb-thumb()
+        hhtr, hhth = inp.sb-hot-state(4, 0)
+        sb-draw-h(hx, hy, hw, hh, hst, hsth, hhtr, hhth)
+    }
+}
+
+; ---- 终端面板 ----
+paint-term = () {
+    ! term.is-open() -> return
+    ex = view.ge-editor-x()
+    ey = view.ge-term-y()
+    ew = view.ge-editor-w()
+    eh = view.ge-term-h()
+    ew <= 0 || eh <= 0 -> return
+    no-scene.cs-emit-rect(ex, ey, ew, eh, theme.th(theme.CT-BG-DARKER))
+    no-scene.cs-emit-rect(ex, ey, ew, 100, theme.th(theme.CT-BORDER))
+    no-scene.cs-clip-on(ex, ey, ew, eh)
+
+    ; 终端标签栏（顶部一条，始终显示，含「+」新建按钮）
+    tbar-h = term.TM-TAB-H
+    no-scene.cs-emit-rect(ex, util.add(ey, 100), ew, tbar-h, theme.th(theme.CT-BG-DARK))
+    tcnt = term.tab-count()
+    tact = term.tab-active()
+    ti = 0
+    (ti < tcnt) {
+        tx1, ty1, tw1, th1 = term.tab-rect(ti, ex, ey)
+        tbg = theme.th(theme.CT-TAB-IDLE)
+        tfg = theme.th(theme.CT-FG-MUTED)
+        ti == tact -> {
+            tbg = theme.th(theme.CT-TAB-ACTIVE)
+            tfg = theme.th(theme.CT-FG)
+        }
+        no-scene.cs-emit-rect(tx1, ty1, tw1, th1, tbg)
+        ti == tact -> {
+            no-scene.cs-emit-rect(tx1, util.add(ty1, util.sub(th1, 140)), tw1, 140, theme.th(theme.CT-ACCENT))
+        }
+        inp.ttab-dragging(ti) -> {
+            no-scene.cs-emit-rect(tx1, ty1, tw1, 100, theme.th(theme.CT-ACCENT))
+        }
+        lbl = term.tab-label(ti)
+        lw = app.app-text-width(lbl)
+        lx = util.add(tx1, util.idiv(util.sub(tw1, lw), 2))
+        lx < tx1 -> {
+            lx = tx1
+        }
+        emit(lx, text-y(ty1, th1), tfg, lbl)
+
+        ; 关闭按钮「×」（右端命中区中央）
+        cx0 = util.sub(util.add(tx1, tw1), term.TM-TAB-CLOSE)
+        cl-txt = '×'
+        clw = app.app-text-width(cl-txt)
+        clx = util.add(cx0, util.idiv(util.sub(term.TM-TAB-CLOSE, clw), 2))
+        emit(clx, text-y(ty1, th1), theme.th(theme.CT-FG-MUTED), cl-txt)
+        ti = util.add(ti, 1)
+    }
+    plx, ply, plw, plh = term.plus-rect(ex, ey)
+    no-scene.cs-emit-rect(plx, ply, plw, plh, theme.th(theme.CT-BG-DARK))
+    pl-txt = '+'
+    pltw = app.app-text-width(pl-txt)
+    emit(util.add(plx, util.idiv(util.sub(plw, pltw), 2)), text-y(ply, plh), theme.th(theme.CT-FG-MUTED), pl-txt)
+
+    ; 分屏分隔条
+    spx, spy, spw, sph = term.split-rect(ex, ey, ew, eh)
+    spw > 0 -> {
+        no-scene.cs-emit-rect(spx, spy, spw, sph, theme.th(theme.CT-BORDER))
+    }
+
+    line-h = theme.GE-LINE-H
+    def-fg = theme.th(theme.CT-FG)
+    pn = term.pane-count()
+    pi = 0
+    (pi < pn) {
+        term.pane-begin(pi)
+        tx, ty0, tpw, tph = term.pane-rect(pi, ex, ey, ew, eh)
+        rows = term.row-count()
+        r = 0
+        (r < rows) {
+            y = util.add(ty0, util.mul(r, line-h))
+            y >= util.add(ty0, tph) -> {
+                break
+            }
+            x = tx
+            a = term.row-start(r)
+            b = term.row-start(util.add(r, 1))
+            i = a
+            (i < b) {
+                ptxt = term.seg-text(i)
+                tw = app.app-text-width(ptxt)
+                fgv = term.seg-fg(i)
+                bgv = term.seg-bg(i)
+                at = term.seg-attr(i)
+                rev = at & 32 != 0
+                rev -> {
+                    tmp = fgv
+                    fgv = bgv
+                    bgv = tmp
+                }
+                bg-def = -1
+                rev -> {
+                    bg-def = def-fg
+                }
+                bgc = theme.term-color(bgv, bg-def)
+                bgc >= 0 -> {
+                    no-scene.cs-emit-rect(x, y, tw, line-h, bgc)
+                }
+                fgc = theme.term-color(fgv, def-fg)
+                ptxt.trim() != '' -> {
+                    emit(x, text-y(y, line-h), fgc, ptxt)
+                }
+                x = util.add(x, tw)
+                i = util.add(i, 1)
+            }
+            r = util.add(r, 1)
+        }
+
+        ; 光标（活动 pane 聚焦且未回滚时显示）
+        term.focused() && term.scroll-offset() == 0 && term.pane-active() == pi -> {
+            cr = term.cursor-row()
+            cc = term.cursor-col()
+            cw = app.app-text-width('M')
+            cw < 500 -> {
+                cw = 800
+            }
+            cx = util.add(tx, util.mul(cc, cw))
+            cy = util.add(ty0, util.mul(cr, line-h))
+            util.add(cy, line-h) <= util.add(ty0, tph) -> {
+                no-scene.cs-emit-rect(cx, cy, 180, line-h, theme.th(theme.CT-CURSOR))
+            }
+        }
+        pi = util.add(pi, 1)
+    }
+    term.pane-end()
+    no-scene.cs-clip-off()
+
+    ; 终端滚动条（每个 pane 各自一条：有回滚历史才显示）
+    sbn = term.pane-count()
+    sbi = 0
+    (sbi < sbn) {
+        view.gsb-pane-visible(sbi) -> {
+            sbx, sby, sbw, sbh = view.gsb-pane-track(sbi)
+            sbt, sbth = view.gsb-pane-thumb(sbi)
+            ghtr, ghth = inp.sb-hot-state(3, sbi)
+            sb-draw(sbx, sby, sbw, sbh, sbt, sbth, ghtr, ghth)
+        }
+        sbi = util.add(sbi, 1)
+    }
+}
+
+; ---- 查找 / 替换面板 ----
+paint-find = () {
+    ! find.is-open() -> return
+    px = find.panel-x()
+    py = find.panel-y()
+    pw = find.panel-w()
+    ph = find.panel-h()
+    no-scene.cs-emit-shadow(px, py, pw, ph, 1200, 400, 0x000000ff)
+    no-scene.cs-emit-round(px, py, pw, ph, 1200, theme.th(theme.CT-BG-DARKER))
+    no-scene.cs-emit-round(px, py, pw, ph, 1200, theme.th(theme.CT-BG-DARK))
+
+    ; 两个输入框
+    f1x = find.field1-x()
+    f1y = find.field1-y()
+    fw = find.field-w()
+    fh = find.field-h()
+    b1 = theme.th(theme.CT-BORDER)
+    find.focus() == 0 -> {
+        b1 = theme.th(theme.CT-ACCENT)
+    }
+    no-scene.cs-emit-round(f1x, f1y, fw, fh, 800, b1)
+    no-scene.cs-emit-round(util.add(f1x, 100), util.add(f1y, 100), util.sub(fw, 200), util.sub(fh, 200), 700, theme.th(theme.CT-BG-DARKER))
+    q = find.query()
+    qcol = theme.th(theme.CT-FG)
+    q == '' -> {
+        q = '查找'
+        qcol = theme.th(theme.CT-FG-MUTED)
+    }
+    emit(util.add(f1x, 1000), text-y(f1y, fh), qcol, q)
+
+    ; 正则 / 整词开关
+    rc-x = find.regex-chip-x()
+    wc-x = find.word-chip-x()
+    cw = find.chip-w
+    rbg = theme.th(theme.CT-BG-HOVER)
+    rfg = theme.th(theme.CT-FG)
+    find.regex-mode() -> {
+        rbg = theme.th(theme.CT-ACCENT)
+        rfg = theme.th(theme.CT-TITLE)
+    }
+    no-scene.cs-emit-round(rc-x, f1y, cw, fh, 700, rbg)
+    rlbl = '.*'
+    rtw = app.app-text-width(rlbl)
+    emit(util.add(rc-x, util.idiv(util.sub(cw, rtw), 2)), text-y(f1y, fh), rfg, rlbl)
+    wbg = theme.th(theme.CT-BG-HOVER)
+    wfg = theme.th(theme.CT-FG)
+    find.whole-word() -> {
+        wbg = theme.th(theme.CT-ACCENT)
+        wfg = theme.th(theme.CT-TITLE)
+    }
+    no-scene.cs-emit-round(wc-x, f1y, cw, fh, 700, wbg)
+    wlbl = 'ab'
+    wtw = app.app-text-width(wlbl)
+    emit(util.add(wc-x, util.idiv(util.sub(cw, wtw), 2)), text-y(f1y, fh), wfg, wlbl)
+
+    f2x = find.field2-x()
+    f2y = find.field2-y()
+    b2 = theme.th(theme.CT-BORDER)
+    find.focus() == 1 -> {
+        b2 = theme.th(theme.CT-ACCENT)
+    }
+    no-scene.cs-emit-round(f2x, f2y, fw, fh, 800, b2)
+    no-scene.cs-emit-round(util.add(f2x, 100), util.add(f2y, 100), util.sub(fw, 200), util.sub(fh, 200), 700, theme.th(theme.CT-BG-DARKER))
+    r = find.repl()
+    rcol = theme.th(theme.CT-FG)
+    r == '' -> {
+        r = '替换为'
+        rcol = theme.th(theme.CT-FG-MUTED)
+    }
+    emit(util.add(f2x, 1000), text-y(f2y, fh), rcol, r)
+
+    ; 按钮行
+    by = find.btn-y()
+    bh = find.btn-h()
+    bx = util.add(px, 1200)
+
+    ; prev / next / replace / all / case / close
+    labels0 = [
+        '上一个',
+        '下一个',
+        '替换',
+        '全部',
+        'Aa',
+        '关闭',
+    ]
+    widths = [7000, 7000, 9000, 8000, 9000, 5600]
+    curx = bx
+    bi = 0
+    (bi < 6) {
+        bw = widths[bi] ?? 7000
+        lbl = labels0[bi] ?? ''
+        bg = theme.th(theme.CT-BG-HOVER)
+        fg = theme.th(theme.CT-FG)
+        bi == 4 && find.case-sens() -> {
+            bg = theme.th(theme.CT-ACCENT)
+            fg = theme.th(theme.CT-TITLE)
+        }
+        no-scene.cs-emit-round(curx, by, bw, bh, 700, bg)
+        tw = app.app-text-width(lbl)
+        tx = util.add(curx, util.idiv(util.sub(bw, tw), 2))
+        emit(tx, text-y(by, bh), fg, lbl)
+        curx = util.add(curx, util.add(bw, 600))
+        bi = util.add(bi, 1)
+    }
+}
+
+; ---- 状态栏 ----
+paint-status = () {
+    w = app.app-win-wf()
+    y = view.ge-status-y()
+    h = theme.GE-STATUS-H
+    y < 0 -> return
+    no-scene.cs-emit-rect(0, y, w, h, theme.th(theme.CT-BG-DARK))
+    no-scene.cs-emit-rect(0, y, w, 100, theme.th(theme.CT-BORDER))
+    i = ws.active()
+    nm = ws.tab-title(i)
+    buf.is-dirty() -> {
+        nm = nm - ' ●'
+    }
+    lo-path = ws.tab-path(i)
+    lang = hl.lang-of(lo-path)
+    ln = util.add(buf.cursor-line(), 1)
+    col = util.add(buf.cursor-col(), 1)
+    left = nm - '    ' - hl.lang-name(lang) - '    行 ' - ln.to-str() - '，列 ' - col.to-str()
+    buf.has-sel() -> {
+        left = left - '    已选 ' - util.sub(buf.sel-end(), buf.sel-start()).to-str()
+    }
+    curn = buf.cursor-count()
+    curn > 1 -> {
+        left = left - '    光标 ' - curn.to-str()
+    }
+    git.available() -> {
+        br0 = git.branch()
+        br0 != '' -> {
+            left = left - '    ' - br0
+        }
+        gc0 = git.entry-count()
+        gc0 > 0 -> {
+            left = left - ' · ' - gc0.to-str() - ' 处更改'
+        }
+    }
+    emit(theme.GE-TEXT-PAD, text-y(y, h), theme.th(theme.CT-FG-DIM), left)
+    right = 'UTF-8    LF    空格: 4'
+    lsp-up = lspc.up()
+    lsp-up -> {
+        lsp-rdy = lspc.ready()
+        lsp-rdy -> {
+            le = lspc.err-count()
+            lw = lspc.warn-count()
+            right = 'LSP ✓    UTF-8    LF    空格: 4'
+            le > 0 -> {
+                right = 'LSP ' - le.to-str() - 'E    UTF-8    LF    空格: 4'
+            }
+            lw > 0 && le == 0 -> {
+                right = 'LSP ' - lw.to-str() - 'W    UTF-8    LF    空格: 4'
+            }
+            le > 0 && lw > 0 -> {
+                right = 'LSP ' - le.to-str() - 'E ' - lw.to-str() - 'W    UTF-8    LF    空格: 4'
+            }
+        }
+        ! lsp-rdy -> {
+            right = 'LSP …    UTF-8    LF    空格: 4'
+        }
+    }
+    rw = app.app-text-width(right)
+    rx = util.sub(util.sub(w, theme.GE-TEXT-PAD), rw)
+    rx > 0 -> {
+        emit(rx, text-y(y, h), theme.th(theme.CT-FG-MUTED), right)
+    }
+}
+
+; ---- toast ----
+paint-toast = () {
+    inp.toast-visible() -> {
+        msg = inp.toast-text()
+        msg == '' -> return
+        tw = app.app-text-width(msg)
+        pw = util.add(tw, 4800)
+        ph = 3400
+        w = app.app-win-wf()
+        x = util.idiv(util.sub(w, pw), 2)
+        y = util.sub(view.ge-status-y(), util.add(ph, 1200))
+        no-scene.cs-emit-round(x, y, pw, ph, 900, theme.th(theme.CT-BORDER))
+        no-scene.cs-emit-round(util.add(x, 100), util.add(y, 100), util.sub(pw, 200), util.sub(ph, 200), 800, theme.th(theme.CT-BG-HOVER))
+        emit(util.add(x, 2400), text-y(y, ph), theme.th(theme.CT-FG), msg)
+    }
+}
+
+; ---- 浮层：快速打开 / 命令面板 / 跳转行 ----
+paint-palette = () {
+    ! palette.is-open() -> return
+    bx = palette.box-x()
+    by = palette.box-y()
+    bw = palette.box-w()
+    bh = palette.box-h()
+    no-scene.cs-emit-shadow(bx, by, bw, bh, 1400, 400, 0x000000ff)
+    no-scene.cs-emit-round(bx, by, bw, bh, 1200, theme.th(theme.CT-BG-DARKER))
+
+    ; 输入框
+    ix = util.add(bx, 800)
+    iy = util.add(by, 600)
+    iw = util.sub(bw, 1600)
+    ih = 2400
+    no-scene.cs-emit-round(ix, iy, iw, ih, 800, theme.th(theme.CT-BG))
+
+    ptxt = palette.input()
+    tcol = theme.th(theme.CT-FG)
+    ptxt == '' -> {
+        tcol = theme.th(theme.CT-FG-MUTED)
+        ptxt = '输入以筛选'
+        palette.mode() == 2 -> {
+            ptxt = '输入命令'
+        }
+        palette.mode() == 3 -> {
+            ptxt = '输入行号后回车'
+        }
+        palette.mode() == 4 -> {
+            ptxt = '输入以筛选符号'
+        }
+        palette.mode() == 5 -> {
+            ptxt = '输入以筛选引用'
+        }
+        palette.mode() == 6 -> {
+            ptxt = '选择代码操作'
+        }
+        palette.mode() == 7 -> {
+            ptxt = '输入以搜索工作区符号'
+        }
+    }
+    emit(util.add(bx, 1800), text-y(iy, ih), tcol, ptxt)
+
+    palette.mode() == 3 -> return
+
+    ly0 = palette.list-y()
+    rh = palette.PL-ROW-H
+    n = palette.item-count()
+    n == 0 -> {
+        emit(util.add(bx, 1800), text-y(ly0, rh), theme.th(theme.CT-FG-MUTED), '无匹配结果')
+        return
+    }
+    top = palette.list-top()
+    sel = palette.sel()
+    rows = palette.vis-rows()
+    r = 0
+    (r < rows) {
+        i = util.add(top, r)
+        i >= n -> {
+            break
+        }
+        ry = util.add(ly0, util.mul(r, rh))
+        i == sel -> {
+            no-scene.cs-emit-round(util.add(bx, 400), ry, util.sub(bw, 800), rh, 600, theme.th(theme.CT-BG-ACTIVE))
+        }
+        fg = theme.th(theme.CT-FG)
+        i == sel -> {
+            fg = theme.th(theme.CT-TITLE)
+        }
+        lbl = palette.item(i)
+        emit(util.add(bx, 1800), text-y(ry, rh), fg, lbl)
+        r = util.add(r, 1)
+    }
+}
+
+; ---- 未保存关闭确认对话框 ----
+paint-confirm = () {
+    ! palette.confirm-is-open() -> return
+    bx = palette.cbox-x()
+    by = palette.cbox-y()
+    bw = palette.cbox-w()
+    bh = palette.cbox-h()
+    no-scene.cs-emit-shadow(bx, by, bw, bh, 1600, 500, 0x000000ff)
+    no-scene.cs-emit-round(bx, by, bw, bh, 1400, theme.th(theme.CT-BORDER))
+    no-scene.cs-emit-round(util.add(bx, 100), util.add(by, 100), util.sub(bw, 200), util.sub(bh, 200), 1300, theme.th(theme.CT-BG-DARK))
+
+    kind = palette.confirm-kind()
+    title = '未保存的更改'
+    labels = [
+        '保存',
+        '不保存',
+        '取消',
+    ]
+    cnt = 3
+    kind == 2 -> {
+        title = '确认删除'
+        labels = [
+            '删除',
+            '取消',
+            '',
+        ]
+        cnt = 2
+    }
+    emit(util.add(bx, 1600), util.add(by, 2000), theme.th(theme.CT-TITLE), title)
+    emit(util.add(bx, 1600), util.add(by, 6000), theme.th(theme.CT-FG), palette.confirm-msg())
+
+    focus = palette.confirm-focus()
+    focus >= cnt -> {
+        focus = 0
+    }
+    i = 0
+    (i < cnt) {
+        x = palette.cbtn-x(i)
+        y = palette.cbtn-y()
+        w = 9200
+        h = palette.cbtn-h()
+        bg = theme.th(theme.CT-BG-HOVER)
+        fg = theme.th(theme.CT-FG)
+        kind == 2 && i == 0 -> {
+            bg = theme.th(theme.CT-RED)
+            fg = theme.th(theme.CT-TITLE)
+        }
+        i == focus -> {
+            bg = theme.th(theme.CT-ACCENT)
+            fg = theme.th(theme.CT-TITLE)
+        }
+        no-scene.cs-emit-round(x, y, w, h, 700, bg)
+        lbl = labels[i] ?? ''
+        tw = app.app-text-width(lbl)
+        tx = util.add(x, util.idiv(util.sub(w, tw), 2))
+        emit(tx, text-y(y, h), fg, lbl)
+        i = util.add(i, 1)
+    }
+}
+
+; ---- 工作区搜索面板 ----
+paint-search = () {
+    ! search.is-open() -> return
+    bx = search.box-x()
+    by = search.box-y()
+    bw = search.box-w()
+    bh = search.box-h()
+    no-scene.cs-emit-shadow(bx, by, bw, bh, 1400, 400, 0x000000ff)
+    no-scene.cs-emit-round(bx, by, bw, bh, 1200, theme.th(theme.CT-BG-DARKER))
+
+    ix = util.add(bx, 800)
+    iy = util.add(by, 600)
+    iw = util.sub(bw, 15800)
+    ih = 2400
+    qbg = theme.th(theme.CT-BG)
+    search.focus() == 0 -> {
+        qbg = theme.th(theme.CT-BG-ACTIVE)
+    }
+    no-scene.cs-emit-round(ix, iy, iw, ih, 800, qbg)
+    q = search.query()
+    qcol = theme.th(theme.CT-FG)
+    q == '' -> {
+        q = '在工作区中搜索'
+        qcol = theme.th(theme.CT-FG-MUTED)
+    }
+    emit(util.add(bx, 1800), text-y(iy, ih), qcol, q)
+
+    ; 替换输入框
+    ry = util.add(by, search.SB-REPL-Y)
+    rbg = theme.th(theme.CT-BG)
+    search.focus() == 1 -> {
+        rbg = theme.th(theme.CT-BG-ACTIVE)
+    }
+    no-scene.cs-emit-round(ix, ry, iw, ih, 800, rbg)
+    rt = search.replace-text()
+    rcol = theme.th(theme.CT-FG)
+    rt == '' -> {
+        rt = '替换为（Enter 全部替换）'
+        rcol = theme.th(theme.CT-FG-MUTED)
+    }
+    emit(util.add(bx, 1800), text-y(ry, ih), rcol, rt)
+
+    ; 右上角状态
+    st = search.result-count().to-str() - ' 个结果'
+    search.is-running() -> {
+        st = '搜索中…'
+    }
+    search.is-replacing() -> {
+        st = '替换中…'
+    }
+    sw = app.app-text-width(st)
+    sx = util.sub(util.add(bx, bw), util.add(sw, 1600))
+    emit(sx, text-y(iy, ih), theme.th(theme.CT-FG-MUTED), st)
+
+    ; 选项开关：Aa / .* / ab
+    k = 1
+    (k <= 3) {
+        cx = search.chip-x(k)
+        cw = search.SB-CHIP-W
+        bg = theme.th(theme.CT-BG-HOVER)
+        fg = theme.th(theme.CT-FG)
+        lbl = ''
+        on = false
+        k == 1 -> {
+            lbl = 'Aa'
+            on = search.case-sens()
+        }
+        k == 2 -> {
+            lbl = '.*'
+            on = search.regex-mode()
+        }
+        k == 3 -> {
+            lbl = 'ab'
+            on = search.whole-word()
+        }
+        on -> {
+            bg = theme.th(theme.CT-ACCENT)
+            fg = theme.th(theme.CT-TITLE)
+        }
+        cy = util.add(by, 600)
+        no-scene.cs-emit-round(cx, cy, cw, 2400, 700, bg)
+        tw = app.app-text-width(lbl)
+        emit(util.add(cx, util.idiv(util.sub(cw, tw), 2)), text-y(cy, 2400), fg, lbl)
+        k = util.add(k, 1)
+    }
+
+    ly0 = search.list-y()
+    rh = search.SB-ROW-H
+    n = search.result-count()
+    n == 0 -> {
+        msg = '无结果'
+        search.is-running() -> {
+            msg = '搜索中…'
+        }
+        emit(util.add(bx, 1800), text-y(ly0, rh), theme.th(theme.CT-FG-MUTED), msg)
+        return
+    }
+    top = search.top()
+    sel = search.sel()
+    rows = search.vis-rows()
+    r = 0
+    (r < rows) {
+        i = util.add(top, r)
+        i >= n -> {
+            break
+        }
+        ry = util.add(ly0, util.mul(r, rh))
+        i == sel -> {
+            no-scene.cs-emit-round(util.add(bx, 400), ry, util.sub(bw, 800), rh, 600, theme.th(theme.CT-BG-ACTIVE))
+        }
+        fg = theme.th(theme.CT-FG)
+        i == sel -> {
+            fg = theme.th(theme.CT-TITLE)
+        }
+        lbl = search.result-label(i)
+        emit(util.add(bx, 1800), text-y(ry, rh), fg, lbl)
+        r = util.add(r, 1)
+    }
+}
+
+; ---- Git 面板 ----
+paint-gitp = () {
+    ! gitp.is-open() -> return
+    bx = gitp.box-x()
+    by = gitp.box-y()
+    bw = gitp.box-w()
+    bh = gitp.box-h()
+    no-scene.cs-emit-shadow(bx, by, bw, bh, 1400, 400, 0x000000ff)
+    no-scene.cs-emit-round(bx, by, bw, bh, 1200, theme.th(theme.CT-BG-DARKER))
+
+    ; 头部：标题 + 分支 + 更改数
+    hh = gitp.GP-HEAD-H
+    emit(util.add(bx, 1800), text-y(util.add(by, 600), 2400), theme.th(theme.CT-TITLE), 'Git')
+    info = '不在 git 仓库'
+    gitp.mode() == 2 -> {
+        info = git.diff-rel()
+        git.diff-cached() != 0 -> {
+            info = info - ' · 已暂存'
+        }
+        git.diff-cached() == 0 -> {
+            info = info - ' · 未暂存'
+        }
+    }
+    git.available() -> {
+        gitp.mode() != 2 -> {
+            br = git.branch()
+            br == '' -> {
+                br = '—'
+            }
+            info = br - ' · ' - gitp.count().to-str() - ' 处更改'
+        }
+    }
+    iw = app.app-text-width(info)
+    ix0 = util.sub(util.add(bx, bw), util.add(iw, 1800))
+    ix0 > util.add(bx, 8000) -> {
+        emit(ix0, text-y(util.add(by, 600), 2400), theme.th(theme.CT-FG-MUTED), info)
+    }
+    divy = util.add(by, util.sub(hh, 100))
+    no-scene.cs-emit-rect(bx, divy, bw, 100, theme.th(theme.CT-BORDER))
+
+    ly0 = gitp.list-y()
+    rh = gitp.GP-ROW-H
+    n = gitp.count()
+
+    ; diff 预览（GP-MODE 2）
+    gitp.mode() == 2 -> {
+        d-top = gitp.diff-top()
+        d-sel = gitp.diff-sel()
+        d-rows = gitp.vis-rows()
+        d-lc = git.diff-line-count()
+        d-r = 0
+        (d-r < d-rows) {
+            d-idx = util.add(d-top, d-r)
+            d-idx >= d-lc -> {
+                break
+            }
+            d-ry = util.add(ly0, util.mul(d-r, rh))
+            d-hk = git.diff-line-hunk(d-idx)
+            d-hk == d-sel -> {
+                no-scene.cs-emit-round(util.add(bx, 400), d-ry, util.sub(bw, 800), rh, 600, theme.th(theme.CT-BG-ACTIVE))
+            }
+            d-kind = git.diff-line-kind(d-idx)
+            d-col = theme.th(theme.CT-FG-DIM)
+            d-kind == 1 -> {
+                d-col = theme.th(theme.CT-GIT-ADD)
+            }
+            d-kind == 2 -> {
+                d-col = theme.th(theme.CT-GIT-DEL)
+            }
+            d-kind == 3 -> {
+                d-col = theme.th(theme.CT-CYAN)
+            }
+            d-kind == 4 -> {
+                d-col = theme.th(theme.CT-FG-MUTED)
+            }
+            emit(util.add(bx, 1800), text-y(d-ry, rh), d-col, git.diff-line-text(d-idx))
+            d-r = util.add(d-r, 1)
+        }
+    }
+
+    ; 列表
+    ! git.available() -> {
+        emit(util.add(bx, 1800), text-y(ly0, rh), theme.th(theme.CT-FG-MUTED), '当前工作区不是 git 仓库')
+    }
+    git.available() && gitp.mode() != 2 && n == 0 -> {
+        emit(util.add(bx, 1800), text-y(ly0, rh), theme.th(theme.CT-FG-MUTED), '工作区干净，没有更改')
+    }
+    git.available() && gitp.mode() != 2 && n > 0 -> {
+        top = gitp.top()
+        sel = gitp.sel()
+        rows = gitp.vis-rows()
+        r = 0
+        (r < rows) {
+            i = util.add(top, r)
+            i >= n -> {
+                break
+            }
+            ry = util.add(ly0, util.mul(r, rh))
+            i == sel -> {
+                no-scene.cs-emit-round(util.add(bx, 400), ry, util.sub(bw, 800), rh, 600, theme.th(theme.CT-BG-ACTIVE))
+            }
+            cx0 = util.add(bx, 1800)
+            cy0 = text-y(ry, rh)
+            ixc = gitp.ix(i)
+            wtc = gitp.wt(i)
+            ixc == '?' -> {
+                emit(cx0, cy0, theme.th(theme.CT-ORANGE), '?')
+                emit(util.add(cx0, gitp.GP-CODE-W), cy0, theme.th(theme.CT-ORANGE), '?')
+            }
+            ixc != '?' -> {
+                ixc != ' ' && ixc != '' -> {
+                    emit(cx0, cy0, theme.th(theme.CT-GREEN), ixc)
+                }
+                wtc != ' ' && wtc != '' -> {
+                    emit(util.add(cx0, gitp.GP-CODE-W), cy0, theme.th(theme.CT-ORANGE), wtc)
+                }
+            }
+            pfg = theme.th(theme.CT-FG)
+            i == sel -> {
+                pfg = theme.th(theme.CT-TITLE)
+            }
+            emit(util.add(cx0, gitp.GP-PATH-X), cy0, pfg, gitp.row-rel(i))
+            r = util.add(r, 1)
+        }
+    }
+
+    ; 底部：提交输入框 / 状态与提示
+    fy = gitp.foot-y()
+    no-scene.cs-emit-rect(bx, util.sub(fy, 300), bw, 100, theme.th(theme.CT-BORDER))
+    ty0 = text-y(fy, gitp.GP-FOOT-H)
+    gitp.mode() == 1 -> {
+        cur = gitp.input()
+        icol = theme.th(theme.CT-FG)
+        cur == '' -> {
+            cur = '输入提交信息…'
+            icol = theme.th(theme.CT-FG-MUTED)
+        }
+        emit(util.add(bx, 1800), ty0, icol, cur)
+        hint = 'Enter 提交 · Esc 取消'
+        hw = app.app-text-width(hint)
+        hx = util.sub(util.add(bx, bw), util.add(hw, 1800))
+        hx > util.add(bx, 40000) -> {
+            emit(hx, ty0, theme.th(theme.CT-FG-MUTED), hint)
+        }
+    }
+    gitp.mode() != 1 -> {
+        st = gitp.status()
+        st != '' -> {
+            emit(util.add(bx, 1800), ty0, theme.th(theme.CT-FG-DIM), st)
+        }
+        st == '' -> {
+            hint = 'Enter 打开 · d 差异 · s 暂存 · a 全暂存 · c 提交 · r 刷新 · Esc 关闭'
+            gitp.mode() == 2 -> {
+                hint = '↑↓ 选段 · s 暂存 · r 丢弃 · Esc 返回'
+            }
+            gitp.mode() == 2 && git.diff-cached() != 0 -> {
+                hint = '↑↓ 选段 · u 取消暂存 · Esc 返回'
+            }
+            emit(util.add(bx, 1800), ty0, theme.th(theme.CT-FG-MUTED), hint)
+        }
+    }
+}
+
+; ---- 输入提示框 ----
+paint-prompt = () {
+    ! palette.prompt-is-open() -> return
+    bx = palette.pbox-x()
+    by = palette.pbox-y()
+    bw = palette.pbox-w()
+    bh = palette.pbox-h()
+    no-scene.cs-emit-shadow(bx, by, bw, bh, 1600, 500, 0x000000ff)
+    no-scene.cs-emit-round(bx, by, bw, bh, 1400, theme.th(theme.CT-BORDER))
+    no-scene.cs-emit-round(util.add(bx, 100), util.add(by, 100), util.sub(bw, 200), util.sub(bh, 200), 1300, theme.th(theme.CT-BG-DARK))
+
+    emit(util.add(bx, 1600), util.add(by, 1400), theme.th(theme.CT-TITLE), palette.prompt-title())
+
+    fx = palette.pfield-x()
+    fy = palette.pfield-y()
+    fw = palette.pfield-w()
+    fh = palette.pfield-h()
+    no-scene.cs-emit-round(fx, fy, fw, fh, 800, theme.th(theme.CT-ACCENT))
+    no-scene.cs-emit-round(util.add(fx, 100), util.add(fy, 100), util.sub(fw, 200), util.sub(fh, 200), 700, theme.th(theme.CT-BG-DARKER))
+    v = palette.prompt-input()
+    tcol = theme.th(theme.CT-FG)
+    v == '' -> {
+        v = '名称'
+        tcol = theme.th(theme.CT-FG-MUTED)
+    }
+    emit(util.add(fx, 900), text-y(fy, fh), tcol, v)
+
+    ; 光标
+    tw = app.app-text-width(palette.prompt-input())
+    no-scene.cs-emit-rect(util.add(util.add(fx, 900), tw), util.add(fy, 500), 200, util.sub(fh, 1000), theme.th(theme.CT-CURSOR))
+
+    hint = palette.prompt-hint()
+    hint != '' -> {
+        emit(util.add(bx, 1600), util.add(by, 8600), theme.th(theme.CT-FG-MUTED), hint)
+    }
+    emit(util.add(bx, 1600), util.add(by, 9700), theme.th(theme.CT-FG-MUTED), 'Enter 确认 · Esc 取消')
+}
+
+; ---- 右键上下文菜单 ----
+paint-menu = () {
+    ! menu.is-open() -> return
+    bx = menu.box-x()
+    by = menu.box-y()
+    bw = menu.MN-W
+    bh = menu.box-h()
+    no-scene.cs-emit-shadow(bx, by, bw, bh, 1200, 400, 0x000000ff)
+    no-scene.cs-emit-round(bx, by, bw, bh, 900, theme.th(theme.CT-BORDER))
+    no-scene.cs-emit-round(util.add(bx, 100), util.add(by, 100), util.sub(bw, 200), util.sub(bh, 200), 800, theme.th(theme.CT-BG-DARKER))
+    n = menu.item-count()
+    sel = menu.sel()
+    i = 0
+    (i < n) {
+        ry = util.add(util.add(by, 400), util.mul(i, menu.MN-ROW-H))
+        i == sel -> {
+            no-scene.cs-emit-round(util.add(bx, 400), ry, util.sub(bw, 800), menu.MN-ROW-H, 600, theme.th(theme.CT-BG-ACTIVE))
+        }
+        fg = theme.th(theme.CT-FG)
+        menu.kind() == 1 && i == 3 -> {
+            fg = theme.th(theme.CT-RED)
+        }
+        lbl = menu.item(i)
+        emit(util.add(bx, 1600), text-y(ry, menu.MN-ROW-H), fg, lbl)
+        i = util.add(i, 1)
+    }
+}
+
+; ---- 补全浮层 ----
+paint-complete = () {
+    ! complete.is-open() -> return
+    n = complete.item-count()
+    n <= 0 -> return
+    bx = complete.box-x()
+    by = complete.box-y()
+    bw = complete.box-w()
+    rh = complete.row-h()
+    bh = util.mul(rh, n)
+    no-scene.cs-emit-shadow(bx, by, bw, bh, 1200, 400, 0x000000ff)
+    no-scene.cs-emit-round(bx, by, bw, bh, 900, theme.th(theme.CT-BORDER))
+    no-scene.cs-emit-round(util.add(bx, 100), util.add(by, 100), util.sub(bw, 200), util.sub(bh, 200), 800, theme.th(theme.CT-BG-DARKER))
+    sel = complete.sel()
+    i = 0
+    (i < n) {
+        ry = util.add(by, util.mul(i, rh))
+        i == sel -> {
+            no-scene.cs-emit-rect(util.add(bx, 200), util.add(ry, 100), util.sub(bw, 400), util.sub(rh, 200), theme.th(theme.CT-BG-ACTIVE))
+        }
+        it = complete.item(i)
+        emit(util.add(bx, 1200), text-y(ry, rh), theme.th(theme.CT-FG), it)
+        det = complete.detail(i)
+        det != '' -> {
+            lx = util.add(util.add(bx, 1200), app.app-text-width(it))
+            emit(util.add(lx, 1200), text-y(ry, rh), theme.th(theme.CT-FG-MUTED), det)
+        }
+        i = util.add(i, 1)
+    }
+
+    ; 底部提示：前缀 + 操作
+    hint = '前缀 ' - complete.prefix() - '  ·  ↑↓ 选择 · Enter/Tab 接受 · Esc 关闭'
+    emit(util.add(bx, 1200), text-y(util.add(by, bh), 2400), theme.th(theme.CT-FG-MUTED), hint)
+}
+
+; ---- LSP 悬浮提示 ----
+paint-hover = () {
+    ! lspc.hover-open() -> return
+    ptxt = lspc.hover-text()
+    ptxt == '' -> return
+    all = util.split(ptxt, '\n')
+    n = all.len()
+    n > 14 -> {
+        n = 14
+    }
+    rh = theme.GE-LINE-H
+    pad = 900
+    bh = util.add(util.mul(n, rh), util.add(pad, pad))
+    maxw = 0
+    i = 0
+    (i < n) {
+        l = all[i] ?? ''
+        lw0 = app.app-text-width(l)
+        lw0 > maxw -> {
+            maxw = lw0
+        }
+        i = util.add(i, 1)
+    }
+    bw = util.add(maxw, util.add(pad, pad))
+    bw < 20000 -> {
+        bw = 20000
+    }
+    bw > 52000 -> {
+        bw = 52000
+    }
+    cx, cy, cw, ch = view.caret-rect()
+    bx = util.add(cx, 1600)
+    by = util.add(cy, util.add(ch, 800))
+    w = app.app-win-wf()
+    lim = util.sub(w, 800)
+    util.add(bx, bw) > lim -> {
+        bx = util.sub(lim, bw)
+    }
+    bx < 800 -> {
+        bx = 800
+    }
+    limy = util.sub(view.ge-status-y(), 800)
+    util.add(by, bh) > limy -> {
+        by = util.sub(cy, util.add(bh, 800))
+    }
+    by < theme.GE-TITLE-H -> {
+        by = theme.GE-TITLE-H
+    }
+    no-scene.cs-emit-shadow(bx, by, bw, bh, 1600, 500, 0x000000ff)
+    no-scene.cs-emit-round(bx, by, bw, bh, 1200, theme.th(theme.CT-BORDER))
+    no-scene.cs-emit-round(util.add(bx, 100), util.add(by, 100), util.sub(bw, 200), util.sub(bh, 200), 1100, theme.th(theme.CT-BG-DARKER))
+    i = 0
+    (i < n) {
+        l = all[i] ?? ''
+        l != '' -> {
+            ly = util.add(by, util.add(pad, util.mul(i, rh)))
+            emit(util.add(bx, pad), text-y(ly, rh), theme.th(theme.CT-FG), l)
+        }
+        i = util.add(i, 1)
+    }
+}
+
+; ---- LSP 签名帮助 ----
+paint-signature = () {
+    ! lspc.sig-open() -> return
+    ptxt = lspc.sig-text()
+    ptxt == '' -> return
+    all = util.split(ptxt, '\n')
+    n = all.len()
+    n > 3 -> {
+        n = 3
+    }
+    rh = theme.GE-LINE-H
+    pad = 800
+    bh = util.add(util.mul(n, rh), util.add(pad, pad))
+    maxw = 0
+    i = 0
+    (i < n) {
+        l = all[i] ?? ''
+        lw0 = app.app-text-width(l)
+        lw0 > maxw -> {
+            maxw = lw0
+        }
+        i = util.add(i, 1)
+    }
+    bw = util.add(maxw, util.add(pad, pad))
+    bw < 16000 -> {
+        bw = 16000
+    }
+    bw > 52000 -> {
+        bw = 52000
+    }
+    cx, cy, cw, ch = view.caret-rect()
+    bx = cx
+    by = util.add(cy, util.add(ch, 500))
+    w = app.app-win-wf()
+    lim = util.sub(w, 800)
+    util.add(bx, bw) > lim -> {
+        bx = util.sub(lim, bw)
+    }
+    bx < 800 -> {
+        bx = 800
+    }
+    limy = util.sub(view.ge-status-y(), 800)
+    util.add(by, bh) > limy -> {
+        by = theme.GE-TITLE-H
+    }
+    no-scene.cs-emit-shadow(bx, by, bw, bh, 1400, 400, 0x000000ff)
+    no-scene.cs-emit-round(bx, by, bw, bh, 1000, theme.th(theme.CT-ACCENT))
+    no-scene.cs-emit-round(util.add(bx, 100), util.add(by, 100), util.sub(bw, 200), util.sub(bh, 200), 900, theme.th(theme.CT-BG-DARKER))
+    i = 0
+    (i < n) {
+        l = all[i] ?? ''
+        l != '' -> {
+            ly = util.add(by, util.add(pad, util.mul(i, rh)))
+            lcol = theme.th(theme.CT-FG)
+            i > 0 -> {
+                lcol = theme.th(theme.CT-FG-MUTED)
+            }
+            emit(util.add(bx, pad), text-y(ly, rh), lcol, l)
+        }
+        i = util.add(i, 1)
+    }
+}
+
+; ---- 入口 ----
+paint = () {
+    no-scene.cs-clear()
+    w = app.app-win-wf()
+    h = app.app-win-hf()
+    no-scene.cs-emit-rect(0, 0, w, h, theme.th(theme.CT-BG))
+    paint-title()
+    paint-tabs()
+    paint-sidebar()
+    paint-editor()
+    paint-term()
+    paint-complete()
+    paint-hover()
+    paint-signature()
+    paint-find()
+    paint-status()
+    paint-toast()
+    paint-search()
+    paint-gitp()
+    paint-palette()
+    paint-prompt()
+    paint-menu()
+    paint-confirm()
+}

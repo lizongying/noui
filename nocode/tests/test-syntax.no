@@ -1,0 +1,336 @@
+; test-syntax.no —— 增量结构缓存（缩进 / 空行 / 折叠终点）与 hl 状态增量
+
+# nocode/src/buf
+# nocode/src/util
+# nocode/src/syntax
+# nocode/src/fold
+# nocode/src/hl
+# nocode/src/theme
+
+FAILS = 0
+check = (ok bool, msg str) {
+    ok -> {
+        print('PASS ' - msg)
+    }
+    ! ok -> {
+        print('FAIL ' - msg)
+        FAILS = FAILS + 1: {
+            ok -> it
+
+            -> FAILS
+        }
+    }
+}
+
+; ---- 参考实现（直接扫 buf，不经过缓存）----
+
+rf-indent = (lo-line i64) (n i64) {
+    n = 0
+    s = buf.line-text(lo-line)
+    ln = s.len()
+    i = 0
+    (i < ln) {
+        c = util.char-at(s, i)
+        c == ' ' -> {
+            n = util.add(n, 1)
+            i = util.add(i, 1)
+            continue
+        }
+        c == '\t' -> {
+            n = util.add(n, 4)
+            i = util.add(i, 1)
+            continue
+        }
+        break
+    }
+}
+
+rf-blank = (lo-line i64) (yes bool) {
+    s = buf.line-text(lo-line)
+    ln = s.len()
+    n = 0
+    (n < ln) {
+        c = util.char-at(s, n)
+        c == ' ' || c == '\t' || c == '\r' -> {
+            n = util.add(n, 1)
+            continue
+        }
+        break
+    }
+    yes = n == ln
+}
+
+rf-fe = (lo-line i64) (end i64) {
+    end = -1
+    lc = buf.line-count()
+    lo-line < 0 || lo-line >= lc -> return
+    rf-blank(lo-line) -> return
+    base = rf-indent(lo-line)
+    j = util.add(lo-line, 1)
+    last = lo-line
+    (j < lc) {
+        rf-blank(j) -> {
+            j = util.add(j, 1)
+            continue
+        }
+        ind = rf-indent(j)
+        ind > base -> {
+            last = j
+            j = util.add(j, 1)
+            continue
+        }
+        break
+    }
+    last > lo-line -> {
+        end = last
+    }
+}
+
+; 缓存与参考实现逐行比对（返回不一致条数）
+chk-all = () (bad i64) {
+    bad = 0
+    lc = buf.line-count()
+    syntax.ensure()
+    i = 0
+    (i < lc) {
+        ei = syntax.indent-of(i)
+        er = rf-indent(i)
+        ei != er -> {
+            bad = util.add(bad, 1)
+        }
+        bi = syntax.blank(i)
+        br = rf-blank(i)
+        bi != br -> {
+            bad = util.add(bad, 1)
+        }
+        fi = syntax.fold-end-of(i)
+        fr = rf-fe(i)
+        fi != fr -> {
+            bad = util.add(bad, 1)
+        }
+        i = util.add(i, 1)
+    }
+    syntax.cached-count() != lc -> {
+        bad = util.add(bad, 1000)
+    }
+    syntax.is-synced() == false -> {
+        bad = util.add(bad, 2000)
+    }
+}
+
+; ---- A. 基本：缩进 / 空行 / 折叠终点 ----
+
+buf.reset('fn a {\n    x = 1\n\tif x {\n        y = 2\n\t}\n}\n\ntail')
+syntax.ensure()
+check(syntax.cached-count() == 8, 'cached count 8')
+check(syntax.is-synced(), 'synced after reset')
+check(syntax.indent-of(0) == 0, 'indent line0 = 0')
+check(syntax.indent-of(1) == 4, 'indent line1 = 4 spaces')
+check(syntax.indent-of(2) == 4, 'indent line2 tab counted as 4')
+check(syntax.indent-of(3) == 8, 'indent line3 = 8')
+check(syntax.blank(6), 'line6 blank')
+check(! syntax.blank(0), 'line0 not blank')
+check(syntax.fold-end-of(0) == 4, 'fold end line0 = 4')
+check(syntax.fold-end-of(2) == 3, 'fold end line2 = 3')
+check(syntax.fold-end-of(1) == -1, 'line1 not foldable')
+check(syntax.fold-end-of(3) == -1, 'line3 not foldable')
+check(syntax.fold-end-of(4) == -1, 'line4 closes block')
+check(syntax.fold-end-of(6) == -1, 'blank line not foldable')
+check(syntax.fold-end-of(99) == -1, 'out of range returns -1')
+check(syntax.fold-end-of(-1) == -1, 'negative returns -1')
+check(fold.fold-end(0) == 4, 'fold.fold-end matches syntax (0)')
+check(fold.fold-end(2) == 3, 'fold.fold-end matches syntax (2)')
+check(chk-all() == 0, 'all rows match reference after reset')
+
+; ---- B. 嵌套与空行夹层 ----
+
+buf.reset('a\n  b\n\n    c\n  d\ne\n  f')
+syntax.ensure()
+check(syntax.fold-end-of(0) == 4, 'line0 folds to last deeper non-blank row 4')
+check(syntax.fold-end-of(1) == 3, 'line1 folds across blank to 3')
+check(syntax.fold-end-of(2) == -1, 'blank row not foldable')
+check(syntax.fold-end-of(3) == -1, 'deep row not foldable')
+check(syntax.fold-end-of(4) == -1, 'sibling not foldable')
+check(syntax.fold-end-of(5) == 6, 'line5 folds to 6')
+check(chk-all() == 0, 'nested with blank matches reference')
+
+; ---- C. 增量：行内编辑（行数不变）----
+
+; 在 line1 行中插入缩进（1 级 -> 3 级结构）
+buf.replace-range(buf.line-start(1), buf.line-start(1), '  ', 0)
+check(buf.edit-line() == 1, 'edit-line after indent insert')
+check(buf.edit-delta() == 0, 'delta 0 for in-line edit')
+check(chk-all() == 0, 'after indent insert matches reference')
+check(syntax.fold-end-of(1) == -1, 'line1 not foldable after deeper indent')
+
+; 行尾追加字符（不影响缩进/空行）
+last-pos = util.add(buf.line-start(6), buf.line-text(6).len())
+buf.replace-range(last-pos, last-pos, 'zz', 0)
+check(chk-all() == 0, 'after tail append matches reference')
+check(syntax.fold-end-of(5) == 6, 'fold unchanged by content append')
+
+; 修改祖先缩进：line2 空行变非空（缩进 0）→ line0 终点缩短
+ls2 = buf.line-start(2)
+buf.replace-range(ls2, ls2, 'x', 0)
+check(syntax.blank(2) == false, 'line2 becomes non-blank')
+check(syntax.fold-end-of(0) == 1, 'line0 fold end shrinks to 1')
+check(chk-all() == 0, 'after ancestor-indent change matches reference')
+
+; ---- D. 增量：行数变化（插入行 / 删除行）----
+
+; 在末尾插入新行（delta +1）
+endpos = buf.char-count()
+buf.replace-range(endpos, endpos, '\n    in1\n    in2', 0)
+check(buf.edit-delta() == 2, 'delta +2 for pasted lines')
+check(chk-all() == 0, 'after tail insert matches reference')
+
+; 行首插入一个更深行，改变 line0 的折叠终点
+p0 = buf.line-start(1)
+buf.replace-range(p0, p0, '    ins\n', 0)
+check(buf.edit-delta() == 1, 'delta +1 for inserted line')
+check(chk-all() == 0, 'after insert inside block matches reference')
+
+; 删除中间行（含换行合并）
+l3s = buf.line-start(3)
+l4s = buf.line-start(4)
+buf.replace-range(l3s, l4s, '', 0)
+check(buf.edit-delta() == -1, 'delta -1 for deleted line')
+check(chk-all() == 0, 'after delete inside block matches reference')
+
+; 尾部删除（新坐标 edit-last 落点边界）
+lt = util.sub(buf.line-count(), 1)
+lt-s = buf.line-start(lt)
+buf.replace-range(lt-s, buf.char-count(), '', 0)
+check(chk-all() == 0, 'after tail delete matches reference')
+
+; ---- E. 组编辑与撤销：edit-line == -2 → 全量重建仍正确 ----
+
+buf.set-cursor(0)
+buf.type-text('Q')
+buf.undo()
+check(buf.edit-line() == -2, 'undo marks group edit')
+check(chk-all() == 0, 'after undo matches reference')
+buf.redo()
+check(chk-all() == 0, 'after redo matches reference')
+
+; ---- F. 随机混合编辑序列 ----
+
+buf.reset('fn top {\n    a = 1\n    if a {\n        b = 2\n\n        c = 3\n    }\n    d = 4\n}\ntail\n    tail2\n        tail3')
+syntax.ensure()
+check(chk-all() == 0, 'random baseline ok')
+sd = 17
+bad-total = 0
+k = 0
+(120 > k) {
+    sd = util.rem(util.add(util.mul(sd, 1103515245), 12345), 2147483648)
+    lc = buf.line-count()
+    op = util.rem(sd, 5)
+    li = util.rem(util.idiv(sd, 7), lc)
+    ls = buf.line-start(li)
+    le = util.add(ls, buf.line-text(li).len())
+    op == 0 -> {
+
+        ; 行首插两个空格
+        buf.replace-range(ls, ls, '  ', 0)
+    }
+    op == 1 -> {
+
+        ; 行中插换行（拆行）
+        mid = util.add(ls, util.rem(util.idiv(sd, 11), util.add(buf.line-text(li).len(), 1)))
+        buf.replace-range(mid, mid, '\n', 0)
+    }
+    op == 2 -> {
+
+        ; 删除一行（与下一行合并）
+        lc > 1 -> {
+            li2 = util.rem(li, util.sub(lc, 1))
+            a2 = buf.line-start(li2)
+            b2 = buf.line-start(util.add(li2, 1))
+            buf.replace-range(a2, b2, '', 0)
+        }
+    }
+    op == 3 -> {
+
+        ; 行内插入字符（换行符组合）
+        mid3 = util.add(ls, util.rem(util.idiv(sd, 13), util.add(buf.line-text(li).len(), 1)))
+        buf.replace-range(mid3, mid3, 'xy', 0)
+    }
+    op == 4 -> {
+
+        ; 整行替换（改变缩进）
+        pad = ''
+        cl = util.rem(util.idiv(sd, 5), 4)
+        cj = 0
+        (cj < cl) {
+            pad = pad - '    '
+            cj = util.add(cj, 1)
+        }
+        buf.replace-range(ls, le, pad - 'row', 0)
+    }
+    b = chk-all()
+    bad-total = util.add(bad-total, b)
+    k = util.add(k, 1)
+}
+check(bad-total == 0, '120 random edits stay consistent with reference')
+check(chk-all() == 0, 'final state consistent')
+
+; ---- G. 空白文档与单行 ----
+
+buf.reset('')
+syntax.ensure()
+check(syntax.cached-count() == 1, 'empty doc has one cached row')
+check(syntax.fold-end-of(0) == -1, 'empty doc not foldable')
+check(chk-all() == 0, 'empty doc matches reference')
+buf.reset('only')
+check(syntax.fold-end-of(0) == -1, 'single row not foldable')
+check(chk-all() == 0, 'single row matches reference')
+
+; ---- H. hl 跨行状态增量 ----
+
+buf.reset(';;\nblock\n;;\ncode\n\nx = 1')
+check(hl.state-at(1, 0) == 0, 'hl state line0')
+check(hl.state-at(1, 1) == 3, 'hl state line1 in block comment')
+check(hl.state-at(1, 2) == 3, 'hl state line2 still comment')
+check(hl.state-at(1, 3) == 0, 'hl state line3 after block comment')
+check(hl.state-at(1, 5) == 0, 'hl state line5 plain')
+
+; 行内编辑（行 5 追加）→ 之前状态保留，结果不变
+p5 = buf.char-count()
+buf.replace-range(p5, p5, '!', 0)
+check(hl.state-at(1, 5) == 0, 'hl state line5 unchanged after tail edit')
+
+; 编辑块注释结束行（行 2 去掉 ;;）→ 后续全部为注释状态
+l2s = buf.line-start(2)
+l2e = util.add(l2s, buf.line-text(2).len())
+buf.replace-range(l2s, l2e, 'nope', 0)
+check(hl.state-at(1, 2) == 3, 'hl state line2 still comment after removing close')
+check(hl.state-at(1, 3) == 3, 'hl state line3 becomes comment')
+check(hl.state-at(1, 5) == 3, 'hl state line5 becomes comment')
+
+; 恢复结束行 → 回到代码状态
+l2s2 = buf.line-start(2)
+l2e2 = util.add(l2s2, buf.line-text(2).len())
+buf.replace-range(l2s2, l2e2, ';;', 0)
+check(hl.state-at(1, 3) == 0, 'hl state line3 code again')
+check(hl.state-at(1, 5) == 0, 'hl state line5 code again')
+
+; 编辑第一行（去掉开注释）→ 全量路径
+l0e = buf.line-text(0).len()
+buf.replace-range(0, l0e, ';', 0)
+check(hl.state-at(1, 1) == 0, 'hl state line1 code after removing opener')
+check(hl.state-at(1, 3) == 3, 'hl state line3 in block comment opened by line2')
+
+; 反引号原始字符串跨行增量
+buf.reset('x = `\nraw a\nraw b\n`\ny\nz')
+check(hl.state-at(1, 1) == 4, 'hl raw line1')
+check(hl.state-at(1, 2) == 4, 'hl raw line2')
+check(hl.state-at(1, 4) == 0, 'hl raw line4 code')
+
+; 删除结束反引号行 → 之后保持 raw
+l3s = buf.line-start(3)
+l3e = util.add(l3s, buf.line-text(3).len())
+buf.replace-range(l3s, l3e, 'not-tick', 0)
+check(hl.state-at(1, 4) == 4, 'hl raw continues after removing closer')
+check(hl.state-at(1, 5) == 4, 'hl raw line5 continues')
+
+print('FAILS=' - FAILS.to-str())

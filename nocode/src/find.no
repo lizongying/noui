@@ -1,0 +1,403 @@
+; find.no —— 查找 / 替换面板状态与操作
+
+# nocode/src/util
+# nocode/src/rx
+# nocode/src/buf
+# nocode/src/ws
+# nocode/src/view
+# nocode/src/theme
+# noui/src/app
+
+FN-FIND-OPEN = [0]
+FN-FIND-FOCUS = [0]
+FN-FIND-CASE = [0]
+FN-FIND-REGEX = [0]
+FN-FIND-WORD = [0]
+FN-Q = [
+    '',
+]
+FN-R = [
+    '',
+]
+
+is-open = () (yes bool) {
+    v = FN-FIND-OPEN[0] ?? 0
+    yes = v != 0
+}
+
+open = () {
+    FN-FIND-OPEN[0] = 1
+}
+
+close = () {
+    FN-FIND-OPEN[0] = 0
+}
+
+focus = () (v i64) {
+    v = FN-FIND-FOCUS[0] ?? 0
+}
+
+set-focus = (v i64) {
+    FN-FIND-FOCUS[0] = v
+}
+
+query = () (s str) {
+    s = FN-Q[0] ?? ''
+}
+
+set-query = (s str) {
+    FN-Q.clear()
+    FN-Q.push(s)
+}
+
+repl = () (s str) {
+    s = FN-R[0] ?? ''
+}
+
+set-repl = (s str) {
+    FN-R.clear()
+    FN-R.push(s)
+}
+
+case-sens = () (yes bool) {
+    v = FN-FIND-CASE[0] ?? 0
+    yes = v != 0
+}
+
+toggle-case = () {
+    v = FN-FIND-CASE[0] ?? 0
+    v == 0 -> {
+        FN-FIND-CASE[0] = 1
+        return
+    }
+    FN-FIND-CASE[0] = 0
+}
+
+regex-mode = () (yes bool) {
+    v = FN-FIND-REGEX[0] ?? 0
+    yes = v != 0
+}
+
+toggle-regex = () {
+    v = FN-FIND-REGEX[0] ?? 0
+    v == 0 -> {
+        FN-FIND-REGEX[0] = 1
+        return
+    }
+    FN-FIND-REGEX[0] = 0
+}
+
+whole-word = () (yes bool) {
+    v = FN-FIND-WORD[0] ?? 0
+    yes = v != 0
+}
+
+toggle-word = () {
+    v = FN-FIND-WORD[0] ?? 0
+    v == 0 -> {
+        FN-FIND-WORD[0] = 1
+        return
+    }
+    FN-FIND-WORD[0] = 0
+}
+
+; 当前输入框追加文本（焦点 0=查找 1=替换）
+type-text = (s str) {
+    focus() == 0 -> {
+        set-query(util.concat(query(), s))
+        return
+    }
+    set-repl(util.concat(repl(), s))
+}
+
+backspace = () {
+    focus() == 0 -> {
+        q = query()
+        q.len() > 0 -> {
+            set-query(util.slice(q, 0, util.sub(q.len(), 1)))
+        }
+        return
+    }
+    r = repl()
+    r.len() > 0 -> {
+        set-repl(util.slice(r, 0, util.sub(r.len(), 1)))
+    }
+}
+
+; 选择下一个 / 上一个匹配（普通 / 正则 / 整词）
+step = (dir i64) {
+    needle = query()
+    needle == '' -> return
+    from = buf.cursor()
+    dir < 0 -> {
+        from = buf.sel-start()
+    }
+    use-rx = regex-mode() || whole-word()
+    use-rx -> {
+        ci = ! case-sens()
+        ww = whole-word()
+        text = buf.text()
+        dir < 0 -> {
+            s, e = rx.rx-find-back(needle, text, from, ci, ww)
+            s >= 0 -> {
+                buf.set-cursor-anchor(s, e)
+                view.center-line(buf.line-of(s))
+            }
+            return
+        }
+        s, e = rx.rx-find(needle, text, from, ci, ww)
+        s < 0 -> {
+            s, e = rx.rx-find(needle, text, 0, ci, ww)
+        }
+        s >= 0 -> {
+            buf.set-cursor-anchor(e, s)
+            view.center-line(buf.line-of(s))
+        }
+        return
+    }
+    dir < 0 -> {
+        p = buf.find-prev(needle, from, case-sens())
+        p >= 0 -> {
+            buf.set-cursor-anchor(p, util.add(p, needle.len()))
+            l = buf.line-of(p)
+            view.center-line(l)
+        }
+        return
+    }
+    p = buf.find-next(needle, from, case-sens())
+    p >= 0 -> {
+        buf.set-cursor-anchor(util.add(p, needle.len()), p)
+        l = buf.line-of(p)
+        view.center-line(l)
+    }
+}
+
+; 把已选中的匹配替换为替换文本（未选中匹配则先跳到下一个）
+replace-one = () {
+    needle = query()
+    needle == '' -> return
+    a, b = buf.selection()
+    ok = false
+    buf.has-sel() -> {
+        sel = buf.selected-text()
+        regex-mode() -> {
+            ci = ! case-sens()
+            end = rx.rx-match-at(needle, sel, 0, ci)
+            end == sel.len() && sel.len() > 0 -> {
+                ok = true
+                whole-word() -> {
+                    ok = rx.rx-word-ok(sel, 0, sel.len())
+                }
+            }
+        }
+        ! regex-mode() -> {
+            case-sens() && sel == needle -> {
+                ok = true
+            }
+            ! case-sens() && sel.to-lower() == needle.to-lower() -> {
+                ok = true
+            }
+            whole-word() && ok -> {
+                ok = rx.rx-word-ok(sel, 0, sel.len())
+            }
+        }
+    }
+    ok -> {
+        r = repl()
+        buf.replace-range(a, b, r, 0)
+        regex-mode() || whole-word() -> {
+            step(1)
+            return
+        }
+        p = buf.find-next(needle, buf.cursor(), case-sens())
+        p >= 0 -> {
+            buf.set-cursor-anchor(p, util.add(p, needle.len()))
+            view.center-line(buf.line-of(p))
+        }
+        return
+    }
+    step(1)
+}
+
+; 全部替换（从文档头顺序扫描）
+replace-all = () (n i64) {
+    n = 0
+    needle = query()
+    needle == '' -> return
+    r = repl()
+    cs = case-sens()
+    from = 0
+    limit = 100000
+    k = 0
+    regex-mode() || whole-word() -> {
+        ci = ! cs
+        ww = whole-word()
+        (k < limit) {
+            text = buf.text()
+            s, e = rx.rx-find(needle, text, from, ci, ww)
+            s < 0 -> {
+                break
+            }
+            buf.replace-range(s, e, r, 0)
+            from = util.add(s, r.len())
+            n = util.add(n, 1)
+            k = util.add(k, 1)
+        }
+        return
+    }
+    (k < limit) {
+        p = buf.find-next(needle, from, cs)
+        p < 0 -> {
+            break
+        }
+
+        ; 仅接受严格向前的匹配，避免回绕死循环
+        p < from && from > 0 -> {
+            p = buf.find-in(buf.text(), needle, from, buf.char-count())
+            p < 0 -> {
+                break
+            }
+        }
+        buf.replace-range(p, util.add(p, needle.len()), r, 0)
+        from = util.add(p, r.len())
+        n = util.add(n, 1)
+        k = util.add(k, 1)
+    }
+}
+
+; ---- 面板几何（定点 px×100，交给 paint 绘制 / inp 命中）----
+panel-w = () (v i64) {
+    v = 50000
+}
+
+panel-h = () (v i64) {
+    v = 13600
+}
+
+panel-x = () (v i64) {
+    v = util.sub(app.app-win-wf(), util.add(panel-w(), 2400))
+    v < 0 -> {
+        v = 0
+    }
+}
+
+panel-y = () (v i64) {
+    v = util.add(view.ge-editor-y(), 1600)
+}
+
+field1-x = () (v i64) {
+    v = util.add(panel-x(), 1200)
+}
+
+field1-y = () (v i64) {
+    v = util.add(panel-y(), 1200)
+}
+
+chip-w = 5600
+chip-gap = 600
+
+field-w = () (v i64) {
+    v = util.sub(util.sub(panel-w(), 2400), 12400)
+}
+
+regex-chip-x = () (v i64) {
+    v = util.add(field1-x(), util.add(field-w(), chip-gap))
+}
+
+word-chip-x = () (v i64) {
+    v = util.add(regex-chip-x(), util.add(chip-w(), chip-gap))
+}
+
+field-h = () (v i64) {
+    v = 3200
+}
+
+field2-x = () (v i64) {
+    v = util.add(panel-x(), 1200)
+}
+
+field2-y = () (v i64) {
+    v = util.add(panel-y(), 5200)
+}
+
+btn-y = () (v i64) {
+    v = util.add(panel-y(), 9200)
+}
+
+btn-h = () (v i64) {
+    v = 3000
+}
+
+; 按钮编码：1 上一个 2 下一个 3 替换 4 全部替换 5 区分大小写 6 关闭
+; 返回 0 表示没点中按钮
+hit-button = (x i64, y i64) (code i64) {
+    code = 0
+    y < btn-y() || y >= util.add(btn-y(), btn-h()) -> return
+    bx = util.add(panel-x(), 1200)
+
+    ; 各按钮起点与宽度（顺序与 paint 一致）
+    ; prev 7000 / next 7000 / replace 9000 / all 8000 / case 9000 / close 5600
+    x1 = bx
+    x2 = util.add(x1, 7600)
+    x3 = util.add(x2, 7600)
+    x4 = util.add(x3, 9600)
+    x5 = util.add(x4, 8600)
+    x6 = util.add(x5, 9600)
+    x >= x1 && x < x2 -> {
+        code = 1
+        return
+    }
+    x >= x2 && x < x3 -> {
+        code = 2
+        return
+    }
+    x >= x3 && x < x4 -> {
+        code = 3
+        return
+    }
+    x >= x4 && x < x5 -> {
+        code = 4
+        return
+    }
+    x >= x5 && x < x6 -> {
+        code = 5
+        return
+    }
+    x >= x6 && x < util.add(x6, 5600) -> {
+        code = 6
+        return
+    }
+}
+
+; 点击面板内字段/按钮：返回 -1 面板外；0 面板内空白；1 查找框；2 替换框；3..8 按钮
+hit = (x i64, y i64) (code i64) {
+    code = -1
+    px = panel-x()
+    py = panel-y()
+    x < px || x >= util.add(px, panel-w()) -> return
+    y < py || y >= util.add(py, panel-h()) -> return
+    code = 0
+    y >= field1-y() && y < util.add(field1-y(), field-h()) -> {
+        code = 1
+        x >= regex-chip-x() && x < util.add(regex-chip-x(), chip-w) -> {
+            code = 9
+            return
+        }
+        x >= word-chip-x() && x < util.add(word-chip-x(), chip-w) -> {
+            code = 10
+            return
+        }
+        x >= util.add(field1-x(), field-w()) -> {
+            code = 0
+            return
+        }
+    }
+    y >= field2-y() && y < util.add(field2-y(), field-h()) -> {
+        code = 2
+        return
+    }
+    b = hit-button(x, y)
+    b > 0 -> {
+        code = util.add(b, 2)
+    }
+}

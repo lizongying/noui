@@ -1,0 +1,616 @@
+; test-lsp.no —— LSP 客户端：二进制解析、握手、诊断、悬浮、跳转定义、didChange、绘制
+
+# nocode/src/util
+# nocode/src/theme
+# nocode/src/buf
+# nocode/src/fold
+# nocode/src/lspc
+# nocode/src/ws
+# nocode/src/view
+# nocode/src/inp
+# nocode/src/paint
+# nocode/src/complete
+# nocode/src/palette
+# std/fs
+# std/os
+# std/env
+# std/time
+# noui/src/app
+# noui/src/plat/sdl
+# noui/src/no-scene
+
+FAILS = 0
+check = (ok bool, msg str) {
+    ok -> {
+        print('PASS ' - msg)
+    }
+    ! ok -> {
+        print('FAIL ' - msg)
+        FAILS = FAILS + 1: {
+            ok -> it
+
+            -> FAILS
+        }
+    }
+}
+
+DOC-BAD = 'foo = (a i64) (r i64) {\n    r = a\n}\nz = foo(1)\nw = z + nope\nprint(w)\n'
+DOC-OK = 'foo = (a i64) (r i64) {\n    r = a\n}\nz = foo(1)\nprint(z)\n'
+DOC-DIR = '/tmp/nocode-lsp-test'
+DOC-PATH = '/tmp/nocode-lsp-test/a.no'
+
+init-doc = () {
+    env.set('HOME', '/tmp/nocode-lsp-home')
+    _ = os.mkdir('/tmp/nocode-lsp-home', 493)
+    _ = os.mkdir(DOC-DIR, 493)
+    _ = fs.write-str(DOC-PATH, DOC-BAD)
+    ws.init(DOC-DIR)
+    ws.open(DOC-PATH)
+}
+
+; 轮询直到 ready 或超时（返回是否 ready）
+wait-ready = () {
+    i = 0
+    (i < 300) {
+        lspc.pump()
+        lspc.sync()
+        lspc.pump()
+        lspc.ready() -> {
+            break
+        }
+        time.sleep-ms(100)
+        i = util.add(i, 1)
+    }
+}
+
+; 轮询直到满足条件：which 1=诊断数>0 2=诊断数==0（且至少经过 2s）
+wait-diags = (which i64) {
+    i = 0
+    (i < 300) {
+        lspc.pump()
+        lspc.sync()
+        lspc.pump()
+        c = lspc.diag-count()
+        which == 1 && c > 0 -> {
+            break
+        }
+        which == 2 && c == 0 && i > 20 -> {
+            break
+        }
+        time.sleep-ms(100)
+        i = util.add(i, 1)
+    }
+}
+
+run-body = () {
+    ! lspc.available() -> {
+        print('SKIP lsp binary not found')
+        return
+    }
+    check(LSP-OK, 'lsp start')
+    wait-ready()
+    check(lspc.ready(), 'initialize handshake')
+    check(lspc.up(), 'lsp up')
+
+    ; —— 诊断 ——
+    wait-diags(1)
+    n = lspc.diag-count()
+    check(n > 0, 'diagnostics received')
+    check(lspc.err-count() >= 1, 'error counted')
+    di = lspc.line-diag(4)
+    check(di >= 0, 'line 4 has diag')
+    check(lspc.diag-line(di) == 4, 'diag line 4')
+    check(lspc.diag-msg(di).index('nope') >= 0, 'diag mentions nope')
+    check(lspc.diag-sev(di) == 1, 'undefined is severity 1')
+    check(lspc.line-diag(1) < 0, 'clean line has no diag')
+
+    ; —— 悬浮 ——
+    buf.set-cursor(buf.line-start(3))
+    lspc.request-hover()
+    k = 0
+    (k < 150) {
+        lspc.pump()
+        lspc.hover-open() -> {
+            break
+        }
+        time.sleep-ms(100)
+        k = util.add(k, 1)
+    }
+    check(lspc.hover-open(), 'hover open')
+    check(lspc.hover-text().index('i64') >= 0, 'hover shows type i64')
+    lspc.hide-hover()
+    check(! lspc.hover-open(), 'hide hover')
+
+    ; —— 跳转定义（光标在 foo 上）——
+    buf.set-cursor(util.add(buf.line-start(3), 4))
+    lspc.request-def()
+    k2 = 0
+    (k2 < 150) {
+        lspc.pump()
+        buf.cursor-line() == 0 -> {
+            break
+        }
+        time.sleep-ms(100)
+        k2 = util.add(k2, 1)
+    }
+    check(buf.cursor-line() == 0, 'definition jumps to line 0')
+    check(buf.cursor() == 0, 'definition at column 0')
+
+    ; —— didChange（清理后诊断清空）——
+    buf.reset(DOC-OK)
+    wait-diags(2)
+    check(lspc.diag-count() == 0, 'didChange clears diagnostics')
+
+    ; —— 键盘 / 绘制 ——
+    app.app-init('nocode-lsp-test')
+    sdl.noui-window-set-size(1280, 800)
+    app.app-set-bg(theme.th(theme.CT-BG))
+    view.reset()
+    view.ensure-visible()
+    buf.set-cursor(buf.line-start(3))
+    paint.paint()
+    base = no-scene.cs-scene-count()
+    inp.key-down(0x4000003a)
+    k3 = 0
+    (k3 < 150) {
+        lspc.pump()
+        lspc.hover-open() -> {
+            break
+        }
+        time.sleep-ms(100)
+        k3 = util.add(k3, 1)
+    }
+    check(lspc.hover-open(), 'F1 requests hover')
+    paint.paint()
+    check(no-scene.cs-scene-count() > base, 'hover panel painted')
+    inp.type-editor-text('a')
+    check(! lspc.hover-open(), 'typing hides hover')
+
+    ; —— 语义补全（textDocument/completion → complete 浮层）——
+    buf.reset(DOC-OK)
+    buf.set-cursor(999999)
+    buf.type-text('\npr')
+    complete.close()
+    k4 = 0
+    found = false
+    hasd = false
+    target = -1
+    (k4 < 200 && ! found) {
+        k4 % 40 == 0 -> {
+            complete.refresh()
+        }
+        lspc.pump()
+        lspc.sync()
+        complete.poll()
+        ncm = complete.item-count()
+        ci = 0
+        (ci < ncm) {
+            lbl = complete.item(ci)
+            hit = lbl == 'print' || lbl == 'printf'
+            hit -> {
+                found = true
+                target = ci
+            }
+            complete.detail(ci) != '' -> {
+                hasd = true
+            }
+            ci = util.add(ci, 1)
+        }
+        ! found -> {
+            time.sleep-ms(200)
+        }
+        k4 = util.add(k4, 1)
+    }
+    check(found, 'lsp completion returns print/printf')
+    check(complete.is-open(), 'completion popup open')
+    check(target >= 0, 'completion target index')
+    target >= 0 -> {
+        complete.set-sel(target)
+        complete.accept()
+    }
+    ct = buf.text()
+    check(ct.index('prprint') < 0, 'completion replaces prefix')
+    check(ct.index('print') >= 0, 'completion inserted label')
+
+    ; —— 重命名（textDocument/rename）——
+    buf.reset(DOC-OK)
+    buf.set-cursor(util.add(buf.line-start(3), 4))
+    k5 = 0
+    renamed = false
+    (k5 < 250 && ! renamed) {
+        k5 % 40 == 0 -> {
+            lspc.request-rename('bar')
+        }
+        lspc.pump()
+        lspc.sync()
+        t1 = buf.text()
+        t1.index('z = bar(1)') >= 0 -> {
+            renamed = true
+        }
+        ! renamed -> {
+            _ = lspc.take-info()
+            time.sleep-ms(200)
+        }
+        k5 = util.add(k5, 1)
+    }
+    check(renamed, 'rename rewrites use')
+    t2 = buf.text()
+    check(t2.index('bar = (a i64)') >= 0, 'rename updates definition')
+    check(t2.index('foo') < 0, 'rename removes old name')
+
+    ; —— 格式化（textDocument/formatting）——
+    lo-raw = 'foo = (a i64) (r i64) {\nr = a\n}\nz = foo(1)\nprint(z)\n'
+    buf.reset(lo-raw)
+    k6 = 0
+    fmted = false
+    (k6 < 250 && ! fmted) {
+        k6 % 40 == 0 -> {
+            lspc.request-format()
+        }
+        lspc.pump()
+        lspc.sync()
+        l1 = buf.line-text(1)
+        l1 == '    r = a' -> {
+            fmted = true
+        }
+        ! fmted -> {
+            _ = lspc.take-info()
+            time.sleep-ms(200)
+        }
+        k6 = util.add(k6, 1)
+    }
+    check(fmted, 'formatting indents body')
+    check(buf.is-dirty(), 'formatting marks buffer dirty')
+
+    ; —— 文档符号面板（本地大纲 + 跳转）——
+    buf.reset(DOC-OK)
+    inp.run-command('lsp-symbols')
+    check(palette.is-open() && palette.mode() == 4, 'symbols palette opens')
+    check(palette.item-count() >= 1, 'symbols outline filled')
+    chk1 = palette.item(0)
+    check(chk1 == 'foo', 'outline first symbol is foo')
+    buf.set-cursor(12)
+    inp.key-down(13)
+    check(! palette.is-open(), 'symbols palette closes after enter')
+    check(buf.cursor() == 0, 'symbol jump to definition')
+
+    ; —— 下一条诊断 ——
+    buf.reset(DOC-BAD)
+    k7 = 0
+    got = false
+    (k7 < 200 && ! got) {
+        lspc.pump()
+        lspc.sync()
+        lspc.diag-count() > 0 -> {
+            got = true
+        }
+        ! got -> {
+            time.sleep-ms(200)
+        }
+        k7 = util.add(k7, 1)
+    }
+    check(got, 'diagnostics back for bad doc')
+    buf.set-cursor(0)
+    inp.run-command('next-diag')
+    check(buf.cursor-line() == 4, 'next-diag jumps to error line')
+
+    ; —— 文档符号（textDocument/documentSymbol，服务端修复后只返回本文档符号）——
+    buf.reset(DOC-OK)
+    inp.run-command('lsp-symbols')
+    k8 = 0
+    syms-ok = false
+    (k8 < 300 && ! syms-ok) {
+        k8 % 40 == 0 -> {
+            lspc.request-symbols()
+        }
+        lspc.pump()
+        lspc.sync()
+        lspc.sym-count() >= 3 -> {
+            syms-ok = true
+        }
+        ! syms-ok -> {
+            time.sleep-ms(150)
+        }
+        k8 = util.add(k8, 1)
+    }
+    check(syms-ok, 'lsp documentSymbol returns doc symbols')
+    check(lspc.sym-count() < 50, 'documentSymbol excludes std symbols')
+    k9 = 0
+    filled = false
+    (k9 < 50 && ! filled) {
+        palette.sync-symbols()
+        palette.item-count() == lspc.sym-count() -> {
+            filled = true
+        }
+        ! filled -> {
+            time.sleep-ms(100)
+        }
+        k9 = util.add(k9, 1)
+    }
+    check(filled, 'palette adopts LSP symbols')
+    palette.close()
+
+    ; —— 占用高亮（textDocument/documentHighlight）——
+    buf.reset(DOC-OK)
+    buf.set-cursor(util.add(buf.line-start(3), 5))
+    k10 = 0
+    ochl = false
+    (k10 < 300 && ! ochl) {
+        k10 % 40 == 0 -> {
+            lspc.request-highlights()
+        }
+        lspc.pump()
+        lspc.sync()
+        lspc.oc-count() >= 2 -> {
+            ochl = true
+        }
+        ! ochl -> {
+            time.sleep-ms(150)
+        }
+        k10 = util.add(k10, 1)
+    }
+    check(ochl, 'highlights return occurrences')
+    hl-hit = false
+    hi = 0
+    (hi < lspc.oc-count()) {
+        lspc.oc-line(hi) == 0 && lspc.oc-start(hi) == 0 -> {
+            hl-hit = true
+        }
+        hi = util.add(hi, 1)
+    }
+    check(hl-hit, 'highlights include definition line')
+
+    ; —— 引用（textDocument/references → 面板 mode 5）——
+    buf.reset(DOC-OK)
+    buf.set-cursor(util.add(buf.line-start(3), 5))
+    inp.run-command('lsp-references')
+    check(palette.is-open() && palette.mode() == 5, 'references palette opens')
+    k11 = 0
+    refs-ok = false
+    (k11 < 300 && ! refs-ok) {
+        k11 % 40 == 0 -> {
+            lspc.request-references()
+        }
+        lspc.pump()
+        lspc.sync()
+        palette.sync-references()
+        palette.item-count() >= 2 -> {
+            refs-ok = true
+        }
+        ! refs-ok -> {
+            time.sleep-ms(150)
+        }
+        k11 = util.add(k11, 1)
+    }
+    check(refs-ok, 'references returned to palette')
+    total = buf.text().len()
+    buf.set-cursor(total)
+    palette.set-sel(0)
+    inp.key-down(13)
+    check(! palette.is-open(), 'references palette closes after enter')
+    check(buf.cursor() < total, 'references jump moves cursor into file')
+
+    ; —— 签名帮助（textDocument/signatureHelp，含自动防抖同步）——
+    sigdoc = 'foo = (a i64, b i64) (r i64) {\n    r = a\n}\nz = foo(1, 2)\nprint(z)\n'
+    buf.reset(sigdoc)
+    buf.set-cursor(util.add(buf.line-start(3), 11))
+    k12 = 0
+    sigok = false
+    (k12 < 400 && ! sigok) {
+        lspc.pump()
+        lspc.sync()
+        lspc.sync-signature()
+        lspc.pump()
+        st0 = lspc.sig-text()
+        lspc.sig-open() && st0.index('a i64') >= 0 -> {
+            sigok = true
+        }
+        ! sigok -> {
+            time.sleep-ms(120)
+        }
+        k12 = util.add(k12, 1)
+    }
+    check(sigok, 'signature help returns params')
+    stxt = lspc.sig-text()
+    check(stxt.index('b i64') >= 0, 'signature lists second param')
+    check(stxt.index('▸ b i64') >= 0, 'signature marks active param')
+
+    ; 离开调用参数后自动收起
+    buf.set-cursor(0)
+    lspc.sync-signature()
+    check(! lspc.sig-open(), 'signature hides outside call')
+
+    ; —— 代码操作（textDocument/codeAction，溢出 quickfix）——
+    ovdoc = 'sub = (a i64, b i64) (r i64) {\n    r = a - b\n}\n'
+    buf.reset(ovdoc)
+    k13 = 0
+    ovdiag = false
+    (k13 < 400 && ! ovdiag) {
+        lspc.pump()
+        lspc.sync()
+        dline = lspc.line-diag(1)
+        dline >= 0 -> {
+            ovdiag = true
+        }
+        ! ovdiag -> {
+            time.sleep-ms(150)
+        }
+        k13 = util.add(k13, 1)
+    }
+    check(ovdiag, 'overflow diagnostic present')
+    buf.set-cursor(buf.line-start(1))
+    inp.run-command('lsp-code-action')
+    check(palette.is-open() && palette.mode() == 6, 'code action palette opens')
+    k14 = 0
+    caok = false
+    (k14 < 400 && ! caok) {
+        k14 % 40 == 0 -> {
+            lspc.request-code-action()
+        }
+        lspc.pump()
+        lspc.sync()
+        palette.sync-code-actions()
+        palette.item-count() >= 1 -> {
+            caok = true
+        }
+        ! caok -> {
+            time.sleep-ms(150)
+        }
+        k14 = util.add(k14, 1)
+    }
+    check(caok, 'code actions returned')
+    check(lspc.ca-count() >= 5, 'overflow offers quickfixes')
+    ctitle = ''
+    palette.item-count() > 0 -> {
+        ctitle = palette.item(0)
+    }
+    check(ctitle.index('#{overflow=wrap}') >= 0, 'first quickfix adds overflow=wrap')
+    wrap-idx = -1
+    ci2 = 0
+    (ci2 < palette.item-count()) {
+        palette.item(ci2).index('#{overflow=wrap}') >= 0 -> {
+            wrap-idx = ci2
+        }
+        ci2 = util.add(ci2, 1)
+    }
+    wrap-idx >= 0 -> {
+        palette.set-sel(wrap-idx)
+        inp.key-down(13)
+    }
+    check(! palette.is-open(), 'code action palette closes after apply')
+    check(buf.text().index('#{overflow=wrap}') >= 0, 'quickfix inserts overflow annotation')
+
+    ; —— 工作区符号（workspace/symbol → 面板 mode 7）——
+    buf.reset(DOC-OK)
+    k15 = 0
+    wsok = false
+    (k15 < 400 && ! wsok) {
+        k15 % 40 == 0 -> {
+            lspc.request-workspace-symbol('foo')
+        }
+        lspc.pump()
+        lspc.sync()
+        wi = 0
+        (wi < lspc.ws-count()) {
+            lspc.ws-name(wi) == 'foo' && lspc.ws-path(wi) == DOC-PATH -> {
+                wsok = true
+            }
+            wi = util.add(wi, 1)
+        }
+        ! wsok -> {
+            time.sleep-ms(150)
+        }
+        k15 = util.add(k15, 1)
+    }
+    check(wsok, 'workspace symbol finds foo')
+    inp.run-command('workspace-symbol')
+    check(palette.is-open() && palette.mode() == 7, 'workspace symbol palette opens')
+    k16 = 0
+    wsfill = false
+    (k16 < 400 && ! wsfill) {
+        k16 % 40 == 0 -> {
+            lspc.request-workspace-symbol('foo')
+        }
+        lspc.pump()
+        lspc.sync()
+        palette.sync-workspace()
+        palette.item-count() >= 1 -> {
+            wsfill = true
+        }
+        ! wsfill -> {
+            time.sleep-ms(150)
+        }
+        k16 = util.add(k16, 1)
+    }
+    check(wsfill, 'workspace symbol palette filled')
+    widx = -1
+    wi2 = 0
+    (wi2 < palette.item-count()) {
+        palette.item(wi2).starts-with('foo') && palette.payload(wi2).index(DOC-PATH) >= 0 -> {
+            widx = wi2
+        }
+        wi2 = util.add(wi2, 1)
+    }
+    buf.set-cursor(buf.text().len())
+    widx >= 0 -> {
+        palette.set-sel(widx)
+        inp.key-down(13)
+    }
+    check(! palette.is-open(), 'workspace symbol palette closes after enter')
+    check(buf.cursor-line() == 0, 'workspace symbol jump to foo line')
+
+    ; —— 语义令牌（textDocument/semanticTokens/full + 绘制叠加）——
+    buf.reset(DOC-OK)
+    k17 = 0
+    semok = false
+    (k17 < 500 && ! semok) {
+        k17 % 40 == 0 -> {
+            lspc.request-semantic-tokens()
+        }
+        lspc.pump()
+        lspc.sync()
+        lspc.sync-semantic()
+        lspc.pump()
+        lspc.sem-valid() && lspc.sem-count() > 0 -> {
+            semok = true
+        }
+        ! semok -> {
+            time.sleep-ms(150)
+        }
+        k17 = util.add(k17, 1)
+    }
+    check(semok, 'semantic tokens returned')
+    sem-fn = false
+    si = 0
+    (si < lspc.sem-count()) {
+        lspc.sem-line(si) == 0 && lspc.sem-col(si) == 0 && lspc.sem-len(si) == 3 -> {
+            tp = lspc.sem-type(si)
+            tp == 12 || tp == 13 -> {
+                sem-fn = true
+            }
+        }
+        si = util.add(si, 1)
+    }
+    check(sem-fn, 'semantic token classifies foo as function')
+    paint.paint()
+    check(no-scene.cs-scene-count() > 0, 'semantic overlay paints')
+
+    ; —— 折叠范围（textDocument/foldingRange → fold.ext-*）——
+    unfmt = 'foo = (a i64) (r i64) {\nr = a\n}\nz = foo(1)\nprint(z)\n'
+    buf.reset(unfmt)
+    k18 = 0
+    fdlsp = false
+    (k18 < 400 && ! fdlsp) {
+        lspc.pump()
+        lspc.sync()
+        lspc.sync-folding()
+        lspc.pump()
+        inp.sync-fold-external()
+        lspc.fd-valid() && fold.foldable(0) -> {
+            fdlsp = true
+        }
+        ! fdlsp -> {
+            time.sleep-ms(150)
+        }
+        k18 = util.add(k18, 1)
+    }
+    check(fdlsp, 'folding range folds unindented brace block')
+    fold.toggle(0)
+    check(fold.hidden(1), 'fold hides body line')
+    check(fold.hidden(2), 'fold hides closing brace')
+    fold.unfold-all()
+    check(! fold.hidden(1), 'unfold shows body again')
+
+    app.app-shutdown()
+    lspc.shutdown()
+}
+
+init-doc()
+LSP-OK = lspc.start()
+awy {
+    th {
+        lspc.read-loop()
+    }
+    run-body()
+}
+print('FAILS=' - FAILS.to-str())

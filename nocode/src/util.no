@@ -1,0 +1,333 @@
+; util.no —— 基础算术（溢出包裹安全）与字符串 / 路径小工具
+;
+; Nolang 的 `+` / `-` 等返回可失败值（溢出检查），全工程统一走这里的
+; add/sub/mul/div 解包成 i64，避免每处都写 place-match。
+
+add = (a i64, b i64) (out i64) {
+
+    #{overflow=saturate}
+    lo-raw = a + b
+    out = lo-raw: {
+        ok -> it
+
+        -> a
+    }
+}
+
+sub = (a i64, b i64) (out i64) {
+
+    #{overflow=saturate}
+    lo-raw = a - b
+    out = lo-raw: {
+        ok -> it
+
+        -> a
+    }
+}
+
+mul = (a i64, b i64) (out i64) {
+
+    #{overflow=saturate}
+    lo-raw = a * b
+    out = lo-raw: {
+        ok -> it
+
+        -> 0
+    }
+}
+
+idiv = (a i64, b i64) (out i64) {
+    out = 0
+    b == 0 -> return
+
+    #{overflow=saturate}
+    lo-raw = a / b
+    out = lo-raw: {
+        ok -> it
+
+        -> 0
+    }
+}
+
+rem = (a i64, b i64) (out i64) {
+    out = 0
+    b == 0 -> return
+
+    #{overflow=saturate}
+    lo-raw = a % b
+    out = lo-raw: {
+        ok -> it
+
+        -> 0
+    }
+}
+
+min2 = (a i64, b i64) (out i64) {
+    out = a
+    b < a -> {
+        out = b
+    }
+}
+
+max2 = (a i64, b i64) (out i64) {
+    out = a
+    b > a -> {
+        out = b
+    }
+}
+
+clamp = (v i64, lo i64, hi i64) (out i64) {
+    out = v
+    out < lo -> {
+        out = lo
+    }
+    out > hi -> {
+        out = hi
+    }
+}
+
+; 字符串按「码点」切片 [a, b)，出错返回空串（消费 ?str 的标准写法）
+slice = (s str, a i64, b i64) (r str) {
+    r = ''
+    x = s.slice(a, b)
+    x: {
+        ok -> r = it
+
+        -> _
+    }
+}
+
+; 字符串按「字节」切片 [a, b)，返回副本；用于词法 / 字节扫描后的成串。
+slice-b = (s str, a i64, b i64) (r str) {
+    r = ''
+    x = s.slice-bytes(a, b)
+    x: {
+        ok -> {
+            y = it.to-str()
+            y: {
+                ok -> r = it
+
+                -> _
+            }
+        }
+
+        -> _
+    }
+}
+
+; 第 i 个码点（单字符 str），越界返回 ''
+char-at = (s str, i i64) (c str) {
+    c = ''
+    n = s.len()
+    i < 0 -> return
+    i >= n -> return
+    c = slice(s, i, add(i, 1))
+}
+
+byte-at = (s str, i i64) (v i64) {
+    v = 0
+    bs = s.bytes()
+    n = bs.len()
+    i < 0 -> return
+    i >= n -> return
+    v = bs[i] ?? 0
+}
+
+; 取第 i 个字符的字节值（ASCII 可用；非 ASCII 取首字节）
+; 用于分类（空白 / 数字 / 标识符）判断是否 ASCII 区间。
+char-byte = (s str, i i64) (v i64) {
+    v = 0
+    c = char-at(s, i)
+    c == '' -> return
+    v = byte-at(c, 0)
+}
+
+; 删除结尾所有 '\r'（载入 CRLF 文件时按行剥掉）
+strip-cr = (s str) (r str) {
+    r = s
+    n = r.len-bytes()
+    n > 0 -> {
+        byte-at(r, sub(n, 1)) == 13 -> {
+            r = slice-b(r, 0, sub(n, 1))
+        }
+    }
+}
+
+; 重复单字符 n 次（TAB 展开、填充用）
+repeat-char = (ch str, n i64) (r str) {
+    r = ''
+    i = 0
+    (i < n) {
+        r = r - ch
+        i = add(i, 1)
+    }
+}
+
+spaces = (n i64) (r str) {
+    r = repeat-char(' ', n)
+}
+
+; 把行内 TAB 展开成空格（显示 / 测量用；不影响缓冲区原文）
+expand-tabs = (s str, tabw i64) (r str) {
+    r = s
+    s.contains('\t') -> {
+        out = ''
+        col = 0
+        i = 0
+        n = s.len()
+        (i < n) {
+            c = char-at(s, i)
+            c == '\t' -> {
+                k = tabw
+                tabw > 0 -> {
+                    k = sub(tabw, rem(col, tabw))
+                }
+                out = out - repeat-char(' ', k)
+                col = add(col, k)
+            }
+            c != '\t' -> {
+                out = out - c
+                col = add(col, 1)
+            }
+            i = add(i, 1)
+        }
+        r = out
+    }
+}
+
+; 单词字符判定（按码点取首字节）：ASCII 字母数字下划线，或非 ASCII（CJK 等）
+is-word-char = (s str, i i64) (yes bool) {
+    yes = false
+    c = char-at(s, i)
+    c == '' -> return
+    b = byte-at(c, 0)
+    b >= 128 -> {
+        yes = true
+        return
+    }
+    b >= 48 && b <= 57 -> {
+        yes = true
+        return
+    }
+    b >= 65 && b <= 90 -> {
+        yes = true
+        return
+    }
+    b >= 97 && b <= 122 -> {
+        yes = true
+        return
+    }
+    b == 95 -> {
+        yes = true
+    }
+}
+
+; UTF-8 码点表：把单字符 str（可能是多字节）转成码点值（lexer 用不到，测试 / 状态用）
+; 路径工具：全部按字节操作，兼容 UTF-8 文件名。
+basename = (p str) (b str) {
+    b = p
+    n = p.len-bytes()
+    n == 0 -> return
+    pos = -1
+    i = 0
+    (i < n) {
+        byte-at(p, i) == 47 -> {
+            pos = i
+        }
+        i = add(i, 1)
+    }
+    pos >= 0 -> {
+        b = slice-b(p, add(pos, 1), n)
+    }
+}
+
+dirname = (p str) (d str) {
+    d = '.'
+    n = p.len-bytes()
+    n == 0 -> return
+
+    ; 去掉末尾的 '/'
+    end = n
+    end > 1 -> {
+        (byte-at(p, sub(end, 1)) == 47) {
+            end = sub(end, 1)
+            end > 1 && byte-at(p, sub(end, 1)) == 47 -> {
+                end = sub(end, 1)
+            }
+        }
+    }
+    pos = -1
+    i = 0
+    (i < end) {
+        byte-at(p, i) == 47 -> {
+            pos = i
+        }
+        i = add(i, 1)
+    }
+    pos < 0 -> {
+        d = '.'
+    }
+    pos == 0 -> {
+        d = '/'
+    }
+    pos > 0 -> {
+        d = slice-b(p, 0, pos)
+    }
+}
+
+extname = (p str) (e str) {
+    e = ''
+    base = basename(p)
+    n = base.len-bytes()
+    n == 0 -> return
+    dot = -1
+    i = 0
+    (i < n) {
+        byte-at(base, i) == 46 -> {
+            dot = i
+        }
+        i = add(i, 1)
+    }
+    dot >= 0 -> {
+        e = slice-b(base, add(dot, 1), n).to-lower()
+    }
+}
+
+join-path = (a str, b str) (r str) {
+    r = b
+    a == '' -> return
+    b == '' -> {
+        r = a
+        return
+    }
+    b.starts-with('/') -> return
+    an = a.len-bytes()
+    byte-at(a, sub(an, 1)) == 47 -> {
+        r = a - b
+        return
+    }
+    r = a - '/' - b
+}
+
+parent-rel = (rel str) (p str) {
+    p = dirname(rel)
+    p == '.' -> {
+        p = ''
+    }
+}
+
+; 字符串切分（外层包装成独立函数：实测直接对「局部拼接出的字符串」调用
+; s.split(...) 得到的 vector 再按选项解包会拿到 nil 元素，经函数参数传一道
+; 则稳定可用；统一走这里）。
+split = (s str, sep str) (out []str) {
+    out = s.split(sep)
+}
+
+split-lines = (s str) (out []str) {
+    out = s.split('\n')
+}
+
+; 字符串拼接（显式消费 ?str，供不能直接写 `a - b` 的位置调用）
+concat = (a str, b str) (out str) {
+    out = a - b
+}

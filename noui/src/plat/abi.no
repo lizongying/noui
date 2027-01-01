@@ -1,0 +1,103 @@
+; ============================================================================
+; noui/src/plat/abi.no —— Nolang FFI 的 C ABI 位级桥（纯 Nolang）
+;
+; Nolang FFI 只支持 i64 / i32 / f64 / str / *byte 标量。本模块把 C 侧剩下的
+; 几种 ABI 形状在 Nolang 侧补齐，从而不必为它们保留 C 桥：
+;
+;   1. float 形参 / 返回值 / 出参。ARM64 AAPCS64、x86-64 SysV、Windows x64 的
+;      浮点实参都在同一 FP 寄存器，C 的 float 只取低 32 位：
+;        - 传 float：f32-arg(x) 得到「低 32 位 = f32 位模式」的 f64
+;          （非规格化 double：位模式 0x00000000_xxxxxxxx = f32bits * 2^-1074）；
+;        - 收 float：把 FFI 声明的 f64 返回值 / 出参 .to-bits() & 0xffffffff，
+;          再用 f32-from-bits 还原成 f64 数值。
+;   2. 小结构体按值（SDL_Color 4 字节）：调用方把字段按小端打包进 i64 传低 32 位
+;      （三平台都把 ≤16 字节的复合类型放进整型寄存器）。
+;   3. 结构体指针（SDL_FRect / SDL_Rect / 小绑定结构）：调用方用 Nolang 容器
+;      （[N]i64 / []i32 / []i64）拼出字节布局后 `as *byte` 传入。
+;
+; 实测（2026-12-31，Nolang v0.4.92 / SDL 3.4.18，darwin-arm64）：
+;   - TTF_OpenFont(path, f32-arg(16.0)) 返回有效字体句柄；
+;   - SDL_GetWindowDisplayScale 的 f64 返回值 & 0xffffffff 还原为 1.0；
+;   - TTF_RenderText_Blended(..., fg=0xff0000ff) 渲染出红色字形像素；
+;   - SDL_GetTextureSize 的 float 出参还原为 2.0 / 1.0。
+; ============================================================================
+
+; 2^-1074（double 最小非规格化值）缓存；首次调用时用 1074 次折半算出
+; （语言不支持科学计数法字面量）。
+TINY []f64 = with-len(1)
+
+tiny = () (t f64) {
+    c = TINY[0] ?? 0.0
+    c > 0.0 -> {
+        t = c
+        return
+    }
+    t = 1.0
+    k <- [0..1074): {
+        t = t * 0.5
+    }
+    TINY[0] = t
+}
+
+; f64 -> f32 IEEE 位模式（截断；UI 坐标 / 颜色 / 字号均为常规有限值）
+f32-bits = (x f64) (out i64) {
+    {
+        d = x.to-bits()
+        sign = d >> 63 & 1
+        exp = d >> 52 & 0x7ff
+        frac = d & 0xfffffffffffff
+        exp == 0x7ff -> {
+            out = sign << 31 | 0xff << 23 | frac >> 29 & 0x7fffff
+            return
+        }
+        e ?= exp - 1023 + 127
+        e <= 0 -> {
+            out = sign << 31
+            return
+        }
+        e >= 255 -> {
+            out = sign << 31 | 0xff << 23
+            return
+        }
+        out = sign << 31 | e << 23 | frac >> 29 & 0x7fffff
+    }: {
+        -> _
+    }
+}
+
+; f32 IEEE 位模式 -> f64 数值（0 / 非规格化 / Inf / NaN 统一按 0.0，UI 场景足够）
+f32-from-bits = (b i64) (v f64) {
+    sign = b >> 31 & 1
+    exp = b >> 23 & 0xff
+    frac = b & 0x7fffff
+    exp == 0 -> {
+        v = 0.0
+    }
+    exp == 255 -> {
+        v = 0.0
+    }
+    exp > 0 && exp < 255 -> {
+        m = (frac | 0x800000).to-f64() / 8388608.0
+        e = exp - 127
+        e > 0 -> {
+            k1 <- [0..e): {
+                m = m * 2.0
+            }
+        }
+        e < 0 -> {
+            ne = 0 - e
+            k2 <- [0..ne): {
+                m = m * 0.5
+            }
+        }
+        v = m
+        sign == 1 -> v = 0.0 - v
+    }
+}
+
+; 把 f64 包装成可直接传给 C float 形参的 f64 实参（见文件头说明）
+f32-arg = (x f64) (v f64) {
+    b = f32-bits(x)
+    t = tiny()
+    v = b.to-f64() * t
+}

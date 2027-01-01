@@ -1,0 +1,302 @@
+; theme.no —— 调色板 + 主题切换（One Dark / One Light）与几何尺寸（定點：px × 100）
+;
+; CT-* / CX-* 是「调色板索引」；使用时一律 theme.th(theme.CT-XXX) 取当前主题的
+; 实际颜色（0xRRGGBBAA）。主题切换：theme.set-mode(m) / theme.toggle() /
+; theme.set-by-name(name)；theme.name() 返回当前主题名（持久化用）。
+; 颜色统一 0xRRGGBBAA 不透明（窗口无透明合成需求）。
+
+# nocode/src/util
+
+; ---- 调色板索引 ----
+CT-BG = 0; 编辑器背景
+CT-BG-DARK = 1; 侧栏 / 状态栏 / 标题栏
+CT-BG-DARKER = 2; 最深（标题栏 / 取景）
+CT-BG-HOVER = 3; 行悬停
+CT-BG-ACTIVE = 4; 选中行 / 激活项
+CT-BORDER = 5; 分隔线
+CT-TAB-ACTIVE = 6; 激活标签 = 编辑器底色
+CT-TAB-IDLE = 7; 非激活标签
+CT-TAB-HOVER = 8
+CT-CURRENT-LINE = 9; 当前行高亮
+CT-SELECTION = 10; 选区
+CT-SELECTION-END = 11; 选区边界（预留）
+CT-FIND-MATCH = 12; 查找命中
+CT-FIND-CURRENT = 13; 当前查找命中
+CT-INDENT-GUIDE = 14; 缩进参考线
+CT-FG = 15; 主文字
+CT-FG-DIM = 16; 次要
+CT-FG-MUTED = 17; 更弱
+CT-GUTTER = 18; 行号
+CT-GUTTER-ACTIVE = 19; 当前行行号
+CT-TITLE = 20
+CT-ACCENT = 21
+CT-GREEN = 22
+CT-PURPLE = 23
+CT-ORANGE = 24
+CT-YELLOW = 25
+CT-RED = 26
+CT-CYAN = 27
+CT-CURSOR = 28
+CT-ICON-DIR = 29
+CT-ICON-FILE = 30
+CX-PLAIN = 31
+CX-KEYWORD = 32
+CX-STRING = 33
+CX-COMMENT = 34
+CX-NUMBER = 35
+CX-ORANGE = 36
+CX-TYPE = 37
+CX-FUNC = 38
+CX-ATTR = 39
+CX-PROP = 40
+CX-CONST = 41
+CX-OP = 42
+CT-SB-TRACK = 43; 滚动条轨道
+CT-SB-THUMB = 44; 滚动条滑块
+CT-SB-TRACK-HOVER = 45; 滚动条轨道（悬停/拖拽高亮）
+CT-SB-THUMB-HOVER = 46; 滚动条滑块（悬停/拖拽高亮）
+CT-GIT-ADD = 47; Git gutter 新增行
+CT-GIT-MOD = 48; Git gutter 修改行
+CT-GIT-DEL = 49; Git gutter 删除标记
+
+; ---- 深色主题（One Dark）色表，按索引顺序 ----
+TH-DARK []i64 = [
+    0x282c34ff, 0x21252bff, 0x1b1e24ff, 0x2f3540ff, 0x3a3f4bff, 0x181a1fff, 0x282c34ff, 0x21252bff,
+    0x262b33ff, 0x2c313cff, 0x3e4451ff, 0x545862ff, 0x4d5a3cff, 0x8a6b2cff, 0x3b4048ff, 0xabb2bfff,
+    0x5c6370ff, 0x767d8bff, 0x495162ff, 0xabb2bfff, 0xd7dae0ff, 0x61afefff, 0x98c379ff, 0xc678ddff,
+    0xd19a66ff, 0xe5c07bff, 0xe06c75ff, 0x56b6c2ff, 0x528bffff, 0x61afefff, 0xabb2bfff, 0xabb2bfff,
+    0xc678ddff, 0x98c379ff, 0x5c6370ff, 0xd19a66ff, 0xd19a66ff, 0xe5c07bff, 0x61afefff, 0xe06c75ff,
+    0xe06c75ff, 0xd19a66ff, 0x56b6c2ff, 0x2c313cff, 0x4b5263ff, 0x343b48ff, 0x636b7dff, 0x98c379ff,
+    0xe5c07bff, 0xe06c75ff,
+]
+
+; ---- 浅色主题（One Light）色表，按索引顺序 ----
+TH-LIGHT []i64 = [
+    0xfafafaff, 0xf0f0f0ff, 0xe7e7e8ff, 0xebebecff, 0xdcdcdfff, 0xc9c9ccff, 0xfafafaff, 0xf0f0f0ff,
+    0xf5f5f5ff, 0xf2f2f3ff, 0xcfe3ffff, 0x9cc4f7ff, 0xfff1a8ff, 0xffd166ff, 0xe1e1e3ff, 0x383a42ff,
+    0xa0a1a7ff, 0x696c77ff, 0x9d9d9fff, 0x383a42ff, 0x383a42ff, 0x4078f2ff, 0x50a14fff, 0xa626a4ff,
+    0x986801ff, 0xc18401ff, 0xe45649ff, 0x0184bcff, 0x526fffff, 0x4078f2ff, 0x383a42ff, 0x383a42ff,
+    0xa626a4ff, 0x50a14fff, 0xa0a1a7ff, 0x986801ff, 0x986801ff, 0xc18401ff, 0x4078f2ff, 0xe45649ff,
+    0xe45649ff, 0x986801ff, 0x0184bcff, 0xf0f0f0ff, 0xc9c9ccff, 0xe2e2e6ff, 0x9fa1aaff, 0x50a14fff,
+    0xc18401ff, 0xe45649ff,
+]
+
+; 当前主题：0 = one-dark，1 = one-light
+TH-MODE = [0]
+
+mode = () (m i64) {
+    m = TH-MODE[0] ?? 0
+}
+
+is-light = () (b bool) {
+    m = TH-MODE[0] ?? 0
+    b = m == 1
+}
+
+; 取索引对应当前主题的颜色
+th = (i i64) (c i64) {
+    m = TH-MODE[0] ?? 0
+    m == 1 -> {
+        c = TH-LIGHT[i] ?? 0x000000ff
+        return
+    }
+    c = TH-DARK[i] ?? 0x000000ff
+}
+
+set-mode = (m i64) {
+    m == 1 -> {
+        TH-MODE[0] = 1
+        return
+    }
+    TH-MODE[0] = 0
+}
+
+name = () (s str) {
+    m = TH-MODE[0] ?? 0
+    s = 'one-dark'
+    m == 1 -> {
+        s = 'one-light'
+    }
+}
+
+; 按名称切换；未知名称不改动并返回 false
+set-by-name = (s str) (ok bool) {
+    ok = true
+    s == 'one-light' -> {
+        set-mode(1)
+        return
+    }
+    s == 'one-dark' -> {
+        set-mode(0)
+        return
+    }
+    ok = false
+}
+
+; 切换主题，返回新主题名
+toggle = () (s str) {
+    m = TH-MODE[0] ?? 0
+    m == 1 -> {
+        set-mode(0)
+    }
+    m != 1 -> {
+        set-mode(1)
+    }
+    s = name()
+}
+
+; 语义令牌类型（LSP legend）→ 调色板索引；-1 表示保持词法配色
+sem-color = (t i64) (c i64) {
+    c = -1
+    t == 0 -> {
+        c = CX-TYPE
+    }
+    t == 1 -> {
+        c = CX-TYPE
+    }
+    t == 2 -> {
+        c = CX-TYPE
+    }
+    t == 3 -> {
+        c = CX-TYPE
+    }
+    t == 4 -> {
+        c = CX-TYPE
+    }
+    t == 5 -> {
+        c = CX-TYPE
+    }
+    t == 6 -> {
+        c = CX-TYPE
+    }
+    t == 7 -> {
+        c = CX-ORANGE
+    }
+    t == 8 -> {
+        c = CT-FG
+    }
+    t == 9 -> {
+        c = CX-PROP
+    }
+    t == 10 -> {
+        c = CX-CONST
+    }
+    t == 11 -> {
+        c = CX-TYPE
+    }
+    t == 12 -> {
+        c = CX-FUNC
+    }
+    t == 13 -> {
+        c = CX-FUNC
+    }
+    t == 14 -> {
+        c = CX-ATTR
+    }
+    t == 15 -> {
+        c = CX-KEYWORD
+    }
+    t == 16 -> {
+        c = CX-KEYWORD
+    }
+    t == 17 -> {
+        c = CX-COMMENT
+    }
+    t == 18 -> {
+        c = CX-STRING
+    }
+    t == 19 -> {
+        c = CX-NUMBER
+    }
+    t == 20 -> {
+        c = CX-STRING
+    }
+    t == 21 -> {
+        c = CX-OP
+    }
+}
+
+; ---- 几何（定點 px × 100）----
+GE-TITLE-H = 3600
+GE-TAB-H = 3800
+GE-STATUS-H = 2800
+GE-SIDE-W = 26000
+GE-SIDE-HEAD = 4200
+GE-SIDE-ROW = 2600
+GE-LINE-H = 2200
+GE-GUTTER-PAD = 1600
+GE-TEXT-PAD = 800
+GE-PAD-TOP = 600
+GE-CHAR-W = 900; 估算字符宽（仅用于无字体回退）
+GE-OVERLAY-W = 64000
+GE-OVERLAY-ROW = 3000
+GE-TAB-PAD = 1400
+GE-TAB-W = 16000
+GE-TAB-CLOSE = 2400
+GE-TOAST-FRAMES = 200
+
+; ---- 终端 ANSI 颜色 ----
+; 颜色编码与 noterm-core/src/vt.c 一致：-1 默认；0..15 ANSI；
+; 16..255 xterm-256 色索引；0x01000000|RGB 真彩。
+TCOL-ANSI-DARK []i64 = [
+    0x1e2127ff, 0xe06c75ff, 0x98c379ff, 0xd19a66ff, 0x61afefff, 0xc678ddff, 0x56b6c2ff, 0xabb2bfff,
+    0x5c6370ff, 0xe06c75ff, 0x98c379ff, 0xe5c07bff, 0x61afefff, 0xc678ddff, 0x56b6c2ff, 0xffffffff,
+]
+TCOL-ANSI-LIGHT []i64 = [
+    0x383a42ff, 0xe45649ff, 0x50a14fff, 0xc18401ff, 0x4078f2ff, 0xa626a4ff, 0x0184bcff, 0x383a42ff,
+    0x4f525eff, 0xe45649ff, 0x50a14fff, 0xc18401ff, 0x4078f2ff, 0xa626a4ff, 0x0184bcff, 0x383a42ff,
+]
+
+; xterm 256 色立方体的通道级别（0..5）
+tcol-level = (i i64) (v i64) {
+    v = 0
+    i == 1 -> {
+        v = 95
+    }
+    i == 2 -> {
+        v = 135
+    }
+    i == 3 -> {
+        v = 175
+    }
+    i == 4 -> {
+        v = 215
+    }
+    i == 5 -> {
+        v = 255
+    }
+}
+
+; 把 vt.c 颜色编码转成 0xRRGGBBAA；v < 0 时返回 def（def=-1 表示不绘制背景）
+term-color = (v i64, def i64) (c i64) {
+    c = def
+    v < 0 -> return
+    v < 16 -> {
+        is-light() -> {
+            c = TCOL-ANSI-LIGHT[v] ?? def
+            return
+        }
+        c = TCOL-ANSI-DARK[v] ?? def
+        return
+    }
+    v < 256 -> {
+        k = util.sub(v, 16)
+        k >= 232 -> {
+            g = util.add(8, util.mul(util.sub(k, 232), 10))
+            c = g << 24 | g << 16 | g << 8 | 0xff
+            return
+        }
+        ri = util.idiv(k, 36)
+        gi = util.idiv(util.rem(k, 36), 6)
+        bi = util.rem(k, 6)
+        rr = tcol-level(ri)
+        gg = tcol-level(gi)
+        bb = tcol-level(bi)
+        c = rr << 24 | gg << 16 | bb << 8 | 0xff
+        return
+    }
+    r = v >> 16 & 255
+    g = v >> 8 & 255
+    b = v & 255
+    c = r << 24 | g << 16 | b << 8 | 0xff
+}

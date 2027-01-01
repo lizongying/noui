@@ -1,0 +1,683 @@
+; rx.no —— 轻量正则引擎（纯函数式：每次调用各自编译，线程安全，无全局状态）
+;
+; 支持：字面量、`.`、`*` `+` `?`（含惰性 `*?` `+?` `??`）、`^` `$`（按行边界）、
+; 字符类 `[abc]` `[a-z]` `[^...]`、转义 `\d \w \s \D \W \S \n \t \r \\`、
+; 分组 `(...)` 与分支 `|`。不支持捕获组与反向引用。
+; 匹配偏移为「码点」下标，与 buf 光标 / util.slice 一致。
+
+# nocode/src/util
+
+RX-CHAR = 1
+RX-ANY = 2
+RX-CLASS = 3
+RX-SPLIT = 4
+RX-JMP = 5
+RX-BOL = 6
+RX-EOL = 7
+RX-MATCH = 8
+
+rxprog {
+    pat str
+    valid bool
+    root i64
+    n i64
+    ops []i64
+    a1 []i64
+    a2 []i64
+    cs []str
+}
+
+rx-char-eq = (a str, b str, ci bool) (yes bool) {
+    yes = a == b
+    ! yes && ci && a != '' && b != '' -> {
+        yes = a.to-lower() == b.to-lower()
+    }
+}
+
+rx-is-word = (s str, i i64) (yes bool) {
+    yes = false
+    i < 0 || i >= s.len() -> return
+    c = s[i] ?? ''
+    c == '' -> return
+    b = util.byte-at(c, 0)
+    b >= 128 -> {
+        yes = true
+        return
+    }
+    b >= 48 && b <= 57 || b >= 65 && b <= 90 || b >= 97 && b <= 122 || b == 95 -> {
+        yes = true
+    }
+}
+
+; 字符类 spec 匹配：spec 可带前缀 '^' 表示取反；支持 a-z 区间与字面字符
+rx-class-has = (spec str, ch str, ci bool) (yes bool) {
+    yes = false
+    ch == '' -> return
+    neg = false
+    body = spec
+    spec.starts-with('^') -> {
+        neg = true
+        body = util.slice(spec, 1, spec.len())
+    }
+    hit = false
+    i = 0
+    n = body.len()
+    (i < n) {
+        c = body[i] ?? ''
+        nxt = ''
+        i + 2 < n -> {
+            nxt = body[i + 1] ?? ''
+        }
+
+        ; 区间：x-y（'-' 在首位或末位时按字面处理）
+        if3 = i + 2 < n && nxt == '-'
+        if3 -> {
+            lo = c
+            hi = body[i + 2] ?? ''
+            cc = ch
+            ci -> {
+                lo = lo.to-lower()
+                hi = hi.to-lower()
+                cc = cc.to-lower()
+            }
+            lb = util.byte-at(lo, 0)
+            hb = util.byte-at(hi, 0)
+            cb = util.byte-at(cc, 0)
+            cb >= lb && cb <= hb -> {
+                hit = true
+                break
+            }
+            i = util.add(i, 3)
+            continue
+        }
+        rx-char-eq(ch, c, ci) -> {
+            hit = true
+            break
+        }
+        i = util.add(i, 1)
+    }
+    yes = hit
+    neg -> {
+        yes = ! hit
+    }
+}
+
+rxprog.emit = (op i64, a i64, b i64, c str) (self, idx i64) {
+    idx = .n
+    .ops.push(op)
+    .a1.push(a)
+    .a2.push(b)
+    .cs.push(c)
+    .n = util.add(.n, 1)
+}
+
+rxprog.set-a1 = (idx i64, v i64) (self) {
+    .a1[idx]: {
+        ok -> it = v
+
+        -> _
+    }
+}
+
+rxprog.set-a2 = (idx i64, v i64) (self) {
+    .a2[idx]: {
+        ok -> it = v
+
+        -> _
+    }
+}
+
+; 扫描一个 atom（不含量词处理）：返回 aend（atom 本体结束位置）、q（量词）、after（量词之后）
+rxprog.scan-atom = (pat str, pi i64, hi i64) (self, kind i64, aend i64, q i64, after i64) {
+    kind = 0
+    aend = util.add(pi, 1)
+    c = pat[pi] ?? ''
+    c == '(' -> {
+        kind = 1
+        depth = 1
+        j = util.add(pi, 1)
+        in-cls = false
+        (j < hi && depth > 0) {
+            x = pat[j] ?? ''
+            in-cls -> {
+                x == '\\' -> {
+                    j = util.add(j, 2)
+                    continue
+                }
+                x == ']' -> {
+                    in-cls = false
+                }
+                j = util.add(j, 1)
+                continue
+            }
+            x == '\\' -> {
+                j = util.add(j, 2)
+                continue
+            }
+            x == '[' -> {
+                in-cls = true
+                j = util.add(j, 1)
+                continue
+            }
+            x == '(' -> {
+                depth = util.add(depth, 1)
+            }
+            x == ')' -> {
+                depth = util.sub(depth, 1)
+            }
+            j = util.add(j, 1)
+        }
+        depth != 0 -> {
+            .valid = false
+        }
+        aend = j
+    }
+    c == '[' -> {
+        kind = 2
+        j = util.add(pi, 1)
+        first = true
+        (j < hi) {
+            x = pat[j] ?? ''
+            x == '\\' -> {
+                j = util.add(j, 2)
+                first = false
+                continue
+            }
+            x == ']' && ! first -> {
+                j = util.add(j, 1)
+                break
+            }
+            first = false
+            j = util.add(j, 1)
+        }
+        j > hi || j == hi && (pat[util.sub(j, 1)] ?? '') != ']' -> {
+            .valid = false
+        }
+        aend = j
+    }
+    c == '\\' -> {
+        kind = 3
+        pi + 1 < hi -> {
+            aend = util.add(pi, 2)
+        }
+        pi + 1 >= hi -> {
+            .valid = false
+            aend = hi
+        }
+    }
+    c == '.' -> {
+        kind = 4
+    }
+    c == '^' -> {
+        kind = 5
+    }
+    c == '$' -> {
+        kind = 6
+    }
+    c != '(' && c != '[' && c != '\\' && c != '.' && c != '^' && c != '$' -> {
+        kind = 0
+    }
+    q = 0
+    after = aend
+    after < hi -> {
+        qc = pat[after] ?? ''
+        qc == '*' -> {
+            q = 1
+            after = util.add(after, 1)
+        }
+        qc == '+' -> {
+            q = 2
+            after = util.add(after, 1)
+        }
+        qc == '?' -> {
+            q = 3
+            after = util.add(after, 1)
+        }
+        q == 0 -> {
+            q = -1; 无特殊量词
+        }
+    }
+    q == -1 -> {
+        q = 0
+    }
+    after < hi && q > 0 -> {
+        lz = pat[after] ?? ''
+        lz == '?' -> {
+            q = util.add(q, 10)
+            after = util.add(after, 1)
+        }
+    }
+}
+
+; 归一化字符类内容（处理转义与字符类内的简写）
+rx-class-normalize = (lo-raw str, hi i64) (spec str) {
+    out = ''
+    i = 0
+    (i < hi) {
+        c = lo-raw[i] ?? ''
+        c == '\\' -> {
+            i + 1 < hi -> {
+                e = lo-raw[util.add(i, 1)] ?? ''
+                e == 'd' -> {
+                    out = out - '0-9'
+                }
+                e == 'D' -> {
+                    out = out - 'A-Za-z_'
+                }
+                e == 'w' -> {
+                    out = out - 'A-Za-z0-9_'
+                }
+                e == 'W' -> {
+                    out = out - '-'
+                }
+                e == 's' -> {
+                    out = out - ' \t\n\r'
+                }
+                e == 'S' -> {
+                    out = out - '0-9A-Za-z_'
+                }
+                e == 'n' -> {
+                    out = out - '\n'
+                }
+                e == 't' -> {
+                    out = out - '\t'
+                }
+                e == 'r' -> {
+                    out = out - '\r'
+                }
+                e != 'd' && e != 'D' && e != 'w' && e != 'W' && e != 's' && e != 'S' && e != 'n' && e != 't' && e != 'r' -> {
+                    out = out - e
+                }
+                i = util.add(i, 2)
+                continue
+            }
+            i = util.add(i, 1)
+            continue
+        }
+        out = out - c
+        i = util.add(i, 1)
+    }
+    spec = out
+}
+
+rxprog.base = (pat str, astart i64, aend i64, kind i64, cont i64) (self, e i64) {
+    kind == 0 -> {
+        ch = pat[astart] ?? ''
+        e = .emit(RX-CHAR, cont, 0, ch)
+        return
+    }
+    kind == 4 -> {
+        e = .emit(RX-ANY, cont, 0, '')
+        return
+    }
+    kind == 5 -> {
+        e = .emit(RX-BOL, cont, 0, '')
+        return
+    }
+    kind == 6 -> {
+        e = .emit(RX-EOL, cont, 0, '')
+        return
+    }
+    kind == 3 -> {
+        ec = pat[util.add(astart, 1)] ?? ''
+        ec == 'd' -> {
+            e = .emit(RX-CLASS, 0, cont, '0-9')
+            return
+        }
+        ec == 'D' -> {
+            e = .emit(RX-CLASS, 0, cont, '^0-9')
+            return
+        }
+        ec == 'w' -> {
+            e = .emit(RX-CLASS, 0, cont, 'A-Za-z0-9_')
+            return
+        }
+        ec == 'W' -> {
+            e = .emit(RX-CLASS, 0, cont, '^A-Za-z0-9_')
+            return
+        }
+        ec == 's' -> {
+            e = .emit(RX-CLASS, 0, cont, ' \t\n\r')
+            return
+        }
+        ec == 'S' -> {
+            e = .emit(RX-CLASS, 0, cont, '^ \t\n\r')
+            return
+        }
+        lit = ec
+        ec == 'n' -> {
+            lit = '\n'
+        }
+        ec == 't' -> {
+            lit = '\t'
+        }
+        ec == 'r' -> {
+            lit = '\r'
+        }
+        e = .emit(RX-CHAR, cont, 0, lit)
+        return
+    }
+    kind == 2 -> {
+
+        ; 去掉方括号，保留原始内容做归一化
+        lo-raw = util.slice(pat, util.add(astart, 1), util.sub(aend, 1))
+        spec = ''
+        neg = false
+        body = lo-raw
+        lo-raw.len() > 0 -> {
+            (lo-raw[0] ?? '') == '^' -> {
+                neg = true
+                body = util.slice(lo-raw, 1, lo-raw.len())
+            }
+        }
+        spec = rx-class-normalize(body, body.len())
+        neg -> {
+            spec = '^' - spec
+        }
+        e = .emit(RX-CLASS, 0, cont, spec)
+        return
+    }
+    kind == 1 -> {
+        inner = util.slice(pat, util.add(astart, 1), util.sub(aend, 1))
+        ee, ei = .alt(inner, 0, inner.len(), cont)
+        e = ee
+        return
+    }
+}
+
+rxprog.atom = (pat str, kind i64, astart i64, aend i64, q i64, rest i64) (self, entry i64) {
+    lazy = q >= 10
+    qv = q
+    lazy -> {
+        qv = util.sub(q, 10)
+    }
+    qv == 0 -> {
+        entry = .base(pat, astart, aend, kind, rest)
+        return
+    }
+    qv == 3 -> {
+        b = .base(pat, astart, aend, kind, rest)
+        lazy -> {
+            entry = .emit(RX-SPLIT, rest, b, '')
+        }
+        ! lazy -> {
+            entry = .emit(RX-SPLIT, b, rest, '')
+        }
+        return
+    }
+
+    ; * 或 +
+    s = .emit(RX-SPLIT, 0, 0, '')
+    b = .base(pat, astart, aend, kind, s)
+    lazy -> {
+        .set-a1(s, rest)
+        .set-a2(s, b)
+    }
+    ! lazy -> {
+        .set-a1(s, b)
+        .set-a2(s, rest)
+    }
+    qv == 1 -> {
+        entry = s
+        return
+    }
+    entry = b
+}
+
+rxprog.seq = (pat str, pi i64, hi i64, next i64) (self, entry i64, ni i64) {
+    entry = next
+    ni = pi
+    pi >= hi -> return
+    c = pat[pi] ?? ''
+    c == '|' || c == ')' -> return
+    kind, aend, q, after = .scan-atom(pat, pi, hi)
+    ! .valid -> return
+    rest, p2 = .seq(pat, after, hi, next)
+    entry = .atom(pat, kind, pi, aend, q, rest)
+    ni = p2
+}
+
+rxprog.alt = (pat str, pi i64, hi i64, next i64) (self, entry i64, ni i64) {
+    e1, p1 = .seq(pat, pi, hi, next)
+    entry = e1
+    ni = p1
+    ! .valid -> return
+    p1 < hi -> {
+        (pat[p1] ?? '') == '|' -> {
+            e2, p2 = .alt(pat, util.add(p1, 1), hi, next)
+            entry = .emit(RX-SPLIT, e1, e2, '')
+            ni = p2
+        }
+        (pat[p1] ?? '') != '|' -> {
+            (pat[p1] ?? '') == ')' -> {
+                .valid = false
+            }
+        }
+    }
+}
+
+rx-compile = (pat str) (p rxprog) {
+    p.pat = pat
+    p.valid = true
+    p.n = 0
+    p.root = -1
+    p.ops = with-len(0)
+    p.a1 = with-len(0)
+    p.a2 = with-len(0)
+    p.cs = with-len(0)
+    m = p.emit(RX-MATCH, 0, 0, '')
+    e, ni = p.alt(pat, 0, pat.len(), m)
+    p.root = e
+    p.valid -> {
+        ni != pat.len() -> {
+            p.valid = false
+        }
+    }
+}
+
+rx-valid = (pat str) (ok bool) {
+    p = rx-compile(pat)
+    ok = p.valid
+}
+
+; 在 text 的 start 位置尝试一次匹配
+rx-match-at = (pat str, text str, start i64, ci bool) (end i64) {
+    end = -1
+    p = rx-compile(pat)
+    p.valid -> {
+        ok, e = p.match-at(text, start, ci)
+        ok -> {
+            end = e
+        }
+    }
+}
+
+rxprog.match-at = (text str, start i64, ci bool) (self, ok bool, end i64) {
+    ok = false
+    end = -1
+    ! .valid -> return
+    ln = text.len()
+    start < 0 || start > ln -> return
+    ss []i64 = with-len(0)
+    sp []i64 = with-len(0)
+    state = .root
+    pos = start
+    budget = 400000
+    !! {
+        budget = util.sub(budget, 1)
+        budget <= 0 -> {
+            break
+        }
+        state < 0 -> {
+            ss.len() == 0 -> {
+                break
+            }
+            k = util.sub(ss.len(), 1)
+            state = ss[k] ?? -1
+            pos = sp[k] ?? 0
+            ss.truncate(k)
+            sp.truncate(k)
+            continue
+        }
+        op = .ops[state] ?? 0
+        op == RX-MATCH -> {
+            ok = true
+            end = pos
+            break
+        }
+        op == RX-CHAR -> {
+            ch = ''
+            pos < ln -> {
+                ch = text[pos] ?? ''
+            }
+            pos >= ln || ! rx-char-eq(ch, .cs[state] ?? '', ci) -> {
+                state = -1
+                continue
+            }
+            pos = util.add(pos, 1)
+            state = .a1[state] ?? -1
+            continue
+        }
+        op == RX-ANY -> {
+            pos >= ln -> {
+                state = -1
+                continue
+            }
+            ch = text[pos] ?? ''
+            ch == '\n' -> {
+                state = -1
+                continue
+            }
+            pos = util.add(pos, 1)
+            state = .a1[state] ?? -1
+            continue
+        }
+        op == RX-CLASS -> {
+            pos >= ln -> {
+                state = -1
+                continue
+            }
+            ch = text[pos] ?? ''
+            ! rx-class-has(.cs[state] ?? '', ch, ci) -> {
+                state = -1
+                continue
+            }
+            pos = util.add(pos, 1)
+            state = .a2[state] ?? -1
+            continue
+        }
+        op == RX-BOL -> {
+            at-bol = pos == 0
+            pos > 0 -> {
+                at-bol = (text[util.sub(pos, 1)] ?? '') == '\n'
+            }
+            ! at-bol -> {
+                state = -1
+                continue
+            }
+            state = .a1[state] ?? -1
+            continue
+        }
+        op == RX-EOL -> {
+            at-eol = pos == ln
+            pos < ln -> {
+                at-eol = (text[pos] ?? '') == '\n'
+            }
+            ! at-eol -> {
+                state = -1
+                continue
+            }
+            state = .a1[state] ?? -1
+            continue
+        }
+        op == RX-SPLIT -> {
+            ss.push(.a2[state] ?? -1)
+            sp.push(pos)
+            state = .a1[state] ?? -1
+            continue
+        }
+        op == RX-JMP -> {
+            state = .a1[state] ?? -1
+            continue
+        }
+        state = -1
+    }
+}
+
+rx-word-ok = (text str, s i64, e i64) (yes bool) {
+    yes = true
+    rx-is-word(text, s - 1) && rx-is-word(text, s) -> {
+        yes = false
+        return
+    }
+    rx-is-word(text, e) && rx-is-word(text, e - 1) -> {
+        yes = false
+    }
+}
+
+; 在 text 中从 from 起向后查找第一个匹配；返回 [start, end) 码点偏移，未找到 (-1, -1)
+rx-find = (pat str, text str, from i64, ci bool, word bool) (start i64, end i64) {
+    start = -1
+    end = -1
+    pat == '' -> return
+    p = rx-compile(pat)
+    ! p.valid -> return
+    ln = text.len()
+    s = util.clamp(from, 0, ln)
+    (s < ln) {
+        ok, e = p.match-at(text, s, ci)
+        ok && e > s -> {
+            wok = true
+            word -> {
+                wok = rx-word-ok(text, s, e)
+            }
+            wok -> {
+                start = s
+                end = e
+                return
+            }
+        }
+        s = util.add(s, 1)
+    }
+}
+
+; 从 from 向前查找最后一个匹配（匹配起点 < from；找不到回绕为全文最后一个）
+rx-find-back = (pat str, text str, from i64, ci bool, word bool) (start i64, end i64) {
+    start = -1
+    end = -1
+    pat == '' -> return
+    p = rx-compile(pat)
+    ! p.valid -> return
+    ln = text.len()
+    limit = util.clamp(from, 0, ln)
+    last-s = -1
+    last-e = -1
+    any = false
+    s = 0
+    (s < ln) {
+        ok, e = p.match-at(text, s, ci)
+        ok && e > s -> {
+            wok = true
+            word -> {
+                wok = rx-word-ok(text, s, e)
+            }
+            wok -> {
+                any = true
+                last-s = s
+                last-e = e
+                s < limit -> {
+                    start = s
+                    end = e
+                }
+                s = e
+                continue
+            }
+        }
+        s = util.add(s, 1)
+    }
+    ! any -> return
+    start < 0 -> {
+        start = last-s
+        end = last-e
+    }
+}

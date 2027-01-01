@@ -17,11 +17,11 @@ app.app-init('mui · Calendar (native)')
 app.app-set-bg(0xfafaff)
 
 ; 372x684 卡片居中；窗口逻辑坐标按像素
-cw = app.fx(24)
-ch = app.fx(24)
+cw = app.fx(24.0)
+ch = app.fx(24.0)
 cal = calendar.new-calendar()
 cal.place(cw, ch)
-cal.select(2026, 12, 18)
+cal.selectable(2026, 12, 18)
 cal.today(2026, 12, 18)
 cal.on-date-change('on-cal-date')
 

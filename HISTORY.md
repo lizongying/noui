@@ -1,5 +1,17 @@
 # noui Release History
 
+> **历史说明（2027-01-01）**：C shim（`noui/src/shim/`、`build-shims.sh`）已移除，平台能力全部迁至 `noui/src/plat/*.no`（`#{c}` FFI / `#{cstruct}` / `fn`/`fn!` 回调）。下文涉及 shim 的条目为阶段历史记录，不代表当前实现。
+
+## v0.1.25
+
+- feat(noui): migrate the platform layer to pure Nolang — SDL3 direct FFI (`#{c}`), `#{cstruct}` layout declarations and `fn`/`fn!` C callbacks (`noui/src/plat/{sdl,gpu,native,abi}.no`); remove the C shim (`noui/src/shim/`, `build-shims.sh`) and stop shipping macOS shim static libs in releases
+- refactor(noui): adapt to compiler v0.4.92–v0.4.97 — rename `select` components/modules to `selectbox` (`select` is a hard keyword), add `#{native}` module headers for FFI declarations, and prefix module globals to avoid std symbol collisions
+- feat(calendar): fetch weather in a `th` background thread inside the `awy` group (`chan[str]` + non-blocking `recv-timeout(0)` polling) instead of a `std/process` + `std/ipc` child process
+- feat(nocode): add a standalone Zed-style native code editor package built on noui (buffer / highlight / brackets / fold / search / git / terminal / LSP) and register it in `workspace.noml`
+- chore(deps): bump the pinned Nolang compiler to v0.4.97 (`noui` / `calendar` / `nocode` `package.noml`, CI test/release workflows, install docs)
+- fix(ci): drop the shim build step from the test/release workflows and release assets
+- docs: update installation / intro / usage / wasm docs for the shim-less layout and add `compiler-issues/` minimal compiler repros
+
 ## v0.1.24
 
 - feat(calendar): fetch weather in a dedicated Nolang background process via `std/process` + `std/ipc` socketpair, calling `http.get` directly (implicit coroutine coloring, no explicit `awy { co }`) and polling results non-blockingly on the UI thread

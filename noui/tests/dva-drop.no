@@ -70,7 +70,7 @@ app.app-event-push(15 + 280 * B256 + 210 * B32); finger motion（占位）
 app.app-event-push(21); DROP_BEGIN
 app.app-event-push(20 + 280 * B256 + 210 * B32); DROP_POSITION 命中
 app.app-event-push(20 + 280 * B256 + 210 * B32); DROP_POSITION 再命中
-app.app-event-push(19 + 280 * B256 + 210 * B32); DROP_FILE（文本载荷在 shim 缓冲，这里为空串）
+app.app-event-push(19 + 280 * B256 + 210 * B32); DROP_FILE（文本载荷在平台层缓冲，这里为空串）
 app.app-event-push(22); DROP_COMPLETE
 dv-app.dva-run(S, 'drop-e2e', 8)
 r7 = DVA-TST[0] == ONE

@@ -4,7 +4,7 @@ sidebar_position: 1
 
 # noui とは
 
-noui は [Nolang](https://github.com/lizongying/nolang) エコシステムの GPUI 風宣言的 UI フレームワークです。カーネルは Nolang で実装し、C shim が SDL3（Metal / Vulkan）を抽象化します。FFI で渡すのはスカラと文字列だけです。
+noui は [Nolang](https://github.com/lizongying/nolang) エコシステムの GPUI 風宣言的 UI フレームワークです。カーネルとプラットフォーム層は Nolang で実装し、`#{c}` FFI で SDL3（Metal / Vulkan）へ直接接続します（C shim なし）。
 
 - **90 の実装ステージ**、**151 のヘッドレステスト**。全スイートを CI でも検証しています。
 - **86 個のコンポーネント**。基本・フォーム・ナビゲーション・オーバーレイ・データ表示・レイアウトの 6 分類。
@@ -17,7 +17,7 @@ noui は [Nolang](https://github.com/lizongying/nolang) エコシステムの GP
 ```bash
 curl -fsSL https://raw.githubusercontent.com/lizongying/nolang/main/install.sh | sh
 brew install llvm sdl3 sdl3_ttf          # macOS
-cd noui && ./build-shims.sh && ./run.sh
+cd noui && ./run.sh
 ```
 
 ## Nolang 依存として導入
@@ -42,7 +42,7 @@ noui/
 ├── noui/                   # 同名の Nolang パッケージ
 │   ├── main.no             # デモ入口（カウンタウィンドウ）
 │   ├── package.noml        # パッケージ定義（link-libs / コンパイラバージョン）
-│   ├── src/                # カーネル / コンポーネント / 宣言的ビュー / shim
+│   ├── src/                # カーネル / コンポーネント / 宣言的ビュー / plat/ プラットフォーム層
 │   └── tests/              # 151 件のヘッドレステスト
 ├── docs/                   # このサイト（Docusaurus）
 └── .github/                # CI：テスト / リリース / docs デプロイ

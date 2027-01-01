@@ -1,0 +1,71 @@
+; test-git.no —— git 状态解析与文件树标记
+
+# nocode/src/util
+# nocode/src/git
+# std/fs
+# std/os
+# std/time
+# std/process
+
+FAILS = 0
+check = (ok bool, msg str) {
+    ok -> {
+        print('PASS ' - msg)
+    }
+    ! ok -> {
+        print('FAIL ' - msg)
+        FAILS = FAILS + 1: {
+            ok -> it
+
+            -> FAILS
+        }
+    }
+}
+
+ROOT = '/tmp/nocode-git-test-' - time.now-ms().to-str()
+os.mkdir(ROOT, 511)
+out0, e0, c0, x0 = process.cmd('git', ['init', '-q', ROOT], '', '', [], 5000, false)
+check(c0 == 0, 'git init')
+
+; 未跟踪文件
+U = ROOT - '/u.txt'
+fs.write-str(U, 'one')
+git.refresh(ROOT)
+check(git.available(), 'git available')
+check(git.status-for(U) == 'U', 'untracked code U')
+
+; 暂存新增
+process.cmd('git', ['-C', ROOT, 'add', 'u.txt'], '', '', [], 5000, false)
+git.refresh(ROOT)
+check(git.status-for(U) == 'A', 'added code A')
+
+; 提交后修改工作区
+process.cmd('git', [
+    '-C',
+    ROOT,
+    '-c',
+    'user.email=t@t',
+    '-c',
+    'user.name=t',
+    'commit',
+    '-q',
+    '-m',
+    'init',
+], '', '', [], 5000, false)
+fs.write-str(U, 'two')
+git.refresh(ROOT)
+check(git.status-for(U) == 'M', 'modified code M')
+
+; 删除
+fs.remove(U)
+git.refresh(ROOT)
+check(git.status-for(U) == 'D', 'deleted code D')
+
+; 非 git 目录
+PLAIN = '/tmp/nocode-git-plain-' - time.now-ms().to-str()
+os.mkdir(PLAIN, 511)
+git.refresh(PLAIN)
+check(! git.available(), 'plain dir not git')
+check(git.status-for(U) == '', 'plain dir no status')
+
+print('FAILS=' - FAILS.to-str())

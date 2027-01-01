@@ -11,7 +11,7 @@ CAL_BIN        := calendar/dist/calendar
 SDL_LIB_PATH   := /opt/homebrew/opt/sdl3/lib:/opt/homebrew/opt/sdl3_ttf/lib
 export DYLD_LIBRARY_PATH := $(SDL_LIB_PATH):$(DYLD_LIBRARY_PATH)
 
-.PHONY: help sync-agents calendar-shims calendar-build calendar-run calendar-headless calendar-test
+.PHONY: help sync-agents calendar-build calendar-run calendar-headless calendar-test
 
 help:
 	@printf '%s\n' \
@@ -31,14 +31,7 @@ sync-agents:
 
 # ---- calendar package ----
 
-# 仅在 shim 静态库缺失时构建（幂等）。
-calendar-shims:
-	@if [ ! -f noui/dist/libnoui-shim.a ]; then \
-	    echo '[1/2] build C shims'; \
-	    sh noui/build-shims.sh; \
-	fi
-
-calendar-build: calendar-shims
+calendar-build:
 	@mkdir -p calendar/dist
 	$(NO) build -cc $(CCWRAP) -o $(CAL_BIN) calendar
 
@@ -48,5 +41,5 @@ calendar-run: calendar-build
 calendar-headless: calendar-build
 	SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy NOUI_WEATHER=1 NOUI_MAX_FRAMES=900 $(CAL_BIN)
 
-calendar-test: calendar-shims
+calendar-test:
 	$(NO) run -cc $(CCWRAP) calendar/tests/calendar.no

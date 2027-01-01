@@ -14,7 +14,6 @@ const INSTALL = `curl -fsSL https://raw.githubusercontent.com/lizongying/nolang/
 brew install llvm sdl3 sdl3_ttf
 
 cd noui
-./build-shims.sh
 ./scripts/run-noui-tests.sh`;
 
 const USAGE = `# noui/src/my-view.no

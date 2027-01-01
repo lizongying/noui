@@ -1,5 +1,7 @@
 # noui — 用 Nolang 重写 GPUI 精神内核
 
+> **历史说明（2027-01-01）**：C shim（`noui/src/shim/`、`build-shims.sh`）已移除，平台能力全部迁至 `noui/src/plat/*.no`（`#{c}` FFI / `#{cstruct}` / `fn`/`fn!` 回调）。下文涉及 shim 的条目为阶段历史记录，不代表当前实现。
+
 > 目标：一套 Nolang 原生 UI 框架，覆盖 GPUI 的核心能力面（状态 / 布局 / 渲染 / 输入 / 事件 / widget / 主题），
 > API 贴合 Nolang 习惯，不逐字兼容 Rust。后端走 SDL3 的 `SDL_GPU`（底层 Metal / Vulkan / DX12）。
 
@@ -27,14 +29,14 @@
 | 容器收官 66–75 | §5.61–§5.70 | searchable-list / title-bar / toolbar / sidebar / sheet / text-node / sizing / styled / shimmer / window-border |
 | 平台能力 76–85 | §5.71–§5.78 | resize / 文本 / 剪贴板 / 焦点 / 图片 / GPU / 多窗口 / 事件面 / 纹理 / 触摸 / 拖放 / 字体回退 |
 
-后文 §6 是两套 shim 的导出清单，§7 是分步执行计划。§5.32 是「早期 5 个遗留
+后文 §6 是两套 Nolang 平台层的导出清单，§7 是分步执行计划（历史阶段流水）。§5.32 是「早期 5 个遗留
 草稿转绿」的收尾记录，不对应新阶段，故不在上表分组内。
 
 ## 1. 已验证的地基（探针 tmp/noui-probe）
 
 - `no build -cc <wrapper>` 的 `-cc` 是自由字符串，直接作为链接器命令执行；wrapper 注入 `-I/-L` 即可链接 SDL3。
 - Nolang `#{c}` FFI：支持 str 回传（自动复制为拥有所有权 str）、i32、i64 承载指针、out 参数 `**byte`。
-- 不支持结构体按值传参 → 用 C shim（`shim.c`）把 SDL 大写符号与结构体 API 摊平成小写标量函数。
+- 结构体按布局传递 → 用 `#{cstruct, size/align}` + `#{offset}` 在 Nolang 侧声明，直接传 C ABI 指针。
 - 实测：`SDL 3.4.18`、窗口句柄有效、事件轮询/延迟/清理可用。
 - 运行需 `DYLD_LIBRARY_PATH=/opt/homebrew/opt/sdl3/lib`。
 
@@ -57,8 +59,8 @@
 │ L1  entity.no     Entity registry（i64 句柄 + 池）   │
 │     geom.no       Vec2 / Rect / Size / Color         │
 ├─────────────────────────────────────────────┤
-│ L0  shim.c        SDL3 C ABI 摊平层                  │
-│     platform.no   #{c} 声明（窗口/事件/GPU）          │
+│ L0  src/plat/     #{c} 直连 SDL3/SDL_GPU/SDL_ttf     │
+│     abi/gpu/native/sdl.no（纯 Nolang，无 C shim）     │
 └─────────────────────────────────────────────┘
 ```
 
@@ -76,7 +78,7 @@
 | Taffy flexbox | `layout.no` | 布局子集：row/column、gap、padding、justify/align |
 | `Action` / keymap | `Action` 枚举 + keymap 表 | 键盘事件 → action 分发 |
 | `FocusHandle` | focus 句柄 i64 | 全局焦点实体 id |
-| 平台 / Metal/Vulkan/DX12 | SDL3 `SDL_GPU` | C shim → `#{c}` |
+| 平台 / Metal/Vulkan/DX12 | SDL3 `SDL_GPU` | `src/plat/gpu.no` → `#{c}` + `#{cstruct}` |
 
 ## 4. 三阶段渲染管线
 
@@ -95,7 +97,7 @@ Element 树不跨帧保留（GPUI 的 immediate 哲学）：每帧由 View 重�
 - **Scene / DrawCmd**：`kind`（quad/text）、`rect`、`color`、`text`。 quad 直接映射 SDL_GPU 的彩色三角形。
 - **Entity**：`[]entity-slot`，每槽 `{kind, payload}`；payload 先用有限的标量槽（i64/str），
   足够表达计数器、按钮状态。observe/emit 用订阅表（`[]sub`）。
-- **Color**：`rgba` 四字节打包进 i64（0xRRGGBBAA），shim 侧拆成 float4。
+- **Color**：`rgba` 四字节打包进 i64（0xRRGGBBAA），平台层拆成 float4。
 
 ## 5.1 实测约束与编译器修复（2026-11-20 更新）
 
@@ -1027,9 +1029,9 @@ global；synthesizeMain 又把它 inline 成 main 局部 → 函数侧读到空 
 未编号章节；分组导航看上方 §0，阶段 × 组件 × 测试跳转看 README 的
 「目录索引」。
 
-## 6. 后端（两套 shim，均已落地验证）
+## 6. 后端（两套纯 Nolang 平台层，均已落地验证）
 
-**回退后端 `src/shim/shim.c` + `shim.h`**（SDL_Render，导出 `noui_*`）：
+**回退后端 `src/plat/sdl.no`**（SDL_Render / SDL_ttf，导出 `sdl.noui-*`）：
 - 窗口/事件：`noui_init`、`noui_window_create`、`noui_quit`、`noui_poll`、`noui_delay`、`noui_version`
 - 多窗口（阶段80）：`noui_window_attach/count/close/event`——注册表 + attach 语义，既有绘制/setter 逐窗复用；事件 i64 编码不变，窗口 id 走独立查询
 - 图片（阶段78）：`noui_img_load/size/draw_image`——PNG 解码成 surface，纹理由各窗口惰性创建并缓存
@@ -1038,17 +1040,17 @@ global；synthesizeMain 又把它 inline 成 main 局部 → 函数侧读到空 
 - 文字（阶段6升级）：`noui_font_init(path, ptsize)`、`noui_font_draw(x,y,r,g,b,a,text)` 用 **SDL_ttf 3.x（内部 HarfBuzz shaping）** 渲染到 surface→texture；未加载字体时 `noui_draw_text` 回退 DebugText。
 - 实测：app 打印 `font shaping: 1`，窗口句柄有效，ESC/超时正常退出。
 
-**GPU 后端 `src/shim/gpu_shim.c` + `gpu_shim.h`**（SDL_GPU，导出 `noui_gpu_*`）：
+**GPU 后端 `src/plat/gpu.no`**（SDL_GPU / MSL，导出 `gpu.noui-gpu-*`；signal 与对话框在 `native.no`）：
 - `noui_gpu_init` 用 `SDL_CreateGPUDevice(SDL_GPU_SHADERFORMAT_MSL)`；macOS 走 **Metal**（实测 `Metal API Validation Enabled`），Linux Vulkan / Windows DX12 由 SDL 按平台选择，调用方不变。
 - 顶点格式 `{vec2 pos, vec4 color}`（24B）；MSL vertex/fragment shader 以源码交 `SDL_CreateGPUShader`。
 - `noui_gpu_draw_rect` 追加 6 顶点（2 三角形），`noui_gpu_frame` 经 transfer buffer 上传 + render pass + `SDL_DrawGPUPrimitives` 一次绘制。
 - 演示：`example/noui-gpu-demo/`（`../../bin/no build -cc ../../noui/ccwrap.sh -o gpu-demo .`），编译链接通过、窗口创建成功、Metal 驱动启用。
-- 阶段79 起接入主循环：`package.noml` 的 `link-libs` 含 `noui-gpu-shim`，`app.no` 用 `app-use-gpu(1)` 切换；清屏色可配（`noui_gpu_set_clear`）。
+- 接入主循环：`package.noml` 的 `link-libs` 仅含 SDL3 / SDL3_ttf，`app.no` 用 `app-use-gpu(1)` 切换；清屏色可配（`gpu.noui-gpu-set-clear`）。
 - 纹理管线（阶段82）：纯色 / 纹理两条 MSL 管线；PNG 与文字统一走纹理注册表（`_noui-gpu-img-load/_text-load/_tex-size/_draw-tex/_draw-tex-rot`），旋转 + flip 在 CPU 端算角点、flip 翻 UV；圆角 / 阴影走专用 FFI；连续纯色 quad 合并成单次 draw。dummy 驱动下 init 失败返回 -1，不崩（详见 §5.75）。
 
-**FFI 参数陷阱（阶段6实测）**：Nolang `f64` 实参传给 C `float` 形参，与 `str` 混合时值会变成 0（`ptsize=0.0` 导致字体加载失败）。规避：shim 侧浮点形参一律声明为 `double`（对应 Nolang `f64`），内部再转 float。
+**FFI 参数陷阱（阶段6实测）**：Nolang `f64` 实参传给 C `float` 形参，与 `str` 混合时值会变成 0（`ptsize=0.0` 导致字体加载失败）。规避：平台层 FFI 浮点形参一律声明为 `f64`（对应 C `double`），内部再转 float。
 
-构建：`build-shims.sh` 一次编译两个 `.a`（libnoui-shim.a / libnoui-gpu-shim.a）；`ccwrap.sh` 注入 sdl3/sdl3_ttf 的 -I/-L。运行需 `DYLD_LIBRARY_PATH=/opt/homebrew/opt/sdl3/lib:/opt/homebrew/opt/sdl3_ttf/lib`。依赖：`brew install sdl3 sdl3_ttf`。
+构建：平台层纯 Nolang，无需编译 C `.a`；`ccwrap.sh` 注入 sdl3 / sdl3_ttf 的 -I/-L。运行需 `DYLD_LIBRARY_PATH=/opt/homebrew/opt/sdl3/lib:/opt/homebrew/opt/sdl3_ttf/lib`。依赖：`brew install llvm sdl3 sdl3_ttf`。
 
 ## 7. 分步执行计划
 

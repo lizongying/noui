@@ -1,0 +1,1422 @@
+#{native}
+
+; term.no —— 底部终端面板：复用 noterm-core 的 PTY / VT C 内核
+;
+; 链接 noterm-core 编译出的 libnoterm_pty.a + libnoterm_vt.a（见 nocode/lib）。
+; C 侧负责 PTY 会话与 VT 屏幕模型（UTF-8、SGR、滚动区、备用屏、回滚）。
+; 本模块负责：每帧非阻塞读取 PTY 输出喂给 VT；把 nt_screen_render 的
+; ANSI 输出解析为「按行分段」的文本与样式（fg / bg / attr），供 paint.no
+; 用 noui 的文本管线绘制；以及打开/关闭/焦点/滚动/键盘输入转发。
+
+# nocode/src/util
+# nocode/src/frame
+# std/env
+
+; ── noterm-core PTY shim（libnoterm_pty.a）──
+#{c}
+_noterm-pty-new = (shell str, rows i64, cols i64) (id i64)
+
+#{c}
+_noterm-pty-write-buf = (id i64, data *byte, len i64) (n i64)
+
+#{c}
+_noterm-pty-read = (id i64, out *byte, cap i64) (n i64)
+
+#{c}
+_noterm-pty-size = (id i64, rows i64, cols i64) (rc i64)
+
+#{c}
+_noterm-pty-alive = (id i64) (rc i64)
+
+#{c}
+_noterm-pty-close = (id i64) (rc i64)
+
+; ── noterm-core VT engine（libnoterm_vt.a）──
+#{c}
+_nt-screen-new = (rows i64, cols i64, scrollback i64) (id i64)
+
+#{c}
+_nt-screen-free = (id i64)
+
+#{c}
+_nt-screen-resize = (id i64, rows i64, cols i64)
+
+#{c}
+_nt-screen-feed = (id i64, data *byte, len i64)
+
+#{c}
+_nt-screen-feed-str = (id i64, data str, len i64)
+
+#{c}
+_nt-screen-set-master = (id i64, fd i64)
+
+#{c}
+_nt-screen-render = (id i64, top i64, r0 i64, c0 i64, r1 i64, c1 i64, out *byte, cap i64) (n i64)
+
+#{c}
+_nt-screen-cursor-row = (id i64) (r i64)
+
+#{c}
+_nt-screen-cursor-col = (id i64) (c i64)
+
+#{c}
+_nt-screen-scroll = (id i64, delta i64) (off i64)
+
+#{c}
+_nt-screen-scroll-offset = (id i64) (off i64)
+
+#{c}
+_nt-screen-scroll-reset = (id i64)
+
+#{c}
+_nt-screen-dirty = (id i64) (d i64)
+
+#{c}
+_nt-screen-rows = (id i64) (n i64)
+
+#{c}
+_nt-screen-cols = (id i64) (n i64)
+
+TM-OPEN = false
+TM-FOCUS = false
+TM-PID = -1
+TM-SID = -1
+TM-ENDED = false
+TM-DIRTY = true
+TM-ROWS = 0
+TM-COLS = 0
+TM-SCROLLBACK = 2000
+TM-SB-MAX = 0; 回滚历史总行数（tm-refresh 时探测缓存，供滚动条用）
+
+; 多会话标签页：活动会话仍用上面的标量保存（渲染/输入都走当前会话），
+; 非活动会话保存在槽位数组里，切换时保存-换入。最多 4 个。
+TM-MAX = 4
+TM-TAB-H = 2200
+TM-ACTIVE = [0]
+TM-COUNT = [1]
+TM-T-PID []i64 = with-len(TM-MAX)
+TM-T-SID []i64 = with-len(TM-MAX)
+TM-T-ENDED []i64 = with-len(TM-MAX)
+TM-T-DIRTY []i64 = with-len(TM-MAX)
+TM-T-ROWS []i64 = with-len(TM-MAX)
+TM-T-COLS []i64 = with-len(TM-MAX)
+TM-T-SMAX []i64 = with-len(TM-MAX); 每槽位回滚历史总行数缓存（分屏各 pane 独立滚动条用）
+
+; 标签栏几何（与 paint-term / inp 点击命中共享）
+TM-TAB-X0 = 400
+TM-TAB-W = 11000
+TM-TAB-GAP = 200
+TM-TAB-PLUS-W = 5000
+TM-TAB-Y = 100
+TM-TAB-CLOSE = 1600; 标签右端关闭按钮命中区宽度
+
+; 分屏（最多 2 个 pane，每个 pane 绑定一个会话槽位；焦点 pane 的会话仍用标量状态）
+TM-SPLIT-DIR = [0]; 0 单 pane / 1 左右 / 2 上下
+TM-PANES = [1]; 当前显示 pane 数（1 或 2）
+TM-P-ACTIVE = [0]; 焦点 pane 下标
+TM-P-SLOT []i64 = with-len(2); pane 下标 → 会话槽位
+TM-SPLIT-W = 200; 分屏分隔条宽度
+TM-PAD-X = 400; 文本区左右内边距
+TM-PAD-TOP = 2500; 标签栏下方文本起点（标签栏 2200 + 300）
+TM-PAD-BOT = 200; 文本区底部留白
+TM-READ-CAP = 65536
+TM-RENDER-CAP = 1048576
+
+; 渲染输出缓冲（C 侧写入，主线程读取）
+TM-RBUF []byte = with-len(TM-RENDER-CAP)
+_ = TM-RBUF.len()
+
+; 解析缓存：一行被分成若干同样式段，行在段数组中的区间由 TM-ROW-START 给出
+TM-SEG-TXT []str = with-len(0)
+TM-SEG-FG []i64 = with-len(0)
+TM-SEG-BG []i64 = with-len(0)
+TM-SEG-ATTR []i64 = with-len(0)
+TM-ROW-START []i64 = with-len(0)
+
+; 颜色编码（与 vt.c 一致）：-1 默认；0..15 ANSI；16..255 xterm-256；
+; 0x01000000 | (r<<16) | (g<<8) | b 表示真彩。
+TM-RGB-FLAG = 0x01000000
+
+; ---- 状态查询 ----
+
+is-open = () (yes bool) {
+    yes = TM-OPEN
+}
+
+focused = () (yes bool) {
+    yes = TM-FOCUS
+}
+
+ended = () (yes bool) {
+    yes = TM-ENDED
+}
+
+rows = () (n i64) {
+    n = TM-ROWS
+}
+
+cols = () (n i64) {
+    n = TM-COLS
+}
+
+row-count = () (n i64) {
+    n = util.sub(TM-ROW-START.len(), 1)
+    n < 0 -> {
+        n = 0
+    }
+}
+
+seg-count = () (n i64) {
+    n = TM-SEG-TXT.len()
+}
+
+seg-text = (i i64) (s str) {
+    s = TM-SEG-TXT[i] ?? ''
+}
+
+seg-fg = (i i64) (v i64) {
+    v = TM-SEG-FG[i] ?? -1
+}
+
+seg-bg = (i i64) (v i64) {
+    v = TM-SEG-BG[i] ?? -1
+}
+
+seg-attr = (i i64) (v i64) {
+    v = TM-SEG-ATTR[i] ?? 0
+}
+
+row-start = (r i64) (v i64) {
+    v = TM-ROW-START[r] ?? 0
+}
+
+; 整行纯文本（供测试 / 检索）
+line-text = (r i64) (s str) {
+    s = ''
+    a = row-start(r)
+    b = row-start(util.add(r, 1))
+    i = a
+    (i < b) {
+        s = s - seg-text(i)
+        i = util.add(i, 1)
+    }
+}
+
+scroll-offset = () (n i64) {
+    n = 0
+    sid = TM-SID
+    sid >= 0 -> {
+        n = _nt-screen-scroll-offset(sid)
+    }
+    n < 0 -> {
+        n = 0
+    }
+}
+
+cursor-row = () (r i64) {
+    r = 0
+    sid = TM-SID
+    sid >= 0 -> {
+        r = _nt-screen-cursor-row(sid)
+    }
+}
+
+cursor-col = () (c i64) {
+    c = 0
+    sid = TM-SID
+    sid >= 0 -> {
+        c = _nt-screen-cursor-col(sid)
+    }
+}
+
+; ---- 生命周期 ----
+
+; 清空解析缓存
+tm-clear-cache = () {
+    TM-SEG-TXT.clear()
+    TM-SEG-FG.clear()
+    TM-SEG-BG.clear()
+    TM-SEG-ATTR.clear()
+    TM-ROW-START.clear()
+}
+
+; 确保 PTY 与 VT 屏幕已创建（首次打开时才 spawn shell）
+tm-ensure = () (ok bool) {
+    ok = false
+    pid = TM-PID
+    pid >= 0 -> {
+        ok = true
+        return
+    }
+    r = TM-ROWS
+    c = TM-COLS
+    r < 2 -> {
+        r = 24
+    }
+    c < 8 -> {
+        c = 80
+    }
+    shell = env.get-with-default('SHELL', '/bin/sh')
+    shell == '' -> {
+        shell = '/bin/sh'
+    }
+    npid = _noterm-pty-new(shell, r, c)
+    npid < 0 -> return
+    sid = _nt-screen-new(r, c, TM-SCROLLBACK)
+    sid < 0 -> {
+        _noterm-pty-close(npid)
+        return
+    }
+    _nt-screen-set-master(sid, npid)
+    TM-PID = npid
+    TM-SID = sid
+    TM-ROWS = r
+    TM-COLS = c
+    TM-ENDED = false
+    TM-DIRTY = true
+    ok = true
+}
+
+open = () {
+    opened = TM-OPEN
+    opened -> return
+    TM-OPEN = true
+    TM-FOCUS = true
+    tm-clear-cache()
+    TM-ROW-START.push(0)
+    tm-ensure()
+}
+
+close = () {
+    TM-OPEN = false
+    TM-FOCUS = false
+}
+
+toggle = () {
+    opened = TM-OPEN
+    opened -> {
+        close()
+        return
+    }
+    open()
+}
+
+focus = () {
+    TM-FOCUS = true
+}
+
+blur = () {
+    TM-FOCUS = false
+}
+
+; 调整终端网格尺寸（行 / 列）；变化时同步到 PTY 与 VT 并重建缓存
+resize = (r i64, c i64) {
+    r < 2 -> {
+        r = 2
+    }
+    c < 8 -> {
+        c = 8
+    }
+    r > 200 -> {
+        r = 200
+    }
+    c > 500 -> {
+        c = 500
+    }
+    r == TM-ROWS && c == TM-COLS -> return
+    TM-ROWS = r
+    TM-COLS = c
+    pid = TM-PID
+    sid = TM-SID
+    pid >= 0 && sid >= 0 -> {
+        _nt-screen-resize(sid, r, c)
+        _noterm-pty-size(pid, r, c)
+        TM-DIRTY = true
+    }
+}
+
+; 泵当前活动会话：非阻塞读取 PTY 输出 → 喂给 VT → 如有变化重建缓存
+pump-active = () {
+    ok = tm-ensure()
+    ! ok -> return
+    sid = TM-SID
+    pid = TM-PID
+    sid < 0 || pid < 0 -> return
+
+    i = 0
+    (i < 8) {
+        n = _noterm-pty-read(pid, TM-RBUF as *byte, TM-READ-CAP)
+        n <= 0 -> {
+            break
+        }
+        _nt-screen-feed(sid, TM-RBUF as *byte, n)
+        i = util.add(i, 1)
+    }
+
+    ended = TM-ENDED
+    ! ended -> {
+        alive = _noterm-pty-alive(pid)
+        alive == 0 -> {
+            TM-ENDED = true
+            msg = '\r\n[进程已退出]\r\n'
+            _nt-screen-feed-str(sid, msg, msg.len-bytes())
+        }
+    }
+
+    dirty = TM-DIRTY
+    ! dirty -> {
+        d = _nt-screen-dirty(sid)
+        d != 0 -> {
+            dirty = true
+        }
+    }
+    dirty -> {
+        TM-DIRTY = false
+        tm-refresh()
+        frame.mark()
+    }
+}
+
+; 每帧调用：单 pane 泵活动会话；分屏时逐个 pane 的槽位泵一遍再恢复活动
+pump = () {
+    opened = TM-OPEN
+    ! opened -> return
+    n = TM-PANES[0] ?? 1
+    n >= 2 -> {
+        act-slot = TM-ACTIVE[0] ?? 0
+        i = 0
+        (i < n) {
+            slot = TM-P-SLOT[i] ?? act-slot
+            tm-load-slot(slot)
+            tm-ensure()
+            pump-active()
+            tm-save-active()
+            i = util.add(i, 1)
+        }
+        tm-load-slot(act-slot)
+        return
+    }
+    pump-active()
+}
+
+; 向 PTY 发送文本（键盘 / 粘贴）
+write = (s str) {
+    s == '' -> return
+    ok = tm-ensure()
+    ! ok -> return
+    pid = TM-PID
+    pid < 0 -> return
+    sid = TM-SID
+    sid >= 0 -> {
+        _nt-screen-scroll-reset(sid)
+    }
+    lo-raw = s.to-bytes()
+    _noterm-pty-write-buf(pid, lo-raw as *byte, s.len-bytes())
+    TM-DIRTY = true
+}
+
+; 直接把一段输出喂给 VT 屏幕（测试 / 回放用）
+feed = (s str) {
+    ok = tm-ensure()
+    ! ok -> return
+    sid = TM-SID
+    sid < 0 -> return
+    _nt-screen-feed-str(sid, s, s.len-bytes())
+    TM-DIRTY = true
+    tm-refresh()
+}
+
+; 回滚滚动（正数向上看历史）
+scroll = (delta i64) {
+    sid = TM-SID
+    sid < 0 -> return
+    old = _nt-screen-scroll-offset(sid)
+    now = _nt-screen-scroll(sid, delta)
+    now != old -> {
+        TM-DIRTY = true
+    }
+}
+
+; 回滚历史总行数（滚动条用）
+scroll-max = () (n i64) {
+    n = TM-SB-MAX
+    n < 0 -> {
+        n = 0
+    }
+}
+
+; 直接滚到指定偏移（0 = 底部，越大越靠历史顶部）
+scroll-to = (off i64) {
+    sid = TM-SID
+    sid < 0 -> return
+    off < 0 -> {
+        off = 0
+    }
+    cur = _nt-screen-scroll-offset(sid)
+    d = util.sub(off, cur)
+    d != 0 -> {
+        _nt-screen-scroll(sid, d)
+        TM-DIRTY = true
+    }
+}
+
+; 退出时释放所有标签会话的 PTY 与 VT 屏幕
+shutdown = () {
+    cnt = TM-COUNT[0] ?? 0
+    cnt > 0 && (TM-PID >= 0 || TM-SID >= 0) -> {
+        tm-save-active()
+    }
+    k = 0
+    (k < cnt) {
+        ssid = TM-T-SID[k] ?? -1
+        spid = TM-T-PID[k] ?? -1
+        ssid >= 0 -> {
+            _nt-screen-free(ssid)
+        }
+        spid >= 0 -> {
+            _noterm-pty-close(spid)
+        }
+        tset-i(TM-T-PID, k, -1)
+        tset-i(TM-T-SID, k, -1)
+        tset-i(TM-T-ENDED, k, 0)
+        tset-i(TM-T-DIRTY, k, 0)
+        tset-i(TM-T-ROWS, k, 0)
+        tset-i(TM-T-COLS, k, 0)
+        tset-i(TM-T-SMAX, k, 0)
+        k = util.add(k, 1)
+    }
+    TM-PID = -1
+    TM-SID = -1
+    TM-OPEN = false
+    TM-FOCUS = false
+    TM-ENDED = false
+    TM-DIRTY = true
+    TM-ROWS = 0
+    TM-COLS = 0
+    TM-SB-MAX = 0
+    TM-COUNT[0] = 1
+    TM-ACTIVE[0] = 0
+    TM-PANES[0] = 1
+    TM-SPLIT-DIR[0] = 0
+    TM-P-ACTIVE[0] = 0
+    tset-i(TM-P-SLOT, 0, 0)
+    tset-i(TM-P-SLOT, 1, 0)
+    tm-clear-cache()
+}
+
+; ---- 多会话标签页 ----
+
+; 全局向量按索引写入（跨函数需走一等函数形式）
+tset-i = (v []i64, i i64, x i64) {
+    v[i]: {
+        ok -> it = x
+
+        -> _
+    }
+}
+
+tab-count = () (n i64) {
+    n = TM-COUNT[0] ?? 0
+}
+
+tab-active = () (i i64) {
+    i = TM-ACTIVE[0] ?? 0
+}
+
+tab-label = (i i64) (s str) {
+    n = util.add(i, 1)
+    s = '终端 ' - n.to-str()
+}
+
+; 把当前活动会话状态写回它的槽位
+tm-save-active = () {
+    a = TM-ACTIVE[0] ?? 0
+    tset-i(TM-T-PID, a, TM-PID)
+    tset-i(TM-T-SID, a, TM-SID)
+    ev = 0
+    TM-ENDED -> {
+        ev = 1
+    }
+    tset-i(TM-T-ENDED, a, ev)
+    dv = 0
+    TM-DIRTY -> {
+        dv = 1
+    }
+    tset-i(TM-T-DIRTY, a, dv)
+    tset-i(TM-T-ROWS, a, TM-ROWS)
+    tset-i(TM-T-COLS, a, TM-COLS)
+    tset-i(TM-T-SMAX, a, TM-SB-MAX)
+}
+
+; 从槽位换入会话（调用方负责先把旧的活动会话存回槽位）
+tm-load-slot = (idx i64) {
+    TM-ACTIVE[0] = idx
+    TM-PID = TM-T-PID[idx] ?? -1
+    TM-SID = TM-T-SID[idx] ?? -1
+    ev = TM-T-ENDED[idx] ?? 0
+    TM-ENDED = ev != 0
+    TM-ROWS = TM-T-ROWS[idx] ?? 0
+    TM-COLS = TM-T-COLS[idx] ?? 0
+    TM-SB-MAX = TM-T-SMAX[idx] ?? 0
+    TM-DIRTY = true
+    tm-clear-cache()
+    TM-ROW-START.push(0)
+    tm-refresh()
+}
+
+; 新建一个终端标签（在末尾追加并切换过去）
+new-tab = () (ok bool) {
+    ok = false
+    cnt = TM-COUNT[0] ?? 0
+    cnt >= TM-MAX -> return
+    r = TM-ROWS
+    c = TM-COLS
+    r < 2 -> {
+        r = 24
+    }
+    c < 8 -> {
+        c = 80
+    }
+    tm-save-active()
+    idx = cnt
+    TM-ACTIVE[0] = idx
+    TM-COUNT[0] = util.add(cnt, 1)
+    TM-PID = -1
+    TM-SID = -1
+    TM-ENDED = false
+    TM-DIRTY = true
+    TM-ROWS = r
+    TM-COLS = c
+    tset-i(TM-T-PID, idx, -1)
+    tset-i(TM-T-SID, idx, -1)
+    tset-i(TM-T-ENDED, idx, 0)
+    tset-i(TM-T-DIRTY, idx, 1)
+    tset-i(TM-T-ROWS, idx, r)
+    tset-i(TM-T-COLS, idx, c)
+    tset-i(TM-T-SMAX, idx, 0)
+    tm-clear-cache()
+    TM-ROW-START.push(0)
+    tm-ensure()
+
+    ; 分屏时新标签占据焦点 pane 的槽位（另一 pane 的会话不受影响）
+    n = TM-PANES[0] ?? 1
+    n >= 2 -> {
+        pa = TM-P-ACTIVE[0] ?? 0
+        tset-i(TM-P-SLOT, pa, idx)
+    }
+    ok = true
+}
+
+; 切换到指定标签（越界 / 已是当前标签返回 false）
+switch-tab = (idx i64) (ok bool) {
+    ok = false
+    cnt = TM-COUNT[0] ?? 0
+    act = TM-ACTIVE[0] ?? 0
+    idx < 0 || idx >= cnt || idx == act -> return
+    n = TM-PANES[0] ?? 1
+    n >= 2 -> {
+
+        ; 标签已在某个 pane 显示 → 焦点切到那个 pane；否则替换焦点 pane 的槽位
+        pi = pane-of-slot(idx)
+        pi >= 0 -> {
+            focus-pane(pi)
+            pa2 = TM-P-ACTIVE[0] ?? 0
+            pa2 == pi -> {
+                ok = true
+            }
+            return
+        }
+        pa = TM-P-ACTIVE[0] ?? 0
+        tm-save-active()
+        tset-i(TM-P-SLOT, pa, idx)
+        tm-load-slot(idx)
+        tm-ensure()
+        ok = true
+        return
+    }
+    tm-save-active()
+    tm-load-slot(idx)
+    tm-ensure()
+    ok = true
+}
+
+; 切到下一个标签（循环）
+next-tab = () {
+    cnt = TM-COUNT[0] ?? 0
+    cnt <= 1 -> return
+    act = TM-ACTIVE[0] ?? 0
+    nxt = util.add(act, 1)
+    nxt >= cnt -> {
+        nxt = 0
+    }
+    switch-tab(nxt)
+}
+
+; 关闭当前标签：多于一个时切换到相邻标签；最后一个关闭面板
+close-tab = () {
+
+    ; 分屏时先退出分屏（另一 pane 的会话保留为普通标签），再按单 pane 逻辑关闭
+    pn = TM-PANES[0] ?? 1
+    pn >= 2 -> {
+        unsplit()
+    }
+    cnt = TM-COUNT[0] ?? 0
+    a = TM-ACTIVE[0] ?? 0
+    sid = TM-SID
+    pid = TM-PID
+    sid >= 0 -> {
+        _nt-screen-free(sid)
+    }
+    pid >= 0 -> {
+        _noterm-pty-close(pid)
+    }
+    cnt <= 1 -> {
+        TM-OPEN = false
+        TM-FOCUS = false
+        TM-PID = -1
+        TM-SID = -1
+        TM-ENDED = false
+        TM-DIRTY = true
+        TM-ROWS = 0
+        TM-COLS = 0
+        TM-COUNT[0] = 1
+        TM-ACTIVE[0] = 0
+        tm-clear-cache()
+        return
+    }
+    newcnt = util.sub(cnt, 1)
+    k = a
+    (k < newcnt) {
+        nxt = util.add(k, 1)
+        tset-i(TM-T-PID, k, TM-T-PID[nxt] ?? -1)
+        tset-i(TM-T-SID, k, TM-T-SID[nxt] ?? -1)
+        tset-i(TM-T-ENDED, k, TM-T-ENDED[nxt] ?? 0)
+        tset-i(TM-T-DIRTY, k, TM-T-DIRTY[nxt] ?? 0)
+        tset-i(TM-T-ROWS, k, TM-T-ROWS[nxt] ?? 0)
+        tset-i(TM-T-COLS, k, TM-T-COLS[nxt] ?? 0)
+        k = util.add(k, 1)
+    }
+    TM-COUNT[0] = newcnt
+    na = a
+    na >= newcnt -> {
+        na = util.sub(newcnt, 1)
+    }
+    tm-load-slot(na)
+    tm-ensure()
+}
+
+; ---- 标签栏几何（px 坐标由调用方给编辑器左边界 ex 与面板顶 ey）----
+
+tab-rect = (i i64, ex i64, ey i64) (x i64, y i64, w i64, h i64) {
+    step = util.add(TM-TAB-W, TM-TAB-GAP)
+    x = util.add(ex, util.add(TM-TAB-X0, util.mul(i, step)))
+    y = util.add(ey, TM-TAB-Y)
+    w = TM-TAB-W
+    h = TM-TAB-H
+}
+
+plus-rect = (ex i64, ey i64) (x i64, y i64, w i64, h i64) {
+    cnt = TM-COUNT[0] ?? 0
+    step = util.add(TM-TAB-W, TM-TAB-GAP)
+    x = util.add(ex, util.add(TM-TAB-X0, util.mul(cnt, step)))
+    y = util.add(ey, TM-TAB-Y)
+    w = TM-TAB-PLUS-W
+    h = TM-TAB-H
+}
+
+; 标签栏命中：-1 无 / -2 「+」/ >=0 标签下标
+tab-hit = (px i64, py i64, ex i64, ey i64) (code i64) {
+    code = -1
+    y0 = util.add(ey, TM-TAB-Y)
+    py < y0 || py >= util.add(y0, TM-TAB-H) -> return
+    rel = util.sub(px, util.add(ex, TM-TAB-X0))
+    rel < 0 -> return
+    cnt = TM-COUNT[0] ?? 0
+    step = util.add(TM-TAB-W, TM-TAB-GAP)
+    px0 = util.add(ex, util.add(TM-TAB-X0, util.mul(cnt, step)))
+    px0 <= px && px < util.add(px0, TM-TAB-PLUS-W) -> {
+        code = -2
+        return
+    }
+    idx = util.idiv(rel, step)
+    idx >= 0 && idx < cnt -> {
+        within = util.sub(rel, util.mul(idx, step))
+        within < TM-TAB-W -> {
+            code = idx
+        }
+    }
+}
+
+; 交换槽位数组的两个下标
+swap-slot = (v []i64, i i64, j i64) {
+    a = v[i] ?? 0
+    b = v[j] ?? 0
+    tset-i(v, i, b)
+    tset-i(v, j, a)
+}
+
+; 拖拽重排：把 from 槽位挪到 to（活动会话的标量状态不变，只修正 TM-ACTIVE）
+move-tab = (from i64, to i64) (ok bool) {
+    ok = false
+
+    ; 分屏时 pane 与槽位的映射会随重排失效，暂禁用拖拽重排
+    pn = TM-PANES[0] ?? 1
+    pn >= 2 -> return
+    cnt = TM-COUNT[0] ?? 0
+    from < 0 || from >= cnt || to < 0 || to >= cnt || from == to -> return
+
+    ; 先把当前活动会话写回槽位，保证槽位与标量一致
+    tm-save-active()
+    k = from
+    from < to -> {
+        (k < to) {
+            nxt = util.add(k, 1)
+            swap-slot(TM-T-PID, k, nxt)
+            swap-slot(TM-T-SID, k, nxt)
+            swap-slot(TM-T-ENDED, k, nxt)
+            swap-slot(TM-T-DIRTY, k, nxt)
+            swap-slot(TM-T-ROWS, k, nxt)
+            swap-slot(TM-T-COLS, k, nxt)
+            k = util.add(k, 1)
+        }
+    }
+    from > to -> {
+        (k > to) {
+            prv = util.sub(k, 1)
+            swap-slot(TM-T-PID, k, prv)
+            swap-slot(TM-T-SID, k, prv)
+            swap-slot(TM-T-ENDED, k, prv)
+            swap-slot(TM-T-DIRTY, k, prv)
+            swap-slot(TM-T-ROWS, k, prv)
+            swap-slot(TM-T-COLS, k, prv)
+            k = util.sub(k, 1)
+        }
+    }
+    aw = TM-ACTIVE[0] ?? 0
+    aw == from -> {
+        TM-ACTIVE[0] = to
+    }
+    aw != from -> {
+        from < to -> {
+            aw > from && aw <= to -> {
+                TM-ACTIVE[0] = util.sub(aw, 1)
+            }
+        }
+        from > to -> {
+            aw >= to && aw < from -> {
+                TM-ACTIVE[0] = util.add(aw, 1)
+            }
+        }
+    }
+    ok = true
+}
+
+; 标签拖拽落点：px 向右过半个标签宽进入下一个槽位，夹取到 [0, cnt-1]
+tab-drop-index = (px i64, ex i64) (idx i64) {
+    idx = 0
+    cnt = TM-COUNT[0] ?? 0
+    cnt <= 1 -> return
+    step = util.add(TM-TAB-W, TM-TAB-GAP)
+    half = util.idiv(TM-TAB-W, 2)
+    rel = util.sub(px, util.add(ex, TM-TAB-X0))
+    v = util.idiv(util.add(rel, half), step)
+    v < 0 -> {
+        v = 0
+    }
+    v >= cnt -> {
+        v = util.sub(cnt, 1)
+    }
+    idx = v
+}
+
+; 命中标签关闭按钮：返回标签下标，未命中 -1
+tab-close-hit = (px i64, py i64, ex i64, ey i64) (idx i64) {
+    idx = -1
+    h = tab-hit(px, py, ex, ey)
+    h < 0 -> return
+    tx1, ty1, tw1, th1 = tab-rect(h, ex, ey)
+    right = util.add(tx1, tw1)
+    px >= util.sub(right, TM-TAB-CLOSE) -> {
+        idx = h
+    }
+}
+
+; ---- 终端分屏（最多 2 个 pane，各绑定一个会话槽位）----
+
+pane-count = () (n i64) {
+    n = TM-PANES[0] ?? 1
+}
+
+split-mode = () (m i64) {
+    m = TM-SPLIT-DIR[0] ?? 0
+}
+
+pane-active = () (i i64) {
+    i = TM-P-ACTIVE[0] ?? 0
+}
+
+pane-slot = (i i64) (s i64) {
+    s = TM-P-SLOT[i] ?? 0
+}
+
+; 第 i 个 pane 对应槽位会话的 PID（未启动为 -1）
+pane-pid = (i i64) (p i64) {
+    slot = TM-P-SLOT[i] ?? 0
+    p = TM-T-PID[slot] ?? -1
+}
+
+; 某槽位显示在哪个 pane（-1 = 不在任何 pane）
+pane-of-slot = (slot i64) (idx i64) {
+    idx = -1
+    n = TM-PANES[0] ?? 1
+    i = 0
+    (i < n) {
+        s = TM-P-SLOT[i] ?? -1
+        s == slot -> {
+            idx = i
+        }
+        i = util.add(i, 1)
+    }
+}
+
+; 文本区矩形（px × 100；单 pane 与分屏共用，paint 与尺寸同步共用）
+pane-rect = (i i64, ex i64, ey i64, ew i64, eh i64) (x i64, y i64, w i64, h i64) {
+    x = util.add(ex, TM-PAD-X)
+    y = util.add(ey, TM-PAD-TOP)
+    w = util.sub(ew, util.mul(TM-PAD-X, 2))
+    h = util.sub(util.sub(eh, TM-PAD-TOP), TM-PAD-BOT)
+    n = TM-PANES[0] ?? 1
+    n >= 2 -> {
+        d = TM-SPLIT-DIR[0] ?? 1
+        d == 1 -> {
+            half = util.idiv(util.sub(ew, TM-SPLIT-W), 2)
+            w = util.sub(half, util.mul(TM-PAD-X, 2))
+            i == 0 -> {
+                x = util.add(ex, TM-PAD-X)
+            }
+            i != 0 -> {
+                x = util.add(ex, util.add(half, util.add(TM-SPLIT-W, TM-PAD-X)))
+            }
+        }
+        d == 2 -> {
+            ph = util.idiv(util.sub(h, TM-SPLIT-W), 2)
+            h = ph
+            i == 0 -> {
+                y = util.add(ey, TM-PAD-TOP)
+            }
+            i != 0 -> {
+                y = util.add(ey, util.add(TM-PAD-TOP, util.add(ph, TM-SPLIT-W)))
+            }
+        }
+    }
+}
+
+; 分隔条矩形（单 pane 返回宽高 0）
+split-rect = (ex i64, ey i64, ew i64, eh i64) (x i64, y i64, w i64, h i64) {
+    x = ex
+    y = ey
+    w = 0
+    h = 0
+    n = TM-PANES[0] ?? 1
+    n >= 2 -> {
+        d = TM-SPLIT-DIR[0] ?? 1
+        ch = util.sub(util.sub(eh, TM-PAD-TOP), TM-PAD-BOT)
+        d == 1 -> {
+            half = util.idiv(util.sub(ew, TM-SPLIT-W), 2)
+            x = util.add(ex, half)
+            y = util.add(ey, TM-PAD-TOP)
+            w = TM-SPLIT-W
+            h = ch
+        }
+        d == 2 -> {
+            ph = util.idiv(util.sub(ch, TM-SPLIT-W), 2)
+            x = util.add(ex, TM-PAD-X)
+            y = util.add(ey, util.add(TM-PAD-TOP, ph))
+            w = util.sub(ew, util.mul(TM-PAD-X, 2))
+            h = TM-SPLIT-W
+        }
+    }
+}
+
+; 命中 pane（文本区矩形内）；未命中 -1
+pane-at = (px i64, py i64, ex i64, ey i64, ew i64, eh i64) (idx i64) {
+    idx = -1
+    n = TM-PANES[0] ?? 1
+    i = 0
+    (i < n) {
+        rx, ry, rw, rh = pane-rect(i, ex, ey, ew, eh)
+        px >= rx && px < util.add(rx, rw) && py >= ry && py < util.add(ry, rh) -> {
+            idx = i
+        }
+        i = util.add(i, 1)
+    }
+}
+
+; 按布局给每个 pane 的会话同步网格尺寸（cw 字宽 / lh 行高由调用方量测）
+sync-size = (ew i64, eh i64, cw i64, lh i64) {
+    cw < 500 -> {
+        cw = 800
+    }
+    lh < 100 -> {
+        lh = 2200
+    }
+    n = TM-PANES[0] ?? 1
+    n <= 1 -> {
+        r = util.idiv(util.sub(eh, 2700), lh)
+        r < 1 -> {
+            r = 1
+        }
+        c = util.idiv(util.sub(ew, 800), cw)
+        c < 20 -> {
+            c = 20
+        }
+        resize(r, c)
+        return
+    }
+    act-slot = TM-ACTIVE[0] ?? 0
+    tm-save-active()
+    i = 0
+    (i < n) {
+        px, py, pw, ph = pane-rect(i, 0, 0, ew, eh)
+        r = util.idiv(ph, lh)
+        r < 1 -> {
+            r = 1
+        }
+        c = util.idiv(pw, cw)
+        c < 8 -> {
+            c = 8
+        }
+        slot = TM-P-SLOT[i] ?? 0
+        tm-load-slot(slot)
+        resize(r, c)
+        tm-save-active()
+        i = util.add(i, 1)
+    }
+    tm-load-slot(act-slot)
+}
+
+; 绘制前把第 i 个 pane 的槽位会话换入（单 pane 或已是当前槽位时不切换）
+pane-begin = (i i64) {
+    n = TM-PANES[0] ?? 1
+    n <= 1 -> return
+    act = TM-P-ACTIVE[0] ?? 0
+    cur = TM-ACTIVE[0] ?? 0
+    slot = TM-P-SLOT[i] ?? cur
+    slot == cur -> return
+    tm-save-active()
+    tm-load-slot(slot)
+}
+
+; 绘制后恢复焦点 pane 的槽位会话为当前缓存
+pane-end = () {
+    n = TM-PANES[0] ?? 1
+    n <= 1 -> return
+    act = TM-P-ACTIVE[0] ?? 0
+    act-slot = TM-ACTIVE[0] ?? 0
+    s = TM-P-SLOT[act] ?? act-slot
+    act-slot = s
+    cur = TM-ACTIVE[0] ?? 0
+    cur == act-slot -> return
+    tm-load-slot(act-slot)
+}
+
+; 开启分屏：新建一个会话槽位并启动 shell，两 pane 各占一个槽位
+split = (dir i64) (ok bool) {
+    ok = false
+    n = TM-PANES[0] ?? 1
+    n >= 2 -> return
+    dir != 1 && dir != 2 -> return
+    opened = TM-OPEN
+    ! opened -> return
+    cnt = TM-COUNT[0] ?? 0
+    cnt >= TM-MAX -> return
+    r = TM-ROWS
+    c = TM-COLS
+    r < 2 -> {
+        r = 24
+    }
+    c < 8 -> {
+        c = 80
+    }
+    tm-save-active()
+    a = TM-ACTIVE[0] ?? 0
+    idx = cnt
+    TM-COUNT[0] = util.add(cnt, 1)
+    tset-i(TM-T-PID, idx, -1)
+    tset-i(TM-T-SID, idx, -1)
+    tset-i(TM-T-ENDED, idx, 0)
+    tset-i(TM-T-DIRTY, idx, 1)
+    tset-i(TM-T-ROWS, idx, r)
+    tset-i(TM-T-COLS, idx, c)
+    tset-i(TM-T-SMAX, idx, 0)
+    tm-load-slot(idx)
+    tm-ensure()
+    tm-save-active()
+    tm-load-slot(a)
+    tset-i(TM-P-SLOT, 0, a)
+    tset-i(TM-P-SLOT, 1, idx)
+    TM-P-ACTIVE[0] = 0
+    TM-SPLIT-DIR[0] = dir
+    TM-PANES[0] = 2
+    ok = true
+}
+
+; 关闭分屏：焦点 pane 的会话保持当前槽位，另一 pane 的会话保留为普通标签
+unsplit = () {
+    n = TM-PANES[0] ?? 1
+    n <= 1 -> return
+    a = TM-ACTIVE[0] ?? 0
+    TM-PANES[0] = 1
+    TM-SPLIT-DIR[0] = 0
+    TM-P-ACTIVE[0] = 0
+    tset-i(TM-P-SLOT, 0, a)
+}
+
+; 切换焦点 pane（把该 pane 的槽位换入为活动会话）
+focus-pane = (i i64) (ok bool) {
+    ok = false
+    n = TM-PANES[0] ?? 1
+    i < 0 || i >= n -> return
+    act = TM-P-ACTIVE[0] ?? 0
+    i == act -> return
+    cur = TM-ACTIVE[0] ?? 0
+    slot = TM-P-SLOT[i] ?? cur
+    tm-save-active()
+    tm-load-slot(slot)
+    tm-ensure()
+    TM-P-ACTIVE[0] = i
+    ok = true
+}
+
+; ---- 分屏下各 pane 的滚动查询 / 定位（不切换活动会话：直接用各自槽位的 VT 屏幕）----
+
+; 第 i 个 pane 当前绑定的 VT 屏幕 id（未启动为 -1）
+pane-sid = (i i64) (sid i64) {
+    sid = -1
+    act = TM-ACTIVE[0] ?? 0
+    slot = TM-P-SLOT[i] ?? act
+    slot == act -> {
+        sid = TM-SID
+        return
+    }
+    sid = TM-T-SID[slot] ?? -1
+}
+
+; 第 i 个 pane 的回滚历史总行数
+pane-scroll-max = (i i64) (n i64) {
+    n = 0
+    act = TM-ACTIVE[0] ?? 0
+    slot = TM-P-SLOT[i] ?? act
+    slot == act -> {
+        n = TM-SB-MAX
+        return
+    }
+    n = TM-T-SMAX[slot] ?? 0
+    n < 0 -> {
+        n = 0
+    }
+}
+
+; 第 i 个 pane 的当前回滚偏移（0 = 底部）
+pane-scroll-offset = (i i64) (n i64) {
+    n = 0
+    sid = pane-sid(i)
+    sid >= 0 -> {
+        n = _nt-screen-scroll-offset(sid)
+    }
+    n < 0 -> {
+        n = 0
+    }
+}
+
+; 第 i 个 pane 的网格行数（滚动条滑块比例用）
+pane-rows = (i i64) (n i64) {
+    n = 0
+    act = TM-ACTIVE[0] ?? 0
+    slot = TM-P-SLOT[i] ?? act
+    slot == act -> {
+        n = TM-ROWS
+        return
+    }
+    sid = pane-sid(i)
+    sid >= 0 -> {
+        n = _nt-screen-rows(sid)
+    }
+    n <= 0 -> {
+        n = TM-T-ROWS[slot] ?? 0
+    }
+}
+
+; 直接把第 i 个 pane 滚到指定回滚偏移（非活动 pane 只改其 VT 屏幕，下次换入渲染即生效）
+pane-scroll-to = (i i64, off i64) {
+    act = TM-ACTIVE[0] ?? 0
+    slot = TM-P-SLOT[i] ?? act
+    slot == act -> {
+        scroll-to(off)
+        return
+    }
+    sid = pane-sid(i)
+    sid < 0 -> return
+    off < 0 -> {
+        off = 0
+    }
+    cur = _nt-screen-scroll-offset(sid)
+    d = util.sub(off, cur)
+    d != 0 -> {
+        _nt-screen-scroll(sid, d)
+    }
+}
+
+; ---- 渲染缓存刷新（解析 nt_screen_render 的 ANSI 输出）----
+
+tm-refresh = () {
+    sid = TM-SID
+    sid < 0 -> return
+
+    ; 探测回滚历史总行数：滚到顶取钳制后的偏移再恢复，清掉探测产生的脏标记
+    old-off = _nt-screen-scroll-offset(sid)
+    mx = _nt-screen-scroll(sid, 1000000)
+    back = util.sub(old-off, mx)
+    back != 0 -> {
+        _nt-screen-scroll(sid, back)
+    }
+    _nt-screen-dirty(sid)
+    TM-SB-MAX = mx
+    ma = TM-ACTIVE[0] ?? 0
+    tset-i(TM-T-SMAX, ma, mx)
+    tm-clear-cache()
+    n = _nt-screen-render(sid, 1, -1, -1, -1, -1, TM-RBUF as *byte, TM-RENDER-CAP)
+    n <= 0 -> {
+        TM-ROW-START.push(0)
+        return
+    }
+    lo-raw = TM-RBUF.to-str()
+    lo-txt = ''
+    lo-raw: {
+        ok -> {
+            lo-txt = it
+        }
+
+        -> _
+    }
+    lo-txt == '' -> {
+        TM-ROW-START.push(0)
+        return
+    }
+    lo-txt = util.slice-b(lo-txt, 0, n)
+    TM-ROW-START.push(0)
+    tm-parse(lo-txt)
+}
+
+; 追加一个同样式段
+tm-push-seg = (s str, a i64, b i64, fg i64, bg i64, attr i64) {
+    b <= a -> return
+    t = util.slice-b(s, a, b)
+    t == '' -> return
+    TM-SEG-TXT.push(t)
+    TM-SEG-FG.push(fg)
+    TM-SEG-BG.push(bg)
+    TM-SEG-ATTR.push(attr)
+}
+
+tm-to-int = (s str, def i64) (v i64) {
+    v = def
+    x = s.to-i64()
+    x: {
+        ok -> {
+            v = it
+        }
+
+        -> _
+    }
+}
+
+; CSI 终止字节范围：0x40..0x7e
+tm-is-final = (b i64) (yes bool) {
+    yes = b >= 64 && b <= 126
+}
+
+; 解析 SGR 参数字符串（空 / 非法参数忽略），返回新的 fg / bg / attr（全量重置语义）
+tm-parse-sgr = (params str) (fg i64, bg i64, attr i64) {
+    fg = -1
+    bg = -1
+    attr = 0
+    parts = util.split(params, ';')
+    n = parts.len()
+    i = 0
+    (i < n) {
+        ps = parts[i] ?? ''
+        v = tm-to-int(ps, -1)
+        v == 38 || v == 48 -> {
+
+            ; 扩展色：38;2;r;g;b 或 38;5;n
+            mode = -1
+            i1 = util.add(i, 1)
+            i1 < n -> {
+                mode = tm-to-int(parts[i1] ?? '', -1)
+            }
+            mode == 2 -> {
+                i4 = util.add(i, 4)
+                i4 < n -> {
+                    rr = tm-to-int(parts[util.add(i, 2)] ?? '', 0)
+                    gg = tm-to-int(parts[util.add(i, 3)] ?? '', 0)
+                    bb = tm-to-int(parts[i4] ?? '', 0)
+                    col = TM-RGB-FLAG | rr << 16 | gg << 8 | bb
+                    v == 38 -> {
+                        fg = col
+                    }
+                    v == 48 -> {
+                        bg = col
+                    }
+                    i = util.add(i, 5)
+                    continue
+                }
+            }
+            mode == 5 -> {
+                i2 = util.add(i, 2)
+                i2 < n -> {
+                    idx = tm-to-int(parts[i2] ?? '', -1)
+                    v == 38 -> {
+                        fg = idx
+                    }
+                    v == 48 -> {
+                        bg = idx
+                    }
+                    i = util.add(i, 3)
+                    continue
+                }
+            }
+            i = util.add(i, 1)
+            continue
+        }
+        v == 0 -> {
+            fg = -1
+            bg = -1
+            attr = 0
+        }
+        v == 1 -> {
+            attr = attr | 1
+        }
+        v == 2 -> {
+            attr = attr | 2
+        }
+        v == 3 -> {
+            attr = attr | 4
+        }
+        v == 4 -> {
+            attr = attr | 8
+        }
+        v == 5 -> {
+            attr = attr | 16
+        }
+        v == 7 -> {
+            attr = attr | 32
+        }
+        v == 8 -> {
+            attr = attr | 64
+        }
+        v == 9 -> {
+            attr = attr | 128
+        }
+        v >= 30 && v <= 37 -> {
+            fg = util.sub(v, 30)
+        }
+        v == 39 -> {
+            fg = -1
+        }
+        v >= 40 && v <= 47 -> {
+            bg = util.sub(v, 40)
+        }
+        v == 49 -> {
+            bg = -1
+        }
+        v >= 90 && v <= 97 -> {
+            fg = util.add(util.sub(v, 90), 8)
+        }
+        v >= 100 && v <= 107 -> {
+            bg = util.add(util.sub(v, 100), 8)
+        }
+        i = util.add(i, 1)
+    }
+}
+
+; 解析整屏 ANSI：nt_screen_render 每行以 CSI <row>;<col> H 开头，
+; 行内样式变化用 SGR（\x1b[0;...m），行尾 \x1b[0m\x1b[K。
+tm-parse = (s str) {
+    n = s.len-bytes()
+    i = 0
+    row = -1
+    seg-a = 0
+    fg = -1
+    bg = -1
+    attr = 0
+    (i < n) {
+        b = util.byte-at(s, i)
+        b != 27 -> {
+            i = util.add(i, 1)
+            continue
+        }
+
+        ; ESC
+        j = util.add(i, 1)
+        j >= n -> {
+            i = j
+            continue
+        }
+        b2 = util.byte-at(s, j)
+        b2 != 91 -> {
+
+            ; 非 CSI（如 OSC）：跳过 ESC 与下一字节
+            i = j
+            continue
+        }
+        k = util.add(j, 1)
+        (k < n && ! tm-is-final(util.byte-at(s, k))) {
+            k = util.add(k, 1)
+        }
+        k >= n -> {
+            i = k
+            continue
+        }
+        fin = util.byte-at(s, k)
+        params = util.slice-b(s, util.add(j, 1), k)
+        fin == 109 -> {
+
+            ; 'm'：SGR，先结算当前段再全量重置样式
+            tm-push-seg(s, seg-a, i, fg, bg, attr)
+            fg, bg, attr = tm-parse-sgr(params)
+            seg-a = util.add(k, 1)
+            i = util.add(k, 1)
+            continue
+        }
+        fin == 72 -> {
+
+            ; 'H'：新行开始，结束上一行
+            row >= 0 -> {
+                tm-push-seg(s, seg-a, i, fg, bg, attr)
+                TM-ROW-START.push(TM-SEG-TXT.len())
+            }
+            row = util.add(row, 1)
+            fg = -1
+            bg = -1
+            attr = 0
+            seg-a = util.add(k, 1)
+            i = util.add(k, 1)
+            continue
+        }
+
+        ; 其它 CSI（如 K 清行）：保留当前样式，只跳过该序列
+        tm-push-seg(s, seg-a, i, fg, bg, attr)
+        seg-a = util.add(k, 1)
+        i = util.add(k, 1)
+    }
+    row >= 0 -> {
+        tm-push-seg(s, seg-a, n, fg, bg, attr)
+        TM-ROW-START.push(TM-SEG-TXT.len())
+        return
+    }
+
+    ; 没有行头（防御）：整屏视作一行
+    tm-push-seg(s, seg-a, n, fg, bg, attr)
+    TM-ROW-START.push(TM-SEG-TXT.len())
+}

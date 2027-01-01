@@ -182,7 +182,7 @@ toggle_button_inst.auto-focus = (on bool) {
     core.mu-set-prop-b(.h, MP-AUTO-FOCUS, on)
 }
 
-toggle_button_inst.select = (on bool) {
+toggle_button_inst.selectable = (on bool) {
     core.mu-set-prop-b(.h, MP-SELECT, on)
 }
 
