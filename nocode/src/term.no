@@ -256,7 +256,10 @@ tm-ensure = () (ok bool) {
     c < 8 -> {
         c = 80
     }
-    shell = env.get-with-default('SHELL', '/bin/sh')
+    shell = env.get-with-default('SHELL', '')
+    shell == '' -> {
+        shell = env.get-with-default('COMSPEC', '')
+    }
     shell == '' -> {
         shell = '/bin/sh'
     }

@@ -4,7 +4,10 @@ name: Release
 #   - body 取 HISTORY.md 首个 "## " 段落（history.sh）
 #   - 6 平台 demo（darwin/linux/windows × amd64/arm64）
 #     （Render/GPU）+ 平台无关的 noui-ast.zip，共 9 个核心生成物
-#   - Windows demo 附带各架构 SDL3/SDL3_ttf 运行时 DLL；checksums 覆盖全部资产
+#   - nocode 编辑器二进制 6 平台（darwin/linux/windows × amd64/arm64；
+#     Windows 使用 noterm 的 ConPTY 终端与 SDL3/SDL3_ttf 动态库）
+#   - Windows 二进制（demo + nocode）附带各架构 SDL3/SDL3_ttf 运行时 DLL；
+#     checksums 覆盖全部资产
 #
 # noui 是 UI 框架：平台层已全部 Nolang 化（无 C shim），产物是 Nolang 源码/AST + demo，
 # 无法直接用 build-nolang 交叉编译。noui/scripts/build-cross.sh 负责 6 平台：
@@ -95,7 +98,25 @@ jobs:
           ./scripts/build-cross.sh "$VER" all
           ls -lh dist
 
-      - name: Stage 9 release assets + checksums
+      # nocode 依赖 noui 包 + noterm-core 的 PTY/VT C 静态库（nocode/lib 只有宿主
+      # arm64 预编库，交叉需按目标架构从源码编）；noterm 源码不在本仓库，临时 clone。
+      # 复用上面 noui demo 已构建好的 SDL 交叉静态库（CROSS_WORK_DIR 指向 noui 的缓存）。
+      # Windows 目标用 zig 编 noterm ConPTY/Win32 静态库 + cmake 编 zlib + SDL3/ttf 预编译包。
+      - name: Build nocode binaries (darwin/linux/windows × arm64/amd64)
+        shell: bash
+        env:
+          VER: ${{ steps.ver.outputs.version }}
+        run: |
+          set -euo pipefail
+          export PATH="/opt/homebrew/bin:/opt/homebrew/opt/llvm/bin:$PATH"
+          NOTERM_DIR="$RUNNER_TEMP/noterm"
+          git clone --depth 1 https://github.com/lizongying/noterm.git "$NOTERM_DIR"
+          chmod +x nocode/scripts/build-cross.sh
+          CROSS_WORK_DIR="$PWD/noui/dist/.cross" NOTERM_DIR="$NOTERM_DIR" \
+            ./nocode/scripts/build-cross.sh "$VER" all
+          ls -lh nocode/dist
+
+      - name: Stage release assets (demos + nocode + AST + DLL)
         shell: bash
         env:
           VER: ${{ steps.ver.outputs.version }}
@@ -109,9 +130,16 @@ jobs:
           cp "noui/dist/noui-demo-linux-arm64-${VER}"   "dist-release/"
           cp "noui/dist/noui-demo-windows-amd64-${VER}.exe" "dist-release/"
           cp "noui/dist/noui-demo-windows-arm64-${VER}.exe" "dist-release/"
+          # nocode 编辑器二进制 6 平台（Windows 使用 ConPTY，LSP 暂降级）
+          cp "nocode/dist/nocode-darwin-arm64-${VER}"   "dist-release/"
+          cp "nocode/dist/nocode-darwin-amd64-${VER}"   "dist-release/"
+          cp "nocode/dist/nocode-linux-amd64-${VER}"    "dist-release/"
+          cp "nocode/dist/nocode-linux-arm64-${VER}"    "dist-release/"
+          cp "nocode/dist/nocode-windows-amd64-${VER}.exe" "dist-release/"
+          cp "nocode/dist/nocode-windows-arm64-${VER}.exe" "dist-release/"
           # AST 包不带版本后缀（no add 按 tag 取），原样复制
           cp "noui/dist/noui-ast.zip"      "dist-release/noui-ast.zip"
-          # Windows demo 动态链接 SDL3/SDL3_ttf，按架构附带运行时 DLL
+          # Windows demo/nocode 动态链接 SDL3/SDL3_ttf，按架构附带运行时 DLL
           cp noui/dist/SDL3-windows-amd64.dll noui/dist/SDL3_ttf-windows-amd64.dll \
              noui/dist/SDL3-windows-arm64.dll noui/dist/SDL3_ttf-windows-arm64.dll \
              "dist-release/"

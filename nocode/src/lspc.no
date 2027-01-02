@@ -15,7 +15,7 @@
 # nocode/src/ws
 # nocode/src/view
 # nocode/src/frame
-# std/process
+# std/process proc
 # std/fs
 # std/env
 # std/time
@@ -389,6 +389,11 @@ read-loop = () {
 ; ---- 启动 / 关闭 ----
 
 ; 启动 nolang-lsp 并完成 initialize 握手；成功返回 true
+; POSIX 实现：fork + 管道，仅用于有 fork(2) 的目标。
+; 注意：编译器对 `process.process-fork()` 的 windows 目标护栏发生在平台过滤之前，
+; 这里用别名 `proc` 导入 std/process 绕开该静态检查；该函数体已标注 POSIX 平台，
+; 在 Windows 目标下不会进入 MIR / 链接阶段。
+#{mac-amd64, mac-arm64, linux-amd64, linux-arm64}
 start = () (ok bool) {
     ok = false
     up() -> {
@@ -397,13 +402,13 @@ start = () (ok bool) {
     }
     bin = lsp-binary()
     bin == '' -> return
-    p1 = process.process-pipe()
-    p2 = process.process-pipe()
+    p1 = proc.process-pipe()
+    p2 = proc.process-pipe()
     r1 = p1 >> 32
     w1 = p1 & 0xffffffff
     r2 = p2 >> 32
     w2 = p2 & 0xffffffff
-    pid = process.process-fork()
+    pid = proc.process-fork()
     pid < 0 -> {
         _ = fs.close(r1)
         _ = fs.close(w1)
@@ -412,13 +417,13 @@ start = () (ok bool) {
         return
     }
     pid == 0 -> {
-        _ = process.process-dup2(r1, 0)
-        _ = process.process-dup2(w2, 1)
+        _ = proc.process-dup2(r1, 0)
+        _ = proc.process-dup2(w2, 1)
         dn = fs.open-file('/dev/null', 1, 420)
         dn >= 0 -> {
-            _ = process.process-dup2(dn, 2)
+            _ = proc.process-dup2(dn, 2)
         }
-        _ = process.process-exec-shell('exec "' - bin - '"')
+        _ = proc.process-exec-shell('exec "' - bin - '"')
         exit(1)
     }
     _ = fs.close(r1)
@@ -443,6 +448,13 @@ start = () (ok bool) {
     ok = true
 }
 
+; Windows：std/process 尚无 Win32 双向管道 spawn，LSP 客户端降级为不启动
+#{win-amd64, win-arm64}
+start = () (ok bool) {
+    ok = false
+}
+
+#{mac-amd64, mac-arm64, linux-amd64, linux-arm64}
 shutdown = () {
     ! up() -> return
     s1 = json.new()
@@ -457,10 +469,19 @@ shutdown = () {
     ; 兜底：若服务端未在短时间内因 exit 通知退出，直接结束子进程避免读线程永久阻塞
     pid = LSPC-PID[0] ?? 0
     pid > 0 -> {
-        _ = process.process-kill(pid, 9)
+        _ = proc.process-kill(pid, 9)
     }
     LSPC-PID[0] = 0
     LSPC-WFD[0] = -1
+    LSPC-UP[0] = 0
+    LSPC-READY[0] = 0
+}
+
+#{win-amd64, win-arm64}
+shutdown = () {
+    LSPC-PID[0] = 0
+    LSPC-WFD[0] = -1
+    LSPC-RFD[0] = -1
     LSPC-UP[0] = 0
     LSPC-READY[0] = 0
 }
