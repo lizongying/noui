@@ -11,7 +11,7 @@
   output: '/dist'
   compiler: {
     link-libs: ['SDL3', 'SDL3_ttf', 'z', 'noterm_pty', 'noterm_vt']
-    version: 'v0.4.97'
+    version: 'v0.4.98'
   }
   dependencies: ['noui']
   category: 'ui'

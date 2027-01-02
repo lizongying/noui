@@ -14,7 +14,7 @@
 
 | 工具 | 说明 |
 | --- | --- |
-| `no`（Nolang 编译器） | 版本由 `noui/package.noml` 的 `compiler.version` 锁定，当前 **v0.4.97** |
+| `no`（Nolang 编译器） | 版本由 `noui/package.noml` 的 `compiler.version` 锁定，当前 **v0.4.98** |
 | SDL3 / SDL3_ttf | 图形与字体后端 |
 | LLVM clang | 链接 SDL3 / SDL3_ttf |
 

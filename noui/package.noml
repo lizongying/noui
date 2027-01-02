@@ -11,8 +11,8 @@
   output: '/dist'
   compiler: {
     link-libs: ['SDL3', 'SDL3_ttf']
-    version: 'v0.4.97'
+    version: 'v0.4.98'
   }
-  dependencies: ['noimg@github.com/lizongying/notools:v0.1.69']
+  dependencies: ['noimg:v0.1.69@github.com/lizongying/notools']
   category: 'ui'
 }
