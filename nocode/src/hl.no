@@ -907,6 +907,20 @@ comment-prefix = (code i64) (p str) {
     }
 }
 
+; 块注释定界符：支持的语言返回 (open, close)，否则空串
+block-comment = (code i64) (open str, close str) {
+    open = ''
+    close = ''
+    code == 2 -> {
+        open = '/*'
+        close = '*/'
+    }
+    code == 4 -> {
+        open = '<!--'
+        close = '-->'
+    }
+}
+
 ; 带跨行状态的着色：返回下一行起始状态
 lex-st = (code i64, line str, st i64) (nst i64) {
     NC-HL-T.clear()

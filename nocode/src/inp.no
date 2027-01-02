@@ -23,6 +23,7 @@
 # nocode/src/frame
 # std/fs
 # std/os
+# std/time
 # noui/src/app
 # noui/src/plat/sdl
 
@@ -466,9 +467,81 @@ sync-toast-vis = () {
     }
 }
 
+; ---- 自动保存 ----
+;
+; 开关关闭时不做任何事；开启后每帧 tick 检查，存在脏标签且距上次保存
+; 超过 AUTOSAVE-INTERVAL 毫秒时逐个保存有磁盘路径的脏标签（未命名标签跳过）。
+; 测试可直接调 auto-save-tick() 并用 autosave-last-set() 控制节流。
+
+AUTOSAVE-INTERVAL = 1000
+INP-AS-LAST = 0
+
+autosave-last-set = (v i64) {
+    INP-AS-LAST = v
+}
+
+; 保存所有有路径的脏标签，结束时切回原活动标签
+autosave-save-all = () (saved i64) {
+    saved = 0
+    n = ws.tab-count()
+    n == 0 -> return
+    cur = ws.active()
+    i = 0
+    (i < n) {
+        p = ws.tab-path(i)
+        dirty = ws.tab-dirty(i)
+        i == cur -> {
+            dirty = buf.is-dirty()
+        }
+        p != '' && dirty -> {
+            ws.switch-to(i)
+            ok = ws.save-active()
+            ok -> {
+                saved = util.add(saved, 1)
+            }
+        }
+        i = util.add(i, 1)
+    }
+    cur != ws.active() -> {
+        ws.switch-to(cur)
+        view.ensure-visible()
+    }
+    saved > 0 -> {
+        frame.mark()
+    }
+}
+
+auto-save-tick = () {
+    ! config.autosave-enabled() -> return
+    n = ws.tab-count()
+    n == 0 -> return
+    dirty-any = false
+    cur = ws.active()
+    i = 0
+    (i < n) {
+        d = ws.tab-dirty(i)
+        i == cur -> {
+            d = buf.is-dirty()
+        }
+        d -> {
+            dirty-any = true
+        }
+        i = util.add(i, 1)
+    }
+    ! dirty-any -> return
+    now = time.now-ms()
+    util.sub(now, INP-AS-LAST) < AUTOSAVE-INTERVAL -> return
+    INP-AS-LAST = now
+    saved = autosave-save-all()
+    saved > 0 -> {
+        frame.mark()
+    }
+}
+
 tick = () {
     INP-FRAMES = util.add(INP-FRAMES, 1)
     sync-title()
+    auto-save-tick()
     anim-moved = view.anim-step()
     anim-moved -> {
         frame.mark()
@@ -603,6 +676,18 @@ comment-now = () {
         return
     }
     buf.toggle-comment(pre)
+    view.ensure-visible()
+}
+
+; 切换块注释（按语言定界符包住选区/当前行）
+block-comment-now = () {
+    lang = hl.lang-of(ws.tab-path(ws.active()))
+    open, close = hl.block-comment(lang)
+    open == '' -> {
+        toast('当前语言不支持块注释')
+        return
+    }
+    buf.toggle-block-comment(open, close)
     view.ensure-visible()
 }
 
@@ -890,6 +975,41 @@ run-command = (id str) {
     }
     id == 'comment' -> {
         comment-now()
+        return
+    }
+    id == 'move-line-up' -> {
+        buf.move-lines-op(-1)
+        view.ensure-visible()
+        return
+    }
+    id == 'move-line-down' -> {
+        buf.move-lines-op(1)
+        view.ensure-visible()
+        return
+    }
+    id == 'duplicate-line-up' -> {
+        buf.duplicate-lines-op(true)
+        view.ensure-visible()
+        return
+    }
+    id == 'duplicate-line-down' -> {
+        buf.duplicate-lines-op(false)
+        view.ensure-visible()
+        return
+    }
+    id == 'delete-line' -> {
+        buf.delete-lines-op()
+        view.ensure-visible()
+        return
+    }
+    id == 'block-comment' -> {
+        block-comment-now()
+        return
+    }
+    id == 'toggle-autosave' -> {
+        av = config.toggle-autosave()
+        toast('自动保存：' - av)
+        frame.mark()
         return
     }
     id == 'goto-bracket' -> {
@@ -1487,6 +1607,14 @@ paste-clip = () {
 
 open-find = (focus-replace bool) {
     complete.close()
+
+    ; 有单行选区时预填为查找词（多行/过长不预填）
+    buf.has-sel() -> {
+        sel = buf.selected-text()
+        sel.len() <= 200 && buf.find-in(sel, '\n', 0, sel.len()) < 0 -> {
+            find.set-query(sel)
+        }
+    }
     find.open()
     focus-replace -> {
         find.set-focus(1)
@@ -1641,8 +1769,19 @@ handle-shortcut = (k i64, cmd bool, shift bool) (handled bool) {
         handled = true
         return
     }
-    k == 47 -> {; /
-        comment-now()
+    k == 47 -> {; /：行注释（Shift 为块注释）
+        shift -> {
+            block-comment-now()
+        }
+        ! shift -> {
+            comment-now()
+        }
+        handled = true
+        return
+    }
+    k == 107 && shift -> {; k：删除当前行（Shift）
+        buf.delete-lines-op()
+        view.ensure-visible()
         handled = true
         return
     }
@@ -2038,6 +2177,27 @@ key-down = (k i64) {
     handled -> return
 
     ; 没有 Cmd 时的额外快捷键
+    ; Alt+↑/↓ 当前行（或选区行）上/下移动；Alt+Shift+↑/↓ 复制到上/下方
+    alt && ! cmd && k == K-UP -> {
+        shift -> {
+            buf.duplicate-lines-op(true)
+        }
+        ! shift -> {
+            buf.move-lines-op(-1)
+        }
+        view.ensure-visible()
+        return
+    }
+    alt && ! cmd && k == K-DOWN -> {
+        shift -> {
+            buf.duplicate-lines-op(false)
+        }
+        ! shift -> {
+            buf.move-lines-op(1)
+        }
+        view.ensure-visible()
+        return
+    }
     k == K-F5 -> {
         ws.refresh-tree()
         toast('已刷新文件树')

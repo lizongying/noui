@@ -1,0 +1,381 @@
+; test-lines.no —— 行操作（移动/复制/删除）、块注释、自动保存、查找预填选区
+
+# std/fs
+# std/os
+# std/env
+# std/time
+# noui/src/app
+# noui/src/plat/sdl
+# noui/src/no-scene
+# nocode/src/util
+# nocode/src/theme
+# nocode/src/buf
+# nocode/src/ws
+# nocode/src/view
+# nocode/src/find
+# nocode/src/config
+# nocode/src/palette
+# nocode/src/inp
+
+FAILS = 0
+check = (ok bool, msg str) {
+    ok -> {
+        print('PASS ' - msg)
+    }
+    ! ok -> {
+        print('FAIL ' - msg)
+        FAILS = FAILS + 1: {
+            ok -> it
+
+            -> FAILS
+        }
+    }
+}
+
+BASE = '/tmp/nocode-lines-test-' - time.now-ms().to-str()
+os.mkdir(BASE, 511)
+HOME0 = BASE - '/home'
+os.mkdir(HOME0, 511)
+env.set('HOME', HOME0)
+ROOT = BASE - '/ws'
+os.mkdir(ROOT, 511)
+config.reset()
+ws.init(ROOT)
+
+; ---- 移动行 ----
+buf.reset('a\nb\nc')
+buf.set-cursor(2)
+mv = buf.move-lines-op(-1)
+check(mv && buf.text() == 'b\na\nc', 'move line up')
+check(buf.cursor() == 0, 'cursor follows moved line up')
+mv2 = buf.move-lines-op(1)
+check(mv2 && buf.text() == 'a\nb\nc', 'move line down')
+check(buf.cursor() == 2, 'cursor follows moved line down')
+
+; 首行上移 / 末行下移 no-op
+buf.set-cursor(0)
+m0 = buf.move-lines-op(-1)
+check(! m0 && buf.text() == 'a\nb\nc', 'first line cannot move up')
+buf.set-cursor(4)
+m1 = buf.move-lines-op(1)
+check(! m1 && buf.text() == 'a\nb\nc', 'last line cannot move down')
+
+; 多行选区整体上移，选区随行
+buf.reset('a\nb\nc\nd')
+buf.set-cursor-anchor(5, 2)
+mu = buf.move-lines-op(-1)
+check(mu && buf.text() == 'b\nc\na\nd', 'multi-line selection moves up together')
+check(buf.sel-start() == 0 && buf.sel-end() == 3, 'selection follows moved block up')
+
+; 再下移回来
+md = buf.move-lines-op(1)
+check(md && buf.text() == 'a\nb\nc\nd', 'multi-line selection moves down together')
+check(buf.sel-start() == 2 && buf.sel-end() == 5, 'selection follows moved block down')
+
+; 单次撤销
+buf.reset('a\nb\nc')
+buf.set-cursor(2)
+buf.move-lines-op(-1)
+check(buf.text() == 'b\na\nc', 'moved before undo')
+u1 = buf.undo()
+check(u1 && buf.text() == 'a\nb\nc', 'single undo restores moved line')
+r1 = buf.redo()
+check(r1 && buf.text() == 'b\na\nc', 'redo re-applies move')
+
+; ---- 复制行 ----
+buf.reset('a\nb')
+buf.set-cursor(0)
+d1 = buf.duplicate-lines-op(false)
+check(d1 && buf.text() == 'a\na\nb', 'duplicate line down')
+check(buf.cursor() == 0, 'cursor stays on original after duplicate down')
+d2 = buf.duplicate-lines-op(true)
+check(d2 && buf.text() == 'a\na\na\nb', 'duplicate line up')
+check(buf.cursor() == 2, 'cursor follows original after duplicate up')
+
+; 多行选区复制到下方
+buf.reset('p\nq\nr')
+buf.set-cursor-anchor(3, 0)
+d3 = buf.duplicate-lines-op(false)
+check(d3 && buf.text() == 'p\nq\np\nq\nr', 'duplicate multi-line block down')
+check(buf.sel-start() == 0 && buf.sel-end() == 3, 'selection stays on original block')
+
+; 选区在行尾下一行行首（cur > e）复制下方时一起平移
+buf.reset('p\nq\nr')
+buf.set-cursor-anchor(4, 0)
+d4 = buf.duplicate-lines-op(false)
+check(d4 && buf.text() == 'p\nq\np\nq\nr', 'duplicate from next-line-start selection')
+check(buf.sel-start() == 0 && buf.sel-end() == 8, 'next-line-start selection shifts with insert')
+
+; ---- 删除行 ----
+buf.reset('a\nb\nc')
+buf.set-cursor(2)
+dl = buf.delete-lines-op()
+check(dl && buf.text() == 'a\nc', 'delete middle line')
+check(buf.cursor() == 2, 'cursor to next line start after delete')
+
+buf.reset('a\nb\nc')
+buf.set-cursor(4)
+dl2 = buf.delete-lines-op()
+check(dl2 && buf.text() == 'a\nb', 'delete last line')
+check(buf.cursor() == 3, 'cursor to previous line end')
+
+buf.reset('a\nb\nc')
+buf.set-cursor(0)
+dl3 = buf.delete-lines-op()
+check(dl3 && buf.text() == 'b\nc', 'delete first line')
+check(buf.cursor() == 0, 'cursor stays at start')
+
+buf.reset('a\nb\nc\nd')
+buf.set-cursor-anchor(5, 2)
+dl4 = buf.delete-lines-op()
+check(dl4 && buf.text() == 'a\nd', 'delete multi-line selection')
+
+buf.reset('only')
+buf.set-cursor(1)
+dl5 = buf.delete-lines-op()
+check(dl5 && buf.text() == '' && buf.cursor() == 0, 'delete only line')
+
+; ---- 块注释 ----
+buf.reset('x = 1')
+buf.set-cursor(2)
+buf.toggle-block-comment('/*', '*/')
+check(buf.text() == '/*x = 1*/', 'block comment wraps current line')
+check(buf.has-sel() && buf.sel-start() == 0 && buf.sel-end() == 9, 'selection covers wrapped line')
+buf.toggle-block-comment('/*', '*/')
+check(buf.text() == 'x = 1', 'block comment unwraps')
+
+buf.reset('    y = 2')
+buf.set-cursor(7)
+buf.toggle-block-comment('/*', '*/')
+check(buf.text() == '    /*y = 2*/', 'block comment keeps indentation')
+
+buf.reset('a\nb')
+buf.set-cursor-anchor(3, 0)
+buf.toggle-block-comment('/*', '*/')
+check(buf.text() == '/*a\nb*/', 'block comment wraps multi-line selection')
+check(buf.sel-start() == 0 && buf.sel-end() == 7, 'selection covers multi-line wrapped text')
+buf.toggle-block-comment('/*', '*/')
+check(buf.text() == 'a\nb', 'block comment unwraps multi-line selection')
+
+; 选区正好覆盖已包裹片段时只剥掉该片段的定界符，外部文本不动
+buf.reset('/*hi*/ there')
+buf.set-cursor-anchor(6, 0)
+buf.toggle-block-comment('/*', '*/')
+check(buf.text() == 'hi there', 'wrapped fragment selection unwraps in place')
+
+; ---- 快捷键：Alt+↑/↓ 移动行、Alt+Shift+↑/↓ 复制行、Ctrl+Shift+K 删除行 ----
+M = ROOT - '/k.rs'
+fs.write-str(M, 'aa\nbb\ncc\n')
+ws.open(M)
+view.reset()
+buf.set-cursor(3)
+app.APP-MODS[0] = 4
+inp.handle(4, 1073741906.0, 0.0)
+check(buf.text() == 'bb\naa\ncc\n', 'alt+up moves line up')
+check(buf.cursor() == 0, 'alt+up cursor follows')
+inp.handle(4, 1073741905.0, 0.0)
+check(buf.text() == 'aa\nbb\ncc\n', 'alt+down moves line down')
+check(buf.cursor() == 3, 'alt+down cursor follows')
+app.APP-MODS[0] = 5
+inp.handle(4, 1073741905.0, 0.0)
+check(buf.text() == 'aa\nbb\nbb\ncc\n', 'alt+shift+down duplicates line down')
+check(buf.cursor() == 3, 'duplicate down keeps cursor')
+inp.handle(4, 1073741906.0, 0.0)
+check(buf.text() == 'aa\nbb\nbb\nbb\ncc\n', 'alt+shift+up duplicates line up')
+check(buf.cursor() == 6, 'duplicate up shifts cursor with original')
+app.APP-MODS[0] = 3
+inp.handle(4, 107.0, 0.0)
+check(buf.text() == 'aa\nbb\nbb\ncc\n', 'ctrl+shift+k deletes line')
+check(buf.cursor() == 6, 'delete line moves cursor to next line')
+app.APP-MODS[0] = 0
+
+; ---- Ctrl+Shift+/ 按语言切换块注释 ----
+R1 = ROOT - '/c.rs'
+fs.write-str(R1, 'fn f() {}\n')
+ws.open(R1)
+view.reset()
+buf.set-cursor(2)
+app.APP-MODS[0] = 3
+inp.handle(4, 47.0, 0.0)
+check(buf.text() == '/*fn f() {}*/\n', 'ctrl+shift+/ wraps rust line')
+check(buf.sel-start() == 0 && buf.sel-end() == 13, 'wrapped rust line selected')
+inp.handle(4, 47.0, 0.0)
+check(buf.text() == 'fn f() {}\n', 'ctrl+shift+/ unwraps rust line')
+
+MD = ROOT - '/m.md'
+fs.write-str(MD, 'hi\n')
+ws.open(MD)
+view.reset()
+buf.set-cursor(1)
+inp.handle(4, 47.0, 0.0)
+check(buf.text() == '<!--hi-->\n', 'ctrl+shift+/ wraps markdown with html comment')
+
+NOF = ROOT - '/n.no'
+fs.write-str(NOF, 'x = 1\n')
+ws.open(NOF)
+view.reset()
+buf.set-cursor(0)
+inp.handle(4, 47.0, 0.0)
+check(buf.text() == 'x = 1\n', 'nolang has no block comment')
+check(inp.toast-text() == '当前语言不支持块注释', 'nolang block comment toast')
+app.APP-MODS[0] = 0
+
+; ---- run-command 行操作命令 ----
+Q = ROOT - '/q.no'
+fs.write-str(Q, 'hello world\n')
+ws.open(Q)
+view.reset()
+
+buf.reset('x\ny')
+buf.set-cursor(2)
+inp.run-command('move-line-up')
+check(buf.text() == 'y\nx', 'run-command move-line-up')
+inp.run-command('move-line-down')
+check(buf.text() == 'x\ny', 'run-command move-line-down')
+inp.run-command('duplicate-line-down')
+check(buf.text() == 'x\ny\ny', 'run-command duplicate-line-down')
+inp.run-command('duplicate-line-up')
+check(buf.text() == 'x\ny\ny\ny', 'run-command duplicate-line-up')
+inp.run-command('delete-line')
+check(buf.text() == 'x\ny\ny', 'run-command delete-line')
+
+; 命令已注册到命令面板
+palette.open-command()
+has-mu = false
+has-md = false
+has-du = false
+has-dd = false
+has-dl = false
+has-bc = false
+has-as = false
+j = 0
+(j < palette.item-count()) {
+    pl = palette.payload(j)
+    pl == 'move-line-up' -> {
+        has-mu = true
+    }
+    pl == 'move-line-down' -> {
+        has-md = true
+    }
+    pl == 'duplicate-line-up' -> {
+        has-du = true
+    }
+    pl == 'duplicate-line-down' -> {
+        has-dd = true
+    }
+    pl == 'delete-line' -> {
+        has-dl = true
+    }
+    pl == 'block-comment' -> {
+        has-bc = true
+    }
+    pl == 'toggle-autosave' -> {
+        has-as = true
+    }
+    j = util.add(j, 1)
+}
+check(has-mu && has-md && has-du && has-dd && has-dl && has-bc && has-as, 'palette lists line/block/autosave commands')
+palette.close()
+
+; ---- 自动保存 ----
+config.reset()
+check(! config.autosave-enabled(), 'autosave default off')
+ROOT2 = BASE - '/ws2'
+os.mkdir(ROOT2, 511)
+ws.init(ROOT2)
+AS1 = ROOT2 - '/as1.no'
+AS2 = ROOT2 - '/as2.no'
+fs.write-str(AS1, 'one\n')
+fs.write-str(AS2, 'two\n')
+ws.open(AS1)
+ws.open(AS2)
+idx1 = ws.find-tab(AS1)
+idx2 = ws.find-tab(AS2)
+check(idx1 >= 0 && idx2 >= 0 && ws.active() == idx2, 'autosave tabs opened')
+view.reset()
+buf.set-cursor(0)
+buf.type-text('X')
+check(buf.is-dirty(), 'edit makes tab dirty')
+inp.autosave-last-set(0)
+inp.auto-save-tick()
+check((fs.read-str(AS2) ?? '') == 'two\n' && buf.is-dirty(), 'autosave off does nothing')
+
+av = config.toggle-autosave()
+check(av == '开' && config.autosave-enabled(), 'toggle autosave on')
+inp.auto-save-tick()
+check((fs.read-str(AS2) ?? '') == 'Xtwo\n', 'autosave saves dirty active tab')
+check(! buf.is-dirty(), 'autosave clears dirty flag')
+
+; 多标签：另一个标签也脏时一起保存并恢复活动标签
+ws.switch-to(idx1)
+buf.set-cursor(0)
+buf.type-text('Y')
+ws.switch-to(idx2)
+check(ws.tab-dirty(idx1), 'background tab dirty stored')
+inp.autosave-last-set(0)
+inp.auto-save-tick()
+check((fs.read-str(AS1) ?? '') == 'Yone\n', 'autosave saves background dirty tab')
+check(ws.active() == idx2, 'autosave restores active tab')
+check((fs.read-str(AS2) ?? '') == 'Xtwo\n' && ! buf.is-dirty(), 'active tab clean after autosave')
+
+; 节流：间隔内不重复保存
+buf.set-cursor(0)
+buf.type-text('Z')
+check(buf.is-dirty(), 'dirty again')
+inp.autosave-last-set(time.now-ms())
+inp.auto-save-tick()
+check((fs.read-str(AS2) ?? '') == 'Xtwo\n', 'autosave throttled within interval')
+check(buf.is-dirty(), 'still dirty within interval')
+inp.autosave-last-set(0)
+inp.auto-save-tick()
+check((fs.read-str(AS2) ?? '') == 'ZXtwo\n', 'autosave saves after interval')
+check(! buf.is-dirty(), 'clean after interval save')
+
+; 未命名标签跳过（不生成文件）
+ws.new()
+view.reset()
+buf.type-text('draft')
+check(ws.tab-path(ws.active()) == '', 'new tab has no path')
+inp.autosave-last-set(0)
+inp.auto-save-tick()
+check(buf.is-dirty(), 'untitled tab not autosaved')
+check(! fs.exists(ROOT2 - '/untitled.txt'), 'no untitled file created')
+
+; 自动保存关闭后不再保存
+av2 = config.toggle-autosave()
+check(av2 == '关' && ! config.autosave-enabled(), 'toggle autosave off')
+inp.autosave-last-set(0)
+inp.auto-save-tick()
+check(buf.is-dirty(), 'autosave off leaves tab dirty')
+
+; ---- 查找预填选区 ----
+config.reset()
+ws.init(ROOT)
+ws.open(Q)
+view.reset()
+find.set-query('old')
+buf.set-cursor(0)
+inp.open-find(false)
+check(find.is-open() && find.query() == 'old', 'open-find keeps query without selection')
+find.close()
+
+buf.set-cursor-anchor(11, 6)
+inp.open-find(false)
+check(find.query() == 'world', 'open-find prefills single-line selection')
+find.close()
+
+buf.reset('aa\nbb')
+buf.set-cursor-anchor(5, 0)
+find.set-query('keep')
+inp.open-find(false)
+check(find.query() == 'keep', 'open-find ignores multi-line selection')
+find.close()
+
+buf.reset('x = 1')
+buf.set-cursor(0)
+buf.select-all()
+inp.open-find(true)
+check(find.query() == 'x = 1' && find.focus() == 1, 'open-find replace prefills selection and focuses replace field')
+find.close()
+
+print('FAILS=' - FAILS.to-str())

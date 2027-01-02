@@ -4,6 +4,7 @@
 ;   theme   : 'one-dark' | 'one-light'（默认 one-dark）
 ;   recent  : [路径, ...]（最近打开的文件，最新在前，最多 CF-MAX-RECENT 条）
 ;   rainbow : '1' | '0'（彩虹括号，默认开启）
+;   autosave: '1' | '0'（自动保存脏标签，默认关闭）
 ; 复用 std/json 解析/序列化、std/fs 读写、std/env 定位 HOME。
 ; 主题切换后由调用方调 app.app-set-bg(theme.th(theme.CT-BG)) 刷新窗口底色。
 
@@ -19,6 +20,9 @@ CF-MAX-RECENT = 12
 
 ; 彩虹括号开关：1 开 / 0 关
 CF-RAINBOW = [1]
+
+; 自动保存开关：1 开 / 0 关（默认关）
+CF-AUTOSAVE = [0]
 
 ; 创建目录（父目录须已存在）
 mk-parent = (p str) {
@@ -98,9 +102,28 @@ toggle-rainbow = () (s str) {
     save()
 }
 
+; 自动保存是否开启（默认关）
+autosave-enabled = () (yes bool) {
+    yes = (CF-AUTOSAVE[0] ?? 0) != 0
+}
+
+; 切换自动保存并立即落盘，返回新的状态名
+toggle-autosave = () (s str) {
+    v = CF-AUTOSAVE[0] ?? 0
+    v != 0 -> {
+        CF-AUTOSAVE[0] = 0
+        s = '关'
+    }
+    v == 0 -> {
+        CF-AUTOSAVE[0] = 1
+        s = '开'
+    }
+    save()
+}
+
 ; ---- 落盘 / 读取 ----
 
-; 保存配置（主题 + 最近文件 + 彩虹括号）
+; 保存配置（主题 + 最近文件 + 彩虹括号 + 自动保存）
 save = () (ok bool) {
     ok = false
     j = json.new()
@@ -110,6 +133,11 @@ save = () (ok bool) {
         rb = '1'
     }
     _s0 = j.set-str('rainbow', rb)
+    ab = '0'
+    (CF-AUTOSAVE[0] ?? 0) != 0 -> {
+        ab = '1'
+    }
+    _s4 = j.set-str('autosave', ab)
     a = json.new()
     n = CF-RECENT.len()
     i = 0
@@ -150,6 +178,13 @@ load = () (ok bool) {
     rv == '1' -> {
         CF-RAINBOW[0] = 1
     }
+    av = j.get-str('autosave') ?? ''
+    av == '0' -> {
+        CF-AUTOSAVE[0] = 0
+    }
+    av == '1' -> {
+        CF-AUTOSAVE[0] = 1
+    }
     r = j.get('recent') ?? json.new()
     n = r.arr-len()
     CF-RECENT.clear()
@@ -175,5 +210,6 @@ toggle-theme = () (s str) {
 reset = () {
     CF-RECENT.clear()
     CF-RAINBOW[0] = 1
+    CF-AUTOSAVE[0] = 0
     theme.set-mode(0)
 }

@@ -2271,6 +2271,154 @@ toggle-comment = (prefix str) {
     replace-range(start, end, out, 0)
 }
 
+; ---- 行操作：上/下移行、复制行、删除行、块注释 ----
+
+; 移动选区覆盖的整行（delta = -1 上移 / +1 下移）；光标与选区随行移动，单次撤销
+move-lines-op = (delta i64) (moved bool) {
+    moved = false
+    n = BUF-NROWS
+    n <= 1 -> return
+    l0, l1 = sel-line-range()
+    delta < 0 && l0 <= 0 -> return
+    delta > 0 && l1 >= sub(n, 1) -> return
+    cur = BUF-CUR
+    anc = BUF-ANCHOR
+    extra-clear()
+    delta < 0 -> {
+        pl = line-text(sub(l0, 1))
+        sh = add(pl.len(), 1)
+        bs = line-start(l0)
+        s = line-start(sub(l0, 1))
+        e = add(line-start(l1), line-text(l1).len())
+        block = range-text(bs, e)
+        replace-range(s, e, block - '\n' - pl, 0)
+        cur >= bs -> {
+            cur = sub(cur, sh)
+        }
+        anc >= bs -> {
+            anc = sub(anc, sh)
+        }
+        BUF-CUR = util.clamp(cur, 0, BUF-CHARS)
+        BUF-ANCHOR = util.clamp(anc, 0, BUF-CHARS)
+        moved = true
+        return
+    }
+    nl-t = line-text(add(l1, 1))
+    sh2 = add(nl-t.len(), 1)
+    s2 = line-start(l0)
+    e2 = add(line-start(l1), line-text(l1).len())
+    block2 = range-text(s2, e2)
+    replace-range(s2, add(e2, sh2), nl-t - '\n' - block2, 0)
+    BUF-CUR = util.clamp(add(cur, sh2), 0, BUF-CHARS)
+    BUF-ANCHOR = util.clamp(add(anc, sh2), 0, BUF-CHARS)
+    moved = true
+}
+
+; 复制选区覆盖的整行到上方/下方；上方复制光标随原行下移，下方复制光标留在原行
+duplicate-lines-op = (to-up bool) (moved bool) {
+    moved = false
+    l0, l1 = sel-line-range()
+    cur0 = BUF-CUR
+    anc0 = BUF-ANCHOR
+    extra-clear()
+    bs = line-start(l0)
+    e = add(line-start(l1), line-text(l1).len())
+    block = range-text(bs, e)
+    to-up -> {
+        ins = block - '\n'
+        sh = ins.len()
+        replace-range(bs, bs, ins, 0)
+        BUF-CUR = util.clamp(add(cur0, sh), 0, BUF-CHARS)
+        BUF-ANCHOR = util.clamp(add(anc0, sh), 0, BUF-CHARS)
+        moved = true
+        return
+    }
+    sh2 = add(block.len(), 1)
+    replace-range(e, e, '\n' - block, 0)
+    c2 = cur0
+    a2 = anc0
+    cur0 > e -> {
+        c2 = add(cur0, sh2)
+    }
+    anc0 > e -> {
+        a2 = add(anc0, sh2)
+    }
+    BUF-CUR = util.clamp(c2, 0, BUF-CHARS)
+    BUF-ANCHOR = util.clamp(a2, 0, BUF-CHARS)
+    moved = true
+}
+
+; 删除选区覆盖的整行（含换行）；光标落到下一行行首（删至文末则上一行行尾）
+delete-lines-op = () (moved bool) {
+    moved = false
+    n = BUF-NROWS
+    n <= 0 -> return
+    l0, l1 = sel-line-range()
+    extra-clear()
+    l1 < sub(n, 1) -> {
+        s = line-start(l0)
+        e = line-start(add(l1, 1))
+        replace-range(s, e, '', 0)
+        nc = util.clamp(s, 0, BUF-CHARS)
+        BUF-CUR = nc
+        BUF-ANCHOR = nc
+        moved = true
+        return
+    }
+    l0 > 0 -> {
+        s2 = sub(line-start(l0), 1)
+        e2 = add(line-start(l1), line-text(l1).len())
+        replace-range(s2, e2, '', 0)
+        nc2 = util.clamp(s2, 0, BUF-CHARS)
+        BUF-CUR = nc2
+        BUF-ANCHOR = nc2
+        moved = true
+        return
+    }
+    replace-range(0, BUF-CHARS, '', 0)
+    BUF-CUR = 0
+    BUF-ANCHOR = 0
+    moved = true
+}
+
+; 切换块注释：用 open/close 包住选区（无选区时包当前行内容，不含缩进）；
+; 已包住则剥掉标记；选区覆盖处理后的整段
+toggle-block-comment = (open str, close str) {
+    open == '' || close == '' -> return
+    a = sel-start()
+    b = sel-end()
+    ! has-sel() -> {
+        l = line-of(BUF-CUR)
+        ls = line-start(l)
+        lo-raw = line-text(l)
+        ind = line-indent-len(lo-raw)
+        a = add(ls, ind)
+        b = add(ls, lo-raw.len())
+    }
+    old = range-text(a, b)
+    olen = open.len()
+    clen = close.len()
+    wrapped = false
+    old.len() >= add(olen, clen) -> {
+        hd = util.slice(old, 0, olen)
+        tl = util.slice(old, sub(old.len(), clen), old.len())
+        hd == open && tl == close -> {
+            wrapped = true
+        }
+    }
+    wrapped -> {
+        inner = util.slice(old, olen, sub(old.len(), clen))
+        replace-range(a, b, inner, 0)
+        BUF-ANCHOR = a
+        BUF-CUR = add(a, inner.len())
+        return
+    }
+    repl = open - old - close
+    replace-range(a, b, repl, 0)
+    BUF-ANCHOR = a
+    BUF-CUR = add(a, repl.len())
+}
+
 ; 跳到 1 基行号
 goto-line = (n i64) {
     l = util.clamp(sub(n, 1), 0, sub(BUF-NROWS, 1))

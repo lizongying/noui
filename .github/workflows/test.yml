@@ -1,9 +1,12 @@
 name: Test
 
-# noui 全量无头测试：setup-nolang 下载编译器（自带 LLVM 后端，无需 Go/opt/llc），
+# noui + nocode 全量无头测试：setup-nolang 下载编译器（自带 LLVM 后端，无需 Go/opt/llc），
 # 链接 SDL3 + SDL3_ttf + homebrew clang（图形 demo），故用 macOS runner。
 # 测试在 dummy 视频 / 音频驱动下跑，不需要真实窗口；帧闸 NOUI_MAX_FRAMES 收尾。
-# 运行器脚本：noui/scripts/run-noui-tests.sh（帧闸 + 并行 + 退出码与 FAILED 双判定）。
+# 运行器脚本：noui/scripts/run-noui-tests.sh（帧闸 + 并行 + 退出码与 FAILED 双判定）
+# 与 nocode/scripts/run-nocode-tests.sh（FAILS=0 日志 + 退出码双判定）。
+# 两个套件放在同一个 job 里顺序跑：再开第二个 macos job 会因 runner 容量紧张
+# 排到 15 分钟后被取消（v0.1.10 实测），而同一提交的两个套件本就该一起绿。
 # 只在分支 / PR 上跑：tag push 交给 Release。macOS runner 容量紧张，同一提交
 # 同时排两个 macOS job 时，后到的那个会排到 15 分钟后被取消（v0.1.10 实测），
 # 而 tag 那次的测试与 main 上跑的是同一棵树，本来就冗余。
@@ -55,3 +58,12 @@ jobs:
           export PATH="/opt/homebrew/bin:/opt/homebrew/opt/llvm/bin:$PATH"
           cd noui
           ./scripts/run-noui-tests.sh
+
+      - name: Headless nocode suite
+        # 25 个测试（test-buf/test-edit/test-search/test-brackets …），每个真编真跑，
+        # 判定退出码 + 日志必须有独立一行 FAILS=0。复用同一 runner 与已装的 SDL3。
+        env:
+          JOBS: 4
+        run: |
+          export PATH="/opt/homebrew/bin:/opt/homebrew/opt/llvm/bin:$PATH"
+          sh nocode/scripts/run-nocode-tests.sh
